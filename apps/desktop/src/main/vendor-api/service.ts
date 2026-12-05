@@ -6,8 +6,8 @@ import type { FortiApiStore } from './store'
  * Setting up FortiOS API access for one saved session, from its Edit dialog:
  *
  * 1. `probe` connects to the session's own host and port, reads the certificate and sends nothing.
- * 2. The user compares the fingerprint with the FortiGate's (System › Certificates, or
- *    `get system certificate local`) and saves with the pin they saw and a token.
+ * 2. The user compares the SHA-256 fingerprint with the one their browser shows for the FortiGate's
+ *    admin page, and saves with the pin they saw and a token.
  * 3. `save` refuses a pin it did not just show for that session, then checks the token with one GET
  *    of `monitor/system/status` before anything is stored.
  *
@@ -63,6 +63,8 @@ export class FortiApiService {
     const fresh = p && p.pin === req.pin && p.port === req.port && this.now() - p.at < PROBE_TTL_MS
     const unchanged = saved && saved.pin === req.pin && saved.port === req.port
     if (!fresh && !unchanged) throw new Error('Show the device certificate again and compare it before trusting it')
+    // A new certificate gets the token typed again: the saved one never goes to a key it was not trusted with.
+    if (saved && saved.pin !== req.pin && !req.token?.trim()) throw new Error('The certificate is not the one you trusted before: enter the API token again to trust the new one')
     const token = req.token?.trim() || (await this.store.token(req.sessionId))
     if (!token) throw new Error('Enter the API token from the FortiGate (execute api-user generate-key)')
     const check = await this.check(s.host, req.port, req.pin, token)

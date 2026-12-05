@@ -175,7 +175,7 @@ On a FortiGate, some questions have a better answer over the REST API than over 
 
    Use a custom read-only profile if your firmware has no `super_admin_readonly`.
 2. In Netaira, **Edit** the session, open **Advanced** and choose **FortiOS API › Set up…**. Enter the HTTPS admin port and choose **Show certificate**. Netaira connects and reads the certificate. It sends nothing.
-3. Compare the fingerprint with the one under **System › Certificates** on the FortiGate. Paste the key and choose **Trust and save**. Netaira checks the key with one request for system status before it stores anything.
+3. Open the FortiGate's admin page in a browser and view its certificate. Compare the SHA-256 fingerprint there with the one Netaira shows. Paste the key and choose **Trust and save**. Netaira checks the key with one request for system status before it stores anything. If the certificate changes later, the key must be entered again.
 
 **What Aira can ask:**
 - `policy_lookup`: the policy that matches a flow (ingress interface, source, destination, protocol and port).
@@ -196,6 +196,11 @@ Every query also takes a VDOM. Aira never writes a URL: Netaira builds each requ
 - **Answers are treated as untrusted device data**, the same as command output. Redaction and masking also cover JSON fields such as interface aliases, descriptions and comments.
 
 Netaira keeps no copy of the answers. It never polls the device or refreshes in the background.
+
+**Limits:**
+- The HTTPS request goes straight from this computer to the session's host. It does not go through the session's jump host.
+- The section appears only for sessions saved with platform FortiOS. A session left on Auto-detect needs its platform set first.
+- The assistant in a device tab uses the API. Fleet runs and workspace chat use the CLI.
 
 ### Checking the evidence
 

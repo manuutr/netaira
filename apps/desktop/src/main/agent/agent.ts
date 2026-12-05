@@ -21,7 +21,7 @@ import { IMAGES_POLICY_OFF } from '@shared/images'
 import type { PolicyLocks } from '@shared/policy'
 import type { ControllerInfo } from '@shared/controllers'
 import { combineTools, CONTROLLER_HINT, ControllerTools } from '../controllers/tools'
-import { FortiApiTools } from '../vendor-api/tools'
+import { FORTIOS_API_HINT, FortiApiTools } from '../vendor-api/tools'
 import type { FortiApiStore } from '../vendor-api/store'
 
 /**
@@ -279,7 +279,7 @@ export class Agent {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
         // The persona goes last, after every fixed rule (suggest and summon rules included).
-        return withPersona(systemPrompt(session) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
+        return withPersona(systemPrompt(session) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (api && !suggest ? `\n${FORTIOS_API_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),

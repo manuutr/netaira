@@ -8,7 +8,9 @@ import { pinnedGet, probeCert, PinnedHttpsError } from '../src/main/vendor-api/p
 import { buildFortiPath, FORTIOS_ACTION_PATHS, FORTIOS_QUERIES, FORTIOS_QUERY_NAMES, MAX_ROWS, shapeAnswer, type FortiQuery } from '../src/main/vendor-api/fortios'
 import { FortiApiStore } from '../src/main/vendor-api/store'
 import { FortiApiService } from '../src/main/vendor-api/service'
-import { combineTools, FortiApiTools, MAX_API_CALLS_PER_RUN } from '../src/main/vendor-api/tools'
+import { combineTools, discoverJson, FORTIOS_API_SPEC, FortiApiTools, MAX_API_CALLS_PER_RUN } from '../src/main/vendor-api/tools'
+import { geminiSchema } from '../src/main/llm/gemini'
+import { NetworkPrivacy } from '../src/main/llm/network-privacy'
 import { vendorApiHandlers } from '../src/main/ipc/vendor-api'
 import { DataKey } from '../src/main/vault/datakey'
 import { Agent } from '../src/main/agent/agent'
@@ -219,6 +221,21 @@ describe('FortiOS API setup (service and IPC)', () => {
     expect(JSON.stringify(svc.info('fgt'))).not.toContain(TOKEN)
   })
 
+  it('a new certificate needs the token typed again: the saved one is never sent to it', async () => {
+    const { store } = stores()
+    // Trusted before: the other certificate, with a token.
+    await store.save('fgt', { port: fgt.port, pin: other.pin, token: TOKEN })
+    const svc = new FortiApiService(store, sessions)
+    const c = await svc.probe('fgt', fgt.port)
+    expect(c.matchesSaved).toBe(false)
+    const before = fgt.requests.length
+    await expect(svc.save({ sessionId: 'fgt', port: fgt.port, pin: c.pin })).rejects.toThrow(/enter the API token again/)
+    expect(fgt.requests.length).toBe(before)
+    expect(store.info('fgt')?.pin).toBe(other.pin)
+    await svc.save({ sessionId: 'fgt', port: fgt.port, pin: c.pin, token: TOKEN })
+    expect(store.info('fgt')?.pin).toBe(fgt.pin)
+  })
+
   it('refuses a pin it did not show, a session that is not a FortiGate, and an unknown session', async () => {
     const { store } = stores()
     const svc = new FortiApiService(store, sessions)
@@ -315,6 +332,40 @@ describe('fortios_api tool', () => {
     expect(FortiApiTools.available({ tabId: 't3', session: { ...session, id: 'other' } as Session }, store)).toBe(false)
   })
 
+  it('the tool schema is one providers accept: every object closed and with properties (Anthropic strict, Gemini)', () => {
+    const objects: Record<string, unknown>[] = []
+    const walk = (v: unknown) => {
+      if (!v || typeof v !== 'object') return
+      const o = v as Record<string, unknown>
+      if (o.type === 'object') objects.push(o)
+      for (const x of Object.values(o)) walk(x)
+    }
+    walk(FORTIOS_API_SPEC.inputSchema)
+    expect(objects).toHaveLength(2)
+    for (const o of objects) {
+      expect(o.additionalProperties).toBe(false)
+      expect(Object.keys(o.properties as object).length).toBeGreaterThan(0)
+    }
+    const g = geminiSchema(FORTIOS_API_SPEC.inputSchema) as { properties: { params: { properties: object } } }
+    expect(Object.keys(g.properties.params.properties).length).toBeGreaterThan(10)
+    // Every declared parameter is one some query takes (and vice versa).
+    const declared = Object.keys((FORTIOS_API_SPEC.inputSchema as { properties: { params: { properties: object } } }).properties.params.properties).sort()
+    const taken = [...new Set(FORTIOS_QUERY_NAMES.flatMap((q) => Object.keys((FORTIOS_QUERIES[q].params as unknown as { shape: object }).shape)))].sort()
+    expect(declared).toEqual(taken)
+    // A protocol number given as text, as the schema says.
+    expect(buildFortiPath('policy_lookup', { srcintf: 'port1', sourceip: '10.0.0.1', dest: '10.0.0.2', protocol: '47' }).path).toContain('protocol=47')
+  })
+
+  it('masks log users, policy names and labels that JSON escapes', () => {
+    const privacy = new NetworkPrivacy()
+    const body = JSON.stringify({ results: [{ srcip: '10.1.1.5', user: 'jane.doe', policyname: 'Allow-Payroll-SaaS', srcname: 'LAPTOP-JD01', action: 'deny' }], extra: { port2: { alias: 'Acme "core" link' } } })
+    discoverJson(privacy, body)
+    const masked = privacy.mask(body)
+    for (const secret of ['jane.doe', 'Allow-Payroll-SaaS', 'LAPTOP-JD01', 'Acme \\"core\\" link']) expect(masked).not.toContain(secret)
+    expect(masked).toContain('10.1.1.5')
+    expect(masked).toContain('"action":"deny"')
+  })
+
   it('combineTools routes by name and lists both', async () => {
     const { t } = await tools()
     const first = { specs: [{ name: 'run_show_command', description: '', inputSchema: {} }], call: async () => ({ text: 'cli' }), reject: () => ({ text: 'cli-reject', isError: true }) }
@@ -345,7 +396,7 @@ describe('agent with FortiOS API access', () => {
     const provider: LlmProvider = {
       id: 'scripted',
       async turn(req: TurnRequest): Promise<TurnResult> {
-        seen.push(JSON.parse(JSON.stringify({ tools: req.tools, messages: req.messages })) as TurnRequest)
+        seen.push(JSON.parse(JSON.stringify({ tools: req.tools, messages: req.messages, system: req.system })) as TurnRequest)
         return script.shift()!
       }
     }
@@ -359,6 +410,7 @@ describe('agent with FortiOS API access', () => {
     expect(end).toMatchObject({ type: 'done' })
     expect((end as { error?: string }).error).toBeUndefined()
     expect(seen[0]!.tools.map((t) => t.name)).toContain('fortios_api')
+    expect(seen[0]!.system).toContain('fortios_api tool')
     const toolResult = JSON.stringify(seen[1]!.messages.at(-1))
     expect(toolResult).toContain('"link\\":true')
     // The interface description is a label: it reaches the model as an alias.

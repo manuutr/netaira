@@ -34,7 +34,9 @@ export const FORTIOS_QUERIES = {
       srcintf: name('interface').describe('Ingress interface, e.g. "port1" or "internal"'),
       sourceip: ip.describe('Source IP address'),
       dest: ip.describe('Destination IP address'),
-      protocol: z.union([z.enum(['tcp', 'udp', 'icmp']), z.number().int().min(0).max(255)]).describe('tcp, udp, icmp or an IP protocol number'),
+      protocol: z
+        .union([z.enum(['tcp', 'udp', 'icmp']), z.number().int().min(0).max(255), z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().int().max(255))])
+        .describe('tcp, udp, icmp or an IP protocol number'),
       destport: port.optional().describe('Destination port (tcp/udp)'),
       sourceport: port.optional().describe('Source port (tcp/udp)'),
       icmptype: z.number().int().min(0).max(255).optional(),
