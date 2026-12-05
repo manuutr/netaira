@@ -107,7 +107,7 @@ test('scrollback: history comes back (encrypted) when the session is reopened', 
   await expect.poll(hop.termText).toMatch(/Cisco IOS[\s\S]*core-sw1#\s*$/)
   // Idle at the prompt: closes without a question (F12).
   await hop.page.keyboard.press(`${MOD}+W`)
-  await expect.poll(hop.termText).toBe('')
+  await expect.poll(hop.termText).toBe('<no active tab>')
   await hop.connect('core-sw1')
   const text = await hop.termText()
   expect(text).toMatch(/Cisco IOS[\s\S]*restored history from[\s\S]*core-sw1#\s*$/)
