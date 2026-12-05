@@ -177,6 +177,8 @@ On a FortiGate, some questions have a better answer over the REST API than over 
 2. In Netaira, **Edit** the session, open **Advanced** and choose **FortiOS API › Set up…**. Enter the HTTPS admin port and choose **Show certificate**. Netaira connects and reads the certificate. It sends nothing.
 3. Open the FortiGate's admin page in a browser and view its certificate. Compare the SHA-256 fingerprint there with the one Netaira shows. Paste the key and choose **Trust and save**. Netaira checks the key with one request for system status before it stores anything. If the certificate changes later, the key must be entered again.
 
+![The FortiOS API section of a session's Advanced settings, set up: the HTTPS port, the device that answered the check, and the trusted certificate key](img/fortios-api-set-up.png)
+
 **What Aira can ask:**
 - `policy_lookup`: the policy that matches a flow (ingress interface, source, destination, protocol and port).
 - `route_lookup` and `routes`: the route used for one destination, or the routing table.
