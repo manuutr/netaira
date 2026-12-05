@@ -1,0 +1,57 @@
+{
+ "totalCount": "2",
+ "imdata": [
+  {
+   "fvIp": {
+    "attributes": {
+     "addr": "10.193.101.36",
+     "annotation": "",
+     "baseEpgDn": "",
+     "bdDn": "uni/tn-LAB-IAC-RTCTL/BD-BD-PROV",
+     "childAction": "",
+     "createTs": "2026-12-05T06:44:24.283-05:00",
+     "debugMACMessage": "",
+     "dn": "uni/tn-LAB-IAC-RTCTL/ap-AP-RTCTL/epg-EPG-PROV/cep-42:FD:BD:C4:00:00/ip-[10.193.101.36]",
+     "encap": "unknown",
+     "esgUsegDn": "",
+     "extMngdBy": "",
+     "fabricPathDn": "topology/pod-1/paths-101/pathep-[eth1/36]",
+     "flags": "",
+     "lcOwn": "local",
+     "modTs": "2026-12-05T06:44:24.281-05:00",
+     "monPolDn": "uni/tn-common/monepg-default",
+     "status": "",
+     "uid": "0",
+     "userdom": "all",
+     "vrfDn": "uni/tn-LAB-IAC-RTCTL/ctx-VRF-PROV"
+    }
+   }
+  },
+  {
+   "fvIp": {
+    "attributes": {
+     "addr": "10.193.101.36",
+     "annotation": "",
+     "baseEpgDn": "",
+     "bdDn": "uni/tn-LAB-IAC-RTCTL/BD-BD-CONS",
+     "childAction": "",
+     "createTs": "2026-12-05T06:44:24.283-05:00",
+     "debugMACMessage": "",
+     "dn": "uni/tn-LAB-IAC-RTCTL/ap-AP-RTCTL/epg-EPG-CONS/cep-42:FD:BD:C4:00:00/ip-[10.193.101.36]",
+     "encap": "unknown",
+     "esgUsegDn": "",
+     "extMngdBy": "",
+     "fabricPathDn": "topology/pod-1/paths-101/pathep-[eth1/36]",
+     "flags": "",
+     "lcOwn": "local",
+     "modTs": "2026-12-05T06:44:24.281-05:00",
+     "monPolDn": "uni/tn-common/monepg-default",
+     "status": "",
+     "uid": "0",
+     "userdom": "all",
+     "vrfDn": "uni/tn-LAB-IAC-RTCTL/ctx-VRF-CONS"
+    }
+   }
+  }
+ ]
+}

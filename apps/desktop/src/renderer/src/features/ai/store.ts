@@ -15,7 +15,7 @@ export type Entry =
   | { kind: 'user'; id: string; text: string; display?: string; selection?: boolean; /** Small data: URL thumbnails of the attached images (the images themselves are not kept here). */ images?: string[] }
   /** `persona`: who answered, captured when the run started (older entries fall back to the current persona). */
   | { kind: 'assistant'; id: string; text: string; thinking: string; persona?: PersonaStamp }
-  | { kind: 'step'; id: string; command: string; status: StepStatus; cmdKind?: string; reason?: string; durationMs?: number; bytes?: number; preview?: string; filter?: string; filterNote?: string }
+  | { kind: 'step'; id: string; command: string; status: StepStatus; cmdKind?: string; reason?: string; durationMs?: number; bytes?: number; preview?: string; filter?: string; filterNote?: string; target?: string }
   | {
       kind: 'proposal'
       id: string
@@ -423,6 +423,7 @@ export const useAi = create<AiState>((set, get) => {
               reason: e.reason ?? prev?.reason,
               filter: e.filter ?? prev?.filter,
               filterNote: e.filterNote ?? prev?.filterNote,
+              ...((e.target ?? prev?.target) ? { target: e.target ?? prev?.target } : {}),
               durationMs: e.durationMs,
               bytes: e.bytes,
               preview: e.preview

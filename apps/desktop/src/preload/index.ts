@@ -93,6 +93,12 @@ const api: NetairaApi = {
           .finally(() => ipcRenderer.send('scrollback:flushed', nonce))
       })
   },
+  controllers: {
+    list: () => inv('controllers:list'),
+    probe: (host, port) => inv('controllers:probe', { host, port }),
+    save: (input) => inv('controllers:save', input),
+    remove: (id) => inv('controllers:remove', id)
+  },
   knownHosts: {
     list: () => inv('knownHosts:list'),
     remove: (host, port) => inv('knownHosts:remove', { host, port }),

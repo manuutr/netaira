@@ -46,6 +46,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Ollama server** | Default http://127.0.0.1:11434. Device output is redacted before it is sent. | `http://127.0.0.1:11434` | `ollamaEndpoint`<br>`netaira://settings/assistant/ollamaEndpoint` |
 | **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`netaira://settings/assistant/aiConnection` |
 | **Persona** | The assistant's name, avatar and manner. Tone and focus only: read-only mode, approvals, the command guard and redaction always apply. | Aira (built-in) | `assistantPersonas`<br>`netaira://settings/assistant/assistantPersonas` |
+| **Controllers** | Aira asks them read-only questions during an investigation: path trace, where a client or endpoint is attached, faults. Nothing is polled or synced. | — | `controllers`<br>`netaira://settings/assistant/controllers` |
 | **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`netaira://settings/assistant/aiReadOnly` |
 | **Keep the assistant on this machine** | Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused. | — | `aiLocalOnly`<br>`netaira://settings/assistant/aiLocalOnly` |
 | **Double-tap Ctrl to ask** | Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Netaira. Nothing is sent to the device. | — | `summonDoubleTap`<br>`netaira://settings/assistant/summonDoubleTap` |
@@ -153,6 +154,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
-68 settings in 14 sections.
+69 settings in 14 sections.
 
 <!-- /generated:settings -->

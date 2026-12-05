@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Aira can ask Catalyst Center and APIC.** Add a controller under **Settings › Assistant › Network controllers**: compare its certificate, pick a credential profile, and Netaira signs in once to check it. Aira can then trace the path between two addresses, find where a client or endpoint is attached, look up a device by IP, and list the active faults of one tenant, EPG or node. These are point questions during an investigation; nothing is polled or synced. Each request is pinned, audited and capped per run, and tenant, EPG and device names reach the model masked. See [Network controllers](docs/guide/ai-assistant.md#network-controllers).
+
 ## 1.8.5 · 2026-12-05
 
 - **The connection strip shows the session as a tab.** The device name leads, its protocol follows in small capitals, and an accent underline marks the focused pane. The underline grows in on a short spring; under Reduce motion it simply appears.

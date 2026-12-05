@@ -58,6 +58,8 @@ export class NetworkPrivacy {
   private readonly issued = new Set<string>()
   private readonly frameNames = new Map<string, string>()
   private readonly displayNames = new Map<string, string>()
+  /** alias → the value as first seen (case kept): controller queries name an object by its alias. */
+  private readonly originals = new Map<string, string>()
   private pattern: RegExp | undefined
   private size = 0
 
@@ -74,6 +76,7 @@ export class NetworkPrivacy {
     const alias = kind + '-' + (this.aliases.size + 1) + '-' + this.salt
     this.aliases.set(key, alias)
     this.issued.add(alias)
+    this.originals.set(alias, value.trim())
     if (kind === 'device') this.frameNames.set(attr(key), alias)
     this.size += key.length
     this.pattern = undefined
@@ -104,6 +107,16 @@ export class NetworkPrivacy {
       },
       flush: () => { if (pending) emit(display(pending)) }
     }
+  }
+
+  /**
+   * The real value behind one alias this conversation issued, for a controller query parameter
+   * (a tenant or EPG the model only knows by its alias). Anything else comes back unchanged.
+   * Never used for device commands: those refuse placeholders (`hasPlaceholder`).
+   */
+  reveal(value: string): string {
+    const v = value.trim()
+    return /^(?:device|label)-\d+-[a-f0-9]{6}$/i.test(v) ? (this.originals.get(v.toLowerCase()) ?? value) : value
   }
 
   /** Network placeholders may be discussed, but must never be written to a device. */

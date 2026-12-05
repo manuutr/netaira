@@ -38,7 +38,7 @@ export function StepTimeline({ steps, live, device }: { steps: Step[]; live: boo
       )}
       {(live ? shown : folded ? problems : shown).map((s) => (
         <div key={s.id} className={cn('animate-evidence-in', !live && fine.length > 0 && !keepsOpen(s) && 'pl-3')}>
-          <StepRow s={s} device={device} attrs={{ 'data-step': s.status }} />
+          <StepRow s={s} device={s.target ?? device} attrs={{ 'data-step': s.status }} />
         </div>
       ))}
     </div>

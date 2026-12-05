@@ -21,6 +21,7 @@ import { allActions, keysOf, titleOf, useKeymap } from '../../lib/actions'
 import { openSettings, useSettingsNav } from '../../lib/settings-nav'
 import { useUi } from '../../store'
 import { AssistantSection } from './AssistantSection'
+import { ControllersSection } from './ControllersSection'
 import { DataPanel } from './DataPanel'
 import { KeyboardPanel } from './KeyboardPanel'
 import { Row, Section, Toggle } from './parts'
@@ -463,6 +464,9 @@ export function SettingsDialog(): React.JSX.Element {
               </Section>
               <Section title="Persona">
                 <PersonaRow />
+              </Section>
+              <Section title="Network controllers">
+                <ControllersSection />
               </Section>
               <Section title="Permissions and limits">
                 <Row k="aiReadOnly" essential label="Read-only mode" hint="Restricts automated commands and blocks file uploads. You can still type in the terminal.">
