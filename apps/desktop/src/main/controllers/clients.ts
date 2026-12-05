@@ -75,6 +75,13 @@ function json(a: HttpAnswer, what: string): Record<string, unknown> {
     throw new ControllerError(`${what}: the answer is not JSON (HTTP ${a.status})`)
   }
 }
+/** Catalyst Center's own "no such object" (not a route this release lacks, which says "BAPI not found"). */
+function notFound(a: HttpAnswer, what: string): boolean {
+  if (a.status !== 404) return false
+  if (/BAPI not found/i.test(a.body)) throw new ControllerError(`${what}: this Catalyst Center release does not offer the API (HTTP 404)`)
+  return /Entity not found|No Device found|not found/i.test(a.body)
+}
+
 function ok(a: HttpAnswer, what: string): void {
   if (a.status === 401) throw new ControllerError(`${what}: the controller refused the login (HTTP 401); check the credential profile`)
   if (a.status === 403) throw new ControllerError(`${what}: the account's role does not allow this (HTTP 403)`)
@@ -93,8 +100,8 @@ export async function catalystLogin(send: Send, username: string, password: stri
 export async function catalystQuery(send: Send, auth: Record<string, string>, q: CatalystQuery, p: Record<string, unknown>, opts: { signal?: AbortSignal; sleep?: (ms: number) => Promise<void>; now?: () => number } = {}): Promise<Shaped> {
   const h = { headers: auth }
   if (q === 'device_by_ip') {
-    const a = await send('GET', `/dna/intent/api/v1/network-device/ip-address/${encodeURIComponent(String(p.ip))}`, h)
-    if (a.status === 404 || (a.status >= 400 && /not found|does not exist/i.test(a.body))) return { text: `No managed device has management address ${String(p.ip)}.`, hosts: [], labels: [], note: 'not found' }
+    const a = await send('GET', `/dna/intent/api/v1/network-device/ip-address/${encodeURIComponent(String(p.ip))}`, { ...h, label: `device ${String(p.ip)}` })
+    if (notFound(a, 'Device lookup')) return { text: `No managed device has management address ${String(p.ip)}.`, hosts: [], labels: [], note: 'not found' }
     ok(a, 'Device lookup')
     const d = obj(json(a, 'Device lookup').response)
     const host = str(d.hostname)
@@ -106,8 +113,8 @@ export async function catalystQuery(send: Send, auth: Record<string, string>, q:
     return { text: lines(fields), hosts: host ? [host] : [], labels: [str(d.location), str(d.snmpLocation)].filter((x): x is string => !!x), note: 'device' }
   }
   if (q === 'client') {
-    const a = await send('GET', `/dna/intent/api/v1/client-detail?macAddress=${encodeURIComponent(String(p.mac))}`, h)
-    if (a.status === 404 || a.status === 400) return { text: `Catalyst Center knows no client with MAC ${String(p.mac)}.`, hosts: [], labels: [], note: 'not found' }
+    const a = await send('GET', `/dna/intent/api/v1/client-detail?macAddress=${encodeURIComponent(String(p.mac))}`, { ...h, label: `client ${String(p.mac)}` })
+    if (notFound(a, 'Client lookup')) return { text: `Catalyst Center knows no client with MAC ${String(p.mac)}.`, hosts: [], labels: [], note: 'not found' }
     ok(a, 'Client lookup')
     const d = obj(json(a, 'Client lookup').detail)
     if (!Object.keys(d).length) return { text: `Catalyst Center knows no client with MAC ${String(p.mac)}.`, hosts: [], labels: [], note: 'not found' }
@@ -160,12 +167,12 @@ function lines(fields: [string, unknown][]): string {
     .join('\n')
 }
 
-function iface(side: unknown): { name?: string; vrf?: string; acl?: string } {
+function iface(side: unknown): { name?: string; vrf?: string; acl?: string; aclName?: string } {
   const p = obj(obj(side).physicalInterface)
   const v = obj(obj(side).virtualInterface)
   const acl = obj(p.aclAnalysis)
   const aclText = str(acl.aclName) ? `${str(acl.aclName)} ${str(acl.result) ?? ''}`.trim() : undefined
-  return { name: str(p.name) ?? str(v.name), vrf: str(p.vrfName), acl: aclText }
+  return { name: str(p.name) ?? str(v.name), vrf: str(p.vrfName), acl: aclText, aclName: str(acl.aclName) }
 }
 
 export function shapeTrace(r: Record<string, unknown>): Shaped {
@@ -173,12 +180,14 @@ export function shapeTrace(r: Record<string, unknown>): Shaped {
   const status = str(req.status) ?? 'UNKNOWN'
   const hops = Array.isArray(r.networkElementsInfo) ? r.networkElementsInfo.map(obj) : []
   const hosts: string[] = []
+  const labels: string[] = []
   const out = [`status: ${status}${str(req.failureReason) ? ` (${str(req.failureReason)})` : ''}`, `from ${str(req.sourceIP) ?? '?'} to ${str(req.destIP) ?? '?'}${str(req.protocol) ? ` ${str(req.protocol)}` : ''}${str(req.destPort) ? ` port ${str(req.destPort)}` : ''}`]
   hops.slice(0, 40).forEach((e, i) => {
     const name = str(e.name)
     if (name) hosts.push(name)
     const inn = iface(e.ingressInterface)
     const eg = iface(e.egressInterface)
+    for (const x of [inn.vrf, eg.vrf, inn.aclName, eg.aclName]) if (x && !STOCK.test(x)) labels.push(x)
     const parts = [
       `hop ${i + 1}: ${name ?? str(e.ip) ?? '?'}`,
       str(e.ip) && name ? `(${str(e.ip)})` : '',
@@ -192,7 +201,7 @@ export function shapeTrace(r: Record<string, unknown>): Shaped {
     out.push(parts.filter(Boolean).join(' '))
   })
   if (hops.length > 40) out.push(`(${hops.length - 40} more hops)`)
-  return { text: out.join('\n'), hosts, labels: [], note: `path trace ${status}, ${hops.length} hops` }
+  return { text: out.join('\n'), hosts, labels: [...new Set(labels)], note: `path trace ${status}, ${hops.length} hops` }
 }
 
 // ---------------------------------------------------------------- APIC
@@ -242,11 +251,11 @@ export function dnWords(dn: string): string {
 
 /** Stock ACI names: evidence, not labels (masking "common" would rewrite the word everywhere). */
 /** Also the words answers are built from: a tenant named "app" must not rewrite every "app". */
-const STOCK = /^(?:common|infra|mgmt|default|uni|tenant|app|epg|bd|vrf|l3out|node|nodes|pod|fabric|policy|on|since|encap|learned|ip|mac)$/i
+const STOCK = /^(?:common|infra|mgmt|mgmt-vrf|global|default|uni|tenant|app|epg|bd|vrf|l3out|node|nodes|pod|fabric|policy|on|since|encap|learned|ip|mac)$/i
 const labelsOf = (dn: string) => Object.values(dnNames(dn)).filter((x): x is string => !!x && !STOCK.test(x))
 
 /** Text from APIC (fault descriptions): DN-shaped names split so masking can see them. */
-const splitNames = (s: string) => s.replace(/\b(tn|ap|epg|BD|ctx|out)-([A-Za-z0-9_.:-]+)/g, '$1 $2')
+export const splitNames = (s: string): string => s.replace(/\b(tn|ap|epg|BD|ctx|out)-([A-Za-z0-9_.:-]+)/g, '$1 $2')
 
 function imdata(a: HttpAnswer, what: string): { cls: string; attr: Record<string, unknown>; children: unknown[] }[] {
   ok(a, what)
@@ -266,20 +275,22 @@ export async function apicQuery(send: Send, auth: Record<string, string>, query:
   if (query === 'endpoint') {
     let eps: { mac: string; dn: string; encap?: string; path?: string; ips: string[]; learned?: string }[] = []
     if (p.mac) {
-      const rows = imdata(await send('GET', q('/api/class/fvCEp.json', { 'query-target-filter': `eq(fvCEp.mac,"${String(p.mac)}")`, 'rsp-subtree': 'children', 'rsp-subtree-class': 'fvIp' }), h), 'Endpoint lookup')
+      const rows = imdata(await send('GET', q('/api/class/fvCEp.json', { 'query-target-filter': `eq(fvCEp.mac,"${String(p.mac)}")`, 'rsp-subtree': 'children', 'rsp-subtree-class': 'fvIp' }), { ...h, label: `endpoint mac ${String(p.mac)}` }), 'Endpoint lookup')
       eps = rows.filter((r) => r.cls === 'fvCEp').map((r) => ({
         mac: str(r.attr.mac) ?? String(p.mac), dn: str(r.attr.dn) ?? '', encap: str(r.attr.encap), path: str(r.attr.fabricPathDn), learned: str(r.attr.lcC),
         ips: r.children.map((c) => str(obj(obj(obj(c).fvIp).attributes).addr)).filter((x): x is string => !!x)
       }))
     } else {
-      const rows = imdata(await send('GET', q('/api/class/fvIp.json', { 'query-target-filter': `eq(fvIp.addr,"${String(p.ip)}")` }), h), 'Endpoint lookup')
+      const rows = imdata(await send('GET', q('/api/class/fvIp.json', { 'query-target-filter': `eq(fvIp.addr,"${String(p.ip)}")` }), { ...h, label: `endpoint ip ${String(p.ip)}` }), 'Endpoint lookup')
       eps = rows.filter((r) => r.cls === 'fvIp').map((r) => {
         const dn = str(r.attr.dn) ?? ''
         return { mac: /\/cep-([0-9A-F:]{17})\//i.exec(dn)?.[1] ?? '?', dn: dn.replace(/\/ip-\[[^\]]+\]$/, ''), path: str(r.attr.fabricPathDn), ips: [String(p.ip)] }
       })
     }
     if (!eps.length) return { text: `APIC has no endpoint ${p.mac ? `with MAC ${String(p.mac)}` : `with IP ${String(p.ip)}`}.`, hosts: [], labels: [], note: 'not found' }
-    const labels = eps.flatMap((e) => labelsOf(e.dn))
+    // A vPC or policy-group name in the path ("pathep-[vpc-web]") is a label; "eth1/7" is not.
+    const pathNames = eps.map((e) => /pathep-\[([^\]]+)\]/.exec(e.path ?? '')?.[1]).filter((x): x is string => !!x && !/^eth\d/i.test(x))
+    const labels = [...new Set([...eps.flatMap((e) => labelsOf(e.dn)), ...pathNames])]
     const out = eps.slice(0, MAX_ENDPOINTS).map((e) =>
       [`MAC ${e.mac}`, e.ips.length ? `IP ${e.ips.join(', ')}` : '', dnWords(e.dn), e.encap ? `encap ${e.encap}` : '', pathText(e.path) ? `on ${pathText(e.path)}` : '', e.learned ? `learned ${e.learned}` : ''].filter(Boolean).join(' · ')
     )
@@ -291,15 +302,17 @@ export async function apicQuery(send: Send, auth: Record<string, string>, query:
   // checked on the APIC 6.1 sandbox. Never the whole fabric.
   const key = p.node ? `node-${Number(p.node)}` : `tn-${String(p.tenant)}${p.app_profile ? `/ap-${String(p.app_profile)}` : ''}${p.epg ? `/epg-${String(p.epg)}` : ''}`
   const filter = `and(ne(faultInst.severity,"cleared"),or(wcard(faultInst.dn,"/${key}/"),wcard(faultInst.dn,"/${key}]")))`
-  const rows = imdata(await send('GET', q('/api/class/faultInst.json', { 'query-target-filter': filter, 'order-by': 'faultInst.severity|desc', 'page-size': String(MAX_FAULTS) }), h), 'Fault lookup')
+  const rows = imdata(await send('GET', q('/api/class/faultInst.json', { 'query-target-filter': filter, 'order-by': 'faultInst.severity|desc', 'page-size': String(MAX_FAULTS) }), { ...h, label: `faults ${p.node ? `node ${Number(p.node)}` : [`tenant ${String(p.tenant)}`, p.app_profile && `app ${String(p.app_profile)}`, p.epg && `epg ${String(p.epg)}`].filter(Boolean).join(' ')}` }), 'Fault lookup')
   const faults = rows.filter((r) => r.cls === 'faultInst')
   const scope = p.node ? `node ${Number(p.node)}` : dnWords(`uni/tn-${String(p.tenant)}${p.app_profile ? `/ap-${String(p.app_profile)}` : ''}${p.epg ? `/epg-${String(p.epg)}` : ''}`)
   if (!faults.length) return { text: `No active faults under ${scope}.`, hosts: [], labels: labelsOf(`uni/tn-${String(p.tenant ?? '')}`), note: '0 faults' }
-  const labels = [...new Set(faults.flatMap((f) => labelsOf(str(f.attr.dn) ?? '')))]
+  const labels = faults.flatMap((f) => labelsOf(str(f.attr.dn) ?? ''))
   // "Node 101 with hostname leaf-1 is inactive": switch names inside fault text.
   const hosts = [...new Set(faults.flatMap((f) => [...(str(f.attr.descr) ?? '').matchAll(/\bhostname ([A-Za-z0-9_.-]+)/g)].map((m) => m[1]!)))]
+  // "…port-channel with name SnV_FI-1B": policy names APIC writes into fault text.
+  for (const f of faults) for (const m of (str(f.attr.descr) ?? '').matchAll(/\b(?:with name|policy group|policy-group|interface policy group) ([A-Za-z0-9_.:-]+)/gi)) if (!STOCK.test(m[1]!)) labels.push(m[1]!)
   const out = faults.map((f) =>
     [str(f.attr.severity), str(f.attr.code), str(f.attr.cause), `on ${dnWords(str(f.attr.dn) ?? '')}`, str(f.attr.lastTransition) ? `since ${str(f.attr.lastTransition)}` : '', `: ${splitNames(str(f.attr.descr) ?? '').slice(0, 300)}`].filter(Boolean).join(' ')
   )
-  return { text: out.join('\n'), hosts, labels, note: `${faults.length}${faults.length === MAX_FAULTS ? '+' : ''} active faults under ${scope}` }
+  return { text: out.join('\n'), hosts, labels: [...new Set(labels)], note: `${faults.length}${faults.length === MAX_FAULTS ? '+' : ''} active faults under ${scope}` }
 }

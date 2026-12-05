@@ -184,7 +184,7 @@ Use an account with a read-only role: **Observer** on Catalyst Center (path trac
 - **Path traces are cleaned up.** A path trace is created on Catalyst Center, read, then deleted, even when it times out (after 60 s) or you stop the run.
 - **Limits per run:** 8 controller questions and 3 path traces.
 - **Audited.** Each request is logged under the controller's name, for example `API POST /dna/intent/api/v1/flow-analysis (path trace …)`. The password and the token never appear in the log.
-- **Private names are masked.** Answers are written from named fields, so tenant, application profile, EPG and device names are masked like any other label or hostname before the model sees them. Aira can still refer to a tenant by its placeholder; Netaira sends the real name to the controller.
+- **Private names are masked.** Answers are written from named fields, and the names in them are masked like any other label or hostname before the model sees them: tenants, application profiles, EPGs, vPC and policy-group names, VRFs, ACLs and device names. Aira can still refer to a tenant by its placeholder; Netaira sends the real name to the controller. A fault's description is APIC's own text: as with command output, names inside it are masked when Netaira recognises them, so an unusual name may still get through.
 
 Checked against Cisco's DevNet always-on sandboxes on 2026-12-05: Catalyst Center (device by IP, path trace, client not found) and APIC 6.1 (endpoint lookup, faults by tenant and node). A client that *is* found has not been seen yet, because the sandbox has no clients.
 

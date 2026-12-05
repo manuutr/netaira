@@ -7,7 +7,7 @@ import type { NetworkPrivacy } from '../llm/network-privacy'
 import type { ToolSpec } from '../llm/types'
 import { frameOutput, untrustedText } from '../agent/untrusted'
 import type { ToolCallContext, ToolResult, ToolSet } from '../agent/loop'
-import { apicLogin, apicQuery, ApicParams, catalystLogin, catalystQuery, CatalystParams, ControllerError, type ApicQuery, type CatalystQuery, type Send, type Shaped } from './clients'
+import { splitNames, apicLogin, apicQuery, ApicParams, catalystLogin, catalystQuery, CatalystParams, ControllerError, type ApicQuery, type CatalystQuery, type Send, type Shaped } from './clients'
 import { pinnedRequest, type GetOptions, type GetResult } from './pinned-https'
 
 /**
@@ -109,6 +109,9 @@ function spec(kind: ControllerKind, names: string[]): ToolSpec {
   }
 }
 
+/** Params that may name an ACI object the model only knows by its placeholder. Addresses never are. */
+const REVEALABLE = new Set(['tenant', 'app_profile', 'epg'])
+
 const Input = z.strictObject({ controller: z.string().max(80).optional(), query: z.string().max(40), params: z.record(z.string(), z.unknown()).default({}), reason: z.string().max(1000).optional() })
 
 export class ControllerTools implements ToolSet {
@@ -154,7 +157,7 @@ export class ControllerTools implements ToolSet {
     const schema = schemas[query]
     if (!schema) return this.refuse(ctx, c, `${name} ${query}`, `unknown query ${query.slice(0, 40)}; the queries are ${Object.keys(schemas).join(', ')}`)
     // A name the model only knows as a placeholder goes to the controller as the real name.
-    const revealed = Object.fromEntries(Object.entries(parsed.data.params).map(([k, v]) => [k, typeof v === 'string' && this.d.privacy ? this.d.privacy.reveal(v) : v]))
+    const revealed = Object.fromEntries(Object.entries(parsed.data.params).map(([k, v]) => [k, typeof v === 'string' && REVEALABLE.has(k) && this.d.privacy ? this.d.privacy.reveal(v) : v]))
     const p = schema.safeParse(revealed)
     if (!p.success) return this.refuse(ctx, c, `${name} ${query}`, `invalid params: ${p.error.issues.slice(0, 3).map((i) => `${i.path.join('.') || 'params'}: ${i.message}`).join('; ')}`)
     const used = this.calls.get(ctx.runId) ?? { n: 0, traces: 0 }
@@ -183,7 +186,11 @@ export class ControllerTools implements ToolSet {
       const msg = e instanceof ControllerError || e instanceof Error ? e.message : String(e)
       if (/HTTP 401/.test(msg)) this.auth.delete(c.id)
       this.d.emit({ type: 'step', runId: ctx.runId, stepId, command: label, target: c.name, status: 'error', kind: 'read', reason: msg, durationMs: Date.now() - t0 })
-      return { text: `ERROR: ${msg}`, isError: true }
+      // The controller's own error text (it may echo a filter with a real tenant name) and its
+      // address go through the same redaction and masking as an answer.
+      const red = untrustedText(splitNames(msg)).text
+      if (!/^[\d.:]+$/.test(c.host)) this.d.privacy?.discoverField('HOSTNAME', c.host)
+      return { text: `ERROR: ${this.d.privacy?.mask(red) ?? red}`, isError: true }
     }
 
     const red = untrustedText(shaped.text)

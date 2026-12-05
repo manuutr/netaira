@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ControllerInfo } from '@shared/controllers'
-import { probeCert } from '../src/main/controllers/pinned-https'
+import { pinnedRequest, probeCert } from '../src/main/controllers/pinned-https'
+import { apicLogin, type Send } from '../src/main/controllers/clients'
 import { ControllerTools } from '../src/main/controllers/tools'
 import { NetworkPrivacy } from '../src/main/llm/network-privacy'
 
@@ -36,6 +37,9 @@ describe.skipIf(!live)('live: DevNet sandboxes', () => {
     console.log(p.text)
     expect(p.isError).toBeFalsy()
     expect(p.text).toMatch(/status: (COMPLETED|FAILED)/)
+    const miss = await t.call('catalyst_center', { query: 'device_by_ip', params: { ip: '10.9.9.9' } }, ctx)
+    console.log(miss.text)
+    expect(miss.text).toContain('No managed device has management address 10.9.9.9')
     const cl = await t.call('catalyst_center', { query: 'client', params: { mac: '00:11:22:33:44:55' } }, ctx)
     console.log(cl.text)
     console.log(audit.join('\n'))
@@ -52,6 +56,17 @@ describe.skipIf(!live)('live: DevNet sandboxes', () => {
     const n = await t.call('apic', { query: 'faults', params: { node: 101 } }, ctx)
     console.log(n.text.slice(0, 1500))
     expect(n.isError).toBeFalsy()
+    // The tool lists what the raw query counts (up to its cap).
+    const send: Send = async (method, path, o = {}) => {
+      const r = await pinnedRequest({ host: c.host, port: c.port, pin: c.pin, method, path, body: o.body, headers: { Accept: 'application/json', ...o.headers }, maxBytes: 4 << 20, timeoutMs: 30_000 })
+      return { status: r.status, body: r.body }
+    }
+    const auth = await apicLogin(send, process.env.APIC_USER!, process.env.APIC_PASSWORD!)
+    const filter = 'and(ne(faultInst.severity,"cleared"),or(wcard(faultInst.dn,"/node-101/"),wcard(faultInst.dn,"/node-101]")))'
+    const raw = JSON.parse((await send('GET', `/api/class/faultInst.json?${new URLSearchParams({ 'query-target-filter': filter, 'page-size': '1' })}`, { headers: auth })).body) as { totalCount: string }
+    const listed = n.text.split('\n').filter((l) => /^(critical|major|minor|warning|info)\b/.test(l)).length
+    console.log(`raw totalCount ${raw.totalCount}, listed ${listed}`)
+    expect(listed).toBe(Math.min(Number(raw.totalCount), 50))
     // A tenant the model only knows by its alias (from the node's faults) is asked by its real name.
     const alias = /tenant (label-\d+-[a-f0-9]{6})/.exec(n.text)?.[1]
     expect(alias).toBeTruthy()

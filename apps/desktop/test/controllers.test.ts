@@ -61,8 +61,9 @@ function catalystRoute(r: Req): { status: number; body: string } {
     return r.headers.authorization === `Basic ${Buffer.from(`devnet:${PASSWORD}`).toString('base64')}` ? { status: 200, body: JSON.stringify({ Token: CAT_TOKEN }) } : { status: 401, body: '{}' }
   if (r.headers['x-auth-token'] !== CAT_TOKEN) return { status: 401, body: '{}' }
   if (r.path === '/dna/intent/api/v1/network-device/ip-address/10.10.20.175') return { status: 200, body: fx('catalyst-device-by-ip.json') }
-  if (r.path.startsWith('/dna/intent/api/v1/network-device/ip-address/')) return { status: 404, body: JSON.stringify({ response: { errorCode: 'NCND01', message: 'Not found' } }) }
-  if (r.path.startsWith('/dna/intent/api/v1/client-detail')) return { status: 200, body: JSON.stringify({ detail: {}, connectionInfo: {}, topology: {} }) }
+  // The sandbox's own answers (2026-12-05).
+  if (r.path.startsWith('/dna/intent/api/v1/network-device/ip-address/')) return { status: 404, body: JSON.stringify({ response: { errorCode: 'Not found', message: 'Request data not found', detail: 'No Device found with IP Address : 10.9.9.9' }, version: '1.0' }) }
+  if (r.path.startsWith('/dna/intent/api/v1/client-detail')) return { status: 404, body: JSON.stringify({ response: { errorCode: 1005, message: 'Entity not found', detail: 'Entity not found' } }) }
   if (r.method === 'POST' && r.path === '/dna/intent/api/v1/flow-analysis') return { status: 202, body: JSON.stringify({ response: { flowAnalysisId: '83e67add-5fa4-483a-8cdd-c39a91a23bfe', taskId: 'x' } }) }
   if (r.method === 'GET' && r.path === '/dna/intent/api/v1/flow-analysis/83e67add-5fa4-483a-8cdd-c39a91a23bfe') {
     if (polls++ === 0) return { status: 200, body: JSON.stringify({ response: { request: { status: 'INPROGRESS' } } }) }
@@ -128,7 +129,7 @@ describe('Catalyst Center', () => {
     expect(r.text).toContain('software: IOS-XE 17.12.1prd9')
     expect(r.text).toContain('reachability: Reachable')
     // Login once, then the lookup; both audited without the password or the token.
-    expect(audit.map((a) => a.command)).toEqual(['API POST /dna/system/api/v1/auth/token (login)', 'API GET /dna/intent/api/v1/network-device/ip-address/10.10.20.175'])
+    expect(audit.map((a) => a.command)).toEqual(['API POST /dna/system/api/v1/auth/token (login)', 'API GET /dna/intent/api/v1/network-device/ip-address/10.10.20.175 (device 10.10.20.175)'])
     expect(JSON.stringify(audit)).not.toContain(PASSWORD)
     expect(JSON.stringify(audit)).not.toContain(CAT_TOKEN)
     expect(r.text).not.toContain(CAT_TOKEN)
@@ -353,6 +354,70 @@ describe('APIC masking edge cases (seen on the sandbox)', () => {
     expect(masked).toContain('· app app ·')
     expect(masked).not.toContain('leaf-1')
     expect(masked).not.toContain('ACME')
+  })
+})
+
+describe('review: errors, cancel, not-found, labels', () => {
+  it('a route the release lacks is an error, not "no such client"; a 400 is an error', async () => {
+    const bapi = async () => ({ status: 404, body: '{ "error" : "BAPI not found with technicalName /v1/client-detail and restMethod GET" }' })
+    await expect(catalystQuery(bapi, {}, 'client', { mac: '00:11:22:33:44:55' })).rejects.toThrow(/does not offer the API/)
+    const bad = async () => ({ status: 400, body: '{"errorMessage":"Timestamp value cannot be in the future."}' })
+    await expect(catalystQuery(bad, {}, 'client', { mac: '00:11:22:33:44:55' })).rejects.toThrow(/HTTP 400/)
+  })
+
+  it('a run stopped during a path trace still deletes it', async () => {
+    const ac = new AbortController()
+    const sends: string[] = []
+    const send = async (method: string, path: string) => {
+      sends.push(`${method} ${path}`)
+      if (method === 'POST') return { status: 202, body: JSON.stringify({ response: { flowAnalysisId: '00000000-0000-0000-0000-000000000002' } }) }
+      if (method === 'GET') return { status: 200, body: JSON.stringify({ response: { request: { status: 'INPROGRESS' } } }) }
+      return { status: 202, body: '{}' }
+    }
+    await expect(catalystQuery(send, {}, 'path_trace', { source_ip: '10.0.0.1', dest_ip: '10.0.0.2' }, { signal: ac.signal, sleep: async () => ac.abort() })).rejects.toThrow(/Cancelled/)
+    expect(sends.at(-1)).toBe('DELETE /dna/intent/api/v1/flow-analysis/00000000-0000-0000-0000-000000000002')
+  })
+
+  it('an error the controller writes is redacted and masked before the model sees it', async () => {
+    const privacy = new NetworkPrivacy()
+    privacy.discoverField('DESCRIPTION', 'PayrollCorp')
+    const alias = privacy.mask('PayrollCorp')
+    const audit: unknown[] = []
+    const t = new ControllerTools({
+      controllers: () => [{ id: 'a', kind: 'apic', name: 'apic-x', host: 'apic.corp.example', port: 443, credentialId: 'c', pin: 'SHA256:x', pinnedAt: 1 }],
+      credential: async () => ({ username: 'u', password: 'p' }),
+      audit: { append: (e) => void audit.push(e) },
+      emit: () => {},
+      privacy,
+      timeoutMs: () => 1000,
+      request: async (o) => {
+        if (o.path === '/api/aaaLogin.json') return { status: 200, body: JSON.stringify({ imdata: [{ aaaLogin: { attributes: { token: 't' } } }] }), bytes: 1, durationMs: 1 }
+        return { status: 200, body: JSON.stringify({ imdata: [{ error: { attributes: { code: '400', text: 'Unable to process the query, result dataset is too big: tn-PayrollCorp at apic.corp.example' } } }] }), bytes: 1, durationMs: 1 }
+      }
+    })
+    const r = await t.call('apic', { query: 'faults', params: { tenant: alias } }, ctx())
+    expect(r.isError).toBe(true)
+    expect(r.text).not.toContain('PayrollCorp')
+    expect(r.text).not.toContain('apic.corp.example')
+    expect(r.text).toContain('dataset is too big')
+  })
+
+  it('only ACI names are revealed: an address that looks like a placeholder is sent as typed', async () => {
+    const privacy = new NetworkPrivacy()
+    privacy.discoverField('DESCRIPTION', 'ACME')
+    const { t } = tools({ privacy })
+    const r = await t.call('apic', { query: 'endpoint', params: { ip: privacy.mask('ACME') } }, ctx())
+    expect(r.text).toMatch(/REFUSED: invalid params/)
+  })
+
+  it('path trace VRF and ACL names and vPC names in an endpoint path are masked', async () => {
+    const s = shapeTrace({ request: { status: 'COMPLETED' }, networkElementsInfo: [{ name: 'edge1', ingressInterface: { physicalInterface: { name: 'Gi1', vrfName: 'PAYROLL', aclAnalysis: { aclName: 'HR-ONLY', result: 'DENY' } } } }] })
+    expect(s.labels).toEqual(['PAYROLL', 'HR-ONLY'])
+    const send = async () => ({ status: 200, body: JSON.stringify({ imdata: [{ fvIp: { attributes: { addr: '10.0.0.1', dn: 'uni/tn-T/ap-A/epg-E/cep-00:50:56:AA:BB:CC/ip-[10.0.0.1]', fabricPathDn: 'topology/pod-1/protpaths-101-102/pathep-[vpc-payroll-db]' } } }] }) })
+    const e = await apicQuery(send, {}, 'endpoint', { ip: '10.0.0.1' })
+    expect(e.labels).toContain('vpc-payroll-db')
+    const f = await apicQuery(async () => ({ status: 200, body: JSON.stringify({ imdata: [{ faultInst: { attributes: { dn: 'uni/tn-T/fault-F1', severity: 'critical', descr: 'Port is part of a port-channel with name SnV_FI-1B;' } } }] }) }), {}, 'faults', { tenant: 'T' })
+    expect(f.labels).toContain('SnV_FI-1B')
   })
 })
 

@@ -1,5 +1,10 @@
 # Technical follow-ups
 
+- **Network controllers (Catalyst Center, APIC), shipped unreleased 2026-12-05.**
+  - **Client lookup found-path unverified.** The DevNet sandbox has no clients, so only "not found" was seen live. Check it on a Catalyst Center with wireless or wired clients.
+  - **PR #122 (FortiOS API) needs a rebase.** It conflicts in `agent.ts` and the CHANGELOG. Move it onto `controllers/pinned-https.ts` and `combineTools` in `controllers/tools.ts` instead of its own copies.
+  - **Live smoke test:** `NETAIRA_LIVE_CONTROLLERS=1 CATALYST_USER=… CATALYST_PASSWORD=… APIC_USER=… APIC_PASSWORD=… npx vitest run apps/desktop/test/controllers.live.test.ts`. The sandbox credentials are on Cisco's DevNet sandbox pages.
+
 - **DOMPurify in Monaco (npm audit).** GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, pinned and vendored by `monaco-editor` 0.58.0 (latest and `next`).
   - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm package.
   - The security workflow now runs `scripts/ci/audit.mjs`: `npm audit` at moderate and above, with dated, reviewed exceptions in `scripts/ci/audit-allow.json` (these two, until 2027-01-31). An `overrides` pin does not re-resolve the locked exact version without regenerating the whole lock.

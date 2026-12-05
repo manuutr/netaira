@@ -56,7 +56,8 @@ test('add an APIC in Settings, then Aira looks up an endpoint on it', async ({ h
     expect(seen).toEqual([])
     await add.getByRole('combobox', { name: 'Credential profile' }).click()
     await page.getByRole('option', { name: /apic-ro/ }).click()
-    await page.screenshot({ path: test.info().outputPath('controllers-add.png') })
+    await expect(page.getByRole('option', { name: /apic-ro/ })).toBeHidden()
+    await add.screenshot({ path: test.info().outputPath('controllers-add.png') })
     await add.getByRole('button', { name: 'Trust and save' }).click()
     await expect(page.locator('[data-controller="apic-lab"]')).toContainText(`Cisco APIC · 127.0.0.1:${port}`)
     expect(seen).toEqual(['POST /api/aaaLogin.json'])
@@ -84,7 +85,7 @@ test('add an APIC in Settings, then Aira looks up an endpoint on it', async ({ h
 
     expect(seen.some((s) => s.startsWith('GET /api/class/fvIp.json?query-target-filter=eq%28fvIp.addr%2C%2210.1.1.20%22%29'))).toBe(true)
     const rows = await page.evaluate(() => window.netaira.audit.list(50))
-    expect(rows.find((r) => r.command === 'API GET /api/class/fvIp.json')).toMatchObject({ sessionName: 'apic-lab', decision: 'executed', source: 'agent' })
+    expect(rows.find((r) => r.command === 'API GET /api/class/fvIp.json (endpoint ip 10.1.1.20)')).toMatchObject({ sessionName: 'apic-lab', decision: 'executed', source: 'agent' })
     const asked = hop.llm.ollama.requests.filter((r) => r.path === '/api/chat').map((r) => JSON.stringify(r.body)).join('\n')
     expect(asked).toContain('on pod 1 node 101 eth1/7')
     expect(asked).not.toContain('PayrollCorp')
