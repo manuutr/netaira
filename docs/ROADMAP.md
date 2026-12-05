@@ -14,3 +14,33 @@ Netaira puts the evidence for a network incident beside the model that helps inv
 ## Decisions for 1.5 (2026-12-01)
 
 Left out of 1.5 on purpose: ZMODEM (large, and starting on device bytes is an attack surface), syslog forwarding of the audit log (a new egress path), signed policy files (needs a trust anchor with a different writer than the policy), OpenSSH user certificates and FIDO keys (ssh2 1.17 cannot parse them, even through an agent), and HashiCorp Vault or Delinea secret stores. The TFTP server, connect actions and the per-provider model picker are in progress for 1.6.
+
+## Vendor APIs (decided 2026-12-05)
+
+Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research: [vendor-apis.md](research/vendor-apis.md) and the December competitor update [competitors-2026-12.md](research/competitors-2026-12.md).
+
+**Yes, for point questions asked during an investigation.** A controller or firewall API is worth adding where it answers something no single show command does, scoped to the device or question the engineer is working on. Each call is read-only, audited, masked and stored nowhere.
+
+**No to anything that turns Netaira into a system of record.** That means no controller inventory sync, polling, issue feeds, dashboards or scheduled collection. It also rules out Catalyst Center Command Runner as a way to fan out to many devices. These are estate-wide jobs, and they belong in estate-wide systems, not in a desktop tool.
+
+**How each integration is built.** Every one follows the FortiOS design:
+- **A fixed catalog of queries.** The model picks one by name, and main builds the path from typed parameters. A free path, even one limited to GET, cannot be proven read-only, because action endpoints sit beside the reads.
+- **The certificate is pinned like an SSH host key.** The token is sent only after the pin matches.
+- **The token is kept like the other secrets.** It is sealed under the vault's data key and never crosses IPC.
+- **The same safety chain as `run_show_command`.** Each call is audited, redacted, masked (JSON labels included) and framed as untrusted. There is also a per-run cap.
+
+**Order:**
+1. **FortiOS** (in review, PR #122): one device and one token, fits the existing FortiOS session. Waits on a check against a live FortiGate.
+2. **Catalyst Center** path trace, where a client is (by MAC), and device by IP. This needs a "controller" connection type, and the Observer role question must be settled on the DevNet sandbox first.
+3. **APIC** endpoint lookup and faults for one tenant, EPG or leaf, sharing that connection type. Pair it with parsers for APIC `moquery` and `show endpoints` output, since many ACI engineers stay on SSH.
+4. **One-shot device import** from Catalyst Center or APIC into the session list. Unlike NetBox, it has no re-sync.
+5. **Meraki and PAN-OS**, if users ask for them.
+
+**Left out:** RESTCONF, NETCONF, eAPI and NX-API as a second channel for show output. JSON over SSH (`| json`, `| display json`) already gives structured output on those platforms.
+
+**Next, from the competitor update.** Ranked; none of these is started:
+1. Production/Staging/Lab tags on each connection that set its policy. Today read-only mode is global and cannot be changed per host, so this reopens that decision.
+2. Change plans that an engineer writes and runs through the same safety net, verify and rollback steps.
+3. An IOS-XE safety net that rolls back by itself (`configure confirm` with a revert timer).
+4. A loopback-only, opt-in MCP server, so external agents work through Netaira's guard and audit.
+5. A policy that requires a change window or a written reason.
