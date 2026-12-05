@@ -115,4 +115,21 @@ You can set: terminal theme, font, font size, line height, cursor, output highli
 
 - A folder's values apply to everything below it, unless a nearer folder or the session sets its own. The dialog shows where each inherited value comes from.
 - Terminal settings apply to open tabs at once, paste pacing from the next paste, connection settings on the next connect.
-- Read-only mode, the egress log, budgets and anything a [team policy](team-policy.md) can lock cannot be overridden per host.
+- Overrides cannot turn off read-only mode, the egress log, budgets or anything a [team policy](team-policy.md) can lock. A session's [environment](#environment-production-staging-lab) can only make it stricter.
+
+## Environment: Production, Staging, Lab
+
+Set it under **Edit session › Environment**. To set it for many sessions at once, select them and use **Bulk edit**.
+
+![The session dialog with Environment set to Production](img/environment-dialog.png)
+
+| Environment | What it changes |
+| --- | --- |
+| **Production** | The session behaves as if read-only mode were on, even when it is off. Aira, snippets and Run on many devices send only show commands to it. Aira is told so, and gives you the lines to apply by hand instead of a card. The tree shows **PROD**, and the status bar shows **Production** while the session has focus. What you do yourself is not blocked: typing in the terminal, and uploading, renaming or deleting files in the Files panel. |
+| **Staging**, **Lab** | Labels only. The tree shows **STG** or **LAB**, and Aira is told which environment it is working in. |
+
+An environment only ever makes things stricter. It cannot allow changes while read-only mode is on.
+
+The tag is read again on every send, so it applies to open tabs at once. If a change was approved before you tagged the session, Netaira refuses **Confirm** and **Roll back**, as it does in read-only mode, and says why. To finish the change, remove the tag. On Junos and EOS the device also rolls the change back by itself when its timer runs out.
+
+Removing the Production tag asks for no confirmation, unlike turning read-only mode off. The tag is a label you set for yourself, not a lock. To lock changes for a team, use a [team policy](team-policy.md).

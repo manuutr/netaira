@@ -40,8 +40,15 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
 **Left out:** RESTCONF, NETCONF, eAPI and NX-API as a second channel for show output. JSON over SSH (`| json`, `| display json`) already gives structured output on those platforms.
 
 **Next, from the competitor update.** Ranked; none of these is started:
-1. Production/Staging/Lab tags on each connection that set its policy. Today read-only mode is global and cannot be changed per host, so this reopens that decision.
+1. **Built (2026-12-05):** Production/Staging/Lab tags on each session. This reopened the "read-only cannot be changed per host" decision, and settled it this way: a tag can only tighten. Production makes that session behave as if read-only mode were on, for Aira, snippets and Run on many devices. It also blocks Confirm and Roll back of a change approved before the tag, as read-only mode does. It does not block what the user does in the terminal or the Files panel. Staging and Lab are labels and model context; Lab does not unlock anything. Clearing the tag asks for no confirmation, unlike turning off read-only mode: it is a label, and team-wide locks belong in team policy. A per-environment approval policy (for example a written reason for Staging) can follow.
 2. Change plans that an engineer writes and runs through the same safety net, verify and rollback steps.
-3. An IOS-XE safety net that rolls back by itself (`configure confirm` with a revert timer).
+3. An IOS-XE safety net that rolls back by itself (`configure terminal revert timer` and `configure confirm`). **On hold until real device output is captured.** IOS-XE has one unnamed rollback slot per device, so "nothing pending" can mean confirmed, rolled back or never armed. Netaira must not report a state it cannot prove. The design is settled:
+   - refuse to arm while another timer is pending;
+   - bind the check to the backup file the device prints when armed;
+   - claim "confirmed" only from Netaira's own clean `configure confirm`;
+   - claim "rolled back" only with proof the config matches the snapshot;
+   - roll back with `configure revert now` while the timer is pending, and with `configure replace` after it.
+   
+   It needs `show archive config rollback timer` and the arm, confirm and revert outputs from a real IOS-XE device before it ships. The always-on DevNet IOS-XE sandbox did not answer on 2026-12-05.
 4. A loopback-only, opt-in MCP server, so external agents work through Netaira's guard and audit.
 5. A policy that requires a change window or a written reason.

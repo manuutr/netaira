@@ -1,3 +1,4 @@
+import { isProduction } from '@shared/environment'
 import { classify, redact, type Platform } from '@netaira/guard'
 import { frameOutput, untrustedText } from './untrusted'
 import { archiveSucceeds, type NetState, type PlatformId, type SafetyNetSpec } from '@netaira/cli-model'
@@ -505,6 +506,11 @@ export class Changes {
       refuse(
         `read-only mode is on, so the ${verb} was not sent${c.net?.spec.timer ? '; the device rolls back by itself when its timer expires' : ''}`,
         `Read-only mode is on: Netaira sends nothing but show commands, so it cannot ${verb} this change.${c.net?.spec.timer ? ' The device rolls back by itself when its timer expires.' : ''}`
+      )
+    if (isProduction(this.d.term.get(c.tab.tabId)?.session))
+      refuse(
+        `the session is tagged Production, so the ${verb} was not sent${c.net?.spec.timer ? '; the device rolls back by itself when its timer expires' : ''}`,
+        `This session is tagged Production: Netaira sends nothing but show commands there, so it cannot ${verb} this change. Remove the tag (Edit session › Environment) to ${verb} it.${c.net?.spec.timer ? ' The device rolls back by itself when its timer expires.' : ''}`
       )
     if (!this.d.term.get(c.tab.tabId)) refuse(`the session is closed, so the ${verb} was not sent`, 'The session is closed')
     let now: Awaited<ReturnType<TabControl['prompt']>>

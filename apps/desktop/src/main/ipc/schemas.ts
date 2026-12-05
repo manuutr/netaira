@@ -1,3 +1,4 @@
+import { ENVIRONMENTS } from '@shared/environment'
 import { PROVIDERS, CLOUD_PROVIDERS, ACCOUNT_PROVIDERS, EFFORTS, MODEL_ID_RE } from '@shared/providers'
 import { SESSION_PLATFORMS } from '@netaira/guard'
 import { z } from 'zod'
@@ -64,6 +65,7 @@ export const SessionFields = z.object({
   notes: z.string().max(4000),
   options: z
     .object({
+      environment: z.enum(ENVIRONMENTS).optional(),
       serial: serialSettings.optional(),
       ssh: z
         .object({
@@ -97,6 +99,8 @@ export const SessionPatch = z
     credentialId: id.nullable(),
     color,
     favorite: z.boolean(),
+    /** null clears it. */
+    environment: z.enum(ENVIRONMENTS).nullable(),
     addTags: tags,
     removeTags: tags
   })

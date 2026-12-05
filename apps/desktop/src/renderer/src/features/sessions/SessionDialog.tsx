@@ -1,3 +1,4 @@
+import { environmentOf, type SessionEnvironment } from '@shared/environment'
 import { useFieldLabel } from '../../design/useFieldLabel'
 import { useEffect, useState } from 'react'
 import { Folder, RefreshCw } from 'lucide-react'
@@ -248,8 +249,28 @@ export function SessionDialog(): React.JSX.Element {
           />
         </Field>
 
+        <Field label="Environment" className="col-span-3">
+          {/* Production makes every automated send to this session read-only; tags never loosen a setting. */}
+          <SelectMenu<'' | SessionEnvironment>
+            aria-label="Environment"
+            value={environmentOf(form) ?? ''}
+            onValueChange={(v) =>
+              setForm((f) => {
+                const { environment: _e, ...rest } = f.options
+                return { ...f, options: v ? { ...rest, environment: v } : rest }
+              })
+            }
+            options={[
+              { value: '', label: 'None' },
+              { value: 'production', label: 'Production', hint: 'Aira only reads' },
+              { value: 'staging', label: 'Staging' },
+              { value: 'lab', label: 'Lab' }
+            ]}
+          />
+        </Field>
+
         {!isSerial && (
-        <Field label="Credentials" className="col-span-3">
+        <Field label="Credentials" className="col-span-6">
           {/* The design select: the field shows the profile's name (cut with an ellipsis); the user and
               kind are the hint in the menu. A native <select> clipped the long label mid-word. */}
           <SelectMenu

@@ -1,3 +1,4 @@
+import { environmentOf, ENVIRONMENT_LABEL } from '@shared/environment'
 import { SESSION_PLATFORM_LABELS } from '@netaira/guard'
 import type { Session } from '@shared/types'
 import { safetyNet } from '@netaira/cli-model'
@@ -19,10 +20,17 @@ export function readHint(platform: string): string {
 }
 
 /** The per-tab chat assistant's system prompt for one device session (rebuilt every turn). */
+/** The session's environment tag: Production means proposals are refused, so the model should not offer them. */
+function envHint(session: Session): string {
+  const env = environmentOf(session)
+  if (env === 'production') return ' It is tagged Production: you only read here; any change is refused before the user sees it, so give the lines for the user to apply by hand instead of proposing them.'
+  return env ? ` It is tagged ${ENVIRONMENT_LABEL[env]}.` : ''
+}
+
 export function systemPrompt(session: Session): string {
   return `You are Netaira's network assistant, working inside a terminal session to a network device.
 
-Device: ${session.name} (${SESSION_PLATFORM_LABELS[session.platform]}), ${session.host}.
+Device: ${session.name} (${SESSION_PLATFORM_LABELS[session.platform]}), ${session.host}.${envHint(session)}
 ${configHint(session.platform)}
 
 How to work:
