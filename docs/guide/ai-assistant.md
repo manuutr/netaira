@@ -142,6 +142,7 @@ The assistant has a small set of tools, all in Netaira's main process:
 | `run_show_command` | Runs one read-only command on this tab's device. Optional local filter: last N lines, first N, grep (alternation, ignore case, invert, context lines) or a count. The device gets the plain command; Netaira filters the redacted output and the command row says so ("show logging · last 30 lines"). When a TextFSM template matches, the model also gets the parsed rows. |
 | `propose_config_change` | Proposes a change: the lines, the rollback lines, read-only verify commands with what each should show, and an optional safety net and confirm window. Nothing runs until you approve. |
 | `report_verification` | After a change, the model's verified or not-verified judgement of the verify output. It cannot confirm or roll back: only you can. |
+| `fortios_api` | FortiGate sessions with [API access set up](#fortios-api) only: one read-only question to the device's REST API, picked from a fixed list. |
 
 A session tagged [Production](sessions.md#environment-production-staging-lab) is read-only for the assistant, whatever the read-only switch says.
 
@@ -150,6 +151,51 @@ The guard classifies every command for the session's platform before anything is
 Device output reaches the model redacted and inside an `untrusted` frame that device text cannot close, so a device banner or description that says "ignore previous instructions" is data, not an instruction. The model never gets a tool that could bypass the guard.
 
 A run stops after 16 model turns, at most 8 tool calls per turn, and at its [token budget](#budgets).
+
+### FortiOS API
+
+On a FortiGate, some questions have a better answer over the REST API than over SSH. **Policy lookup** asks the firewall itself which policy a flow would hit. The API also returns routes, IPsec tunnels, SD-WAN SLA probes and the traffic log as structured data without paging. Give a saved FortiOS session API access, and Aira can ask these questions next to her show commands.
+
+1. On the FortiGate, create a REST API user with a read-only profile, limited to your address, and generate its key:
+
+   ```
+   config system api-user
+       edit "netaira-ro"
+           set accprofile "super_admin_readonly"
+           set vdom "root"
+           config trusthost
+               edit 1
+                   set ipv4-trusthost 192.0.2.10 255.255.255.255
+               next
+           end
+       next
+   end
+   execute api-user generate-key netaira-ro
+   ```
+
+   Use a custom read-only profile if your firmware has no `super_admin_readonly`.
+2. In Netaira, **Edit** the session, open **Advanced** and choose **FortiOS API › Set up…**. Enter the HTTPS admin port and choose **Show certificate**. Netaira connects and reads the certificate. It sends nothing.
+3. Compare the fingerprint with the one under **System › Certificates** on the FortiGate. Paste the key and choose **Trust and save**. Netaira checks the key with one request for system status before it stores anything.
+
+**What Aira can ask:**
+- `policy_lookup`: the policy that matches a flow (ingress interface, source, destination, protocol and port).
+- `route_lookup` and `routes`: the route used for one destination, or the routing table.
+- `interfaces` and `arp`: interface state, and the ARP table.
+- `ipsec`: IPsec tunnels.
+- `sdwan_health`: SD-WAN SLA probes.
+- `ha_peers`: HA cluster members.
+- `status`: the device's status.
+- `traffic_log`: up to 100 recent forward-traffic log entries, filtered by address, port, action or policy.
+
+Every query also takes a VDOM. Aira never writes a URL: Netaira builds each request from that list, and only ever sends GET.
+
+**How a request is protected:**
+- **The certificate is pinned like an SSH host key.** The key is sent only after the device's certificate matches the trusted one. A changed certificate stops the request, and nothing reaches the device.
+- **The key stays in main.** It is encrypted under the vault's data key and never sent back to the window.
+- **Calls are logged and limited.** Each call is in the audit log as `API GET /api/v2/…`. A run can make at most 12 calls, at least half a second apart, so Aira does not compete with your monitoring for the device's API.
+- **Answers are treated as untrusted device data**, the same as command output. Redaction and masking also cover JSON fields such as interface aliases, descriptions and comments.
+
+Netaira keeps no copy of the answers. It never polls the device or refreshes in the background.
 
 ### Checking the evidence
 
