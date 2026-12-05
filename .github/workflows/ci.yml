@@ -35,13 +35,18 @@ jobs:
       - run: npm test
 
   e2e:
-    # All three OSes, like the Release workflow. Windows passes locally (RELEASING.md › Windows
-    # e2e); macOS is reviewed statically only until a runner is available.
-    name: e2e (${{ matrix.os }})
+    # All three OSes, like the Release workflow.
+    # macOS takes about twice as long as the others (22-28 min at 2 workers), so it runs as two
+    # shards on two runners (E2E_SHARD below), which brings it in line with Linux and Windows.
+    name: e2e (${{ matrix.os }}${{ matrix.shards > 1 && format(' {0}/{1}', matrix.shard, matrix.shards) || '' }})
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        include:
+          - { os: ubuntu-latest, shard: 1, shards: 1 }
+          - { os: windows-latest, shard: 1, shards: 1 }
+          - { os: macos-latest, shard: 1, shards: 2 }
+          - { os: macos-latest, shard: 2, shards: 2 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -57,9 +62,11 @@ jobs:
       - name: E2E (Electron + simulator)
         shell: bash
         # Spec files run side by side (apps/desktop/playwright.config.ts). The macOS runner (3 cores,
-        # 7 GB) stays at one Electron instance: at two, axe scans timed out and toasts raced.
+        # 7 GB) runs two Electron instances; more made axe scans time out and toasts race.
         env:
           E2E_WORKERS: ${{ matrix.os == 'macos-latest' && '2' || '3' }}
+          # Each shard takes its own spec files (apps/desktop/playwright.config.ts › shardOf).
+          E2E_SHARD: ${{ matrix.shard }}/${{ matrix.shards }}
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             bash scripts/ci/electron-e2e-linux.sh
@@ -69,11 +76,11 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: playwright-report-${{ matrix.os }}
+          name: playwright-report-${{ matrix.os }}-${{ matrix.shard }}
           path: apps/desktop/playwright-report
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: e2e-flaky-${{ matrix.os }}
+          name: e2e-flaky-${{ matrix.os }}-${{ matrix.shard }}
           path: apps/desktop/test-results/flaky.json
           if-no-files-found: ignore
