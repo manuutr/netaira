@@ -1,0 +1,75 @@
+import type { AuditRow } from '../src/shared/types'
+import { MOD, expect, test } from './fixtures'
+
+/**
+ * Plan a change (competitor gap G6), with no model set up: the engineer writes the lines, the
+ * rollback and a check; the same card, IOS-XE archive net, verify and confirm as Aira's changes.
+ */
+test('plan a change: written by hand, approved on the card, verified, confirmed; no model asked', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+  await page.reload()
+  await hop.connect('core-sw1')
+
+  await page.keyboard.press(`${MOD}+K`)
+  await page.keyboard.type('Plan a change')
+  await page.getByRole('option', { name: /Plan a change/ }).first().click()
+  const dlg = page.getByRole('dialog', { name: /Plan a change on core-sw1/ })
+  await expect(dlg).toBeVisible()
+  await dlg.getByLabel('Configuration lines').fill('interface Gi1/0/2\ndescription E2E-PLAN')
+  await dlg.getByLabel('Rollback lines').fill('interface Gi1/0/2\nno description')
+  await dlg.getByLabel('Checks').fill('show running-config interface Gi1/0/2 => description E2E-PLAN')
+  await dlg.getByLabel('Reason').fill('CHG-1042: label the port')
+  await dlg.screenshot({ path: test.info().outputPath('change-plan-dialog.png') })
+  await dlg.getByRole('button', { name: 'Review and approve' }).click()
+  await expect(dlg).toBeHidden()
+
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card).toBeVisible()
+  await expect(card).toContainText('Your plan on')
+  await expect(card).toContainText('CHG-1042: label the port')
+  await expect(card.getByTestId('rollback-plan')).toContainText('no description')
+  await expect(card.getByTestId('safety-net')).toHaveAttribute('data-net', 'archive')
+  expect(await hop.termText()).not.toMatch(/E2E-PLAN/)
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled({ timeout: 5000 })
+  await approve.click()
+
+  const panel = card.getByTestId('change-panel')
+  await expect(panel).toHaveAttribute('data-phase', 'awaiting', { timeout: 20_000 })
+  await expect(panel.getByTestId('verify-results')).toContainText('description E2E-PLAN')
+  await expect(panel).toContainText('Your plan is applied')
+  await expect(panel.getByTestId('decision-hint')).toHaveText('You decide; logged with your name.')
+  await page.screenshot({ path: test.info().outputPath('change-plan-applied.png') })
+  await panel.getByRole('button', { name: 'Confirm' }).click()
+  await expect(panel).toHaveAttribute('data-phase', 'confirmed')
+
+  const rows = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<AuditRow[]> } } }).netaira.audit.list(100))
+  expect(rows.find((r) => r.command === 'description E2E-PLAN')).toMatchObject({ decision: 'executed', source: 'plan' })
+  expect(rows.find((r) => r.decision === 'confirmed')).toMatchObject({ source: 'safety-net' })
+  expect(rows.some((r) => r.source === 'agent')).toBe(false)
+  expect(hop.llm.ollama.requests.filter((r) => r.path === '/api/chat')).toEqual([])
+})
+
+test('plan a change: a refused plan says why, and its text is still there on reopening', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+  await page.reload()
+  await hop.connect('core-sw1')
+  const open = async () => {
+    await page.keyboard.press(`${MOD}+K`)
+    await page.keyboard.type('Plan a change')
+    await page.getByRole('option', { name: /Plan a change/ }).first().click()
+    return page.getByRole('dialog', { name: /Plan a change on core-sw1/ })
+  }
+  let dlg = await open()
+  await dlg.getByLabel('Configuration lines').fill('interface Gi1/0/2\ndescription E2E-REFUSED')
+  await dlg.getByLabel('Checks').fill('clear counters')
+  await dlg.getByRole('button', { name: 'Review and approve' }).click()
+  await expect(dlg).toBeHidden()
+  await expect(page.getByText(/verify command "clear counters" is not read-only/).first()).toBeVisible()
+  await expect(page.locator('[data-proposal="config"]')).toHaveCount(0)
+  dlg = await open()
+  await expect(dlg.getByLabel('Configuration lines')).toHaveValue('interface Gi1/0/2\ndescription E2E-REFUSED')
+  await expect(dlg.getByLabel('Checks')).toHaveValue('clear counters')
+})

@@ -29,7 +29,8 @@ import {
   Settings2,
   ShieldCheck,
   X,
-  Zap
+  Zap,
+  ClipboardList
 } from 'lucide-react'
 import { toast } from '../../lib/notify'
 import { toggleTheme } from '../../design/theme'
@@ -350,6 +351,19 @@ export const BUILTIN_ACTIONS: Action[] = [
       if (ctl) return void setTimeout(() => requestAnimationFrame(() => (ctl.focus(), ctl.click())), 0)
       if (ui().settings?.aiReadOnly !== false) return
       ui().setSettings(await window.netaira.settings.update({ aiReadOnly: true }))
+    }
+  },
+  {
+    // Competitor gap G6: the engineer's own change, through the same card, safety net and confirm/rollback (no model).
+    id: 'ai.plan',
+    title: 'Plan a change…',
+    category: 'Assistant',
+    icon: ClipboardList,
+    keywords: 'change plan mop method of procedure rollback verify safety net commit confirmed manual config',
+    when: () => !!activeTab(ui()),
+    run: () => {
+      const t = activeTab(ui())
+      if (t) ui().set({ planFor: t.tabId })
     }
   },
   { id: 'egress.open', title: 'What left this machine', category: 'App', icon: ScrollText, keywords: 'egress sent requests prompts provider log trust privacy', run: () => useTrust.getState().openEgress(true) },

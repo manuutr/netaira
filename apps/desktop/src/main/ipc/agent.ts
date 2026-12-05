@@ -5,7 +5,7 @@ import * as S from './schemas'
 /** Whether a tab is shown in the window that sent the request (`SessionHostClient.ownedBy`). */
 export type Owns = (tabId: string, sender: unknown) => boolean
 
-type AgentIpc = Pick<Agent, 'start' | 'cancel' | 'decide' | 'reset' | 'changeAction' | 'runSuggestion' | 'tabOf'>
+type AgentIpc = Pick<Agent, 'start' | 'cancel' | 'decide' | 'reset' | 'changeAction' | 'runSuggestion' | 'runPlan' | 'tabOf'>
 
 /**
  * Exported by channel for the IPC contract test. Every handler checks that the asking window owns
@@ -24,7 +24,8 @@ export function agentHandlers(agent: AgentIpc, owns: Owns = () => true): Record<
     'agent:change': h(S.ChangeAction, ({ proposalId, action }, e) => (mine(agent.tabOf('proposal', proposalId), e.sender), agent.changeAction(proposalId, action))),
     // A reset only clears state: for a tab this window does not own (or that already closed) it is a no-op.
     'agent:reset': h(S.Id, (tabId, e) => (owns(tabId, e.sender) ? agent.reset(tabId) : undefined)),
-    'agent:runSuggestion': h(S.Id, (id, e) => (mine(agent.tabOf('suggestion', id), e.sender), agent.runSuggestion(id)))
+    'agent:runSuggestion': h(S.Id, (id, e) => (mine(agent.tabOf('suggestion', id), e.sender), agent.runSuggestion(id))),
+    'agent:plan': h(S.PlanRequest, ({ tabId, ...plan }, e) => (mine(tabId, e.sender), agent.runPlan(tabId, plan)))
   }
 }
 

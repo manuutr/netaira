@@ -125,7 +125,7 @@ Set it under **Edit session › Environment**. To set it for many sessions at on
 
 | Environment | What it changes |
 | --- | --- |
-| **Production** | The session behaves as if read-only mode were on, even when it is off. Aira, snippets and Run on many devices send only show commands to it. Aira is told so, and gives you the lines to apply by hand instead of a card. The tree shows **PROD**, and the status bar shows **Production** while the session has focus. What you do yourself is not blocked: typing in the terminal, and uploading, renaming or deleting files in the Files panel. |
+| **Production** | The session behaves as if read-only mode were on, even when it is off. Aira, snippets, Run on many devices and **Plan a change** send only show commands to it. Aira is told so, and gives you the lines to apply by hand instead of a card. The tree shows **PROD**, and the status bar shows **Production** while the session has focus. What you do yourself is not blocked: typing in the terminal, and uploading, renaming or deleting files in the Files panel. |
 | **Staging**, **Lab** | Labels only. The tree shows **STG** or **LAB**, and Aira is told which environment it is working in. |
 
 An environment only ever makes things stricter. It cannot allow changes while read-only mode is on.

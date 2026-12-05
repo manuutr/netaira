@@ -89,8 +89,11 @@ export interface ProposalsDeps {
   stanzaReads?: boolean
 }
 
-export function auditBase(tab: TermTab) {
-  return { sessionId: tab.session.id, sessionName: tab.session.name, host: tab.session.host, source: 'agent' as const }
+/** Who sends a change: the assistant, or a change plan the user wrote (no model involved). */
+export type ChangeSource = 'agent' | 'plan'
+
+export function auditBase(tab: TermTab, source: ChangeSource = 'agent') {
+  return { sessionId: tab.session.id, sessionName: tab.session.name, host: tab.session.host, source }
 }
 
 /** Lines as the model sends them: trimmed, empty ones dropped. */
@@ -125,9 +128,22 @@ const SuggestedInput = ProposalInput.extend({
   verify: z.array(ProposalInput.shape.verify.unwrap()).max(MAX_VERIFY_COMMANDS).default([])
 }).strict()
 
+/**
+ * A change plan the user wrote (Plan a change): the same checks, card, safety net and
+ * confirm/rollback as the assistant's proposals, with no model. Rollback lines may be left out
+ * only where the device has a safety net; verify commands are optional (the user reads them).
+ */
+export const PlanInput = ProposalInput.extend({
+  rollback: lines(MAX_PROPOSAL_LINES).default([]),
+  verify: z.array(ProposalInput.shape.verify.unwrap()).max(MAX_VERIFY_COMMANDS).default([])
+}).strict()
+export type PlanInput = z.input<typeof PlanInput>
+
 /** Main-only options (never from the model's tool input). */
 export interface ProposeOpts {
   suggested?: boolean
+  /** A change plan the user wrote (PlanInput); audited as source `plan`. */
+  authored?: boolean
 }
 
 /** The net a proposal gets on this platform (or the rollback lines). */
@@ -217,7 +233,8 @@ export class Proposals implements ChangeProposer {
 
   async proposeConfig(ctx: ChangeContext, input: unknown, opts: ProposeOpts = {}): Promise<ToolResult> {
     const { runId, tab, signal } = ctx
-    const base = auditBase(tab)
+    const source: ChangeSource = opts.authored ? 'plan' : 'agent'
+    const base = auditBase(tab, source)
     const platform = tab.session.platform
     const raw = (input ?? {}) as { commands?: unknown }
     const rawLines = Array.isArray(raw.commands) ? raw.commands.filter((c): c is string => typeof c === 'string').map((c) => c.trim()).filter(Boolean) : []
@@ -232,8 +249,8 @@ export class Proposals implements ChangeProposer {
       return { text: `${decision.toUpperCase()}: ${reason}${next ? `. ${next}` : ''}`, isError: true }
     }
 
-    const parsed = (opts.suggested ? SuggestedInput : ProposalInput).safeParse(input)
-    if (!parsed.success) return refuse('refused', `invalid proposal: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ')}`)
+    const parsed = (opts.authored ? PlanInput : opts.suggested ? SuggestedInput : ProposalInput).safeParse(input)
+    if (!parsed.success) return refuse('refused', `invalid ${opts.authored ? 'change plan' : 'proposal'}: ${parsed.error.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ')}`)
     const { commands, rationale, rollback, verify } = parsed.data
     if (!isModelled(platform)) return refuse('refused', 'the device platform is unknown, so nothing can be classified; set the platform for this session first')
     // H1: one open change per device session. A second one would be undone (or committed) by the
@@ -242,7 +259,9 @@ export class Proposals implements ChangeProposer {
     if (open)
       return refuse(
         'refused',
-        `another change is still open on this device ("${open.commands[0] ?? ''}"${open.commands.length > 1 ? ' …' : ''}, ${open.phase}): the user must confirm or roll it back on its card first. Do not propose again until they have`
+        opts.authored
+          ? `another change is still open on this device ("${open.commands[0] ?? ''}"${open.commands.length > 1 ? ' …' : ''}, ${open.phase}): confirm or roll it back on its card first`
+          : `another change is still open on this device ("${open.commands[0] ?? ''}"${open.commands.length > 1 ? ' …' : ''}, ${open.phase}): the user must confirm or roll it back on its card first. Do not propose again until they have`
       )
     // The team policy's blocked commands (docs/POLICY.md) apply to every line of the proposal: the
     // change, the rollback plan (under a device net it is never sent, so exec would never see it)
@@ -265,6 +284,9 @@ export class Proposals implements ChangeProposer {
     const user = promptUser(at.prompt)
     const minutes = parsed.data.confirm_minutes ?? NET_MINUTES.default
     const { info: netInfo, net } = netFor(platform, parsed.data.safety_net, minutes)
+    // A plan the user wrote: with no device safety net, the rollback lines are the only undo.
+    if (opts.authored && !net && !rollback.length)
+      return refuse('refused', 'this device has no safety net Netaira can arm, so the plan needs rollback lines (the exact lines that undo it)')
     const info: ChangeNet = !net && !rollback.length ? { ...netInfo, label: 'no undo', detail: 'No device safety net and no rollback plan (suggest mode): once applied, the change can only be kept.' } : netInfo
     const netCtx = net ? { session: net.spec.session(net.name, minutes), netLines: net.spec.sessionNetLines(net.name, minutes) } : undefined
     // The deny-list applies even with approval. Lines are classified in order, in the sub-mode the
@@ -325,6 +347,14 @@ export class Proposals implements ChangeProposer {
       if (c.kind !== 'read') return refuse(c.kind === 'blocked' ? 'blocked' : 'refused', `verify command "${v.command}" is not read-only (${c.reason})`, c.kind, [v.command])
     }
 
+    if (opts.authored && (this.d.settings.get().aiReadOnly || this.production(tab)))
+      return refuse(
+        'refused',
+        this.d.settings.get().aiReadOnly
+          ? 'read-only mode is on, so Netaira sends no changes. Turn it off from the status bar or command palette to run the plan'
+          : 'this session is tagged Production, so Netaira sends only show commands there. Remove the tag under Edit session › Environment to run the plan',
+        checked.disruptive.length ? 'disruptive' : 'config'
+      )
     if (this.d.settings.get().aiReadOnly || this.production(tab)) {
       return refuse('refused', this.d.settings.get().aiReadOnly ? 'the assistant is in read-only mode. The user can allow change proposals from the status bar or command palette' : 'this session is tagged Production, so the assistant only reads there. The user can change the tag under Edit session › Environment', checked.disruptive.length ? 'disruptive' : 'config', rawLines,
         // Live eval (docs/EVALS.md): after this refusal answers tended to be only about the refusal.
@@ -358,7 +388,7 @@ export class Proposals implements ChangeProposer {
     }
 
     // G3: the current config of the stanzas this change touches, for the card's before and after.
-    const current = await this.readStanzas(runId, tab, commands, groups, signal)
+    const current = await this.readStanzas(runId, tab, commands, groups, signal, source)
 
     const netBefore = net ? net.spec.arm(net.name) : []
     const { approved, why, ack, lines: picked, proposalId } = await this.awaitDecision(
@@ -376,10 +406,12 @@ export class Proposals implements ChangeProposer {
         // Phase 8 M1: lines the command trees do not model (default-deny config) are flagged on the card.
         ...(checked.verdicts.some((v) => !v.resolved) ? { unknown: checked.verdicts.flatMap((v, i) => (v.resolved ? [] : [i])) } : {}),
         groups,
-        ...(current ? { current } : {})
+        ...(current ? { current } : {}),
+        ...(opts.authored ? { authored: true } : {})
       },
       signal,
-      true
+      true,
+      source
     )
 
     const approver = userInfo().username
@@ -465,7 +497,8 @@ export class Proposals implements ChangeProposer {
       ...(ack ? { ack } : {}),
       approver,
       subset: skipped.length > 0,
-      ...(opts.suggested ? { suggested: true } : {})
+      ...(opts.suggested ? { suggested: true } : {}),
+      ...(opts.authored ? { authored: true } : {})
     })
     const note = skipped.length ? `\nThe user approved ${chosen.length} of ${commands.length} lines; not applied: ${skipped.map((s) => `"${s}"`).join(', ')}.` : ''
     return { ...r, text: r.text + note }
@@ -484,14 +517,15 @@ export class Proposals implements ChangeProposer {
     tab: TermTab,
     commands: readonly string[],
     groups: readonly { head: number; members: number[] }[],
-    signal: AbortSignal
+    signal: AbortSignal,
+    source: ChangeSource = 'agent'
   ): Promise<NonNullable<Extract<AgentEventBody, { type: 'proposal' }>['current']> | undefined> {
     const platform = tab.session.platform
     if (!this.d.stanzaReads || !isModelled(platform)) return undefined
     const reads = stanzaReads(platform, commands, groups)
     if (!reads.length) return undefined
     const settings = this.d.settings.get()
-    const base = auditBase(tab)
+    const base = auditBase(tab, source)
     const stanzas: { head: string; command: string; lines: string[] }[] = []
     for (const { head, command } of reads) {
       const v = classify(command, platform)
@@ -526,7 +560,8 @@ export class Proposals implements ChangeProposer {
     tab: TermTab,
     card: Omit<Extract<AgentEventBody, { type: 'proposal' }>, 'type' | 'runId' | 'proposalId'>,
     signal: AbortSignal,
-    perLine = false
+    perLine = false,
+    source: ChangeSource = 'agent'
   ): Promise<{ approved: boolean; why: DecisionWhy; ack?: string; lines?: number[]; proposalId: string }> {
     const proposalId = randomUUID()
     this.ev({ type: 'proposal', runId, proposalId, ...card })
@@ -541,7 +576,7 @@ export class Proposals implements ChangeProposer {
         commands: card.commands,
         confirm: card.disruptive?.confirm,
         perLine,
-        base: auditBase(tab),
+        base: auditBase(tab, source),
         resolve: (ok, w, ack, lines) => {
           clearTimeout(timer)
           signal.removeEventListener('abort', onAbort)

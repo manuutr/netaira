@@ -535,6 +535,8 @@ export type AgentEventBody =
        * before the card, for its before and after. `error`: it could not be read; the card shows the plain lines.
        */
       current?: { stanzas: { head: string; command: string; lines: string[] }[] } | { error: string }
+      /** A change plan the user wrote (Plan a change), not the assistant's proposal. */
+      authored?: boolean
     }
   /** A pending proposal closed in main (decided, timed out or cancelled); the card must stop offering a decision. */
   | { type: 'proposal-closed'; runId: string; proposalId: string; reason: 'timeout' | 'cancelled' | 'decided' }
@@ -702,7 +704,7 @@ export interface AuditRow {
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
    * `tftp`: the built-in TFTP server (start, stop, transfers, refusals; docs/design/TFTP.md).
    */
-  source: 'agent' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
+  source: 'agent' | 'plan' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
   command: string
   kind: string
   decision: 'executed' | 'blocked' | 'refused' | 'rejected' | 'timeout' | 'capped' | 'error' | 'inserted' | 'cancelled' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown'
@@ -1215,6 +1217,8 @@ export interface NetairaApi {
     reset(tabId: string): Promise<void>
     /** Suggest mode: run a command the model suggested, by its id (main holds the command). */
     runSuggestion(suggestionId: string): Promise<{ runId: string }>
+    /** Plan a change: the user's own lines, rollback and verify, through the same checks, card and safety net (no model). */
+    plan(req: ChangePlanRequest): Promise<{ runId: string }>
     onEvent(cb: (e: AgentEvent) => void): () => void
   }
   /** "What left this machine": every model request as sent (encrypted, local). */
@@ -1388,4 +1392,13 @@ export interface NetairaApi {
     cancelLane(runId: string, lane: string): Promise<boolean>
     onEvent(cb: (e: FleetEvent) => void): () => void
   }
+}
+
+/** Plan a change (the user's own MOP for one device): main checks every line like a proposal. */
+export interface ChangePlanRequest {
+  tabId: string
+  commands: string[]
+  rollback: string[]
+  verify: { command: string; expect: string }[]
+  rationale: string
 }

@@ -89,6 +89,8 @@ interface UiState {
   editing: { session?: Partial<Session>; open: boolean }
   /** Session ids for the bulk edit dialog (null: closed). */
   bulkEdit: string[] | null
+  /** The tab the Plan a change dialog is for (null: closed). */
+  planFor: string | null
   quickOpen: boolean
   settingsOpen: boolean
   auditOpen: boolean
@@ -226,6 +228,7 @@ export const useUi = create<UiState>((set, get) => {
     switcherOpen: false,
     editing: { open: false },
     bulkEdit: null,
+    planFor: null,
     quickOpen: false,
     settingsOpen: false,
     auditOpen: false,

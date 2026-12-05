@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { activePersona } from '@shared/persona'
-import type { AgentEvent, AgentSuggestion, ChangeNet, ChangeUpdate, StepStatus } from '@shared/types'
+import type { AgentEvent, AgentSuggestion, ChangeNet, ChangePlanRequest, ChangeUpdate, StepStatus } from '@shared/types'
 import { useUi } from '../../store'
 import { useTrust } from '../trust/store'
 import { markChecklist } from '../../lib/checklist'
@@ -34,6 +34,8 @@ export type Entry =
       groups?: { head: number; members: number[] }[]
       /** G3: the running config of the stanzas it changes (or why it could not be read). */
       current?: Extract<AgentEvent, { type: 'proposal' }>['current']
+      /** A change plan the user wrote (Plan a change). */
+      authored?: boolean
       /** After the approval: the applied change (arm, apply, verify, confirm or rollback). */
       change?: ChangeUpdate
       state: 'pending' | 'approved' | 'rejected' | 'expired'
@@ -149,6 +151,8 @@ interface AiState {
   act: (proposalId: string, action: 'confirm' | 'rollback') => Promise<void>
   /** Suggest mode: run one suggestion by id (main holds the command). */
   runSuggestion: (tabId: string, entryId: string, suggestionId: string) => Promise<void>
+  /** Plan a change: the user's own lines go to main, which checks them and shows the card. Throws main's refusal. */
+  runPlan: (req: ChangePlanRequest) => Promise<void>
   apply: (e: AgentEvent) => void
 }
 
@@ -349,6 +353,21 @@ export const useAi = create<AiState>((set, get) => {
       }
     },
 
+    runPlan: async (req) => {
+      const tabId = req.tabId
+      if (get().byTab[tabId]?.runId) throw new Error('Aira is working on this session; wait for it to finish or stop it first')
+      if (cleared.has(tabId)) await commitClear(tabId)
+      patch(tabId, (t) => ({ ...t, runId: 'pending', stopAsked: false, run: started(t) }))
+      try {
+        const { runId } = await window.netaira.agent.plan(req)
+        patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
+        settleStop(tabId, runId)
+      } catch (e) {
+        patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId: undefined } : t))
+        throw e
+      }
+    },
+
     apply: (e) => {
       const tabId = e.tabId
       if (!tabId) return
@@ -433,7 +452,7 @@ export const useAi = create<AiState>((set, get) => {
             return { ...t, entries }
           }
           case 'proposal':
-            entries.push({ kind: 'proposal', id: e.proposalId, commands: e.commands, rationale: e.rationale, wrapper: e.wrapper, disruptive: e.disruptive, exec: e.exec, rollback: e.rollback, verify: e.verify, net: e.net, copied: e.copied, notice: e.notice, unknown: e.unknown, groups: e.groups, ...(e.current ? { current: e.current } : {}), state: 'pending' })
+            entries.push({ kind: 'proposal', id: e.proposalId, commands: e.commands, rationale: e.rationale, wrapper: e.wrapper, disruptive: e.disruptive, exec: e.exec, rollback: e.rollback, verify: e.verify, net: e.net, copied: e.copied, notice: e.notice, unknown: e.unknown, groups: e.groups, ...(e.current ? { current: e.current } : {}), ...(e.authored ? { authored: true } : {}), state: 'pending' })
             return { ...t, entries }
           case 'proposal-closed':
             // 'decided': the click that decided it updates the card (approved/rejected).

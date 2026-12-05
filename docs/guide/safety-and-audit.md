@@ -98,7 +98,7 @@ The refusal is enforced in main for every caller, and again by the session host:
 **Open audit log** in the palette. Every command Netaira sent or tried to send for you is recorded, whether it was executed, blocked, refused, rejected, timed out or cut off, with:
 
 - time, session, host;
-- source: `agent`, `fleet`, `snippet`, `multi` (send to many and multi-device runs), `neighbors`, `change-check` (the reason says before or after), `watch`, `backup`, `transfer`, `forward`, `tftp` (the TFTP server's start, stop, transfers and refused requests), `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
+- source: `agent`, `plan` (a change you wrote with **Plan a change**), `fleet`, `snippet`, `multi` (send to many and multi-device runs), `neighbors`, `change-check` (the reason says before or after), `watch`, `backup`, `transfer`, `forward`, `tftp` (the TFTP server's start, stop, transfers and refused requests), `safety-net`, `app` (the auto-detect probe), `user` (block re-runs and suggestions you clicked);
 - the command, its kind and the decision (`executed`, `blocked`, `refused`, `rejected`, `timeout`, `capped`, `error`, `inserted`, `cancelled`, `verified`, `not-verified`, `confirmed`, `rolled-back`, `expired`, `unknown`);
 - the reason, the approver (your OS user name), duration, bytes and the number of secrets redacted;
 - for fleet runs, the run id and the lane.
