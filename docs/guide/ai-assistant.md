@@ -232,6 +232,21 @@ After apply, the card shows the verify output next to the assistant's verified o
 
 Netaira reports only what the device shows. Before and after every confirm or rollback it reads the device's state. When it cannot tell, the card says **State unknown — check the device**, reports no success, and keeps the change open with its undo. A commit that timed out is never reported as "nothing was changed".
 
+## Plan a change
+
+You can run your own change through the same checks, card and safety net as Aira's, with no model at all. It works before you set up a provider. Open a connected session and choose **Plan a change…** in the command palette.
+
+![Plan a change](img/change-plan-dialog.png)
+
+- **Configuration lines:** what you would type in configuration mode. Netaira adds the platform's own lines around them (`configure terminal` … `end`, or the commit).
+- **Rollback lines:** the exact lines that undo the change. You can leave them out where Netaira arms a device safety net (the table above). Elsewhere they are required.
+- **Checks:** show commands to run after the change, one per line. Add `=>` and what you expect to see, for example `show interfaces description => Gi0/1 uplink`.
+- **Reason:** a line for the card and the audit log, such as a change ticket.
+
+**Review and approve** opens the card in the Assistant panel, titled **Your plan on** the device. Every line is checked as it would be for Aira: the guard, the team policy, read-only mode, the Production tag, one open change per device, and the typed hostname for disruptive lines. After you approve, Netaira arms the safety net, applies the lines and runs your checks. The card shows each check's output next to what you expected; you compare them and press **Confirm** or **Roll back**.
+
+Nothing about a plan is sent to a model, and nothing is added to Aira's conversation. The audit log lists it as **your plan**.
+
 ## Suggest mode
 
 A local model without tool calling runs in **suggest mode** (a badge shows in the panel). The model proposes commands in fenced blocks; Netaira lists each one with the guard's verdict (read, config, disruptive or blocked), and nothing runs until you click it. A read runs through the guard, the signed verdict and the audit log with you as the approver. Configuration and disruptive commands open the usual approval card. **Continue with the output** hands the result back to the model.

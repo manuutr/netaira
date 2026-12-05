@@ -10,7 +10,7 @@ import { RecentOutput } from './copied'
 import { meteredProvider, TokenMeter } from '../fleet/budget'
 import { DeviceTools, type DeviceToolsDeps } from './device-tools'
 import { AgentLoop, type Conversation, type ToolCallContext, type ToolResult, type ToolSet } from './loop'
-import { Proposals, type DecisionWhy } from './proposals'
+import { Proposals, type DecisionWhy, type PlanInput } from './proposals'
 import { clampRunBudget, firstTurnTooLargeMessage } from './run-budget'
 import { classifySuggestions, extractCommandBlocks, SUGGEST_RULES, SUMMON_RULES, SuggestionStore } from './suggest'
 import { CLI_FENCE } from '@shared/cli-extract'
@@ -206,6 +206,23 @@ export class Agent {
       } catch (e) {
         error = e instanceof Error ? e.message : String(e)
       }
+      this.ev(error === undefined ? { type: 'done', runId } : { type: 'done', runId, error })
+    })
+  }
+
+  /**
+   * Plan a change: lines the user wrote, with rollback lines and verify commands, through the same
+   * guard, policy, approval card, safety net and confirm/rollback as the assistant's changes. No
+   * model is asked, nothing is added to the conversation, and it works with no provider set up.
+   */
+  runPlan(tabId: string, plan: PlanInput): { runId: string } {
+    const tab = this.d.term.get(tabId)
+    if (!tab) throw new Error('No such tab')
+    if (this.runByTab.has(tabId)) throw new Error('Aira is working on this session; wait for it to finish or stop it first')
+    return this.begin(tabId, async (runId, signal) => {
+      const tools = new DeviceTools(tab, { ...this.tools, privacy: undefined, auditSource: 'plan' }, this.proposals)
+      const r = await tools.proposePlan({ runId, signal, approver: 'user' }, plan)
+      const error = r.isError ? r.text.replace(/^(REFUSED|BLOCKED): /, '') : undefined
       this.ev(error === undefined ? { type: 'done', runId } : { type: 'done', runId, error })
     })
   }

@@ -219,6 +219,7 @@ const api: NetairaApi = {
     change: (proposalId, action) => inv('agent:change', { proposalId, action }),
     reset: (tabId) => inv('agent:reset', tabId),
     runSuggestion: (suggestionId) => inv('agent:runSuggestion', suggestionId),
+    plan: (req) => inv('agent:plan', req),
     onEvent: (cb) => on<[AgentEvent]>('agent:event', cb)
   },
   audit: { list: (limit) => inv('audit:list', limit), verify: () => inv('audit:verify'), exportTo: (format) => inv('audit:export', format) },

@@ -15,7 +15,7 @@ import { malformedCall, type ToolCallContext, type ToolResult, type ToolSet } fr
 import { z } from 'zod'
 import type { RecentOutput } from './copied'
 import { VerificationInput } from './changes'
-import { auditBase, MAX_VERIFY_COMMANDS, ProposalInput, type ChangeContext, type ChangeProposer } from './proposals'
+import { auditBase, MAX_VERIFY_COMMANDS, ProposalInput, type ChangeContext, type ChangeProposer, type ChangeSource, type PlanInput } from './proposals'
 import { NET_MINUTES } from '@netaira/cli-model'
 import { frameOutput, untrustedText } from './untrusted'
 import { agentReach } from '../fleet/reach'
@@ -129,6 +129,8 @@ export interface DeviceToolsDeps {
   emit: (e: AgentEventBody) => void
   /** Recent redacted output per tab (copied-line flag on proposal cards); the chat agent keeps it. */
   recent?: (tabId: string) => RecentOutput | undefined
+  /** `plan`: a change plan the user wrote; every row is audited under that source. */
+  auditSource?: ChangeSource
 }
 
 export class DeviceTools implements ToolSet {
@@ -156,7 +158,7 @@ export class DeviceTools implements ToolSet {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       const command = typeof (input as { command?: unknown })?.command === 'string' ? (input as { command: string }).command : name
-      this.d.audit.append({ ...auditBase(this.started), command, kind: 'unknown', decision: 'error', reason: msg, approver: null, durationMs: null, bytes: null, redactions: null })
+      this.d.audit.append({ ...auditBase(this.started, this.d.auditSource), command, kind: 'unknown', decision: 'error', reason: msg, approver: null, durationMs: null, bytes: null, redactions: null })
       this.ev({ type: 'step', runId: ctx.runId, stepId: randomUUID(), command, status: 'error', reason: msg })
       return { text: `ERROR: ${msg}`, isError: true }
     }
@@ -166,7 +168,7 @@ export class DeviceTools implements ToolSet {
   reject(name: string, why: string, ctx: ToolCallContext): ToolResult {
     const tab = this.d.term.get(this.started.tabId) ?? this.started
     const reason = `malformed tool call: ${why}`
-    this.d.audit.append({ ...auditBase(tab), command: name.slice(0, 64), kind: 'unknown', decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null })
+    this.d.audit.append({ ...auditBase(tab, this.d.auditSource), command: name.slice(0, 64), kind: 'unknown', decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null })
     this.ev({ type: 'step', runId: ctx.runId, stepId: randomUUID(), command: name.slice(0, 64), status: 'refused', reason })
     return { text: malformedCall(name, why), isError: true }
   }
@@ -177,7 +179,7 @@ export class DeviceTools implements ToolSet {
     const schema = name === 'run_show_command' ? RunShowInput : name === 'propose_config_change' ? ProposeConfigInput : name === 'report_verification' && this.proposer.reportVerification ? VerificationInput : null
     if (!schema) {
       const reason = `unknown tool ${name.slice(0, 64)}`
-      this.d.audit.append({ ...auditBase(tab), command: name.slice(0, 64), kind: 'unknown', decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null })
+      this.d.audit.append({ ...auditBase(tab, this.d.auditSource), command: name.slice(0, 64), kind: 'unknown', decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null })
       this.ev({ type: 'step', runId: ctx.runId, stepId: randomUUID(), command: name.slice(0, 64), status: 'refused', reason })
       return { text: `REFUSED: ${reason}. Your tools are ${this.specs.map((t) => t.name).join(', ')}.`, isError: true }
     }
@@ -185,7 +187,7 @@ export class DeviceTools implements ToolSet {
     if (!parsed.success) {
       const why = `invalid arguments: ${issues(parsed.error)}`
       const command = typeof (input as { command?: unknown })?.command === 'string' ? ((input as { command: string }).command.slice(0, 500) || name) : name
-      this.d.audit.append({ ...auditBase(tab), command, kind: 'unknown', decision: 'refused', reason: why, approver: null, durationMs: null, bytes: null, redactions: null })
+      this.d.audit.append({ ...auditBase(tab, this.d.auditSource), command, kind: 'unknown', decision: 'refused', reason: why, approver: null, durationMs: null, bytes: null, redactions: null })
       this.ev({ type: 'step', runId: ctx.runId, stepId: randomUUID(), command, status: 'refused', reason: why })
       return { text: `REJECTED: ${why}. Nothing was run. Call ${name} again with arguments that match its schema.`, isError: true }
     }
@@ -209,6 +211,12 @@ export class DeviceTools implements ToolSet {
     const tab = this.d.term.get(this.started.tabId) ?? this.started
     if (commands.some((line) => this.d.privacy?.hasPlaceholder(line))) return this.reject('propose_config_change', 'a private network placeholder cannot be used in a device command', ctx)
     return this.proposer.proposeConfig(this.change(ctx, tab), { commands, rationale: 'Suggested by the model (suggest mode).' }, { suggested: true })
+  }
+
+  /** Plan a change: the user's own lines, rollback and verify, through the same checks and card (no model). */
+  async proposePlan(ctx: ToolCallContext, plan: PlanInput): Promise<ToolResult> {
+    const tab = this.d.term.get(this.started.tabId) ?? this.started
+    return this.proposer.proposeConfig(this.change(ctx, tab), plan, { authored: true })
   }
 
   private change(ctx: ToolCallContext, tab: TermTab): ChangeContext {
@@ -308,7 +316,7 @@ export class DeviceTools implements ToolSet {
     const decision = r.status === 'ok' ? 'executed' : r.status === 'error' ? 'error' : r.status
     const why = r.error ?? (approver ? 'approved by user' : 'read-only')
     this.d.audit.append({
-      ...auditBase(tab),
+      ...auditBase(tab, this.d.auditSource),
       command,
       kind,
       decision,

@@ -482,6 +482,9 @@ describe('IPC never returns secrets', () => {
     await call('agent:reset', 'tab-ai')
     // Suggest mode: an id main never issued runs nothing.
     await expect(call('agent:runSuggestion', 'forged-id')).rejects.toThrow(/no longer available/)
+    // Plan a change: a tab that is not open is refused; a malformed plan never reaches main's agent.
+    await expect(call('agent:plan', { tabId: 'no-such-tab', commands: ['interface Gi0/1'], rollback: [], verify: [], rationale: '' })).rejects.toThrow(/No such tab/)
+    await expect(call('agent:plan', { tabId: 'tab-ai', commands: [], rollback: [], verify: [], rationale: '' })).rejects.toThrow()
     await call('ai:health')
     await call('ai:account', { provider: 'chatgpt', action: 'status' })
     expect(() => handlers['ai:account']!.schema.parse({ provider: 'copilot', action: 'start', executable: '/tmp/untrusted' })).toThrow()

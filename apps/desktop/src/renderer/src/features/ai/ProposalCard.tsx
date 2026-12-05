@@ -243,7 +243,7 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
       {open && (
         <div data-testid="change-actions" className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
-            {ch.judgement ? 'You decide; logged with your name.' : 'Waiting for Aira’s judgement. You can decide now.'}
+            {ch.judgement || e.authored ? 'You decide; logged with your name.' : 'Waiting for Aira’s judgement. You can decide now.'}
           </span>
           {/* One style per role: Roll back undoes the change (secondary, never red: it restores the saved
               config); Confirm keeps it (primary). A failed verification shows as the red "not verified" label. */}
@@ -399,7 +399,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         {/* Review P1-4: the long label truncated the hostname away at 900 px. */}
         <span className={cn('flex min-w-0 flex-1 items-baseline gap-1 text-xs font-medium', e.state === 'expired' ? 'text-fg-muted' : 'text-fg')}>
           {/* In a narrow panel the host wins over the prefix (the card's aria-label still says it). */}
-          <span className="hidden shrink-0 @[18rem]:inline">{e.exec ? 'Command' : 'Change'} on</span>
+          <span className="hidden shrink-0 @[18rem]:inline">{e.exec ? 'Command' : e.authored ? 'Your plan' : 'Change'} on</span>
           <span data-testid="proposal-host" className="min-w-0 truncate font-mono" title={sessionName}>
             {sessionName}
           </span>

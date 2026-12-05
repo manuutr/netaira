@@ -300,6 +300,14 @@ export const ScrollbackSave = z.strictObject({ sessionId: id, data: z.string().m
 export const OptionalId = id.optional()
 export const HostPort = z.strictObject({ host: z.string().min(1).max(255), port: z.number().int().min(0).max(65535) })
 export const TermReconnect = z.strictObject({ tabId: id, password: z.string().max(1024).optional() })
+/** Plan a change: the shape only; main validates the lines like a proposal (PlanInput) and guards each one. */
+export const PlanRequest = z.strictObject({
+  tabId: id,
+  commands: z.array(z.string().max(4096)).min(1).max(200),
+  rollback: z.array(z.string().max(4096)).max(200),
+  verify: z.array(z.strictObject({ command: z.string().max(4096), expect: z.string().max(4096) })).max(32),
+  rationale: z.string().max(4000)
+})
 export const Decide = z.strictObject({ proposalId: id, approve: z.boolean(), ack: z.string().max(255).optional(), lines: z.array(z.number().int().min(0).max(49)).max(50).optional() })
 /** Confirm or roll back an applied change (Proposals v2). */
 export const ChangeAction = z.strictObject({ proposalId: id, action: z.enum(['confirm', 'rollback']) })
