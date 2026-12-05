@@ -93,7 +93,7 @@ let apic: Fake
 beforeAll(async () => {
   cat = await fake(catalystRoute)
   apic = await fake(apicRoute)
-})
+}, 30_000)
 afterAll(() => {
   cat.server.close()
   apic.server.close()

@@ -12,6 +12,7 @@ import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
 import { KIND_LABEL } from '../credentials/CredentialDialog'
 import { ForwardsEditor, forwardsProblem } from '../forwards/ForwardsEditor'
+import { FortiApiSection } from './FortiApiSection'
 
 const empty: SessionInput = {
   name: '',
@@ -444,6 +445,8 @@ export function SessionDialog(): React.JSX.Element {
             <ForwardsEditor strict={fwdStrict} value={ssh.forwards ?? []} onChange={(v) => upSsh('forwards', v.length ? v : undefined)} />
           </div>
         )}
+        {/* FortiOS API access belongs to the saved session: main reads its host and platform. */}
+        {form.id && editing.session?.platform === 'fortios' && form.platform === 'fortios' && <FortiApiSection sessionId={form.id} />}
         <div className="col-span-6 flex items-center justify-between gap-3">
           <span className="text-sm text-fg">Log output to a file</span>
           <Toggle label="Log output to a file" checked={form.logToFile} onChange={(v) => up('logToFile', v)} />

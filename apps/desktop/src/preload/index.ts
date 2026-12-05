@@ -99,6 +99,12 @@ const api: NetairaApi = {
     save: (input) => inv('controllers:save', input),
     remove: (id) => inv('controllers:remove', id)
   },
+  fortiApi: {
+    info: (sessionId) => inv('fortiApi:info', { sessionId }),
+    probe: (sessionId, port) => inv('fortiApi:probe', { sessionId, port }),
+    save: (req) => inv('fortiApi:save', req),
+    forget: (sessionId) => inv('fortiApi:forget', { sessionId })
+  },
   knownHosts: {
     list: () => inv('knownHosts:list'),
     remove: (host, port) => inv('knownHosts:remove', { host, port }),
