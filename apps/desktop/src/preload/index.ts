@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AgentEvent, FrameState, NetairaApi, PasteProgress, PlatformEvent, PromptRequest, RevealTarget, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
+import type { McpStatus, AgentEvent, FrameState, NetairaApi, PasteProgress, PlatformEvent, PromptRequest, RevealTarget, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
 import type { ChatProgress } from '@shared/workspace-chat'
 import type { MultiEvent } from '@shared/productivity'
 import type { WatchEvent } from '@shared/device-reads'
@@ -221,6 +221,12 @@ const api: NetairaApi = {
     runSuggestion: (suggestionId) => inv('agent:runSuggestion', suggestionId),
     plan: (req) => inv('agent:plan', req),
     onEvent: (cb) => on<[AgentEvent]>('agent:event', cb)
+  },
+  mcp: {
+    status: () => inv('mcp:status'),
+    newToken: (client) => inv('mcp:newToken', { client }),
+    revoke: () => inv('mcp:revoke'),
+    onStatus: (cb) => on<[McpStatus]>('mcp:status', cb)
   },
   audit: { list: (limit) => inv('audit:list', limit), verify: () => inv('audit:verify'), exportTo: (format) => inv('audit:export', format) },
   egress: {

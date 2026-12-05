@@ -240,6 +240,38 @@ export class Agent {
     })
   }
 
+  /**
+   * One tool call from an outside agent over the local MCP server (mcp/service.ts): `run_show_command`
+   * or `propose_config_change` on an open tab, through the same DeviceTools, guard, policy, card,
+   * masking, untrusted frame and audit as Aira (source `mcp`), under the tab's run lock. Its steps
+   * and cards show in the tab's thread. `signal`: the client went away (the run is cancelled).
+   */
+  mcpCall(tabId: string, name: 'run_show_command' | 'propose_config_change', input: unknown, signal?: AbortSignal): Promise<ToolResult> {
+    const tab = this.d.term.get(tabId)
+    if (!tab) return Promise.resolve({ text: 'ERROR: that session is not open in Netaira any more. Call list_sessions again.', isError: true })
+    if (this.runByTab.has(tabId)) return Promise.resolve({ text: 'BUSY: Aira or another call is working on this session. Try again when it is done.', isError: true })
+    return new Promise((resolve) => {
+      const { runId } = this.begin(tabId, async (runId, runSignal) => {
+        const tools = new DeviceTools(tab, { ...this.tools, privacy: this.privacyFor(tab), auditSource: 'mcp' }, this.proposals)
+        let r: ToolResult
+        try {
+          r = await tools.call(name, input, { runId, signal: runSignal })
+        } catch (e) {
+          r = { text: `ERROR: ${e instanceof Error ? e.message : String(e)}`, isError: true }
+        }
+        resolve(r)
+        this.ev({ type: 'done', runId })
+      })
+      signal?.addEventListener('abort', () => this.cancel(runId), { once: true })
+    })
+  }
+
+  /** The masked name of an open tab's device, as Aira's tools show it (the MCP server's session list). */
+  maskedName(tabId: string): string | undefined {
+    const tab = this.d.term.get(tabId)
+    return tab ? this.privacyFor(tab).mask(tab.session.name) : undefined
+  }
+
   private async loop(runId: string, tab: TermTab, req: AgentRequest, signal: AbortSignal, images: ImagePart[] = []): Promise<void> {
     const privacy = this.privacyFor(tab)
     const conv = this.conversations.get(tab.tabId)!

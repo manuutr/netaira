@@ -47,6 +47,9 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`netaira://settings/assistant/aiConnection` |
 | **Persona** | The assistant's name, avatar and manner. Tone and focus only: read-only mode, approvals, the command guard and redaction always apply. | Aira (built-in) | `assistantPersonas`<br>`netaira://settings/assistant/assistantPersonas` |
 | **Controllers** | Aira asks them read-only questions during an investigation: path trace, where a client or endpoint is attached, faults. Nothing is polled or synced. | — | `controllers`<br>`netaira://settings/assistant/controllers` |
+| **Agent access** | Outside agents (Claude Code, Codex and other MCP clients) use your open sessions through Netaira: reads pass the guard, changes become cards you approve, and everything is in the audit log. | — | `mcpServer`<br>`netaira://settings/assistant/mcpServer` |
+| **Connect an agent** | Copies a setup line with a new token. Netaira keeps only a fingerprint of it, so copy it again to connect another agent; older tokens stop working. | — | `mcpToken`<br>`netaira://settings/assistant/mcpToken` |
+| **Agent access port** | On 127.0.0.1 only. Change it if another program uses it. | — | `mcpPort`<br>`netaira://settings/assistant/mcpPort` |
 | **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`netaira://settings/assistant/aiReadOnly` |
 | **Keep the assistant on this machine** | Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused. | — | `aiLocalOnly`<br>`netaira://settings/assistant/aiLocalOnly` |
 | **Double-tap Ctrl to ask** | Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Netaira. Nothing is sent to the device. | — | `summonDoubleTap`<br>`netaira://settings/assistant/summonDoubleTap` |
@@ -154,6 +157,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
-69 settings in 14 sections.
+72 settings in 14 sections.
 
 <!-- /generated:settings -->

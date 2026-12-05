@@ -114,7 +114,9 @@ export const PolicySchema = z.strictObject({
   /** `true`: the built-in TFTP server cannot be started. */
   disableTftpServer: z.boolean().optional(),
   /** `true`: the TFTP server may serve files but never receive them. */
-  disableTftpReceive: z.boolean().optional()
+  disableTftpReceive: z.boolean().optional(),
+  /** `true`: the local MCP server (outside agents) cannot be turned on. */
+  disableMcpServer: z.boolean().optional()
 })
 
 export type Policy = z.infer<typeof PolicySchema>
@@ -136,6 +138,7 @@ export function locksOf(p: Policy): PolicyLocks {
     assistantLocalOnly: !!p.assistantLocalOnly || policyImpliesLocalOnly({ allowedProviders, allowedOllamaEndpoints }),
     tftpDisabled: !!p.disableTftpServer,
     tftpReceiveDisabled: !!p.disableTftpServer || !!p.disableTftpReceive,
+    mcpServerDisabled: !!p.disableMcpServer,
     blockedCommands: blocked,
     fleetMaxConcurrency: p.fleet?.maxConcurrency ?? null,
     fleetMaxTokenBudget: p.fleet?.maxTokenBudget ?? null,
@@ -169,6 +172,7 @@ export const FAIL_CLOSED: PolicyLocks = {
   // No listening socket either (review B9: set here explicitly, not left to NO_LOCKS).
   tftpDisabled: true,
   tftpReceiveDisabled: true,
+  mcpServerDisabled: true,
   // AI is off anyway; set explicitly so no image is accepted if that ever changes.
   assistantImagesDisabled: true,
   builtinPersonasOnly: true

@@ -61,6 +61,8 @@ export interface ChangeContext {
   tab: TermTab
   signal: AbortSignal
   report: ReportFn
+  /** Who the calls are for in the audit (`agent` when unset). */
+  source?: ChangeSource
 }
 
 /** The small interface DeviceTools uses for anything that changes the device. */
@@ -89,8 +91,8 @@ export interface ProposalsDeps {
   stanzaReads?: boolean
 }
 
-/** Who sends a change: the assistant, or a change plan the user wrote (no model involved). */
-export type ChangeSource = 'agent' | 'plan'
+/** Who sends a change: the assistant, a change plan the user wrote (no model), or an outside agent over MCP. */
+export type ChangeSource = 'agent' | 'plan' | 'mcp'
 
 export function auditBase(tab: TermTab, source: ChangeSource = 'agent') {
   return { sessionId: tab.session.id, sessionName: tab.session.name, host: tab.session.host, source }
@@ -144,6 +146,8 @@ export interface ProposeOpts {
   suggested?: boolean
   /** A change plan the user wrote (PlanInput); audited as source `plan`. */
   authored?: boolean
+  /** An outside agent over the local MCP server: audited as `mcp`; the user reads the checks and decides. */
+  source?: 'mcp'
 }
 
 /** The net a proposal gets on this platform (or the rollback lines). */
@@ -233,7 +237,7 @@ export class Proposals implements ChangeProposer {
 
   async proposeConfig(ctx: ChangeContext, input: unknown, opts: ProposeOpts = {}): Promise<ToolResult> {
     const { runId, tab, signal } = ctx
-    const source: ChangeSource = opts.authored ? 'plan' : 'agent'
+    const source: ChangeSource = opts.authored ? 'plan' : (opts.source ?? 'agent')
     const base = auditBase(tab, source)
     const platform = tab.session.platform
     const raw = (input ?? {}) as { commands?: unknown }
@@ -498,7 +502,8 @@ export class Proposals implements ChangeProposer {
       approver,
       subset: skipped.length > 0,
       ...(opts.suggested ? { suggested: true } : {}),
-      ...(opts.authored ? { authored: true } : {})
+      ...(opts.authored ? { authored: true } : {}),
+      ...(source !== 'agent' ? { source } : {})
     })
     const note = skipped.length ? `\nThe user approved ${chosen.length} of ${commands.length} lines; not applied: ${skipped.map((s) => `"${s}"`).join(', ')}.` : ''
     return { ...r, text: r.text + note }
@@ -593,7 +598,7 @@ export class Proposals implements ChangeProposer {
    */
   async proposeReach(ctx: ChangeContext, command: string, why: string, input: { reason?: unknown }): Promise<ToolResult> {
     const { runId, tab, signal } = ctx
-    const base = auditBase(tab)
+    const base = auditBase(tab, ctx.source)
     const stepId = randomUUID()
     const refuse = (reason: string) => {
       this.d.audit.append({ ...base, command, kind: 'read', decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null })
@@ -602,7 +607,7 @@ export class Proposals implements ChangeProposer {
     }
     if (this.d.settings.get().aiReadOnly || this.production(tab)) return refuse(`${why}; in read-only mode (or on a Production session) the assistant only pings or traces IP addresses`)
     const rationale = typeof input.reason === 'string' ? stripInvisible(input.reason) : ''
-    const { approved, why: w } = await this.awaitDecision(runId, tab, { commands: [command], rationale, exec: true, notice: `${why}. Netaira runs it only if you click Approve.` }, signal)
+    const { approved, why: w } = await this.awaitDecision(runId, tab, { commands: [command], rationale, exec: true, notice: `${why}. Netaira runs it only if you click Approve.` }, signal, false, ctx.source)
     const approver = userInfo().username
     if (!approved) {
       const reason = w === 'user' ? 'rejected by user' : w === 'timeout' ? 'approval timed out' : 'run cancelled before approval'
@@ -624,7 +629,7 @@ export class Proposals implements ChangeProposer {
    */
   async proposeDisruptive(ctx: ChangeContext, command: string, why: string, input: { reason?: unknown }): Promise<ToolResult> {
     const { runId, tab, signal } = ctx
-    const base = auditBase(tab)
+    const base = auditBase(tab, ctx.source)
     const stepId = randomUUID()
     const refuse = (reason: string) => {
       this.d.audit.append({ ...base, command, kind: 'disruptive', decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null })
@@ -646,7 +651,7 @@ export class Proposals implements ChangeProposer {
     if (!p.hostname) return refuse(`${why}; the device prompt shows no hostname to confirm against`)
 
     const rationale = typeof input.reason === 'string' ? stripInvisible(input.reason) : ''
-    const { approved, why: w, ack } = await this.awaitDecision(runId, tab, { commands: [command], rationale, exec: true, disruptive: { reasons: [`"${command}": ${why}`], confirm: p.hostname } }, signal)
+    const { approved, why: w, ack } = await this.awaitDecision(runId, tab, { commands: [command], rationale, exec: true, disruptive: { reasons: [`"${command}": ${why}`], confirm: p.hostname } }, signal, false, ctx.source)
     const approver = userInfo().username
     if (!approved) {
       const reason = w === 'user' ? 'rejected by user' : w === 'timeout' ? 'approval timed out' : 'run cancelled before approval'

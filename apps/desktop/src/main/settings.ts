@@ -9,7 +9,7 @@ import { DEFAULT_SET_ID } from '@shared/highlight-rules'
 import { DEFAULT_PERSONA_ID } from '@shared/persona'
 import { DEFAULT_LOG_TEMPLATE } from '../session-host/logger'
 import type { Repo, SecretCipher } from './db/repo'
-import type { PolicyLocks } from '@shared/policy'
+import { mcpBlockedBy, type PolicyLocks } from '@shared/policy'
 import { clampRunBudget, DEFAULT_RUN_TOKEN_BUDGET } from './agent/run-budget'
 
 /** Session logs go to Documents/Netaira/logs; an install from before the rename keeps Documents/Hopline/logs. */
@@ -25,6 +25,8 @@ const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   termLigatures: false,
   aiReadOnly: true,
   aiLocalOnly: false,
+  mcpServer: false,
+  mcpPort: 47917,
   aiProvider: 'anthropic',
   aiModel: CLOUD.anthropic.defaultModel,
   openaiModel: CLOUD.openai.defaultModel,
@@ -119,6 +121,7 @@ export class SettingsService {
     if (l.updatesDisabled) out.updateAutoCheck = false
     if (l.updateChannel) out.updateChannel = l.updateChannel
     if (l.crashReportsDisabled) out.crashReports = false
+    if (mcpBlockedBy(l)) out.mcpServer = false
     return out
   }
 

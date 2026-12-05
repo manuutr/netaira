@@ -39,7 +39,7 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
 
 **Left out:** RESTCONF, NETCONF, eAPI and NX-API as a second channel for show output. JSON over SSH (`| json`, `| display json`) already gives structured output on those platforms.
 
-**Next, from the competitor update.** Ranked; none of these is started:
+**Next, from the competitor update.** Ranked:
 1. **Built (2026-12-05):** Production/Staging/Lab tags on each session. This reopened the "read-only cannot be changed per host" decision, and settled it this way: a tag can only tighten. Production makes that session behave as if read-only mode were on, for Aira, snippets and Run on many devices. It also blocks Confirm and Roll back of a change approved before the tag, as read-only mode does. It does not block what the user does in the terminal or the Files panel. Staging and Lab are labels and model context; Lab does not unlock anything. Clearing the tag asks for no confirmation, unlike turning off read-only mode: it is a label, and team-wide locks belong in team policy. A per-environment approval policy (for example a written reason for Staging) can follow.
 2. **Built (2026-12-05): change plans an engineer writes** (**Plan a change…**). They run through the same proposal path as Aira's changes: guard, team policy, read-only and Production, one open change per device, card, safety net, checks, Confirm or Roll back. No model is involved, and nothing enters the conversation. The audit source is `plan`. Rollback lines are required only where the device has no safety net. A plan covers one device; plans across devices are out of scope, since running one change across an estate is an estate-wide job. Still to do: saving plans as files and exporting a finished change as Markdown for the ticket.
 3. An IOS-XE safety net that rolls back by itself (`configure terminal revert timer` and `configure confirm`). **On hold until real device output is captured.** IOS-XE has one unnamed rollback slot per device, so "nothing pending" can mean confirmed, rolled back or never armed. Netaira must not report a state it cannot prove. The design is settled:
@@ -50,5 +50,12 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
    - roll back with `configure revert now` while the timer is pending, and with `configure replace` after it.
    
    It needs `show archive config rollback timer` and the arm, confirm and revert outputs from a real IOS-XE device before it ships. The always-on DevNet IOS-XE sandbox did not answer on 2026-12-05.
-4. A loopback-only, opt-in MCP server, so external agents work through Netaira's guard and audit.
+4. **Built (2026-12-05): agent access**, a loopback-only, opt-in MCP server through which outside agents (Claude Code, Codex) use the engineer's open sessions. Decisions:
+   - **Off by default.** Turning it on asks for confirmation, and the status bar shows **Agents** while it listens.
+   - **Kept off by policy.** `disableMcpServer`, an invalid policy, and any policy that limits or records where assistant data goes (`assistantLocalOnly`, `allowedProviders`, `requireEgressLog`) keep it off. An outside agent sends device output to a model Netaira neither chooses nor logs.
+   - **127.0.0.1 only.** Requests need a bearer token, of which Netaira stores only the SHA-256. A non-loopback `Host` and any `Origin` header are refused, so a web page can't reach it by DNS rebinding. Requests must be JSON, at most 256 KB, with no CORS, no SSE stream and no batches. There is a cap of 60 calls a minute.
+   - **Open tabs only.** Agents can't open connections, list saved sessions or run across devices; that would be estate-wide automation.
+   - **Three tools:** `list_sessions`, `run_show_command` and `propose_config_change`. Agents can't approve, confirm or roll back. A proposal waits on the card, and closing the request cancels it. After apply the engineer reads the checks and decides, since `report_verification` is bound to a run.
+   - **Same treatment as Aira.** Output gets the same redaction, masking and untrusted frame as Aira's, and the audit source is `mcp`. Calls share the tab's run lock with Aira.
+   - **Checked against a real client:** the official MCP TypeScript SDK 1.32.2 negotiated 2025-11-25 and listed and called the tools.
 5. A policy that requires a change window or a written reason.

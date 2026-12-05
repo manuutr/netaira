@@ -261,6 +261,27 @@ Fleet investigations need a model with tool calling.
 - **Command timeout** (30 s) and **output cap** (512 KB) per command. Both are enforced with Ctrl-C on the device. Output sent to the model is cut to 40,000 characters, with a note saying so.
 - A team policy can lower the maximum run budget.
 
+## Agent access (MCP)
+
+Agents such as Claude Code or Codex can use the sessions you have open in Netaira, under Netaira's guard, approval cards and audit log. They speak the Model Context Protocol to a server Netaira runs on this computer only.
+
+![Agent access in Settings](img/agent-access-settings.png)
+
+1. In **Settings › Assistant › Agent access**, turn **Agent access** on and confirm.
+2. Press **Copy Claude Code command** (or **Copy MCP JSON** for another client) and paste it where the client takes it. The line holds a new token. Netaira keeps only a fingerprint of it, so copying again makes a new token and the old one stops working. **Revoke token** cuts every agent off.
+3. The status bar shows **Agents** while the server listens.
+
+An agent can:
+- **list the sessions you have open and connected**, with device names masked as they are for Aira;
+- **run show commands** on them, through the guard. A change, a disruptive command or a blocked command is refused, as it is for Aira;
+- **propose a change.** The card appears in the Assistant panel and the agent waits for your decision. After you approve, Netaira arms the safety net, applies the lines, runs the agent's checks and leaves **Confirm** and **Roll back** to you. If the agent stops waiting, the card closes.
+
+An agent cannot open connections, approve, confirm or roll back. Read-only mode and the Production tag apply to it. Its steps show in the session's Assistant thread, and the audit log records them with source `mcp`. Only one thing works on a session at a time: while Aira works there, the agent gets a "busy" answer.
+
+The server listens on 127.0.0.1 only (port 47917 unless you change it). It refuses requests without the token and requests from web pages, and answers at most 60 calls a minute.
+
+What an agent reads goes to its own model, so it never appears under **What left this machine**. A team policy that limits providers, keeps the assistant on this machine or requires that log keeps agent access off. So does `disableMcpServer`; see [team policy](team-policy.md).
+
 ## What left this machine
 
 When request logging is enabled, Netaira records the masked request body for direct APIs and Ollama. An attached image is stored as a placeholder with its type, size and SHA-256, never as the image. The ChatGPT and Copilot entries show the input handed to the official client. Each entry includes the system prompt, the conversation and the tool results, with the provider, model, destination, tokens, time, session and run id. Headers and the API key are never recorded.

@@ -211,6 +211,8 @@ export const SettingsPatch = z
     termLigatures: z.boolean(),
     aiReadOnly: z.boolean(),
     aiLocalOnly: z.boolean(),
+    mcpServer: z.boolean(),
+    mcpPort: z.number().int().min(1024).max(65535),
     aiProvider: AiProvider,
     openaiModel: z.string().trim().pipe(ModelId),
     geminiModel: z.string().trim().pipe(ModelId),

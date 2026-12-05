@@ -1,5 +1,10 @@
 # Technical follow-ups
 
+- **Agent access (local MCP server, 2026-12-05), follow-ups.**
+  - The audit rows say `mcp` but not which client (the `clientInfo` from initialize); add it to the reason.
+  - A change proposed by an agent cannot be judged by it (`report_verification` is bound to a run); the engineer reads the checks. A per-change verification tool could follow.
+  - No SSE stream (GET answers 405) and no session id: enough for Claude Code and the official SDK client; check Codex and other clients.
+  - The policy key `disableMcpServer` needs the release after 1.8.5 on every machine before a policy uses it (unknown keys fail closed).
 - **Plan a change (2026-12-05), follow-ups.**
   - The palette command shows on any active tab; on a disconnected or local one main refuses with "No such tab". Hiding it there would be cleaner.
   - Suggest-mode cards say "Waiting for Aira's judgement" after apply, though the model cannot judge there (found while building plans; predates them).

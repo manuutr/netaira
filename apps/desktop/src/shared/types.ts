@@ -257,6 +257,10 @@ export interface Settings {
   termLigatures: boolean
   /** Global AI read-only switch. When on, the agent can only run read-only commands. */
   aiReadOnly: boolean
+  /** Agent access: the local MCP server for outside agents (127.0.0.1 only; off by default). */
+  mcpServer: boolean
+  /** Its port on 127.0.0.1. */
+  mcpPort: number
   /**
    * "Keep the assistant on this machine": only on-device models (Ollama at a loopback address) are
    * used; main refuses every other provider and endpoint. Forced on by a policy's `assistantLocalOnly`.
@@ -704,7 +708,7 @@ export interface AuditRow {
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
    * `tftp`: the built-in TFTP server (start, stop, transfers, refusals; docs/design/TFTP.md).
    */
-  source: 'agent' | 'plan' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
+  source: 'agent' | 'plan' | 'mcp' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
   command: string
   kind: string
   decision: 'executed' | 'blocked' | 'refused' | 'rejected' | 'timeout' | 'capped' | 'error' | 'inserted' | 'cancelled' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown'
@@ -1221,6 +1225,14 @@ export interface NetairaApi {
     plan(req: ChangePlanRequest): Promise<{ runId: string }>
     onEvent(cb: (e: AgentEvent) => void): () => void
   }
+  /** Agent access: the local MCP server for outside agents. */
+  mcp: {
+    status(): Promise<McpStatus>
+    /** Make a new token and copy the client setup line (with it) to the clipboard. The old token stops working. */
+    newToken(client: 'claude' | 'json'): Promise<McpStatus>
+    revoke(): Promise<McpStatus>
+    onStatus(cb: (s: McpStatus) => void): () => void
+  }
   /** "What left this machine": every model request as sent (encrypted, local). */
   egress: {
     list(q?: EgressQuery): Promise<EgressRow[]>
@@ -1401,4 +1413,19 @@ export interface ChangePlanRequest {
   rollback: string[]
   verify: { command: string; expect: string }[]
   rationale: string
+}
+
+/** Agent access: the local MCP server's state (Settings › Assistant, status bar). */
+export interface McpStatus {
+  /** The user's switch (forced off by a limiting policy). */
+  enabled: boolean
+  listening: boolean
+  port: number
+  url: string
+  /** A token exists (only its digest is stored; it is shown once, on the clipboard). */
+  hasToken: boolean
+  /** Why a policy keeps it off, or null. */
+  blocked: string | null
+  /** Why it could not listen (port in use …), or null. */
+  error: string | null
 }

@@ -1,3 +1,4 @@
+import { AgentAccessSection } from './AgentAccessSection'
 import { PersonaRow } from './PersonaRow'
 import { isAccount, isKeyProvider } from '@shared/providers'
 import { BellRing, CircleHelp, Compass, DatabaseBackup, Keyboard, KeyRound, Network, Palette, PanelsTopLeft, Search, ShieldCheck, SquareTerminal, X, MessagesSquare } from 'lucide-react'
@@ -467,6 +468,9 @@ export function SettingsDialog(): React.JSX.Element {
               </Section>
               <Section title="Network controllers">
                 <ControllersSection />
+              </Section>
+              <Section title="Agent access">
+                <AgentAccessSection />
               </Section>
               <Section title="Permissions and limits">
                 <Row k="aiReadOnly" essential label="Read-only mode" hint="Restricts automated commands and blocks file uploads. You can still type in the terminal.">
