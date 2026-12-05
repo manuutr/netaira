@@ -2,13 +2,15 @@ import Database from 'better-sqlite3'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { MIGRATIONS, openDb } from '../src/main/db'
 import { Repo } from '../src/main/db/repo'
 import { VaultLockedError } from '../src/main/vault/datakey'
 import { DEFAULT_SCRYPT, unwrapKey, wrapKey, WrongPasswordError, checkParams } from '../src/main/vault/kdf'
 import { Vault, type Keychain } from '../src/main/vault/vault'
 import { ScrollbackStore } from '../src/main/store/scrollback'
+// Database migrations on a Windows runner have taken 10-12 s (CI, 2026-12-05); the default is 5 s.
+if (process.platform === 'win32') vi.setConfig({ testTimeout: 30_000 })
 
 /** Fast scrypt for tests (the real default is exercised once below). */
 const FAST = { N: 2 ** 10, r: 8, p: 1 }

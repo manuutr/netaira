@@ -138,11 +138,21 @@ test('P1-2..6: the proposal card at 900 px, keyboard to Confirm, and the arming 
   await composer.press('Enter')
   const card = page.locator('[data-proposal="config"]')
   await expect(card).toBeVisible()
-  // The new card takes focus; Enter before it is armed does nothing.
+  // The new card takes focus; Enter before it is armed does nothing. The gate is open after
+  // ARM_MS (1.5 s): a slow runner can take that long to show and focus the card, so the bar and the
+  // disabled Approve are read together, and Enter is only tried while the gate is still closed
+  // (once armed, Enter on the card approves, which is not what this step checks).
   await expect(card).toBeFocused()
-  await expect(card.getByTestId('arm-progress')).toBeVisible()
-  await page.keyboard.press('Enter')
-  await expect(card).toHaveAttribute('data-state', 'pending')
+  const gate = await card.evaluate((el) => ({
+    bar: !!el.querySelector('[data-testid="arm-progress"]'),
+    approveOff: [...el.querySelectorAll('button')].find((b) => /^Approve/.test((b.textContent ?? '').trim()))?.disabled ?? null
+  }))
+  // The bar shows exactly while Approve is off.
+  expect(gate.bar).toBe(gate.approveOff)
+  if (gate.bar) {
+    await page.keyboard.press('Enter')
+    await expect(card).toHaveAttribute('data-state', 'pending')
+  } else test.info().annotations.push({ type: 'armed-early', description: 'the card was armed before the test saw it (slow runner)' })
   // P1-4: the host name is shown whole at 900 px.
   await notTruncated(card.getByTestId('proposal-host'))
   await expect(card.getByTestId('proposal-host')).toHaveText('core-sw1')

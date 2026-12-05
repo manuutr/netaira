@@ -39,7 +39,9 @@ describe('TFTP folder listing', () => {
     writeFileSync(join(dir, 'x.bin.netaira-part'), 'p')
     await fs.mkdir(join(dir, 'sub'))
     symlinkSync(join(outside, 'secret.txt'), join(dir, 'link.txt'))
-    const l = await listFolder(dir)
+    // The rules only: Windows attributes come from PowerShell, which its own test below covers. A
+    // runner where PowerShell outlasts its 15 s wait would fail closed here and list nothing.
+    const l = await listFolder(dir, { hidden: async () => new Set() })
     expect([...l.entries.keys()]).toEqual(['image.bin'])
     expect(l.skipped).toBe(4)
   })

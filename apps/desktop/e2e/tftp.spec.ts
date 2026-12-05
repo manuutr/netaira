@@ -40,8 +40,11 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
       }) as unknown as typeof dialog.showMessageBox
     })
     await dlg.getByRole('button', { name: 'Choose…' }).click()
-    await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync.native(folder))
-    await expect(dlg.getByRole('list', { name: 'Files served' })).toContainText('image.bin')
+    // The view comes back after the folder is checked and listed; on Windows that asks PowerShell for
+    // attributes, which a slow runner can take most of its 15 s limit to answer.
+    const listed = { timeout: process.platform === 'win32' ? 30_000 : 10_000 }
+    await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync.native(folder), listed)
+    await expect(dlg.getByRole('list', { name: 'Files served' })).toContainText('image.bin', listed)
     await dlg.getByLabel('Port').fill('0')
     await dlg.getByRole('switch', { name: /Let devices send files/ }).click()
     await dlg.getByRole('button', { name: 'Start', exact: true }).click()

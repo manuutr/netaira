@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { REDACT_RULESET_VERSION } from '@netaira/guard'
 import Database from 'better-sqlite3'
 import { migrate, MIGRATIONS, openDb, type DB } from '../src/main/db'
@@ -22,6 +22,8 @@ import {
 import { trustHandlers } from '../src/main/ipc/trust'
 import { PolicyService } from '../src/main/policy/policy'
 import type { AuditExportResult } from '@shared/types'
+// Database migrations on a Windows runner have taken 10-12 s (CI, 2026-12-05); the default is 5 s.
+if (process.platform === 'win32') vi.setConfig({ testTimeout: 30_000 })
 
 /** 1.5: the audit log is a hash chain (db/audit.ts, docs/guide/safety-and-audit.md). */
 
