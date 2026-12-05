@@ -108,6 +108,8 @@ export interface ListOptions {
 export interface Listing {
   entries: Map<string, Entry>
   skipped: number
+  /** Windows attributes could not be read, so every name was refused (fail closed). */
+  unknownHidden?: boolean
 }
 
 /** The servable files of `dir`: regular files with acceptable names, not hidden, not linked. */
@@ -139,7 +141,7 @@ export async function listFolder(dir: string, o: ListOptions = {}): Promise<List
     }
     entries.set(name, { dev: st.dev, ino: st.ino, size: st.size })
   }
-  return { entries, skipped }
+  return hidden === null ? { entries, skipped, unknownHidden: true } : { entries, skipped }
 }
 
 /** A random part-file name: hidden, and only ever matched by TFTP_PART_RE. */
