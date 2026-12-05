@@ -1,5 +1,5 @@
 import type { FortiApiCert, FortiApiCheck, FortiApiInfo } from '@shared/vendor-api'
-import { pinnedGet, probeCert, type GetOptions, type GetResult, type PeerCert, type Target } from './pinned-https'
+import { pinnedGet, probeCert, type GetOptions, type GetResult, type PeerCert, type Target } from '../controllers/pinned-https'
 import type { FortiApiStore } from './store'
 
 /**

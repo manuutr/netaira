@@ -1077,6 +1077,7 @@ export interface NetairaApi {
     /** Trust `pin` (the one probe just showed), log in once with the credential profile, then save. */
     save(input: ControllerInput): Promise<{ info: ControllerInfo; check: ControllerCheck }>
     remove(id: string): Promise<void>
+  }
   /** FortiOS REST API access for a saved FortiGate session (read-only assistant questions). */
   fortiApi: {
     info(sessionId: string): Promise<FortiApiInfo | null>
