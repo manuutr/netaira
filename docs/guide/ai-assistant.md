@@ -154,6 +154,8 @@ A run stops after 16 model turns, at most 8 tool calls per turn, and at its [tok
 
 ### FortiOS API
 
+**Preview.** This is built from Fortinet's API documentation and tested against a fake FortiGate, but it hasn't run against a real one yet. If a question fails or an answer looks wrong, the plain CLI still works; please report it.
+
 On a FortiGate, some questions have a better answer over the REST API than over SSH. **Policy lookup** asks the firewall itself which policy a flow would hit. The API also returns routes, IPsec tunnels, SD-WAN SLA probes and the traffic log as structured data without paging. Give a saved FortiOS session API access, and Aira can ask these questions next to her show commands.
 
 1. On the FortiGate, create a REST API user with a read-only profile, limited to your address, and generate its key:
