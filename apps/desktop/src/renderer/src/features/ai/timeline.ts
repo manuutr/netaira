@@ -12,13 +12,16 @@ export const keepsOpen = (s: Pick<Step, 'status'>): boolean => s.status !== 'ok'
  * The one-line summary of a finished group: "Read show ip bgp summary on core-sw1 · 0.4s",
  * "Read 3 commands on core-sw1 · 2.4s". Only the steps that ran fine are counted.
  */
-export function timelineSummary(steps: readonly Pick<Step, 'command' | 'status' | 'cmdKind' | 'durationMs'>[], device?: string): string {
+export function timelineSummary(steps: readonly (Pick<Step, 'command' | 'status' | 'cmdKind' | 'durationMs'> & { target?: string })[], device?: string): string {
   const done = steps.filter((s) => s.status === 'ok')
   if (!done.length) return ''
   const reads = done.every((s) => !s.cmdKind || s.cmdKind === 'read')
   const what = done.length === 1 ? done[0]!.command : `${done.length} commands`
   const ms = done.reduce((t, s) => t + (s.durationMs ?? 0), 0)
-  return `${reads ? 'Read' : 'Ran'} ${what}${device ? ` on ${device}` : ''}${ms ? ` · ${fmtElapsed(ms)}` : ''}`
+  // A controller step names the controller; a group mixing targets names none.
+  const targets = new Set(done.map((s) => s.target ?? device))
+  const where = targets.size === 1 ? [...targets][0] : undefined
+  return `${reads ? 'Read' : 'Ran'} ${what}${where ? ` on ${where}` : ''}${ms ? ` · ${fmtElapsed(ms)}` : ''}`
 }
 
 /** The thread as it renders: consecutive step entries become one group; hidden steps (folded into a card) drop out. */

@@ -31,8 +31,8 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
 
 **Order:**
 1. **FortiOS** (in review, PR #122): one device and one token, fits the existing FortiOS session. Waits on a check against a live FortiGate.
-2. **Catalyst Center** path trace, where a client is (by MAC), and device by IP. This needs a "controller" connection type, and the Observer role question must be settled on the DevNet sandbox first.
-3. **APIC** endpoint lookup and faults for one tenant, EPG or leaf, sharing that connection type. Pair it with parsers for APIC `moquery` and `show endpoints` output, since many ACI engineers stay on SSH.
+2. **Catalyst Center: built.** Path trace, client by MAC and device by IP. Controllers are their own saved entity (**Settings › Assistant**), not a session type, and the password comes from a credential profile. Observer is enough: the sandbox account is OBSERVER, and a path trace worked with it.
+3. **APIC: built.** Endpoint by IP or MAC, and faults for one tenant, EPG or node. Faults are matched by anchored DN wildcards, because a DN-subtree query misses the faults under `uni/epp/…` (checked on the 6.1 sandbox). Still to do: parsers for APIC `moquery` and `show endpoints` output, since many ACI engineers stay on SSH.
 4. **One-shot device import** from Catalyst Center or APIC into the session list. Unlike NetBox, it has no re-sync.
 5. **Meraki and PAN-OS**, if users ask for them.
 

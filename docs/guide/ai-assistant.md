@@ -153,6 +153,41 @@ A run stops after 16 model turns, at most 8 tool calls per turn, and at its [tok
 
 Aira quotes the lines her findings rest on in `code` style. When a quote is a line in this session's terminal (spacing and case aside, at least 8 characters, in the last 5,000 rows), it is underlined with dots: click it (**Show in terminal**) and the terminal scrolls to that line and selects it, so you can read it in context. A quoted command links to where it ran. Anything else, such as a command she suggests, stays plain. Nothing is sent anywhere: the match is made in this window, against what your terminal already shows.
 
+### Network controllers
+
+Aira can ask Cisco Catalyst Center (DNA Center) and Cisco APIC questions that no single device answers. These are point questions asked during an investigation. Netaira never polls, syncs or stores anything from a controller.
+
+| Controller | Question | What comes back |
+|---|---|---|
+| Catalyst Center | Path trace between two IPv4 addresses (optional TCP/UDP and ports) | Each hop with its interfaces, VRF and ACL result. A failed trace is also an answer, for example "Loop detected at device sw1". |
+| Catalyst Center | Client by MAC | Switch, port, VLAN, SSID and health |
+| Catalyst Center | Device by management IP | Platform, software, reachability |
+| APIC | Endpoint by IP or MAC | Every match, with tenant, application profile, EPG, encap, leaf and port |
+| APIC | Faults for one tenant, one EPG, or one node | Active faults, most severe first. There is no fabric-wide query. |
+
+**Add one:** **Settings › Assistant › Network controllers › Add controller…**
+
+![Adding an APIC: type, name, address, the certificate to compare, and a credential profile](img/controllers-add.png)
+
+1. Choose the type and give the controller a name. Aira uses the name to tell controllers apart.
+2. Enter the address and click **Show certificate**. Netaira reads the certificate and sends nothing.
+3. Compare the SHA-256 fingerprint with the one your browser shows for the controller.
+4. Choose a password credential profile. A 1Password reference works too.
+5. Click **Trust and save**. Netaira signs in once to check the profile before it saves the controller.
+
+Use an account with a read-only role: **Observer** on Catalyst Center (path trace works with it) or a read-all role on APIC. Netaira only asks questions, but the role is the controller's own limit.
+
+**How it is kept safe:**
+- **Fixed questions.** Aira picks one of the questions above, and Netaira builds the request. Every value is checked first: IP addresses, MAC addresses, ACI names (letters, digits, `_ . : -`) and node numbers. Aira cannot send any other request.
+- **Pinned certificate.** It is trusted like an SSH host key. If the certificate changes, nothing is sent, not even the sign-in. Remove the controller and add it again to trust the new one.
+- **The password stays in the credential profile.** Netaira signs in once per answer and keeps the session token only in memory, never on disk.
+- **Path traces are cleaned up.** A path trace is created on Catalyst Center, read, then deleted, even when it times out (after 60 s) or you stop the run.
+- **Limits per run:** 8 controller questions and 3 path traces.
+- **Audited.** Each request is logged under the controller's name, for example `API POST /dna/intent/api/v1/flow-analysis (path trace …)`. The password and the token never appear in the log.
+- **Private names are masked.** Answers are written from named fields, so tenant, application profile, EPG and device names are masked like any other label or hostname before the model sees them. Aira can still refer to a tenant by its placeholder; Netaira sends the real name to the controller.
+
+Checked against Cisco's DevNet always-on sandboxes on 2026-12-05: Catalyst Center (device by IP, path trace, client not found) and APIC 6.1 (endpoint lookup, faults by tenant and node). A client that *is* found has not been seen yet, because the sandbox has no clients.
+
 ## Proposals, diff and approval
 
 With [read-only mode](safety-and-audit.md#read-only-mode) on (the default), proposals are refused. Turn it off from the status bar ("Read-only"), the switch in the panel header (**Assistant can propose changes**, in the device and workspace conversations), the palette (**Turn read-only mode off**) or Settings. The header switch asks first ("Let the assistant propose changes?"); turning read-only back on is one click. You still approve every change.

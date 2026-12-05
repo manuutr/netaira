@@ -1,0 +1,112 @@
+{
+ "totalCount": "1",
+ "imdata": [
+  {
+   "fvCEp": {
+    "attributes": {
+     "annotation": "",
+     "baseEpgDn": "",
+     "bdDn": "uni/tn-LAB-IAC-RTCTL/BD-BD-CONS",
+     "childAction": "",
+     "contName": "",
+     "dn": "uni/tn-LAB-IAC-RTCTL/ap-AP-RTCTL/epg-EPG-CONS/cep-42:FD:BD:C4:00:00",
+     "encap": "vlan-3661",
+     "esgUsegDn": "",
+     "extMngdBy": "",
+     "fabricPathDn": "topology/pod-1/paths-101/pathep-[eth1/36]",
+     "hostingServer": "",
+     "id": "0",
+     "idepdn": "",
+     "lcC": "learned",
+     "lcOwn": "local",
+     "mac": "42:FD:BD:C4:00:00",
+     "mcastAddr": "not-applicable",
+     "modTs": "2026-12-05T06:44:24.281-05:00",
+     "monPolDn": "uni/tn-common/monepg-default",
+     "name": "42:FD:BD:C4:00:00",
+     "nameAlias": "",
+     "reportingControllerName": "",
+     "status": "",
+     "uid": "0",
+     "userdom": "all",
+     "uuid": "",
+     "vmmSrc": "",
+     "vrfDn": "uni/tn-LAB-IAC-RTCTL/ctx-VRF-CONS"
+    },
+    "children": [
+     {
+      "fvIp": {
+       "attributes": {
+        "addr": "10.193.101.36",
+        "annotation": "",
+        "baseEpgDn": "",
+        "bdDn": "uni/tn-LAB-IAC-RTCTL/BD-BD-CONS",
+        "childAction": "",
+        "createTs": "2026-12-05T06:44:24.283-05:00",
+        "debugMACMessage": "",
+        "encap": "unknown",
+        "esgUsegDn": "",
+        "extMngdBy": "",
+        "fabricPathDn": "topology/pod-1/paths-101/pathep-[eth1/36]",
+        "flags": "",
+        "lcOwn": "local",
+        "modTs": "2026-12-05T06:44:24.281-05:00",
+        "monPolDn": "uni/tn-common/monepg-default",
+        "rn": "ip-[10.193.101.36]",
+        "status": "",
+        "uid": "0",
+        "userdom": "all",
+        "vrfDn": "uni/tn-LAB-IAC-RTCTL/ctx-VRF-CONS"
+       }
+      }
+     },
+     {
+      "fvIp": {
+       "attributes": {
+        "addr": "2222::65:24",
+        "annotation": "",
+        "baseEpgDn": "",
+        "bdDn": "uni/tn-LAB-IAC-RTCTL/BD-BD-CONS",
+        "childAction": "",
+        "createTs": "2026-12-05T06:44:24.283-05:00",
+        "debugMACMessage": "",
+        "encap": "unknown",
+        "esgUsegDn": "",
+        "extMngdBy": "",
+        "fabricPathDn": "topology/pod-1/paths-101/pathep-[eth1/36]",
+        "flags": "",
+        "lcOwn": "local",
+        "modTs": "2026-12-05T06:44:24.281-05:00",
+        "monPolDn": "uni/tn-common/monepg-default",
+        "rn": "ip-[2222::65:24]",
+        "status": "",
+        "uid": "0",
+        "userdom": "all",
+        "vrfDn": "uni/tn-LAB-IAC-RTCTL/ctx-VRF-CONS"
+       }
+      }
+     },
+     {
+      "fvRsCEpToPathEp": {
+       "attributes": {
+        "childAction": "",
+        "forceResolve": "yes",
+        "lcC": "learned",
+        "lcOwn": "local",
+        "modTs": "2026-12-05T06:44:24.281-05:00",
+        "rType": "mo",
+        "rn": "rscEpToPathEp-[topology/pod-1/paths-101/pathep-[eth1/36]]",
+        "state": "formed",
+        "stateQual": "none",
+        "status": "",
+        "tCl": "fabricAPathEp",
+        "tDn": "topology/pod-1/paths-101/pathep-[eth1/36]",
+        "tType": "mo"
+       }
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,3 +1,4 @@
+import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput } from './controllers'
 import type { AccountAction, AccountProvider, AccountState, CloudProvider, Effort, EffortChoice } from './providers'
 import type { FleetEvent, FleetInfo, FleetMentionRequest, FleetMentionResult, FleetScopePreview, FleetScopeSpec, FleetStartRequest } from './fleet'
 import type { CommandPlan, CommandRunResult, Keymap, MultiEvent, MultiPreview, MultiPreviewRequest, MultiStartRequest, ResolvedTarget, Snippet, SnippetInput, TargetSpec } from './productivity'
@@ -492,7 +493,9 @@ export type AgentEventBody =
       /** F5b: the local filter, as a label ("grep /down/ · last 30 lines"). */
       filter?: string
       /** What the filter kept ("showing last 30 of 2,410 lines"), or why it failed. */
-      filterNote?: string }
+      filterNote?: string
+      /** Where the step ran when it is not the tab's device: a saved controller's name. */
+      target?: string }
   | {
       type: 'proposal'
       runId: string
@@ -1059,6 +1062,15 @@ export interface NetairaApi {
     remove(host: string, port: number): Promise<void>
     /** Import ~/.ssh/known_hosts (fixed path, read in main). */
     importOpenSsh(): Promise<KnownHostsImport>
+  }
+  /** Network controllers (Catalyst Center, APIC) Aira may ask read-only questions. */
+  controllers: {
+    list(): Promise<ControllerInfo[]>
+    /** Connect and read the certificate. Sends nothing. */
+    probe(host: string, port: number): Promise<ControllerCert>
+    /** Trust `pin` (the one probe just showed), log in once with the credential profile, then save. */
+    save(input: ControllerInput): Promise<{ info: ControllerInfo; check: ControllerCheck }>
+    remove(id: string): Promise<void>
   }
   serial: { list(): Promise<SerialPortInfo[]> }
   prompts: {

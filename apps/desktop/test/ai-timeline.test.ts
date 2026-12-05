@@ -5,6 +5,11 @@ import { groupSteps, keepsOpen, timelineSummary } from '../src/renderer/src/feat
 const step = (id: string, command: string, status: 'ok' | 'running' | 'blocked' | 'error' = 'ok', durationMs = 400): Extract<Entry, { kind: 'step' }> => ({ kind: 'step', id, command, status, cmdKind: 'read', durationMs })
 
 describe('timelineSummary', () => {
+  it('a controller step names the controller, not the tab device; mixed targets name none', () => {
+    expect(timelineSummary([{ command: 'Cisco APIC endpoint', status: 'ok', cmdKind: 'read', target: 'apic-lab' }], 'core-sw1')).toBe('Read Cisco APIC endpoint on apic-lab')
+    expect(timelineSummary([{ command: 'show ip route', status: 'ok', cmdKind: 'read' }, { command: 'Cisco APIC endpoint', status: 'ok', cmdKind: 'read', target: 'apic-lab' }], 'core-sw1')).toBe('Read 2 commands')
+  })
+
   it('one read names the command and the device', () => expect(timelineSummary([step('a', 'show ip bgp summary')], 'core-sw1')).toBe('Read show ip bgp summary on core-sw1 · 0.4s'))
   it('several reads are counted, with their total time', () => expect(timelineSummary([step('a', 'show version'), step('b', 'show clock', 'ok', 800)], 'core-sw1')).toBe('Read 2 commands on core-sw1 · 1.2s'))
   it('a blocked or failed step is never counted in the summary', () => {

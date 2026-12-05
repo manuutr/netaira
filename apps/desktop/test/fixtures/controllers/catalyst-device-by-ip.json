@@ -1,0 +1,23 @@
+{
+ "response": {
+  "macAddress": "52:54:00:02:19:54",
+  "softwareType": "IOS-XE",
+  "softwareVersion": "17.12.1prd9",
+  "managementState": "Managed",
+  "upTime": "316 days, 6:05:21.00",
+  "lastUpdated": "2026-12-04 21:39:03",
+  "managementIpAddress": "10.10.20.175",
+  "platformId": "C9KV-UADP-8P",
+  "reachabilityFailureReason": "",
+  "reachabilityStatus": "Reachable",
+  "snmpLocation": "",
+  "collectionStatus": "Managed",
+  "family": "Switches and Hubs",
+  "hostname": "sw1",
+  "serialNumber": "CML12345UAD",
+  "location": null,
+  "role": "ACCESS",
+  "id": "aa754801-8895-41e8-8ca5-27ee415c9c42"
+ },
+ "version": "1.0"
+}

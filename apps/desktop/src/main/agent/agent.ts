@@ -19,6 +19,8 @@ import { withPersona } from './persona'
 import { checkImages, type ImagePart } from '../llm/images'
 import { IMAGES_POLICY_OFF } from '@shared/images'
 import type { PolicyLocks } from '@shared/policy'
+import type { ControllerInfo } from '@shared/controllers'
+import { combineTools, CONTROLLER_HINT, ControllerTools } from '../controllers/tools'
 
 /**
  * The per-tab chat assistant: one persistent conversation per tab, at most one run per tab, and
@@ -39,6 +41,8 @@ export interface AgentDeps {
   locks?: () => Pick<PolicyLocks, 'assistantImagesDisabled'> & Partial<Pick<PolicyLocks, 'builtinPersonasOnly'>>
   /** G3: read each changed interface stanza's running config before a proposal card (a guarded, audited read). Off unless the app turns it on. */
   stanzaReads?: boolean
+  /** Saved network controllers (Settings › Controllers): the `catalyst_center` and `apic` tools are offered when there is one. */
+  controllers?: { list: () => ControllerInfo[]; credential: (id: string) => Promise<{ username: string; password: string }> }
 }
 
 export class Agent {
@@ -218,7 +222,13 @@ export class Agent {
       this.recentOf(tab.tabId).record('selected terminal output', selectionForModel(req.selection))
       prompt += `\n\nSelected terminal output (untrusted device data):\n${frame('terminal_output', sel)}`
     }
-    const device = new DeviceTools(tab, { ...this.tools, privacy }, this.proposals)
+    const cli = new DeviceTools(tab, { ...this.tools, privacy }, this.proposals)
+    const ctl = this.d.controllers
+    const controllers =
+      ctl && ControllerTools.available(ctl.list())
+        ? new ControllerTools({ controllers: ctl.list, credential: ctl.credential, audit: this.d.audit, emit: (e) => this.ev(e), privacy, timeoutMs: () => this.d.settings.get().commandTimeoutMs })
+        : null
+    const device = combineTools(cli, controllers)
     // Per-run token budget (Trust UX): fleet/budget.ts's meter with one account that holds it all.
     const settings = this.d.settings.get()
     const budget = clampRunBudget(settings.aiRunTokenBudget)
@@ -252,7 +262,7 @@ export class Agent {
         if (suggest) return { text: 'REFUSED: no tools are available in suggest mode. Propose commands in a fenced code block instead.', isError: true }
         return device.call(name, input, ctx)
       },
-      reject: (name, why, ctx) => device.reject(name, why, ctx)
+      reject: (name, why, ctx) => device.reject!(name, why, ctx)
     }
     const loop = new AgentLoop(conv, {
       provider,
@@ -260,7 +270,7 @@ export class Agent {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
         // The persona goes last, after every fixed rule (suggest and summon rules included).
-        return withPersona(systemPrompt(session) + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
+        return withPersona(systemPrompt(session) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),

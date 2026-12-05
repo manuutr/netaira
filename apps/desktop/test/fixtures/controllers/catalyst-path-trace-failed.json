@@ -1,0 +1,107 @@
+{
+ "response": {
+  "request": {
+   "sourceIP": "10.10.20.175",
+   "destIP": "10.10.20.178",
+   "periodicRefresh": false,
+   "id": "83e67add-5fa4-483a-8cdd-c39a91a23bfe",
+   "status": "FAILED",
+   "createTime": 1796498824189,
+   "lastUpdateTime": 1796498824750,
+   "failureReason": "Loop detected at device sw1",
+   "controlPath": false
+  },
+  "lastUpdate": "Sat Dec 05 19:27:10 GMT 2026",
+  "networkElementsInfo": [
+   {
+    "id": "aa754801-8895-41e8-8ca5-27ee415c9c42",
+    "name": "sw1",
+    "type": "Switches and Hubs",
+    "ip": "10.10.20.175",
+    "egressInterface": {
+     "physicalInterface": {
+      "id": "f0592742-af72-414d-8711-124291b821ae",
+      "name": "GigabitEthernet0/0",
+      "vrfName": "Mgmt-vrf",
+      "usedVlan": "NA"
+     }
+    },
+    "role": "ACCESS",
+    "linkInformationSource": "CONNECTED"
+   },
+   {
+    "id": "5a105585-b595-4b87-a01d-fd057a54abd4",
+    "name": "sw2",
+    "type": "Switches and Hubs",
+    "ip": "10.10.20.176",
+    "ingressInterface": {
+     "physicalInterface": {
+      "id": "1faa42f2-c41c-4f6c-83db-e25bfd9c81f8",
+      "name": "GigabitEthernet0/0",
+      "vrfName": "Mgmt-vrf",
+      "usedVlan": "NA"
+     }
+    },
+    "egressInterface": {
+     "physicalInterface": {
+      "id": "1faa42f2-c41c-4f6c-83db-e25bfd9c81f8",
+      "name": "GigabitEthernet0/0",
+      "vrfName": "Mgmt-vrf",
+      "usedVlan": "NA"
+     }
+    },
+    "role": "ACCESS",
+    "linkInformationSource": "CONNECTED"
+   },
+   {
+    "id": "aa754801-8895-41e8-8ca5-27ee415c9c42",
+    "name": "sw1",
+    "type": "Switches and Hubs",
+    "ip": "10.10.20.175",
+    "ingressInterface": {
+     "physicalInterface": {
+      "id": "f0592742-af72-414d-8711-124291b821ae",
+      "name": "GigabitEthernet0/0",
+      "vrfName": "Mgmt-vrf",
+      "usedVlan": "NA"
+     }
+    },
+    "egressInterface": {
+     "physicalInterface": {
+      "id": "f0592742-af72-414d-8711-124291b821ae",
+      "name": "GigabitEthernet0/0",
+      "vrfName": "Mgmt-vrf",
+      "usedVlan": "NA"
+     }
+    },
+    "role": "ACCESS",
+    "linkInformationSource": "CONNECTED"
+   },
+   {
+    "id": "5a105585-b595-4b87-a01d-fd057a54abd4",
+    "name": "sw2",
+    "type": "Switches and Hubs",
+    "ip": "10.10.20.176",
+    "ingressInterface": {
+     "physicalInterface": {
+      "id": "1faa42f2-c41c-4f6c-83db-e25bfd9c81f8",
+      "name": "GigabitEthernet0/0",
+      "vrfName": "Mgmt-vrf",
+      "usedVlan": "NA"
+     }
+    },
+    "egressInterface": {
+     "physicalInterface": {
+      "id": "1faa42f2-c41c-4f6c-83db-e25bfd9c81f8",
+      "name": "GigabitEthernet0/0",
+      "vrfName": "Mgmt-vrf",
+      "usedVlan": "NA"
+     }
+    },
+    "role": "ACCESS",
+    "linkInformationSource": "CONNECTED"
+   }
+  ]
+ },
+ "version": "1.0"
+}

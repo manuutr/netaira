@@ -1,0 +1,63 @@
+{
+ "totalCount": "2",
+ "imdata": [
+  {
+   "faultInst": {
+    "attributes": {
+     "ack": "no",
+     "alert": "no",
+     "cause": "threshold-crossed",
+     "changeSet": "dropRate:14909",
+     "childAction": "",
+     "code": "F110344",
+     "created": "2026-12-05T06:44:24.872-05:00",
+     "delegated": "no",
+     "descr": "TCA: ingress drop bytes rate(l2IngrBytesPart5min:dropRate) value 14909 raised above threshold 10000",
+     "dn": "topology/pod-1/node-101/local/svc-policyelem-id-0/uni/epp/fv-[uni/tn-LAB-IAC-RTCTL/ap-AP-RTCTL/epg-EPG-CONS]/fault-F110344",
+     "domain": "infra",
+     "highestSeverity": "warning",
+     "lastTransition": "2026-12-05T13:50:43.844-05:00",
+     "lc": "raised",
+     "occur": "16",
+     "origSeverity": "warning",
+     "prevSeverity": "cleared",
+     "rule": "tca-l2-ingr-bytes-part5min-drop-rate",
+     "severity": "warning",
+     "status": "",
+     "subject": "counter",
+     "title": "",
+     "type": "operational"
+    }
+   }
+  },
+  {
+   "faultInst": {
+    "attributes": {
+     "ack": "no",
+     "alert": "no",
+     "cause": "threshold-crossed",
+     "changeSet": "dropRate:12210",
+     "childAction": "",
+     "code": "F110344",
+     "created": "2026-12-05T06:44:24.878-05:00",
+     "delegated": "no",
+     "descr": "TCA: ingress drop bytes rate(l2IngrBytesPart5min:dropRate) value 12210 raised above threshold 10000",
+     "dn": "topology/pod-1/node-101/local/svc-policyelem-id-0/uni/epp/fv-[uni/tn-LAB-IAC-RTCTL/ap-AP-RTCTL/epg-EPG-PROV]/fault-F110344",
+     "domain": "infra",
+     "highestSeverity": "warning",
+     "lastTransition": "2026-12-05T14:25:44.553-05:00",
+     "lc": "raised",
+     "occur": "18",
+     "origSeverity": "warning",
+     "prevSeverity": "cleared",
+     "rule": "tca-l2-ingr-bytes-part5min-drop-rate",
+     "severity": "warning",
+     "status": "",
+     "subject": "counter",
+     "title": "",
+     "type": "operational"
+    }
+   }
+  }
+ ]
+}

@@ -61,6 +61,9 @@ import { Vault } from './vault/vault'
 import { loadPolicy, PolicyService } from './policy/policy'
 import { EgressLog } from './egress/store'
 import { registerTrustIpc } from './ipc/trust'
+import { registerControllerIpc } from './ipc/controllers'
+import { ControllerStore } from './controllers/store'
+import { ControllerService } from './controllers/service'
 import { UxStore } from './ux'
 import { registerUxIpc } from './ipc/ux'
 import { Notifier, type DesktopNote } from './notify'
@@ -772,8 +775,20 @@ if (primary) void app.whenReady().then(async () => {
   term.onDropped = (tab, info) => {
     notifier.disconnect(tab.session.id, tab.session.name, info.detail, info.state === 'reconnecting', tab.tabId)
   }
+  const controllerStore = new ControllerStore(repo)
+  /** A controller's credential profile: username and password (a 1Password reference read now). Main only. */
+  const controllerCredential = async (id: string): Promise<{ username: string; password: string }> => {
+    const c = await repo.resolveCredential(id)
+    if (!c) throw new Error('The controller\'s credential profile no longer exists: choose another in Settings › Controllers')
+    if (c.kind !== 'password') throw new Error('A controller needs a password credential profile')
+    const password = c.secretRef ? await onePassword.read(c.secretRef) : c.secret
+    if (!password) throw new Error('The controller\'s credential profile has no stored password')
+    return { username: c.username, password }
+  }
+  registerControllerIpc(new ControllerService({ store: controllerStore, credential: controllerCredential }))
   const agent = new Agent({
     term,
+    controllers: { list: () => controllerStore.list(), credential: controllerCredential },
     settings,
     audit,
     provider: () => ai.provider(),
