@@ -332,7 +332,7 @@ export class Agent {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
         // The persona goes last, after every fixed rule (suggest and summon rules included).
-        return withPersona(systemPrompt(session) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
+        return withPersona(systemPrompt(session, { iosxeRevertTimer: !!this.d.settings.get().iosxeRevertTimer }) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),

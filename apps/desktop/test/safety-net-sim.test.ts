@@ -39,6 +39,9 @@ class ScriptedProvider implements LlmProvider {
   }
 }
 
+/** Tests that need the device to answer differently rewrite one output here (undocumented IOS-XE answers). */
+let mangle: ((command: string, output: string, sent: { command: string; net: boolean }[]) => string) | null = null
+
 /** A TabControl that applies the session host's checks before the real executor. */
 function hostChecked(tab: Awaited<ReturnType<typeof fakeTab>>['tab'], platform: PlatformId, sent: { command: string; net: boolean }[]): TabControl {
   return {
@@ -48,7 +51,8 @@ function hostChecked(tab: Awaited<ReturnType<typeof fakeTab>>['tab'], platform: 
       const refusal = ro ?? (opts.net ? netRefusal(command, platform, kind, tab.tail, opts.hosts) : (bindingRefusal(kind, opts.hosts) ?? hostRefusal(command, platform, kind, tab.tail, opts.ack, opts.hosts)))
       if (refusal) return { status: 'error', output: '', durationMs: 0, bytes: 0, error: refusal }
       sent.push({ command, net: !!opts.net })
-      return execute(tab, platform, command, { timeoutMs: 8000, capBytes: 512 * 1024, allowConfig: kind !== 'read' && opts.allowConfig })
+      const r = await execute(tab, platform, command, { timeoutMs: 8000, capBytes: 512 * 1024, allowConfig: kind !== 'read' && opts.allowConfig })
+      return mangle ? { ...r, output: mangle(command, r.output, sent) } : r
     },
     mode: async () => detectPrompt(tab.tail, platform).mode,
     prompt: async () => {
@@ -134,7 +138,7 @@ for (const k of CASES) {
     afterAll(() => sim.close())
 
     /** One proposal: approve, then `decide` on the applied change (confirm, rollback, or a device expiry first). */
-    async function flow(decide: 'confirm' | 'rollback' | 'expire' | 'expire-rollback', extra: Record<string, unknown> = {}) {
+    async function flow(decide: 'confirm' | 'rollback' | 'expire' | 'expire-rollback' | 'expire-check' | 'none', extra: Record<string, unknown> = {}) {
       // Each flow writes its own token, so an earlier confirmed flow cannot make a rollback look applied.
       const token = `netaira-${decide.slice(0, 2)}-${Math.random().toString(36).slice(2, 7)}`
       const tag = (s: string) => s.replace('netaira-net-test', token)
@@ -153,6 +157,7 @@ for (const k of CASES) {
       let resolveDone!: () => void
       const done = new Promise<void>((r) => (resolveDone = r))
       const errors: string[] = []
+      let unknownSeen = false
       const agent: Agent = new Agent({
         term: hostChecked(tab, k.platform, sent),
         settings,
@@ -163,11 +168,32 @@ for (const k of CASES) {
           if (e.type === 'proposal') setTimeout(() => agent.decide(e.proposalId, true), 10)
           if (e.type === 'change' && e.phase === 'awaiting' && e.judgement) {
             setTimeout(() => {
+              if (decide === 'none') return
+              if (decide === 'expire-check') {
+                // The device timer runs out; Netaira's own scheduled check reads the device.
+                expect(runtime(sim.device).fire('ios-revert')).toBe(1)
+                const changes = (agent as unknown as { proposals: { changes: { open: Map<string, unknown>; expiryCheck: (o: unknown) => Promise<void> } } }).proposals.changes
+                void changes.expiryCheck(changes.open.get(e.proposalId))
+                return
+              }
               if (decide === 'expire' || decide === 'expire-rollback') {
                 // The device's own timer runs out before anyone confirms.
                 expect(runtime(sim.device).fire(k.kind === 'revert-timer' ? 'ios-revert' : k.platform === 'junos' ? 'junos-commit-confirm' : 'eos-commit-')).toBe(1)
               }
               agent.changeAction(e.proposalId, decide === 'rollback' || decide === 'expire-rollback' ? 'rollback' : 'confirm').catch((x: Error) => errors.push(x.message))
+            }, 10)
+          }
+          // 'none': a change left unknown is acted on by the test itself (Confirm must send nothing); then stop the run.
+          if (decide === 'none' && e.type === 'change' && e.phase === 'unknown' && !unknownSeen) {
+            unknownSeen = true
+            setTimeout(() => {
+              agent
+                .changeAction(e.proposalId, 'confirm')
+                .then(() => errors.push('confirm went through'), (x: Error) => errors.push(`refused: ${x.message}`))
+                .finally(() => {
+                  agent.cancel(e.runId)
+                  resolveDone()
+                })
             }, 10)
           }
           if (e.type === 'done') resolveDone()
@@ -178,7 +204,7 @@ for (const k of CASES) {
       const shown = await execute(tab, k.platform, k.show, { timeoutMs: 8000, capBytes: 512 * 1024 })
       client.end()
       const rows = audit.list().reverse()
-      return { provider, events, sent, rows, shown: shown.output, errors, live: shown.output.includes(token), commands: k.commands.map(tag) }
+      return { provider, events, sent, rows, shown: shown.output, errors, live: shown.output.includes(token), commands: k.commands.map(tag), agent }
     }
 
     const last = (events: AgentEvent[]) => events.filter((e): e is Extract<AgentEvent, { type: 'change' }> => e.type === 'change').at(-1)!
@@ -248,6 +274,44 @@ for (const k of CASES) {
         expect(replace?.net).toBe(true)
         expect(last(r.events)).toMatchObject({ phase: 'rolled-back' })
         expect(r.live).toBe(false)
+      })
+
+      it('the scheduled expiry check never reports the device rolled back', async () => {
+        const r = await flow('expire-check')
+        for (let i = 0; i < 200 && last(r.events).phase !== 'unknown'; i++) await new Promise((res) => setTimeout(res, 10))
+        expect(r.events.some((e) => e.type === 'change' && (e.phase === 'expired' || e.phase === 'rolled-back'))).toBe(false)
+        expect(last(r.events)).toMatchObject({ phase: 'unknown' })
+        expect(JSON.stringify(last(r.events))).toMatch(/should have put back the configuration archived/)
+        expect(r.sent.some((s) => /^configure (confirm|revert now|replace)/.test(s.command))).toBe(false)
+      })
+
+      it('the timer read after arming does not match: the card says to confirm by hand; Confirm sends nothing', async () => {
+        mangle = (command, output, sent) => (command === 'show archive config rollback timer' && sent.some((s) => s.command.startsWith('configure terminal revert')) ? output.replace(/User: .*/, 'Owner: someone') : output)
+        try {
+          const r = await flow('none')
+          const card = r.events.filter((e) => e.type === 'change' && e.phase === 'unknown').map((e) => JSON.stringify(e)).join('\n')
+          expect(card).toMatch(/type \\"configure confirm\\" at the prompt before/)
+          expect(r.errors).toHaveLength(1)
+          expect(r.errors[0]).toMatch(/^refused: /)
+          expect(r.sent.some((s) => s.command === 'configure confirm')).toBe(false)
+        } finally {
+          mangle = null
+          runtime(sim.device).cancel('ios-revert')
+          const st = (sim.device.vendor as { ios?: { revert?: unknown } }).ios
+          if (st) st.revert = undefined
+        }
+      })
+
+      it('the first line fails: nothing stays live and Netaira cancels the timer it armed', async () => {
+        mangle = (command, output) => (command === k.commands[0] ? `${output}\n% Invalid input detected at '^' marker.` : output)
+        try {
+          const r = await flow('none')
+          expect(r.provider.results[0]![0]).toMatch(/^NOT APPLIED: .*cancelled the revert timer/)
+          expect(r.sent.find((s) => s.command === 'configure revert now')?.net).toBe(true)
+          expect(runtime(sim.device).pending('ios-revert')).toBe(false)
+        } finally {
+          mangle = null
+        }
       })
 
       it('refuses to arm while a revert timer is already pending, and changes nothing', async () => {

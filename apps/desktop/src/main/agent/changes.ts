@@ -47,6 +47,9 @@ const LOCK_HINT = 'No other change can be proposed on this device until this one
 
 /** How long `report_verification` waits for the user on a change without a device timer. */
 export const DECISION_WAIT_MS = 15 * 60_000
+/** IOS-XE revert timer: a timer still shown this long after the deadline may not be this change's. */
+const STALE_PENDING_MS = 60_000
+
 /** After a timer net's deadline, wait this long before checking the device. */
 export const EXPIRY_GRACE_MS = 10_000
 /** An unreadable expiry check is retried after 15 s, doubling up to this. */
@@ -333,13 +336,22 @@ export class Changes {
       if (!run.applied && !run.partial && !run.uncertain) {
         // Nothing of the change is live, but the timer runs: cancel it (the archive equals the running config).
         if (token) {
-          for (const line of net.spec.rollback(net.name, o.snapshot)) await this.netLine(c, line, c.approver, signal)
-          return fail(`${run.reason ?? 'a line failed'}. Nothing was changed; Netaira cancelled the revert timer ("${net.spec.rollback(net.name).join('", "')}").${where}`)
+          const cancel = net.spec.rollback(net.name, o.snapshot)
+          let sent = true
+          for (const line of cancel) sent = sent && (await this.netLine(c, line, c.approver, signal)).ok
+          const t = sent ? await this.netRead(c, net.spec.check.command) : null
+          const gone = !!t?.ok && !!net.spec.check.cleared?.(t.text, t.r.status === 'ok')
+          return fail(
+            gone
+              ? `${run.reason ?? 'a line failed'}. Nothing was changed; Netaira cancelled the revert timer ("${cancel.join('", "')}") and the device no longer shows it.${where}`
+              : `${run.reason ?? 'a line failed'}. Nothing of the change was typed, but the revert timer may still be pending ("${cancel.join('", "')}" ${sent ? 'ran, and the device still shows a timer or answers in a way Netaira does not recognise' : 'failed'}). Check "${net.spec.check.command}"; type "configure confirm" to stop it.${where}`
+          )
         }
         return fail(`${run.reason ?? 'a line failed'}. Nothing of the change was typed, but ${unbound || 'the revert timer state is unknown'}: check "${net.spec.check.command}" and type "configure confirm" if a timer is pending.${where}`)
       }
       if (run.applied && unbound) {
-        const message = `${STATE_UNKNOWN}: the change was applied, but ${unbound}. Confirm and Roll back check the device first.`
+        const at = new Date(o.deadline).toISOString().slice(11, 16)
+        const message = `${STATE_UNKNOWN}: the change was applied, but ${unbound}, so Netaira cannot confirm it from the card. If a revert timer is running, the device puts the archive back at about ${at} UTC: to keep the change, type "configure confirm" at the prompt before then. Roll back checks the device first.`
         this.note(c, c.commands[0] ?? '(change)', 'unknown', message, null)
         return this.await(o, ctx, `UNCERTAIN (approved by ${c.approver}): ${message} The verify commands were not run.`, transcript, message)
       }
@@ -494,7 +506,9 @@ export class Changes {
       return this.finish(
         o,
         'unknown',
-        `The revert timer is due and the device no longer shows it pending. It should have put back the configuration archived before the change (${o.snapshot ?? 'the archive'}), but Netaira did not read it back. Check the running configuration; "configure replace ${o.snapshot ?? '<archive>'} force" restores the archive by hand.`,
+        o.netToken
+          ? `The revert timer is due and the device no longer shows it pending. It should have put back the configuration archived before the change (${o.snapshot ?? 'the archive'}), but Netaira did not read it back. Check the running configuration; "configure replace ${o.snapshot ?? '<archive>'} force" restores the archive by hand.`
+          : `The revert timer is due and the device shows none pending, but Netaira never saw a timer tied to this change: the change may still be live, or the device may have put the archive back. Check the running configuration; "configure replace ${o.snapshot ?? '<archive>'} force" restores the archive by hand.`,
         null
       )
     o.misses++
@@ -513,7 +527,9 @@ export class Changes {
     const r = await this.netRead(o.c, check.command)
     if (!r.ok) return { state: 'unknown', why: `"${check.command}" ${r.r.error ? `failed: ${r.r.error}` : `returned ${r.r.status}`}` }
     // r.ok: the read ended at the device prompt (status ok, not capped), so a missing row is meaningful.
-    const state = check.state(r.text, check.bind ? (o.netToken ?? '') : o.c.net!.name, r.r.status === 'ok')
+    let state = check.state(r.text, check.bind ? (o.netToken ?? '') : o.c.net!.name, r.r.status === 'ok')
+    // The revert-timer token (minutes and user) could match a later timer: well past this change's deadline it is not proof.
+    if (check.bind && state === 'pending' && o.deadline && Date.now() > o.deadline + STALE_PENDING_MS) state = 'unknown'
     const cleared = state !== 'pending' && !!check.cleared?.(r.text, r.r.status === 'ok')
     const why = state !== 'unknown' ? '' : cleared ? `"${check.command}" shows no revert timer pending` : `"${check.command}" does not show this change as pending, confirmed or rolled back`
     return { state, why, ...(check.absent?.(r.text, o.c.net!.name) ? { absent: true } : {}), ...(cleared ? { cleared } : {}) }

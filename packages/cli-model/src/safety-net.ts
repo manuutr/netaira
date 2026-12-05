@@ -16,6 +16,9 @@ import type { PlatformId } from './types'
  * timer is an integer main validated, and the IOS-XE archive file name comes from the device and
  * must match a strict file-name shape.
  *
+ * IOS-XE has a second, opt-in net (IOSXE_REVERT_NET: archive + `configure terminal revert timer`),
+ * chosen by the setting `iosxeRevertTimer`; `netLineAllowed` accepts both IOS-XE template sets.
+ *
  * Platforms without an entry (IOS classic, IOS-XR, ASA, C9800, Cisco SB, AOS-CX, PAN-OS, VRP,
  * FortiOS, AireOS, FTD) have no net here: the proposal's own rollback lines are the undo.
  */
@@ -398,7 +401,8 @@ export const IOSXE_REVERT_NET: SafetyNetSpec = {
   rollback: () => ['configure revert now'],
   rollbackCleared: (file) => (file && ARCHIVE_FILE_RE.test(file) ? [`configure replace ${file} force`] : []),
   // Any `%` line answering confirm or revert means it did not take (the messages are not documented).
-  actionFailed: [/^\s*%/m, /Rollback aborted/i, /Rollback failed/i],
+  // A syslog line printed without a timestamp (`%ARCHIVE_DIFF-5-ROLLBK_CNFMD_CHG_CONFIRM: …`) is not an error.
+  actionFailed: [/^\s*%(?![A-Z0-9_]+-\d-[A-Z0-9_]+:)/m, /Rollback aborted/i, /Rollback failed/i],
   check: { command: 'show archive config rollback timer', state: iosxeRevertState, bind: iosxeRevertBind, cleared: iosxeRevertCleared },
   templates: [...IOSXE_ARCHIVE.templates, t(`configure terminal revert timer ${MINUTES}`, 'exec'), t('configure confirm', 'exec'), t('configure revert now', 'exec')]
 }
