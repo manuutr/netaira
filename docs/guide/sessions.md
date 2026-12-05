@@ -125,9 +125,11 @@ Set it under **Edit session › Environment**. To set it for many sessions at on
 
 | Environment | What it changes |
 | --- | --- |
-| **Production** | Every automated send to this session is read-only, even when read-only mode is off. This covers Aira's proposals and disruptive commands, snippets, Run on many devices and backups. Aira is told so, and gives you the lines to apply by hand instead of a card. The tree shows **PROD**, and the status bar shows **Production** while the session has focus. What you type yourself is never blocked. |
+| **Production** | The session behaves as if read-only mode were on, even when it is off. Aira, snippets and Run on many devices send only show commands to it. Aira is told so, and gives you the lines to apply by hand instead of a card. The tree shows **PROD**, and the status bar shows **Production** while the session has focus. What you do yourself is not blocked: typing in the terminal, and uploading, renaming or deleting files in the Files panel. |
 | **Staging**, **Lab** | Labels only. The tree shows **STG** or **LAB**, and Aira is told which environment it is working in. |
 
 An environment only ever makes things stricter. It cannot allow changes while read-only mode is on.
 
-The tag is read again on every send, so it applies to open tabs at once. If a change was approved before you tagged the session, **Confirm** and **Roll back** still work: they send only the safety net's fixed lines.
+The tag is read again on every send, so it applies to open tabs at once. If a change was approved before you tagged the session, Netaira refuses **Confirm** and **Roll back**, as it does in read-only mode, and says why. To finish the change, remove the tag. On Junos and EOS the device also rolls the change back by itself when its timer runs out.
+
+Removing the Production tag asks for no confirmation, unlike turning read-only mode off. The tag is a label you set for yourself, not a lock. To lock changes for a team, use a [team policy](team-policy.md).

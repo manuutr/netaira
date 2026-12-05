@@ -1,3 +1,4 @@
+import { isProduction } from '@shared/environment'
 import { CircleAlert, Clock, FileUp, ShieldCheck, SquarePen, Terminal, X } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { missingOllamaModel } from '@shared/ollama'
@@ -255,7 +256,7 @@ export function AiPanel(): React.JSX.Element {
                 case 'proposal':
                   return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} platform={session.platform} />
                 case 'suggestions':
-                  return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly} />
+                  return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly || isProduction(session)} />
                 case 'error': {
                   const missing = missingOllamaModel(e.text)
                   if (missing) return <MissingModel key={e.id} model={missing} />

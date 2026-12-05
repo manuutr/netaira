@@ -117,7 +117,7 @@ describe('Production: the assistant only reads', () => {
 describe('the session host client refuses automated changes to a Production session, for every caller', () => {
   const session = (o: Partial<Session> = {}): Session => ({ id: 's', name: 'core', folderId: null, host: 'h', port: 22, protocol: 'ssh', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {}, tags: [], color: null, favorite: false, lastConnectedAt: null, ...o })
 
-  it('config and disruptive refused (read and safety-net lines go through); the tag is read as it is now', async () => {
+  it('config, disruptive and safety-net lines refused, reads go through; the tag is read as it is now', async () => {
     const { SessionHostClient } = await import('../src/main/host/client')
     let stored = session({ options: { environment: 'production' } })
     const repo = { getSession: () => stored }
@@ -130,8 +130,9 @@ describe('the session host client refuses automated changes to a Production sess
     expect((await c.exec(tab, 'interface Gi1/0/1', 'config', opts)).error).toBe(`refused: "interface Gi1/0/1" is a config command and ${PRODUCTION_REASON}`)
     expect((await c.exec(tab, 'reload', 'disruptive', opts)).error).toMatch(/tagged Production/)
     expect((await c.exec(tab, 'show clock', 'read', opts)).status).toBe('ok')
-    expect((await c.exec(tab, 'configure replace flash:archive-1 force', 'config', { ...opts, net: true })).status).toBe('ok')
-    expect(sent).toEqual(['show clock', 'configure replace flash:archive-1 force'])
+    // Like read-only mode: the safety net's own lines are refused too (Changes.act says why first).
+    expect((await c.exec(tab, 'configure replace flash:archive-1 force', 'config', { ...opts, net: true })).error).toMatch(/tagged Production/)
+    expect(sent).toEqual(['show clock'])
     // Untagged since: the next change goes.
     stored = session()
     expect((await c.exec(tab, 'interface Gi1/0/1', 'config', opts)).status).toBe('ok')

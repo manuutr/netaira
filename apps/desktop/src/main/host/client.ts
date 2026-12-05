@@ -658,10 +658,9 @@ export class SessionHostClient implements TabControl {
     const readOnly = !!this.settings.get().aiReadOnly
     if (readOnly && kind !== 'read')
       return { status: 'error', output: '', durationMs: 0, bytes: 0, error: `refused: "${command}" is a ${kind} command and read-only mode is on (Settings › Assistant › Read-only mode)` }
-    // A Production session: every automated change is refused, for every caller (the session as it
-    // is now: a tag set while the tab is open applies at once). The safety net's own fixed lines
-    // still go, so a change opened before the tag can be confirmed or rolled back.
-    if (kind !== 'read' && !opts.net && isProduction(this.sessionNow(tab)))
+    // A Production session is read-only mode for that session: every automated change is refused,
+    // for every caller (the session as it is now: a tag set while the tab is open applies at once).
+    if (kind !== 'read' && isProduction(this.sessionNow(tab)))
       return { status: 'error', output: '', durationMs: 0, bytes: 0, error: `refused: "${command}" is a ${kind} command and ${PRODUCTION_REASON}` }
     // The team policy's extra blocked commands, for every caller, before anything is signed.
     const denied = policyBlocked(this.policyRules, this.platformOf(tab), command)
