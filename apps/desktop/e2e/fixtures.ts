@@ -167,10 +167,17 @@ export async function sizeWindow(app: ElectronApplication, page: Page, width: nu
  */
 export const LAB_FAULT_ANSWER = 'BGP to 10.0.0.2 is **Idle** because Gi1/0/2, the uplink to isp-r2, is administratively down. `no shutdown` on Gi1/0/2 should bring it back.'
 
+/**
+ * The active tab's screen text. With no active tab, or no terminal mounted for it, it says so
+ * instead of returning '' (a failed match then names the cause, and a `not.toMatch` can't pass
+ * by reading nothing).
+ */
 export const termTextOf = (page: Page) => () => page.evaluate(() => {
-  const w = window as unknown as { __netairaActiveTab: () => string | null; __netairaTest: { text: (tabId: string) => string } }
+  const w = window as unknown as { __netairaActiveTab: () => string | null; __netairaTest: { has: (tabId: string) => boolean; text: (tabId: string) => string } }
   const id = w.__netairaActiveTab()
-  return id ? w.__netairaTest.text(id) : ''
+  if (!id) return '<no active tab>'
+  if (!w.__netairaTest.has(id)) return `<no terminal for the active tab ${id}>`
+  return w.__netairaTest.text(id)
 })
 
 export const test = base.extend<{ hop: Netaira; hopEnv: Record<string, string> }>({

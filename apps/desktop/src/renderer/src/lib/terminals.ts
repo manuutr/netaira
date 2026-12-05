@@ -47,6 +47,10 @@ export function wireTerminalEvents(onState: Parameters<typeof window.netaira.ter
 ;(window as unknown as { __netairaTest: unknown }).__netairaTest = {
   /** The in-memory clipboard of an e2e run (see lib/clipboard). */
   clipboard: testClipboard,
+  /** Whether a terminal is mounted for the tab (tells "no terminal" from an empty screen). */
+  has(tabId: string): boolean {
+    return terminals.has(tabId)
+  },
   text(tabId?: string): string {
     const h = tabId ? terminals.get(tabId) : [...terminals.values()].at(-1)
     if (!h) return ''
