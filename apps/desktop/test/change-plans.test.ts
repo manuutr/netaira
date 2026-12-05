@@ -24,7 +24,7 @@ const noModel: LlmProvider = {
   }
 }
 
-function control(platform: Session['platform'], hostname = 'r1', extra: Partial<TabControl> = {}, options: Session['options'] = {}) {
+function control(platform: Session['platform'], hostname = 'r1', extra: Partial<TabControl> = {}, options: Session['options'] = {}, fail?: string) {
   const session = { id: 's1', name: 'edge', host: '10.0.0.1', platform, options } as unknown as Session
   const sent: { command: string; kind: ExecKind }[] = []
   let inConfig = false
@@ -33,6 +33,7 @@ function control(platform: Session['platform'], hostname = 'r1', extra: Partial<
     get: (id) => (id === 't1' ? ({ tabId: 't1', session } as AgentTab) : undefined),
     exec: async (_t, command, kind): Promise<ExecResultMsg> => {
       sent.push({ command, kind })
+      if (command === fail) return { status: 'error', output: '% Invalid input detected', durationMs: 1, bytes: 0, error: '% Invalid input detected' }
       if (/^configure terminal$/.test(command)) inConfig = true
       else if (command === 'end') inConfig = false
       const out = command === 'show interfaces description' ? 'Gi0/1  up  up  uplink-to-core' : ''
@@ -104,6 +105,20 @@ describe('a plan runs through the card and the safety net, with no model', () =>
     await r.agent.changeAction(card.proposalId, 'rollback')
     expect(sent.slice(before).map((s) => s.command)).toContain('no description')
     expect(lastChange(r.events)).toMatchObject({ phase: 'rolled-back' })
+    expect((r.agent as unknown as { conversations: Map<string, unknown> }).conversations.get('t1')).toBeUndefined()
+  })
+
+  it('a line fails part way: the card says so; the run ends without a message written for a model', async () => {
+    const { ctl, sent } = control('ios', 'r1', {}, {}, 'description b')
+    const r = setup(ctl, {}, approveOn())
+    r.agent.runPlan('t1', { commands: ['interface Gi0/1', 'description a', 'interface Gi0/2', 'description b'], rollback: ['interface Gi0/1', 'no description', 'interface Gi0/2', 'no description'], verify: [], rationale: '' })
+    await r.done
+    expect(doneOf(r.events)!.error).toBeUndefined()
+    expect(lastChange(r.events)).toMatchObject({ partial: true, actions: expect.arrayContaining(['rollback']) })
+    expect(JSON.stringify(r.events)).not.toMatch(/Do not tell the user|report_verification/)
+    await r.agent.changeAction(proposalOf(r.events)!.proposalId, 'confirm')
+    expect(sent.some((s) => s.command === 'description a')).toBe(true)
+    expect((r.agent as unknown as { conversations: Map<string, unknown> }).conversations.get('t1')).toBeUndefined()
   })
 
   it('NX-OS: no rollback lines needed, the checkpoint net is armed; confirm keeps it', async () => {
@@ -117,6 +132,7 @@ describe('a plan runs through the card and the safety net, with no model', () =>
     expect(lastChange(r.events)).toMatchObject({ phase: 'awaiting', message: 'Your plan is applied. Check the device, then confirm or roll back.' })
     await r.agent.changeAction(proposalOf(r.events)!.proposalId, 'confirm')
     expect(lastChange(r.events)).toMatchObject({ phase: 'confirmed' })
+    expect((r.agent as unknown as { conversations: Map<string, unknown> }).conversations.get('t1')).toBeUndefined()
   })
 
   it('a disruptive line needs the typed hostname, as for the assistant', async () => {

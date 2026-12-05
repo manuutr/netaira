@@ -23,6 +23,10 @@ export function parseVerify(text: string): { command: string; expect: string }[]
   })
 }
 
+/** Unsent or refused plans per tab; `cardsAtSubmit`: the tab's authored cards when it was sent. */
+const drafts = new Map<string, { commands: string; rollback: string; verify: string; rationale: string; cardsAtSubmit?: number }>()
+const authoredCards = (tabId: string) => (useAi.getState().byTab[tabId]?.entries ?? []).filter((e) => e.kind === 'proposal' && e.authored).length
+
 /**
  * Plan a change (competitor gap G6): the engineer writes the lines, how to undo them and how to
  * check them. Main runs them through the same guard, team policy, approval card, safety net and
@@ -39,14 +43,23 @@ export function ChangePlanDialog(): React.JSX.Element {
   const [rationale, setRationale] = useState('')
   const [busy, setBusy] = useState(false)
 
-  // A new plan per opening; the text stays if the dialog is closed by a refusal shown elsewhere.
+  // The draft of this tab comes back on reopening (a plan refused before its card keeps its text);
+  // once the plan reached a card, the next opening starts empty.
   useEffect(() => {
     if (!tabId) return
-    setCommands('')
-    setRollback('')
-    setVerify('')
-    setRationale('')
+    let d = drafts.get(tabId)
+    if (d?.cardsAtSubmit !== undefined && authoredCards(tabId) > d.cardsAtSubmit) {
+      drafts.delete(tabId)
+      d = undefined
+    }
+    setCommands(d?.commands ?? '')
+    setRollback(d?.rollback ?? '')
+    setVerify(d?.verify ?? '')
+    setRationale(d?.rationale ?? '')
   }, [tabId])
+  useEffect(() => {
+    if (tabId) drafts.set(tabId, { ...drafts.get(tabId), commands, rollback, verify, rationale })
+  }, [tabId, commands, rollback, verify, rationale])
 
   const close = () => useUi.getState().set({ planFor: null })
   const blocked = readOnly ? 'Read-only mode is on, so Netaira sends no changes.' : isProduction(session) ? 'This session is tagged Production, so Netaira sends only show commands to it.' : null
@@ -56,6 +69,7 @@ export function ChangePlanDialog(): React.JSX.Element {
     if (!tab || !ready) return
     setBusy(true)
     try {
+      drafts.set(tab.tabId, { commands, rollback, verify, rationale, cardsAtSubmit: authoredCards(tab.tabId) })
       await useAi.getState().runPlan({ tabId: tab.tabId, commands: linesOf(commands), rollback: linesOf(rollback), verify: parseVerify(verify), rationale: rationale.trim() })
       useUi.getState().set({ planFor: null, aiOpen: true })
     } catch (e) {

@@ -47,6 +47,8 @@ export interface AgentDeps {
 
 export class Agent {
   private conversations = new Map<string, Conversation>()
+  /** Running plans, and whether their change opened (a change card): from then on the card says what happened. */
+  private planRuns = new Map<string, boolean>()
   private runs = new Map<string, AbortController>()
   private runByTab = new Map<string, string>()
   private tabByRun = new Map<string, string>()
@@ -98,6 +100,7 @@ export class Agent {
     // A change event names its own tab: it can arrive after the run ended (a confirm from the card).
     if (e.type === 'done') this.release(e.runId, tabId)
     if ((e.type === 'proposal' || e.type === 'change') && tabId) this.tabByProposal.set(e.proposalId, tabId)
+    if (e.type === 'change' && this.planRuns.has(e.runId)) this.planRuns.set(e.runId, true)
     this.d.emit({ ...e, tabId })
   }
 
@@ -221,8 +224,18 @@ export class Agent {
     if (this.runByTab.has(tabId)) throw new Error('Aira is working on this session; wait for it to finish or stop it first')
     return this.begin(tabId, async (runId, signal) => {
       const tools = new DeviceTools(tab, { ...this.tools, privacy: undefined, auditSource: 'plan' }, this.proposals)
-      const r = await tools.proposePlan({ runId, signal, approver: 'user' }, plan)
-      const error = r.isError ? r.text.replace(/^(REFUSED|BLOCKED): /, '') : undefined
+      this.planRuns.set(runId, false)
+      let r: Awaited<ReturnType<DeviceTools['proposePlan']>>
+      let opened: boolean
+      try {
+        r = await tools.proposePlan({ runId, signal, approver: 'user' }, plan)
+      } finally {
+        // Once the change opened, its card says what happened (partly applied, state unknown …); the
+        // tool result is written for a model. Before that, the refusal is the user's answer.
+        opened = this.planRuns.get(runId) === true
+        this.planRuns.delete(runId)
+      }
+      const error = r.isError && !opened ? r.text.replace(/^(REFUSED|BLOCKED): /, '') : undefined
       this.ev(error === undefined ? { type: 'done', runId } : { type: 'done', runId, error })
     })
   }

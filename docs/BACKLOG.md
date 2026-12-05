@@ -1,8 +1,11 @@
 # Technical follow-ups
 
+- **Plan a change (2026-12-05), follow-ups.**
+  - The palette command shows on any active tab; on a disconnected or local one main refuses with "No such tab". Hiding it there would be cleaner.
+  - Suggest-mode cards say "Waiting for Aira's judgement" after apply, though the model cannot judge there (found while building plans; predates them).
+  - Not built yet: saving plans as files, and exporting a finished change as Markdown for the change ticket.
 - **Network controllers (Catalyst Center, APIC), shipped unreleased 2026-12-05.**
   - **Client lookup found-path unverified.** The DevNet sandbox has no clients, so only "not found" was seen live. Check it on a Catalyst Center with wireless or wired clients.
-  - **PR #122 (FortiOS API) needs a rebase.** It conflicts in `agent.ts` and the CHANGELOG. Move it onto `controllers/pinned-https.ts` and `combineTools` in `controllers/tools.ts` instead of its own copies.
   - **Live smoke test:** `NETAIRA_LIVE_CONTROLLERS=1 CATALYST_USER=… CATALYST_PASSWORD=… APIC_USER=… APIC_PASSWORD=… npx vitest run apps/desktop/test/controllers.live.test.ts`. The sandbox credentials are on Cisco's DevNet sandbox pages.
 
 - **DOMPurify in Monaco (npm audit).** GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, pinned and vendored by `monaco-editor` 0.58.0 (latest and `next`).

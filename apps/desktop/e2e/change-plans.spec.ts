@@ -50,3 +50,26 @@ test('plan a change: written by hand, approved on the card, verified, confirmed;
   expect(rows.some((r) => r.source === 'agent')).toBe(false)
   expect(hop.llm.ollama.requests.filter((r) => r.path === '/api/chat')).toEqual([])
 })
+
+test('plan a change: a refused plan says why, and its text is still there on reopening', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+  await page.reload()
+  await hop.connect('core-sw1')
+  const open = async () => {
+    await page.keyboard.press(`${MOD}+K`)
+    await page.keyboard.type('Plan a change')
+    await page.getByRole('option', { name: /Plan a change/ }).first().click()
+    return page.getByRole('dialog', { name: /Plan a change on core-sw1/ })
+  }
+  let dlg = await open()
+  await dlg.getByLabel('Configuration lines').fill('interface Gi1/0/2\ndescription E2E-REFUSED')
+  await dlg.getByLabel('Checks').fill('clear counters')
+  await dlg.getByRole('button', { name: 'Review and approve' }).click()
+  await expect(dlg).toBeHidden()
+  await expect(page.getByText(/verify command "clear counters" is not read-only/).first()).toBeVisible()
+  await expect(page.locator('[data-proposal="config"]')).toHaveCount(0)
+  dlg = await open()
+  await expect(dlg.getByLabel('Configuration lines')).toHaveValue('interface Gi1/0/2\ndescription E2E-REFUSED')
+  await expect(dlg.getByLabel('Checks')).toHaveValue('clear counters')
+})
