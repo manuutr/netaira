@@ -39,6 +39,10 @@ export interface TftpFolderView {
   skipped: number
   /** Why the folder can't be used at all, when it can't. */
   refusal: string | null
+  /** Checked but not listed yet (chooseFolder answers before the listing): ask folder() for the files. */
+  reading?: boolean
+  /** The listing could not be completed (Windows didn't say which files are hidden in time): nothing is served; folder() tries again. */
+  retry?: boolean
 }
 
 /** The active tab's socket, when it is a direct connection (no jump host, not serial). */

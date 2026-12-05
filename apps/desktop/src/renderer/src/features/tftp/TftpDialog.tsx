@@ -4,7 +4,7 @@
  * before anything listens. Restrained: one column of settings, then the running view.
  */
 import { Copy, FolderOpen, Play, Plus, Square } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { TFTP_MINUTES, tftpExample, type TftpFolderView, type TftpInterface, type TftpMinutes, type TftpStatus } from '@shared/tftp'
 import { Badge, Button, cn, Dialog, Input, Label, Segmented, Select, Toggle, Tooltip, dataText } from '../../design'
@@ -128,7 +128,7 @@ function StartForm(): React.JSX.Element {
   const portN = Number(port)
   // Port 0 (any free port) is for end-to-end tests only; main refuses it otherwise.
   const portOk = /^\d{1,5}$/.test(port) && portN <= 65535 && (portN >= 1 || window.netaira.testMode)
-  const canStart = !!chosen && portOk && allowList.length > 0 && allowList.length <= 16 && !badAllow && !!folder && !folder.refusal && !busy
+  const canStart = !!chosen && portOk && allowList.length > 0 && allowList.length <= 16 && !badAllow && !!folder && !folder.refusal && !folder.reading && !busy
   const example = chosen && portOk ? tftpExample(session?.platform, chosen.address, portN) : null
   const start = async (wildcardToken?: string) => {
     if (!chosen) return
@@ -151,7 +151,21 @@ function StartForm(): React.JSX.Element {
       setBusy(false)
     }
   }
-  const choose = async () => setFolder(await window.netaira.tftp.chooseFolder())
+  // The chosen path shows at once; the files follow (on Windows the listing asks PowerShell, which
+  // can take seconds). A later Choose… wins over an earlier listing still on its way.
+  const listing = useRef(0)
+  const list = async () => {
+    const n = ++listing.current
+    const f = await window.netaira.tftp.folder()
+    if (n === listing.current) setFolder(f)
+  }
+  const choose = async () => {
+    const n = ++listing.current
+    const f = await window.netaira.tftp.chooseFolder()
+    if (n !== listing.current) return
+    setFolder(f)
+    if (f.reading) void list()
+  }
   return (
     <form
       className="flex flex-col gap-4"
@@ -195,7 +209,18 @@ function StartForm(): React.JSX.Element {
           </Button>
         </div>
         {folder?.refusal ? (
-          <p className="text-xs text-warn">{folder.refusal}</p>
+          <p className="flex items-center gap-2 text-xs text-warn">
+            {folder.refusal}
+            {folder.retry && (
+              <Button type="button" size="sm" variant="ghost" onClick={() => void list()}>
+                Try again
+              </Button>
+            )}
+          </p>
+        ) : folder?.reading ? (
+          <ul aria-label="Files served" aria-busy className="rounded-md border border-line bg-surface text-xs">
+            <li className="px-2 py-1.5 text-fg-subtle">Reading the folder…</li>
+          </ul>
         ) : (
           folder && (
             <>

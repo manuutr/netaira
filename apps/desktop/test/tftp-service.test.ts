@@ -564,3 +564,27 @@ describe('TFTP host environment and policy', () => {
     expect(PolicySchema.safeParse({ version: 1, disableTftpServer: 'yes' }).success).toBe(false)
   })
 })
+
+describe('TFTP folder view', () => {
+  it('answers Choose… with the checked path before listing; folder() then lists the files', async () => {
+    writeFileSync(join(folder, 'image.bin'), 'img')
+    t = setup()
+    const chosen = await t.svc.chooseFolder('win1')
+    expect(chosen).toEqual({ path: realpathSync.native(folder), files: [], skipped: 0, refusal: null, reading: true })
+    const listed = await t.svc.folder()
+    expect(listed.reading).toBeUndefined()
+    expect(listed.files.map((f) => f.name)).toEqual(['image.bin'])
+  })
+
+  it('on Windows, a failed hidden-files lookup serves nothing and offers to try again', async () => {
+    if (process.platform === 'win32') return // the real PowerShell answers there; files.test covers it
+    writeFileSync(join(folder, 'image.bin'), 'img')
+    t = setup({ platform: 'win32' })
+    await t.svc.chooseFolder('win1')
+    // No PowerShell on this machine: the lookup fails, closed.
+    const v = await t.svc.folder()
+    expect(v.files).toEqual([])
+    expect(v.retry).toBe(true)
+    expect(v.refusal).toMatch(/nothing is served/)
+  })
+})
