@@ -8,7 +8,7 @@ import { auditBase } from '../agent/proposals'
 import { frameOutput, untrustedText } from '../agent/untrusted'
 import type { ToolCallContext, ToolResult, ToolSet } from '../agent/loop'
 import { buildFortiPath, FORTIOS_QUERIES, FORTIOS_QUERY_NAMES, FortiApiInput, shapeAnswer, type FortiQuery } from './fortios'
-import { pinnedGet, PinnedHttpsError, type GetOptions, type GetResult } from './pinned-https'
+import { pinnedGet, PinnedHttpsError, type GetOptions, type GetResult } from '../controllers/pinned-https'
 import type { FortiApiStore } from './store'
 
 /**
@@ -248,20 +248,4 @@ export function discoverJson(privacy: Pick<NetworkPrivacy, 'discoverField'>, bod
     }
   }
   walk(root, 0)
-}
-
-/**
- * Two tool sets as one: the device tools and, when set up, the API tool. Calls go to the set that
- * declares the name; anything else goes to the first (which refuses unknown names and audits it).
- */
-export function combineTools(first: ToolSet, extra: ToolSet | null): ToolSet {
-  if (!extra) return first
-  const names = new Set(extra.specs.map((s) => s.name))
-  return {
-    get specs() {
-      return [...first.specs, ...extra.specs]
-    },
-    call: (name, input, ctx) => (names.has(name) ? extra.call(name, input, ctx) : first.call(name, input, ctx)),
-    reject: (name, why, ctx) => (names.has(name) && extra.reject ? extra.reject(name, why, ctx) : (first.reject?.(name, why, ctx) ?? { text: `REJECTED: ${why}`, isError: true }))
-  }
 }
