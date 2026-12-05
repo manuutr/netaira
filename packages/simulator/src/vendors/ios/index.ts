@@ -61,7 +61,7 @@ const HELP: Record<string, string> = {
   undebug: 'Disable debugging functions (see also \'debug\')'
 }
 
-type Store = { files: Record<string, ConfigSnapshot>; archive?: { path: string; maximum: number; n: number }; revert?: { backup: string; at: number } }
+type Store = { files: Record<string, ConfigSnapshot>; archive?: { path: string; maximum: number; n: number }; revert?: { backup: string; at: number; since?: number; mins?: number; user?: string } }
 
 /** IOS ` --More-- `: Space page, Enter line, any other key quits; erased with BS/space/BS. */
 export const IOS_PAGER: PagerSpec = {
@@ -369,6 +369,12 @@ export class IosPersonality extends CiscoBase {
     const rmP: Param = { kind: 'word', label: 'WORD', values: () => d.routeMaps.map((r) => r.name) }
     S('route-map', 'route-map information', () => R.showRouteMap(d), { children: [prm(rmP, 'route-map name', { name: 'rm', run: (c) => R.showRouteMap(d, c.args['rm']) })] })
     S('archive', 'Archive functions', () => this.showArchive())
+    // Cisco's documented fields (cf_s1). With nothing pending the real output is not documented: empty here.
+    S('archive config rollback timer', 'Show the timed rollback settings', () => {
+      const rv = this.store().revert
+      if (!rv?.since || !rv.mins) return ''
+      return [`Time configured(or reconfigured): ${R.ciscoDate(rv.since)}`, 'Timer type: absolute timer', `Timer value: ${rv.mins} min`, `User: ${rv.user ?? 'console'}`].join('\n')
+    })
     S('errdisable recovery', 'Error disable recovery', () => R.showErrdisableRecovery(d))
     S('inventory', 'Show the physical inventory', () => R.showInventory(d))
     S('history', 'Display the session command history', () => '')
@@ -1480,7 +1486,7 @@ export class IosPersonality extends CiscoBase {
     const st = this.store()
     const name = `${st.archive!.path}-${R.ciscoDate(now(this.d)).replace(/^(\d+):(\d+):(\d+) UTC \S+ (\S+) (\d+) \d+$/, '$4-$5-$1-$2-$3')}.123-${st.archive!.n}`
     st.files[name] = snapshot(this.d)
-    st.revert = { backup: name, at: now(this.d) + mins * 60000 }
+    st.revert = { backup: name, at: now(this.d) + mins * 60000, since: now(this.d), mins, user: this.s.user }
     this.armRevert(mins)
     this.setMode('config')
     return `Rollback Confirmed Change: Backing up current running config to ${name}\nEnter configuration commands, one per line.  End with CNTL/Z.`
@@ -1510,6 +1516,8 @@ export class IosPersonality extends CiscoBase {
     const st = this.store()
     if (!st.revert) return '%No Rollback Confirmed Change pending'
     st.revert.at = now(this.d) + mins * 60000
+    st.revert.since = now(this.d)
+    st.revert.mins = mins
     this.armRevert(mins)
     return ''
   }

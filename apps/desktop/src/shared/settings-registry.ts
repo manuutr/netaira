@@ -70,6 +70,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'mcpToken', section: 'assistant', label: 'Connect an agent', keywords: 'mcp token claude code command json' },
   { key: 'mcpPort', section: 'assistant', label: 'Agent access port', keywords: 'mcp port localhost' },
   { key: 'aiReadOnly', section: 'assistant', label: 'Read-only mode', keywords: 'safety changes config write allow' },
+  { key: 'iosxeRevertTimer', section: 'assistant', label: 'IOS-XE revert timer', keywords: 'safety net rollback revert timer configure confirm ios-xe iosxe cisco archive automatic undo' },
   { key: 'aiLocalOnly', section: 'assistant', label: 'Keep the assistant on this machine', keywords: 'local only on-device offline ollama localhost air-gapped cloud privacy' },
   { key: 'summonDoubleTap', section: 'assistant', label: 'Double-tap Ctrl to ask', keywords: 'summon ask netaira shortcut modifier command key cmd quick' },
   { key: 'inlineHints', section: 'assistant', label: 'Inline hints', keywords: 'explain fix error chip selection ask catch-up summarize suggestions proactive' },

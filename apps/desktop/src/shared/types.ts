@@ -259,6 +259,8 @@ export interface Settings {
   aiReadOnly: boolean
   /** Agent access: the local MCP server for outside agents (127.0.0.1 only; off by default). */
   mcpServer: boolean
+  /** IOS-XE changes use the device revert timer instead of the archive alone (opt-in; not yet checked on a device). */
+  iosxeRevertTimer: boolean
   /** Its port on 127.0.0.1. */
   mcpPort: number
   /**
@@ -584,7 +586,7 @@ export interface AgentSuggestion {
 
 /** The safety net of a change (ARCHITECTURE §6.3). `kind: 'rollback-lines'`: the platform has none. */
 export interface ChangeNet {
-  kind: 'commit-confirmed' | 'session-timer' | 'checkpoint' | 'archive' | 'rollback-lines'
+  kind: 'commit-confirmed' | 'session-timer' | 'checkpoint' | 'archive' | 'revert-timer' | 'rollback-lines'
   label: string
   /** What happens without a confirmation, in one sentence. */
   detail: string

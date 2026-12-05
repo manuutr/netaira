@@ -480,6 +480,12 @@ export function SettingsDialog(): React.JSX.Element {
                     {locks.readOnly && <Managed what="Read-only mode" />}
                   </div>
                 </Row>
+                <Row k="iosxeRevertTimer" label="IOS-XE revert timer" hint="Changes on IOS-XE arm the device's revert timer: if you don't confirm in time, the device puts the archived configuration back by itself. Built from Cisco's documentation and not yet checked on a device; off uses the archive alone.">
+                  <div className="flex items-center gap-2">
+                    <Toggle label="IOS-XE revert timer" checked={form.iosxeRevertTimer} onChange={(v) => up('iosxeRevertTimer', v)} />
+                    <Badge tone="neutral">preview</Badge>
+                  </div>
+                </Row>
                 <Row k="aiLocalOnly" label="Keep the assistant on this machine" hint="Only Ollama on this machine. Cloud providers, accounts and remote servers are refused.">
                   <div className="flex items-center gap-2">
                     <Toggle label="Keep the assistant on this machine" checked={form.aiLocalOnly} disabled={locks.assistantLocalOnly} onChange={(v) => up('aiLocalOnly', v)} />

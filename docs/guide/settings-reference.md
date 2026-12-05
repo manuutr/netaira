@@ -51,6 +51,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Connect an agent** | Copies a setup line with a new token. Netaira keeps only a fingerprint of it, so copy it again to connect another agent; older tokens stop working. | — | `mcpToken`<br>`netaira://settings/assistant/mcpToken` |
 | **Agent access port** | On 127.0.0.1 only. Change it if another program uses it. | — | `mcpPort`<br>`netaira://settings/assistant/mcpPort` |
 | **Read-only mode** | Restricts automated commands and blocks file uploads. You can still type in the terminal. | On | `aiReadOnly`<br>`netaira://settings/assistant/aiReadOnly` |
+| **IOS-XE revert timer** | Changes on IOS-XE arm the device's revert timer: if you don't confirm in time, the device puts the archived configuration back by itself. Built from Cisco's documentation and not yet checked on a device; off uses the archive alone. | — | `iosxeRevertTimer`<br>`netaira://settings/assistant/iosxeRevertTimer` |
 | **Keep the assistant on this machine** | Use only a model running here (Ollama at a localhost address). Cloud providers, accounts and remote Ollama servers are refused. | — | `aiLocalOnly`<br>`netaira://settings/assistant/aiLocalOnly` |
 | **Double-tap Ctrl to ask** | Press Ctrl twice quickly (⌘ on macOS), with no other key, to open Ask Netaira. Nothing is sent to the device. | — | `summonDoubleTap`<br>`netaira://settings/assistant/summonDoubleTap` |
 | **Inline hints** | Explain and Fix on errors, Ask on selected output, and the catch-up row. Nothing is sent until you click. | — | `inlineHints`<br>`netaira://settings/assistant/inlineHints` |
@@ -157,6 +158,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
-72 settings in 14 sections.
+73 settings in 14 sections.
 
 <!-- /generated:settings -->

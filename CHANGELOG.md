@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **IOS-XE revert timer (preview, off by default).** With **Settings › Assistant › IOS-XE revert timer** on, IOS-XE changes are applied under `configure terminal revert timer N` after an archive. If you don't confirm in time, the device puts the configuration back by itself. Confirm sends `configure confirm`; Roll back sends `configure revert now`. It is built from Cisco's documentation and not yet checked on a device, so Netaira never claims the device rolled back, and anything it can't read leaves the change unknown. See [Safety nets](docs/guide/ai-assistant.md#safety-nets-and-rollback).
 - **Agent access: outside agents can work through Netaira.** Turn it on under **Settings › Assistant › Agent access**, then copy the Claude Code command (or the MCP JSON for another client).
   - **What an agent can do:** list the sessions you have open, run show commands through the guard, and propose changes that you approve on the usual card.
   - **Limits:** it cannot connect, approve, confirm or roll back. Read-only mode, the Production tag and team policy apply, and its steps are audited as `mcp`.

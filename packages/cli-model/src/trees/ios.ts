@@ -24,6 +24,7 @@ const SHOW: Entry[] = [
   R('show startup-config', 'Contents of startup configuration'),
   R('show configuration', 'Contents of non-volatile memory'),
   R('show archive [{log config ...|config differences ...}]'),
+  R('show archive config rollback timer', 'Show the pending configuration revert timer'),
   R('show interfaces [<if>] ...', 'Interface status and configuration'),
   R('show interfaces [<if>] {status|description|trunk|switchport|summary|stats|capabilities|transceiver [detail]|counters [errors]|etherchannel|accounting|mtu}'),
   R('show interfaces status [{err-disabled|connected|notconnect|disabled}]'),
@@ -232,6 +233,7 @@ const EXEC: Entry[] = [
   C('configure', 'Enter configuration mode', { enters: 'config' }),
   C('configure terminal', 'Configure from the terminal', { enters: 'config' }),
   B('configure {replace|memory|network|overwrite-network|revert|confirm} ...', undefined, { reason: 'replaces, merges or commits the running configuration' }),
+  B('configure terminal revert ...', undefined, { reason: 'arms the device revert timer, a safety net Netaira manages itself' }),
   // write
   C('write', 'Write running configuration to memory'),
   C('write memory', 'Write to NV memory'),
