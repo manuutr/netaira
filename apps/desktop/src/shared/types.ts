@@ -1,5 +1,6 @@
 import type { SessionEnvironment } from './environment'
 import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput } from './controllers'
+import type { FortiApiCert, FortiApiCheck, FortiApiInfo } from './vendor-api'
 import type { AccountAction, AccountProvider, AccountState, CloudProvider, Effort, EffortChoice } from './providers'
 import type { FleetEvent, FleetInfo, FleetMentionRequest, FleetMentionResult, FleetScopePreview, FleetScopeSpec, FleetStartRequest } from './fleet'
 import type { CommandPlan, CommandRunResult, Keymap, MultiEvent, MultiPreview, MultiPreviewRequest, MultiStartRequest, ResolvedTarget, Snippet, SnippetInput, TargetSpec } from './productivity'
@@ -1084,6 +1085,15 @@ export interface NetairaApi {
     /** Trust `pin` (the one probe just showed), log in once with the credential profile, then save. */
     save(input: ControllerInput): Promise<{ info: ControllerInfo; check: ControllerCheck }>
     remove(id: string): Promise<void>
+  }
+  /** FortiOS REST API access for a saved FortiGate session (read-only assistant questions). */
+  fortiApi: {
+    info(sessionId: string): Promise<FortiApiInfo | null>
+    /** Connect to the session's host and port and read its certificate. Sends nothing. */
+    probe(sessionId: string, port: number): Promise<FortiApiCert>
+    /** Trust `pin` (the one probe just showed) and check the token; stored only if the check passes. */
+    save(req: { sessionId: string; port: number; pin: string; token?: string }): Promise<{ info: FortiApiInfo; check: FortiApiCheck }>
+    forget(sessionId: string): Promise<void>
   }
   serial: { list(): Promise<SerialPortInfo[]> }
   prompts: {

@@ -1,5 +1,6 @@
 # Technical follow-ups
 
+- **FortiOS REST API (merged as a preview 2026-12-05, not checked on a FortiGate).** The owner had no FortiGate. The release notes must keep "preview" until one live run confirms every catalog query (see the FortiOS API entry below), and the guide note should then be removed.
 - **IOS-XE revert timer (preview, 2026-12-05): capture real output, then leave preview.** On a lab IOS-XE device with an archive path, record:
   - `show archive config rollback timer` with no timer pending, while pending, and after `configure revert timer 3` (does "Time configured" change?);
   - the output of `configure terminal revert timer 5`, `configure confirm` and `configure revert now`, both with and without a timer pending;
@@ -17,6 +18,11 @@
 - **Network controllers (Catalyst Center, APIC), shipped unreleased 2026-12-05.**
   - **Client lookup found-path unverified.** The DevNet sandbox has no clients, so only "not found" was seen live. Check it on a Catalyst Center with wireless or wired clients.
   - **Live smoke test:** `NETAIRA_LIVE_CONTROLLERS=1 CATALYST_USER=… CATALYST_PASSWORD=… APIC_USER=… APIC_PASSWORD=… npx vitest run apps/desktop/test/controllers.live.test.ts`. The sandbox credentials are on Cisco's DevNet sandbox pages.
+- **FortiOS API (2026-12-05), follow-ups.** The `fortios_api` tool is checked against Fortinet's published endpoint names and a local HTTPS stand-in, **not yet against a live FortiGate**. Open items:
+  - Run each catalog query once against a real unit and save the answers as fixtures: the lab FortiGate-2500E, or a FortiGate VM on its permanent trial licence. That confirms `policy-lookup` parameter names, the `router/lookup` envelope, and the log `filter` syntax on 7.2, 7.4 and 7.6. It also settles whether `super_admin_readonly` exists on each.
+  - The tool is offered in the tab's assistant only. Fleet workers and workspace chat still use the CLI.
+  - There is no team policy key for API access yet. A `vendorApi: false` lock would hide the section and the tool.
+  - The packet-capture guide still says the FortiOS Diagnostics API is not used for captures. That is a separate feature (sniffer start and download).
 
 - **DOMPurify in Monaco (npm audit).** GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, pinned and vendored by `monaco-editor` 0.58.0 (latest and `next`).
   - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm package.
