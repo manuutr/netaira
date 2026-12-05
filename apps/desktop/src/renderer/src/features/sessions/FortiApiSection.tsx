@@ -130,7 +130,7 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
             </Button>
           </div>
           {cert && (
-            <div className="col-span-6 space-y-1 rounded border border-line bg-surface px-2.5 py-2 text-xs">
+            <div className="col-span-6 space-y-1 rounded-md border border-line bg-surface px-2.5 py-2 text-xs">
               <div className="text-fg">{cert.subject || 'No subject'}</div>
               <code className="block break-all text-fg">{cert.fingerprint256}</code>
               <div className="text-fg-muted">
