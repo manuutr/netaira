@@ -21,6 +21,8 @@ import { IMAGES_POLICY_OFF } from '@shared/images'
 import type { PolicyLocks } from '@shared/policy'
 import type { ControllerInfo } from '@shared/controllers'
 import { combineTools, CONTROLLER_HINT, ControllerTools } from '../controllers/tools'
+import { FortiApiTools } from '../vendor-api/tools'
+import type { FortiApiStore } from '../vendor-api/store'
 
 /**
  * The per-tab chat assistant: one persistent conversation per tab, at most one run per tab, and
@@ -43,6 +45,8 @@ export interface AgentDeps {
   stanzaReads?: boolean
   /** Saved network controllers (Settings › Controllers): the `catalyst_center` and `apic` tools are offered when there is one. */
   controllers?: { list: () => ControllerInfo[]; credential: (id: string) => Promise<{ username: string; password: string }> }
+  /** FortiOS REST API access per session (vendor-api/store.ts); the `fortios_api` tool is offered when a session has it. */
+  fortiApi?: Pick<FortiApiStore, 'info' | 'token'>
 }
 
 export class Agent {
@@ -228,7 +232,12 @@ export class Agent {
       ctl && ControllerTools.available(ctl.list())
         ? new ControllerTools({ controllers: ctl.list, credential: ctl.credential, audit: this.d.audit, emit: (e) => this.ev(e), privacy, timeoutMs: () => this.d.settings.get().commandTimeoutMs })
         : null
-    const device = combineTools(cli, controllers)
+    // A FortiGate with API access set up also gets the read-only REST tool (decided once per run).
+    const api =
+      this.d.fortiApi && FortiApiTools.available(tab, this.d.fortiApi)
+        ? new FortiApiTools(tab, { store: this.d.fortiApi, term: this.d.term, audit: this.d.audit, emit: (e) => this.ev(e), privacy, settings: this.d.settings })
+        : null
+    const device = combineTools(combineTools(cli, controllers), api)
     // Per-run token budget (Trust UX): fleet/budget.ts's meter with one account that holds it all.
     const settings = this.d.settings.get()
     const budget = clampRunBudget(settings.aiRunTokenBudget)
