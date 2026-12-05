@@ -212,6 +212,7 @@ export const SettingsPatch = z
     aiReadOnly: z.boolean(),
     aiLocalOnly: z.boolean(),
     mcpServer: z.boolean(),
+    iosxeRevertTimer: z.boolean(),
     mcpPort: z.number().int().min(1024).max(65535),
     aiProvider: AiProvider,
     openaiModel: z.string().trim().pipe(ModelId),

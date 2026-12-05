@@ -1,5 +1,10 @@
 # Technical follow-ups
 
+- **IOS-XE revert timer (preview, 2026-12-05): capture real output, then leave preview.** On a lab IOS-XE device with an archive path, record:
+  - `show archive config rollback timer` with no timer pending, while pending, and after `configure revert timer 3` (does "Time configured" change?);
+  - the output of `configure terminal revert timer 5`, `configure confirm` and `configure revert now`, both with and without a timer pending;
+  - the syslog at expiry, and whether the running configuration then matches the archive.
+  Add them as fixtures and simulator text. If the no-timer read prints a `%` line, `iosxeRevertCleared` must accept it, or Confirm will always end as unknown.
 - **Agent access (local MCP server, 2026-12-05), follow-ups.**
   - The audit rows say `mcp` but not which client (the `clientInfo` from initialize); add it to the reason.
   - A change proposed by an agent cannot be judged by it (`report_verification` is bound to a run); the engineer reads the checks. A per-change verification tool could follow.

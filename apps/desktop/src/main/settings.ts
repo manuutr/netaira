@@ -26,6 +26,7 @@ const DEFAULTS: Omit<Settings, DerivedSettings | 'logDir'> = {
   aiReadOnly: true,
   aiLocalOnly: false,
   mcpServer: false,
+  iosxeRevertTimer: false,
   mcpPort: 47917,
   aiProvider: 'anthropic',
   aiModel: CLOUD.anthropic.defaultModel,

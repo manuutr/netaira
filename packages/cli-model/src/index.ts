@@ -26,6 +26,6 @@ import { PROFILES } from './profiles'
 
 export const PLATFORM_LABELS: Readonly<Record<PlatformId, string>> = Object.fromEntries(PLATFORM_IDS.map((p) => [p, PROFILES[p].label])) as Record<PlatformId, string>
 export { BACKUP_COMMANDS } from './backup'
-export { SAFETY_NETS, NET_NAME_RE, NET_MINUTES, ARCHIVE_FILE_RE, safetyNet, netLineAllowed, junosNetState, junosNetAbsent, eosNetState, archiveSucceeds, type NetKind, type NetState, type NetTemplate, type SafetyNetSpec } from './safety-net'
+export { SAFETY_NETS, IOSXE_REVERT_NET, NET_NAME_RE, NET_MINUTES, ARCHIVE_FILE_RE, safetyNet, netLineAllowed, junosNetState, junosNetAbsent, eosNetState, archiveSucceeds, iosxeRevertBind, iosxeRevertState, iosxeRevertCleared, type NetOptions, type NetKind, type NetState, type NetTemplate, type SafetyNetSpec } from './safety-net'
 export { canonicalize, matchWord, abbreviates, type Canonical, type WordMatch } from './canonical'
 export { probeOf, probeRisk, isIpLiteral, isSourceValue, PROBE_CAPS, type ProbeInfo, type ProbeOption, type ProbeVerb } from './probe'

@@ -1,5 +1,5 @@
 import { isProduction } from '@shared/environment'
-import { NET_MINUTES, safetyNet, type PlatformId } from '@netaira/cli-model'
+import { NET_MINUTES, safetyNet, type NetOptions, type PlatformId } from '@netaira/cli-model'
 import { classify, MAX_COMMAND_LENGTH } from '@netaira/guard'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { userInfo } from 'node:os'
@@ -151,8 +151,8 @@ export interface ProposeOpts {
 }
 
 /** The net a proposal gets on this platform (or the rollback lines). */
-export function netFor(platform: PlatformId, choice: ProposalInput['safety_net'], minutes: number): { info: ChangeNet; net?: { spec: NonNullable<ReturnType<typeof safetyNet>>; name: string; minutes: number } } {
-  const spec = choice === 'rollback_lines' ? undefined : safetyNet(platform)
+export function netFor(platform: PlatformId, choice: ProposalInput['safety_net'], minutes: number, opts: NetOptions = {}): { info: ChangeNet; net?: { spec: NonNullable<ReturnType<typeof safetyNet>>; name: string; minutes: number } } {
+  const spec = choice === 'rollback_lines' ? undefined : safetyNet(platform, opts)
   if (!spec) {
     const why = choice === 'rollback_lines' && safetyNet(platform) ? 'Aira chose not to use the device safety net' : 'this platform has no safety net Netaira can arm'
     return { info: { kind: 'rollback-lines', label: 'rollback lines', detail: `No device safety net (${why}): rolling back runs the rollback lines below.` } }
@@ -287,7 +287,7 @@ export class Proposals implements ChangeProposer {
     const host = at.hostname
     const user = promptUser(at.prompt)
     const minutes = parsed.data.confirm_minutes ?? NET_MINUTES.default
-    const { info: netInfo, net } = netFor(platform, parsed.data.safety_net, minutes)
+    const { info: netInfo, net } = netFor(platform, parsed.data.safety_net, minutes, { iosxeRevertTimer: !!this.d.settings.get().iosxeRevertTimer })
     // A plan the user wrote: with no device safety net, the rollback lines are the only undo.
     if (opts.authored && !net && !rollback.length)
       return refuse('refused', 'this device has no safety net Netaira can arm, so the plan needs rollback lines (the exact lines that undo it)')
@@ -319,6 +319,7 @@ export class Proposals implements ChangeProposer {
           ...s.confirm(net.name),
           // IOS-XE: the archive file is known only after arming; a representative name of the same shape.
           ...s.rollback(net.name, s.kind === 'archive' ? 'flash:archive-1' : undefined),
+          ...(s.rollbackCleared?.('flash:archive-1') ?? []),
           ...(s.cleanup?.(net.name) ?? [])
         ]
         for (const c of own) {

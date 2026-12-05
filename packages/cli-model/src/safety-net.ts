@@ -16,11 +16,14 @@ import type { PlatformId } from './types'
  * timer is an integer main validated, and the IOS-XE archive file name comes from the device and
  * must match a strict file-name shape.
  *
+ * IOS-XE has a second, opt-in net (IOSXE_REVERT_NET: archive + `configure terminal revert timer`),
+ * chosen by the setting `iosxeRevertTimer`; `netLineAllowed` accepts both IOS-XE template sets.
+ *
  * Platforms without an entry (IOS classic, IOS-XR, ASA, C9800, Cisco SB, AOS-CX, PAN-OS, VRP,
  * FortiOS, AireOS, FTD) have no net here: the proposal's own rollback lines are the undo.
  */
 
-export type NetKind = 'commit-confirmed' | 'session-timer' | 'checkpoint' | 'archive'
+export type NetKind = 'commit-confirmed' | 'session-timer' | 'checkpoint' | 'archive' | 'revert-timer'
 
 /**
  * What a timer net's check read says about one change: `pending` (the device still waits for the
@@ -60,6 +63,16 @@ export interface SafetyNetSpec {
   confirm: (name: string) => string[]
   /** Typed at the exec prompt to undo the change now. */
   rollback: (name: string, snapshot?: string) => string[]
+  /**
+   * IOS-XE revert timer: the device timer starts at the session's enter line
+   * (`configure terminal revert timer N`), not at a commit line.
+   */
+  timerStartsAtEnter?: boolean
+  /**
+   * IOS-XE revert timer: the undo once the device no longer shows the timer pending (it expired, or
+   * the state cannot be tied to this change): replace with the archive taken before the change.
+   */
+  rollbackCleared?: (snapshot?: string) => string[]
   /** Output of a confirm or rollback line that means it did not take. */
   actionFailed?: readonly RegExp[]
   /** Typed after a confirm or a rollback, to remove the snapshot (NX-OS keeps at most 10). */
@@ -72,7 +85,19 @@ export interface SafetyNetSpec {
    * only right after a commit that did not answer, to say it never reached the device).
    */
   /** `complete`: the read ended at the device prompt (not capped, timed out or interrupted). */
-  check?: { command: string; state: (output: string, name: string, complete?: boolean) => NetState; absent?: (output: string, name: string) => boolean }
+  check?: {
+    command: string
+    /** `name`: the net name, or for nets with `bind` the token `bind` returned (empty when none). */
+    state: (output: string, name: string, complete?: boolean) => NetState
+    absent?: (output: string, name: string) => boolean
+    /**
+     * IOS-XE revert timer (one unnamed slot per device): read right after arming, the token that
+     * ties later reads to this change, or null when the output does not show the timer just armed.
+     */
+    bind?: (output: string, minutes: number) => string | null
+    /** The read is complete and shows no timer pending (and is not an error). Never means "rolled back". */
+    cleared?: (output: string, complete: boolean) => boolean
+  }
   templates: readonly NetTemplate[]
 }
 
@@ -115,6 +140,61 @@ export function archiveSucceeds(prev: string | null, next: string | null): boole
 }
 
 const t = (re: string, mode: NetTemplate['mode']): NetTemplate => ({ re: new RegExp(`^${re}$`), mode })
+
+/**
+ * IOS-XE `show archive config rollback timer`, as Cisco's command reference documents it (cf_s1):
+ *
+ *   Time configured(or reconfigured): 22:50:48 UTC Sat Feb 21 2009
+ *   Timer type: absolute timer
+ *   Timer value: 2 min
+ *   User: console
+ *
+ * Only these four fields are documented. The output with no timer pending, the arm message and the
+ * confirm/revert messages are not, so nothing here depends on them (NOT YET CHECKED ON A DEVICE).
+ */
+function revertFields(out: string): { type?: string; value?: string; user?: string; any: boolean } {
+  const f = (k: string) => new RegExp(`^\\s*${k}\\s*:\\s*(.+?)\\s*$`, 'im').exec(out)?.[1]
+  const type = f('Timer type')
+  const value = f('Timer value')
+  const user = f('User')
+  const any = /^\s*(?:Time configured|Timer type|Timer value)\b/im.test(out)
+  return { ...(type ? { type } : {}), ...(value ? { value } : {}), ...(user ? { user } : {}), any }
+}
+
+/** An error, not an answer: the command is unknown or incomplete on this device. */
+const IOS_ERROR = /^\s*%\s*(?:Invalid|Incomplete|Ambiguous|Unknown|Error|Unrecognized)/im
+const PAGED = /--\s*More\s*--|output truncated/i
+
+/**
+ * Right after `configure terminal revert timer <minutes>`: the token for THIS change, built from the
+ * documented fields (`absolute|<minutes> min|<user>`), or null when the read does not show an
+ * absolute timer of exactly these minutes. Netaira refuses to arm while any timer is pending, so the
+ * one pending timer right after arming is ours.
+ */
+export function iosxeRevertBind(out: string, minutes: number): string | null {
+  if (IOS_ERROR.test(out)) return null
+  const f = revertFields(out)
+  if (!f.type || !f.value || !f.user) return null
+  if (!/^absolute\b/i.test(f.type)) return null
+  const m = /^(\d+)\s*min/i.exec(f.value)
+  if (!m || Number(m[1]) !== minutes) return null
+  return `absolute|${minutes} min|${f.user}`
+}
+
+/** `pending` when the read shows the timer bound to `token`; anything else is `unknown` (never confirmed or rolled back). */
+export function iosxeRevertState(out: string, token: string): NetState {
+  if (!token) return 'unknown'
+  const [, value, user] = token.split('|')
+  const f = revertFields(out)
+  if (IOS_ERROR.test(out) || !f.type || !f.value || !f.user) return 'unknown'
+  const m = /^(\d+)\s*min/i.exec(f.value)
+  return /^absolute\b/i.test(f.type) && m && `${m[1]} min` === value && f.user === user ? 'pending' : 'unknown'
+}
+
+/** A complete read with no timer field, no error and no pager: no revert timer is pending. */
+export function iosxeRevertCleared(out: string, complete: boolean): boolean {
+  return complete && !revertFields(out).any && !IOS_ERROR.test(out) && !PAGED.test(out)
+}
 
 /** One row of Junos `show system commit`, with the comment line printed under it. */
 interface JunosCommit {
@@ -268,6 +348,7 @@ export const SAFETY_NETS: Readonly<Partial<Record<PlatformId, SafetyNetSpec>>> =
     templates: [t(`checkpoint ${NAME}`, 'exec'), t(`no checkpoint ${NAME}`, 'exec'), t(`rollback running-config checkpoint ${NAME}`, 'exec')]
   },
   // IOS-XE: an archive snapshot before the change; `configure replace <it> force` rolls back.
+  // (With the opt-in setting, IOSXE_REVERT_NET below is used instead.)
   iosxe: {
     kind: 'archive',
     label: 'archive',
@@ -291,8 +372,49 @@ export const SAFETY_NETS: Readonly<Partial<Record<PlatformId, SafetyNetSpec>>> =
   }
 }
 
+const IOSXE_ARCHIVE = SAFETY_NETS.iosxe!
+
+/**
+ * IOS-XE with the opt-in revert timer (setting `iosxeRevertTimer`, off by default; built from
+ * Cisco's documentation, NOT YET CHECKED ON A DEVICE). Netaira archives the configuration first
+ * (as the archive net does, so the file is known), then enters configuration mode with
+ * `configure terminal revert timer <m>`: the device puts the archive back by itself unless
+ * `configure confirm` is typed in time. IOS-XE has one unnamed timer slot per device, so:
+ * - arming is refused while the read shows any timer pending (or cannot be read);
+ * - every later read is tied to the documented fields seen right after arming (`bind`);
+ * - "confirmed" needs Netaira's own clean `configure confirm` and then no timer pending;
+ * - the timer gone without Netaira's confirm is never reported as "rolled back" (no proof).
+ */
+export const IOSXE_REVERT_NET: SafetyNetSpec = {
+  kind: 'revert-timer',
+  label: 'revert timer',
+  timer: true,
+  timerStartsAtEnter: true,
+  describe: (m) =>
+    `IOS-XE puts back the configuration archived before the change after ${m} minute${m === 1 ? '' : 's'} unless you confirm it. Built from Cisco's documentation; not yet checked on a device.`,
+  session: (_name, m) => ({ ...CONFIG_SESSIONS.iosxe, enter: [`configure terminal revert timer ${m}`] }),
+  sessionNetLines: (_name, m) => [`configure terminal revert timer ${m}`],
+  arm: IOSXE_ARCHIVE.arm,
+  armFailed: IOSXE_ARCHIVE.armFailed!,
+  learn: IOSXE_ARCHIVE.learn!,
+  confirm: () => ['configure confirm'],
+  rollback: () => ['configure revert now'],
+  rollbackCleared: (file) => (file && ARCHIVE_FILE_RE.test(file) ? [`configure replace ${file} force`] : []),
+  // Any `%` line answering confirm or revert means it did not take (the messages are not documented).
+  // A syslog line printed without a timestamp (`%ARCHIVE_DIFF-5-ROLLBK_CNFMD_CHG_CONFIRM: …`) is not an error.
+  actionFailed: [/^\s*%(?![A-Z0-9_]+-\d-[A-Z0-9_]+:)/m, /Rollback aborted/i, /Rollback failed/i],
+  check: { command: 'show archive config rollback timer', state: iosxeRevertState, bind: iosxeRevertBind, cleared: iosxeRevertCleared },
+  templates: [...IOSXE_ARCHIVE.templates, t(`configure terminal revert timer ${MINUTES}`, 'exec'), t('configure confirm', 'exec'), t('configure revert now', 'exec')]
+}
+
+/** Opt-in nets that replace a platform's default (settings). */
+export interface NetOptions {
+  iosxeRevertTimer?: boolean
+}
+
 /** The platform's safety net, or undefined when it relies on the proposal's rollback lines. */
-export function safetyNet(platform: PlatformId): SafetyNetSpec | undefined {
+export function safetyNet(platform: PlatformId, opts: NetOptions = {}): SafetyNetSpec | undefined {
+  if (platform === 'iosxe' && opts.iosxeRevertTimer) return IOSXE_REVERT_NET
   return SAFETY_NETS[platform]
 }
 
@@ -303,5 +425,7 @@ export function safetyNet(platform: PlatformId): SafetyNetSpec | undefined {
 export function netLineAllowed(platform: PlatformId, line: string, mode: 'exec' | 'config' | 'other'): boolean {
   const net = SAFETY_NETS[platform]
   if (!net || line !== line.trim() || /[^\x20-\x7e]/.test(line)) return false
-  return net.templates.some((x) => x.mode === mode && x.re.test(line))
+  // The host does not know which IOS-XE net a change chose: both template sets are fixed shapes main sends.
+  const templates = platform === 'iosxe' ? IOSXE_REVERT_NET.templates : net.templates
+  return templates.some((x) => x.mode === mode && x.re.test(line))
 }
