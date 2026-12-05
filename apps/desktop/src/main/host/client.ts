@@ -576,6 +576,11 @@ export class SessionHostClient implements TabControl {
     return { session: this.fresh(t), wc: t.wc }
   }
 
+  /** Tabs shown in a window (not background connections), with their sessions as stored now: the local MCP server's list. */
+  windowTabs(): AgentTab[] {
+    return [...this.tabs.values()].filter((t) => t.wc).map((t) => ({ tabId: t.tabId, session: this.fresh(t) }))
+  }
+
   /** The session of a background connection (no window), or undefined for window tabs and unknown ids. */
   background(tabId: string): Session | undefined {
     const t = this.tabs.get(tabId)

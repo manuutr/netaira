@@ -6,7 +6,7 @@ import { toast, toastId } from '../../lib/notify'
 import { READ_ONLY_COPY, ReadOnlyConfirm, readOnlyStateText, useReadOnlyToggle } from '../ai/read-only-toggle'
 import { useActivityList } from '../activity/store'
 import { SessionItem } from '../liveness/StatusVitals'
-import { ArrowUpCircle, KeyRound, Laptop, Loader2, Lock, LockOpen, Network, ShieldOff, TriangleAlert } from 'lucide-react'
+import { ArrowUpCircle, KeyRound, Laptop, Loader2, Lock, LockOpen, Network, Plug, ShieldOff, TriangleAlert } from 'lucide-react'
 import { FolderOpen, PanelsTopLeft } from 'lucide-react'
 import { showOverview } from '../workspace/store'
 import { closeFiles, openFiles, useFiles } from '../files/store'
@@ -29,6 +29,7 @@ import { TftpStatusItem } from '../tftp/TftpDialog'
 import { ActivityStatus } from '../activity/ActivityStatus'
 import { fleetSummary } from '../fleet/summary'
 import { useEffect, useState } from 'react'
+import { useMcpStatus } from '../settings/AgentAccessSection'
 import { useShallow } from 'zustand/react/shallow'
 
 /**
@@ -170,6 +171,7 @@ function TabPlatformChip({ tab }: { tab: Tab }): React.JSX.Element | null {
 }
 
 export function StatusBar(): React.JSX.Element {
+  const mcp = useMcpStatus()
   const sc = useShortcutMap()
   const filesOpen = useFiles((s) => s.open)
   const deviceOpen = useDevice((s) => s.open)
@@ -291,6 +293,15 @@ export function StatusBar(): React.JSX.Element {
           <button data-testid="local-only-status" data-managed={localOnly === 'policy' || undefined} className={cn(item, 'text-fg-muted')} onClick={() => openSettings('aiLocalOnly')}>
             <Laptop className="size-3" />
             Local only
+          </button>
+        </Tooltip>
+      )}
+      {mcp?.listening && (
+        // Agent access is on: outside agents can use the open sessions (Settings › Assistant › Agent access).
+        <Tooltip label={`Agent access is on: outside agents with the token can use your open sessions (127.0.0.1:${mcp.port}). Settings › Assistant.`} side="top">
+          <button type="button" data-testid="mcp-status" className={cn(item, 'font-medium text-warn')} onClick={() => openSettings('mcpServer')}>
+            <Plug aria-hidden className="size-3" />
+            Agents
           </button>
         </Tooltip>
       )}

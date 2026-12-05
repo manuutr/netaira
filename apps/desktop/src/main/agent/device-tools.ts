@@ -199,7 +199,7 @@ export class DeviceTools implements ToolSet {
     }
     if (name === 'run_show_command') return this.runShow(ctx, tab, parsed.data as z.infer<typeof RunShowInput>)
     if (name === 'report_verification') return this.proposer.reportVerification!(this.change(ctx, tab), parsed.data)
-    return this.proposer.proposeConfig(this.change(ctx, tab), parsed.data)
+    return this.proposer.proposeConfig(this.change(ctx, tab), parsed.data, this.d.auditSource === 'mcp' ? { source: 'mcp' } : undefined)
   }
 
   /**
@@ -220,7 +220,7 @@ export class DeviceTools implements ToolSet {
   }
 
   private change(ctx: ToolCallContext, tab: TermTab): ChangeContext {
-    return { runId: ctx.runId, tab, signal: ctx.signal, report: (stepId, command, kind, r, approver) => this.report(ctx.runId, stepId, tab, command, kind, r, approver) }
+    return { runId: ctx.runId, tab, signal: ctx.signal, report: (stepId, command, kind, r, approver) => this.report(ctx.runId, stepId, tab, command, kind, r, approver), ...(this.d.auditSource ? { source: this.d.auditSource } : {}) }
   }
 
   private async runShow(ctx: ToolCallContext, tab: TermTab, input: { command?: unknown; reason?: unknown; filter?: unknown }): Promise<ToolResult> {
@@ -237,7 +237,7 @@ export class DeviceTools implements ToolSet {
     const verdict = denied ? { ...classified, kind: 'blocked' as const, reason: denied } : classified
     const stepId = randomUUID()
     const settings = this.d.settings.get()
-    const base = auditBase(tab)
+    const base = auditBase(tab, this.d.auditSource)
 
     if (verdict.kind === 'disruptive' && isPlatform(platform)) return this.proposer.proposeDisruptive(this.change(ctx, tab), verdict.command, verdict.reason, input)
 

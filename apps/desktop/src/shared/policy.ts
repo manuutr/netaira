@@ -24,6 +24,8 @@ export interface PolicyLocks {
   tftpDisabled: boolean
   /** The TFTP server may serve files but never receive them. */
   tftpReceiveDisabled: boolean
+  /** The local MCP server cannot be turned on (`disableMcpServer`; see `mcpBlockedBy`). */
+  mcpServerDisabled: boolean
   /** Extra blocked command patterns, per platform key ("all" applies everywhere). */
   blockedCommands: Record<string, string[]>
   fleetMaxConcurrency: number | null
@@ -63,6 +65,7 @@ export const NO_LOCKS: PolicyLocks = {
   assistantLocalOnly: false,
   tftpDisabled: false,
   tftpReceiveDisabled: false,
+  mcpServerDisabled: false,
   blockedCommands: {},
   fleetMaxConcurrency: null,
   fleetMaxTokenBudget: null,
@@ -78,3 +81,17 @@ export const NO_LOCKS: PolicyLocks = {
 }
 
 export const MANAGED_BY_POLICY = 'Managed by policy'
+
+/**
+ * Why the local MCP server must stay off, or null. An outside agent sends device output to a model
+ * Netaira does not choose and cannot log, so every policy that limits or records where the
+ * assistant's data goes also keeps the server off.
+ */
+export function mcpBlockedBy(l: PolicyLocks): string | null {
+  if (l.mcpServerDisabled) return 'Your team policy turns off agent access.'
+  if (l.aiDisabled) return 'Your team policy turns the assistant off.'
+  if (l.assistantLocalOnly) return 'Your team policy keeps the assistant on this machine; an outside agent\'s model cannot be checked.'
+  if (l.allowedProviders) return 'Your team policy limits which providers may be used; an outside agent\'s model cannot be checked.'
+  if (l.egressLogRequired) return 'Your team policy requires a log of what leaves this machine; an outside agent\'s requests cannot be logged.'
+  return null
+}

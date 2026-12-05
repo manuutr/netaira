@@ -2,7 +2,7 @@
 import './legacy-identity'
 import { AccountClients } from './llm/account-clients'
 import { setProviderEventLog } from './llm/cloud-http'
-import { app, BrowserWindow, dialog, Notification, powerMonitor, session, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Notification, powerMonitor, session, type WebContents } from 'electron'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { networkInterfaces, release } from 'node:os'
 import { join } from 'node:path'
@@ -18,6 +18,8 @@ import { FolderSync, SYNC_PASSPHRASE_SETTING } from './backup/sync'
 import { NetBoxStore } from './importer/netbox'
 import { registerTermIpc } from './ipc/term'
 import { registerAgentIpc } from './ipc/agent'
+import { registerMcpIpc } from './ipc/mcp'
+import { McpService } from './mcp/service'
 import { registerBlocksIpc } from './ipc/blocks'
 import { Agent } from './agent/agent'
 import { WorkspaceChat } from './agent/workspace-chat'
@@ -809,6 +811,21 @@ if (primary) void app.whenReady().then(async () => {
     }
   })
   registerAgentIpc(agent, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents))
+  // Agent access (G3): the local MCP server for outside agents. Off unless turned on, and never under a limiting policy.
+  const mcp = new McpService({
+    repo,
+    settings,
+    locks: () => policy.locks,
+    tabs: () => term.windowTabs(),
+    call: (tabId, name, input, signal) => agent.mcpCall(tabId, name, input, signal),
+    maskedName: (tabId) => agent.maskedName(tabId),
+    version: app.getVersion(),
+    // e2e (dev builds only): the setup line is kept for the spec instead of the user's real clipboard.
+    copy: (text) => (process.env['NETAIRA_E2E'] && !app.isPackaged ? ((globalThis as { __netairaCopied?: string }).__netairaCopied = text) : clipboard.writeText(text)),
+    onStatus: (s) => broadcast('mcp:status', s)
+  })
+  registerMcpIpc(mcp)
+  void mcp.sync()
   registerAll(workspaceChatHandlers((wc) => new WorkspaceChat(
     devices.inventory,
     () => ai.provider(),
@@ -880,6 +897,7 @@ if (primary) void app.whenReady().then(async () => {
   settings.onChange = (s) => {
     privacyOnChange?.(s)
     term.refreshPace()
+    void mcp.sync()
   }
   app.on('before-quit', (e) => {
     // Review L8: first save every window's scrollback (the vault and the store must still be up),
@@ -897,6 +915,7 @@ if (primary) void app.whenReady().then(async () => {
     // Fleet runs first: their lanes send Ctrl-C and close their background tabs while the host is up.
     fleet?.cancelAll()
     agent.dispose()
+    void mcp.stop()
     tftp.stop('Netaira quit')
     term.shutdown()
     backups.stop()

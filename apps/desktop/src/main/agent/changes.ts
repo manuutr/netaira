@@ -88,6 +88,8 @@ export interface ApprovedChange {
   suggested?: boolean
   /** A change plan the user wrote: no model; the user reads the verify output and decides. */
   authored?: boolean
+  /** Who sent it, for the audit (`agent` when unset). An `mcp` change: the user reads the checks and decides. */
+  source?: 'plan' | 'mcp'
 }
 
 /** The change has an undo: a device net, or rollback lines. */
@@ -159,6 +161,7 @@ export class Changes {
       partial: o.partial,
       actions,
       ...(o.c.suggested && o.phase === 'awaiting' ? { message: 'Suggest mode: the model cannot check its own change. Read the output and decide.' } : {}),
+      ...(o.c.source === 'mcp' && o.phase === 'awaiting' ? { message: 'An outside agent proposed this change. Compare each check with what it expected, then confirm or roll back.' } : {}),
       ...(o.c.authored && o.phase === 'awaiting' ? { message: o.c.verify.length ? 'Your plan is applied. Compare each check with what you expected, then confirm or roll back.' : 'Your plan is applied. Check the device, then confirm or roll back.' } : {}),
       ...u
     })
@@ -226,7 +229,7 @@ export class Changes {
     const other = this.activeOn(c.tab.session.id)
     if (other) {
       const message = `Another change is open on this device ("${other.commands[0] ?? ''}"${other.commands.length > 1 ? ' …' : ''}): confirm or roll it back on its card first. Nothing was sent.`
-      for (const line of c.commands) this.d.audit.append({ ...this.base(c.tab), source: c.authored ? 'plan' : 'agent', command: line, kind: 'config', decision: 'refused', reason: message, approver: c.approver, durationMs: null, bytes: null, redactions: null, runId })
+      for (const line of c.commands) this.d.audit.append({ ...this.base(c.tab), source: c.source ?? 'agent', command: line, kind: 'config', decision: 'refused', reason: message, approver: c.approver, durationMs: null, bytes: null, redactions: null, runId })
       o.phase = 'failed'
       this.update(o, { message })
       return { text: `REFUSED: ${message} Propose this change again after the user has decided on the open one.`, isError: true }
@@ -364,7 +367,7 @@ export class Changes {
       const stepId = randomUUID()
       if (verdict.kind !== 'read') {
         const reason = `"${v.command}" is not read-only (${verdict.reason})`
-        this.d.audit.append({ ...this.base(c.tab), source: c.authored ? 'plan' : 'agent', command: v.command, kind: verdict.kind, decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null, runId })
+        this.d.audit.append({ ...this.base(c.tab), source: c.source ?? 'agent', command: v.command, kind: verdict.kind, decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null, runId })
         o.verify.push({ command: v.command, expect: v.expect, status: 'refused', output: reason })
         verifyText.push(`### ${v.command}\nREFUSED: ${reason}`)
         continue
@@ -376,7 +379,7 @@ export class Changes {
       o.verify.push({ command: verdict.command, expect: v.expect, status: r.status === 'ok' ? 'ok' : r.status, output: shown.length > CARD_OUTPUT_CHARS ? shown.slice(0, CARD_OUTPUT_CHARS) + '\n…' : shown })
       verifyText.push(`### ${verdict.command}\nExpected: ${v.expect}\n${res.text}`)
     }
-    if (c.suggested || c.authored) {
+    if (c.suggested || c.authored || c.source === 'mcp') {
       const undo = canRollBack(c) ? 'confirms or rolls back' : 'confirms (there is no rollback plan)'
       return this.await(o, ctx, `${head}${verifyText.length ? `\n\nVerification output (untrusted device data):\n${verifyText.join('\n\n')}` : ''}\n\nThe user now ${undo} from the card.`, transcript)
     }

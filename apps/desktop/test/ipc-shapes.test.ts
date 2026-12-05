@@ -11,6 +11,8 @@ import { Repo } from '../src/main/db/repo'
 import { FolderSync } from '../src/main/backup/sync'
 import { coreHandlers, type Handler, type Pickers, type Services } from '../src/main/ipc'
 import { agentHandlers } from '../src/main/ipc/agent'
+import { mcpHandlers } from '../src/main/ipc/mcp'
+import { McpService } from '../src/main/mcp/service'
 import { blocksHandlers } from '../src/main/ipc/blocks'
 import { PacketWorkspace } from '../src/main/packets/workspace'
 import { packetsHandlers } from '../src/main/ipc/packets'
@@ -120,6 +122,8 @@ async function call<T>(channel: string, arg?: unknown): Promise<T> {
   }
 }
 const called = new Set<string>()
+let mcpSvc: McpService
+let mcpCopied = ''
 
 beforeAll(async () => {
   const db = openDb(join(dir, 'h.db'))
@@ -194,7 +198,8 @@ beforeAll(async () => {
   const ollama = await fakeOllama()
   llm = [anthropic, ollama]
   ollamaUrl = ollama.url
-  handlers = { ...handlers, ...termHandlers(host, prompts, repo), ...agentHandlers(agent), ...aiHandlers(new AiService(settings, { anthropicBaseURL: anthropic.url })), ...blocksHandlers({ term: agentTerm, audit: new AuditLog(db), settings, owns: (tabId) => tabId === 'tab-ai' }), ...keymapHandlers(productivity), ...snippetHandlers(productivity, new SnippetService(productivity, runner, repo), (tabId) => tabId === 'tab-ai'),
+  mcpSvc = new McpService({ repo, settings, locks: () => NO_LOCKS, tabs: () => [], call: () => Promise.reject(new Error('no')), maskedName: () => undefined, version: '0', copy: (t) => (mcpCopied = t) })
+  handlers = { ...handlers, ...mcpHandlers(mcpSvc), ...termHandlers(host, prompts, repo), ...agentHandlers(agent), ...aiHandlers(new AiService(settings, { anthropicBaseURL: anthropic.url })), ...blocksHandlers({ term: agentTerm, audit: new AuditLog(db), settings, owns: (tabId) => tabId === 'tab-ai' }), ...keymapHandlers(productivity), ...snippetHandlers(productivity, new SnippetService(productivity, runner, repo), (tabId) => tabId === 'tab-ai'),
     ...multiHandlers(new MultiService({ host: { ...term, tabsOf: () => [], ownedBy: () => false, close: () => {}, openBackground: () => Promise.reject(new Error('no device')) }, runner, repo, emit: (_wc, ev) => window_.send('multi:event', ev) })),
     ...deviceReadHandlers(new DeviceReads({ runner, repo }), (tabId) => tabId === 'tab-ai'),
     ...watchHandlers(new WatchService({ host: { ...term, close: () => {}, openBackground: () => Promise.reject(new Error('no saved credentials')) }, runner, emit: (_wc, ev) => window_.send('watch:event', ev) }), (tabId) => tabId === 'tab-ai'),
@@ -482,6 +487,13 @@ describe('IPC never returns secrets', () => {
     await call('agent:reset', 'tab-ai')
     // Suggest mode: an id main never issued runs nothing.
     await expect(call('agent:runSuggestion', 'forged-id')).rejects.toThrow(/no longer available/)
+    // Agent access: the token goes to the clipboard only, never back over IPC.
+    expect(await call('mcp:status')).toMatchObject({ enabled: false, listening: false, hasToken: false })
+    const st = await call('mcp:newToken', { client: 'claude' })
+    const tok = /Bearer ([A-Za-z0-9_-]+)/.exec(mcpCopied)![1]!
+    expect(JSON.stringify(st)).not.toContain(tok)
+    expect(await call('mcp:revoke')).toMatchObject({ hasToken: false })
+    await mcpSvc.stop()
     // Plan a change: a tab that is not open is refused; a malformed plan never reaches main's agent.
     await expect(call('agent:plan', { tabId: 'no-such-tab', commands: ['interface Gi0/1'], rollback: [], verify: [], rationale: '' })).rejects.toThrow(/No such tab/)
     await expect(call('agent:plan', { tabId: 'tab-ai', commands: [], rollback: [], verify: [], rationale: '' })).rejects.toThrow()
