@@ -79,6 +79,8 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
   if (info === undefined) return <div className="col-span-6" />
 
   const setUp = !!(info?.pin && info.hasToken)
+  /** The shown certificate is not the trusted one: the saved token is not reused for it. */
+  const repin = cert?.matchesSaved === false
   return (
     <section aria-label="FortiOS API" className="col-span-6 grid grid-cols-6 gap-3 rounded-md border border-line p-3">
       <div className="col-span-6 flex items-start justify-between gap-3">
@@ -135,7 +137,7 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
               <code className="block break-all text-fg">{cert.fingerprint256}</code>
               <div className="text-fg-muted">
                 {cert.matchesSaved === false ? 'This is not the certificate you trusted before. ' : ''}
-                Compare it with System › Certificates on the FortiGate. Valid until {cert.validTo}.
+                Compare it with the SHA-256 fingerprint your browser shows for the FortiGate&apos;s admin page. Valid until {cert.validTo}.
               </div>
             </div>
           )}
@@ -150,7 +152,7 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
                 autoComplete="off"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={info?.hasToken ? 'Saved; type to replace' : 'From execute api-user generate-key'}
+                placeholder={info?.hasToken && !repin ? 'Saved; type to replace' : 'From execute api-user generate-key'}
               />
               <p className="mt-1 text-xs text-fg-muted">Use an API user with a read-only profile. Netaira only sends reads, but the profile is the device's own limit.</p>
             </div>
@@ -170,8 +172,8 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
             <Button
               size="sm"
               variant="primary"
-              disabled={!cert || (!token.trim() && !info?.hasToken) || busy !== null}
-              disabledReason={!cert ? 'Show the certificate first' : busy ? '' : 'Enter the API token'}
+              disabled={!cert || (!token.trim() && (!info?.hasToken || repin)) || busy !== null}
+              disabledReason={!cert ? 'Show the certificate first' : busy ? '' : repin ? 'Enter the API token again for the new certificate' : 'Enter the API token'}
               onClick={() => void save()}
             >
               {busy === 'save' ? 'Checking…' : 'Trust and save'}
