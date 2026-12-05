@@ -66,6 +66,9 @@ import { registerTrustIpc } from './ipc/trust'
 import { registerControllerIpc } from './ipc/controllers'
 import { ControllerStore } from './controllers/store'
 import { ControllerService } from './controllers/service'
+import { registerVendorApiIpc } from './ipc/vendor-api'
+import { FortiApiStore } from './vendor-api/store'
+import { FortiApiService } from './vendor-api/service'
 import { UxStore } from './ux'
 import { registerUxIpc } from './ipc/ux'
 import { Notifier, type DesktopNote } from './notify'
@@ -489,11 +492,13 @@ if (primary) void app.whenReady().then(async () => {
   // "What left this machine": every model request as sent, encrypted under the data key.
   const egress = new EgressLog(db, vault.key)
   const netbox = new NetBoxStore(repo, vault.key)
+  const fortiApi = new FortiApiStore(repo, vault.key)
   vault.on('ephemeral', () => {
     // Session-only vault: whatever was saved last run is under a key that no longer exists.
     repo.dropEphemeralSecrets()
     settings.dropEphemeralApiKey()
     netbox.dropEphemeralToken()
+    fortiApi.dropEphemeralTokens()
     egress.dropAll()
     // Folder sync stays configured but asks for its passphrase again.
     repo.setSetting(SYNC_PASSPHRASE_SETTING, null)
@@ -797,6 +802,7 @@ if (primary) void app.whenReady().then(async () => {
     locks: () => policy.locks,
     // G3: a proposal card shows its stanza's running config, read first (agent/proposals.ts readStanzas).
     stanzaReads: true,
+    fortiApi,
     emit: (e) => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)
@@ -826,6 +832,8 @@ if (primary) void app.whenReady().then(async () => {
   })
   registerMcpIpc(mcp)
   void mcp.sync()
+  fortiApi.prune((id) => !!repo.getSession(id))
+  registerVendorApiIpc(new FortiApiService(fortiApi, repo))
   registerAll(workspaceChatHandlers((wc) => new WorkspaceChat(
     devices.inventory,
     () => ai.provider(),
