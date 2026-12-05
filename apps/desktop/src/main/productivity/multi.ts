@@ -1,3 +1,4 @@
+import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { randomUUID } from 'node:crypto'
 import type { MultiEvent, MultiMode, MultiPreview, MultiPreviewRequest, MultiPreviewRow, MultiStartRequest, ResolvedTarget, TargetSpec, TargetStatus } from '@shared/productivity'
 import type { Folder, Session } from '@shared/types'
@@ -128,7 +129,7 @@ export class MultiService {
         lines = [t.command]
         translated = t.translated
       }
-      const a = analyze(target.platform, lines, { multi: true, readOnly: req.mode === 'run', readOnlyMode: this.d.runner.readOnlyMode(), policy: this.d.runner.policyRules() })
+      const a = analyze(target.platform, lines, { multi: true, readOnly: req.mode === 'run', readOnlyMode: this.d.runner.readOnlyMode() || (isProduction(this.d.repo.getSession(target.sessionId)) ? PRODUCTION_REASON : false), policy: this.d.runner.policyRules() })
       analyses.set(target.key, a)
       // A reused tab is bound to the device it shows now (a nested ssh/telnet hop changes the prompt).
       const tab = target.tabId ? this.d.host.get(target.tabId) : undefined

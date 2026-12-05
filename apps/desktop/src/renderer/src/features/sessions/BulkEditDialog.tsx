@@ -1,3 +1,4 @@
+import { environmentOf, ENVIRONMENT_LABEL, ENVIRONMENTS, type SessionEnvironment } from '@shared/environment'
 import { SESSION_PLATFORM_LABELS, SESSION_PLATFORMS } from '@netaira/guard'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../../lib/notify'
@@ -8,7 +9,7 @@ import { useUi } from '../../store'
 import { COLOR_CLASS } from './colors'
 import { TagChip } from './SessionTree'
 
-type Field = 'folder' | 'platform' | 'username' | 'credential' | 'color' | 'tags'
+type Field = 'folder' | 'platform' | 'username' | 'credential' | 'color' | 'tags' | 'environment'
 
 /** "Mixed" when the sessions disagree, the common value otherwise. */
 function common<T>(values: T[]): T | undefined {
@@ -29,6 +30,7 @@ export function BulkEditDialog(): React.JSX.Element {
   const [username, setUsername] = useState('')
   const [credentialId, setCredentialId] = useState('')
   const [color, setColor] = useState<SessionColor | null>(null)
+  const [environment, setEnvironment] = useState<'' | SessionEnvironment>('')
   const [addTags, setAddTags] = useState('')
   const [removeTags, setRemoveTags] = useState<ReadonlySet<string>>(new Set())
   const [saving, setSaving] = useState(false)
@@ -41,6 +43,7 @@ export function BulkEditDialog(): React.JSX.Element {
     setUsername(common(list.map((s) => s.username)) ?? '')
     setCredentialId(common(list.map((s) => s.credentialId ?? '')) ?? '')
     setColor(common(list.map((s) => s.color)) ?? null)
+    setEnvironment(common(list.map((s) => environmentOf(s) ?? '')) ?? '')
     setAddTags('')
     setRemoveTags(new Set())
     // Reset when the dialog opens for a new set, not on every store refresh.
@@ -59,6 +62,7 @@ export function BulkEditDialog(): React.JSX.Element {
     if (on.has('username')) p.username = username.trim()
     if (on.has('credential')) p.credentialId = credentialId || null
     if (on.has('color')) p.color = color
+    if (on.has('environment')) p.environment = environment || null
     if (parsedAdd.length) p.addTags = parsedAdd
     if (removeTags.size) p.removeTags = [...removeTags]
     return p
@@ -157,6 +161,20 @@ export function BulkEditDialog(): React.JSX.Element {
             ))}
           </Select>,
           common(list.map((s) => s.credentialId)) === undefined
+        )}
+        {row(
+          'environment',
+          'Environment',
+          <Select aria-label="Environment" value={environment} onChange={(e) => setEnvironment(e.target.value as '' | SessionEnvironment)}>
+            <option value="">None</option>
+            {ENVIRONMENTS.map((x) => (
+              <option key={x} value={x}>
+                {ENVIRONMENT_LABEL[x]}
+                {x === 'production' ? ' (Aira only reads)' : ''}
+              </option>
+            ))}
+          </Select>,
+          common(list.map((s) => environmentOf(s) ?? '')) === undefined
         )}
         {row(
           'color',

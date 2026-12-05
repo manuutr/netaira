@@ -1,3 +1,4 @@
+import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { CONFIG_SESSIONS, getPlatform, resolve, type ModeId } from '@netaira/cli-model'
 import { policyBlocked, type BlockRules } from '@shared/policy-deny'
 import { classify, isPlatform, redact, type Classification, type Platform } from '@netaira/guard'
@@ -70,7 +71,8 @@ const refused = (reason: string, commands: string[], kind: PlanKind = 'refused')
 /** Why a non-read command is refused while read-only mode is on (review Low 5: it covers every automated send). */
 export const READ_ONLY_MODE_REASON = 'read-only mode is on (Settings › Assistant › Read-only mode), so only read-only commands are sent; turn it off to run configuration or exec changes'
 
-export function analyze(platform: string, commands: string[], opts: { multi?: boolean; readOnly?: boolean; readOnlyMode?: boolean; user?: string; policy?: BlockRules } = {}): Analysis {
+/** `readOnlyMode`: true for global read-only mode, or the reason text (a Production session). */
+export function analyze(platform: string, commands: string[], opts: { multi?: boolean; readOnly?: boolean; readOnlyMode?: boolean | string; user?: string; policy?: BlockRules } = {}): Analysis {
   if (!isPlatform(platform)) return refused('the device platform is unknown (auto-detect could not identify it), so every command is refused until you set the platform', commands)
   // The team policy's extra blocked commands (exec refuses them again, and so does the session host).
   if (opts.policy)
@@ -84,7 +86,7 @@ export function analyze(platform: string, commands: string[], opts: { multi?: bo
   if (exec.every((v) => v.kind === 'read')) return { kind: 'read', reason: 'read-only', shape: 'read', lines: lines(exec), commands: exec.map((v) => v.command) }
   if (opts.readOnlyMode) {
     const bad = exec.find((v) => v.kind !== 'read')!
-    return { ...refused(`"${bad.command}" is not read-only (${bad.reason}); ${READ_ONLY_MODE_REASON}`, commands, bad.kind === 'blocked' ? 'blocked' : 'refused'), lines: lines(exec) }
+    return { ...refused(`"${bad.command}" is not read-only (${bad.reason}); ${typeof opts.readOnlyMode === 'string' ? opts.readOnlyMode : READ_ONLY_MODE_REASON}`, commands, bad.kind === 'blocked' ? 'blocked' : 'refused'), lines: lines(exec) }
   }
   if (opts.readOnly) {
     const bad = exec.find((v) => v.kind !== 'read')!
@@ -271,7 +273,7 @@ export class GuardedRunner {
     const tab = this.d.term.get(tabId)
     if (!tab) return null
     const p = await this.d.term.prompt(tab)
-    return { tab, analysis: analyze(tab.session.platform, commands, { ...opts, readOnlyMode: this.readOnlyMode(), user: promptUser(p.prompt), policy: this.d.term.policyRules }), hostname: p.hostname }
+    return { tab, analysis: analyze(tab.session.platform, commands, { ...opts, readOnlyMode: this.readOnlyMode() || (isProduction(tab.session) ? PRODUCTION_REASON : false), user: promptUser(p.prompt), policy: this.d.term.policyRules }), hostname: p.hostname }
   }
 
   /** One audit row for something that did not run through `run` (an insert, a target that never connected). */
@@ -301,6 +303,7 @@ export class GuardedRunner {
     const { tab, analysis: a, hostname } = fresh
     // Read-only mode turned on since the preview: refused, audited, with that reason (Low 5).
     if (this.readOnlyMode() && planned.shape && planned.shape !== 'read') return this.refuse(tab, a, o, 'refused', READ_ONLY_MODE_REASON)
+    if (isProduction(tab.session) && planned.shape && planned.shape !== 'read') return this.refuse(tab, a, o, 'refused', PRODUCTION_REASON)
     if (a.kind !== planned.kind || a.shape !== planned.shape || a.commands.join('\n') !== planned.commands.join('\n'))
       return this.refuse(tab, a, o, 'refused', 'the guard decision changed since the preview (the device platform or mode changed); preview it again')
     if (a.kind === 'blocked') return this.refuse(tab, a, o, 'blocked', a.reason)

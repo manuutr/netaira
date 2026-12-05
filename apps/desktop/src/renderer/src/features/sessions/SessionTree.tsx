@@ -1,3 +1,4 @@
+import { environmentOf, ENVIRONMENT_SHORT, isProduction } from '@shared/environment'
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
 import { ContextMenu as CM } from 'radix-ui'
 import { MenuCheck, MenuCheckboxItem, MenuChevron, MenuShortcut, menuContent, menuDanger, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
@@ -923,6 +924,12 @@ export function SessionTree(): React.JSX.Element {
                   {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{ago(s.lastConnectedAt)}</time>}
                   <SessionStatus tabs={live} />
                   {/* Review F22: below 220 px the platform badge gives way first (unless a search matched it). */}
+                  {/* Production is a policy state (Aira only reads), so it carries colour; Staging and Lab are labels. */}
+                  {environmentOf(s) && (
+                    <span data-env={environmentOf(s)} className={cn('shrink-0 text-2xs font-medium tracking-wide @max-[220px]/tree:hidden', isProduction(s) ? 'text-danger' : 'text-fg-subtle')}>
+                      {ENVIRONMENT_SHORT[environmentOf(s)!]}
+                    </span>
+                  )}
                   <Marked className={cn('platform-chip', !why && '@max-[220px]/tree:hidden')} parts={highlight(PLATFORM_SHORT[s.platform], words)} />
                   {!ghost && (
                     // Pointer shortcuts over the badge area, on an opaque patch so nothing shifts. Hidden

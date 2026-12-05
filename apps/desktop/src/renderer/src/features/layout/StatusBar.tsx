@@ -1,3 +1,4 @@
+import { isProduction } from '@shared/environment'
 import { notifyError } from '../../lib/connect'
 import { providerLabel } from '../ai/setup-parts'
 import { writeClipboard } from '../../lib/clipboard'
@@ -291,6 +292,15 @@ export function StatusBar(): React.JSX.Element {
             <Laptop className="size-3" />
             Local only
           </button>
+        </Tooltip>
+      )}
+      {settings && !ro.readOnly && isProduction(session) && (
+        // The focused session is tagged Production: Aira only reads here, whatever the global switch says.
+        <Tooltip label="This session is tagged Production: Aira only reads here. Change it under Edit session › Environment." side="top">
+          <span data-testid="env-status" className={cn(item, 'font-medium text-danger')}>
+            <Lock aria-hidden className="size-3" />
+            Production
+          </span>
         </Tooltip>
       )}
       {settings && (

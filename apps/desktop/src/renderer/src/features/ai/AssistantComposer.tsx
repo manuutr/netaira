@@ -1,3 +1,4 @@
+import { isProduction } from '@shared/environment'
 import { ArrowUp, CircleStop, Paperclip, Terminal, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -23,7 +24,9 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
   const input = useRef<HTMLTextAreaElement>(null)
   // Aira listens while the composer has focus and text (one boolean, set only when it flips).
   const [focused, setFocused] = useState(false)
-  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  // Global read-only, or this session tagged Production: Aira only reads either way.
+  const production = useUi((s) => isProduction(s.sessions.find((x) => x.id === s.tabs.find((t) => t.tabId === tabId)?.sessionId)))
+  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true) || production
   // The "@ adds devices" hint only while the field is wide enough to keep the placeholder on one
   // line (second pass): a wrapped placeholder makes an empty composer look two lines tall.
   const [roomy, setRoomy] = useState(true)

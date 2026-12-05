@@ -1,3 +1,4 @@
+import type { SessionEnvironment } from './environment'
 import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput } from './controllers'
 import type { AccountAction, AccountProvider, AccountState, CloudProvider, Effort, EffortChoice } from './providers'
 import type { FleetEvent, FleetInfo, FleetMentionRequest, FleetMentionResult, FleetScopePreview, FleetScopeSpec, FleetStartRequest } from './fleet'
@@ -40,6 +41,8 @@ export interface SerialSettings {
 
 /** Protocol-specific settings, stored as JSON. Unknown keys are dropped on save. */
 export interface SessionOptions {
+  /** Production makes automated sends read-only on this session; Staging and Lab are labels (shared/environment.ts). */
+  environment?: SessionEnvironment
   serial?: SerialSettings
   ssh?: {
     /** Jump hosts, first hop first: ids of other SSH sessions. */
@@ -119,6 +122,8 @@ export interface SessionPatch {
   /** Added to each session's tags (deduplicated). */
   addTags?: string[]
   removeTags?: string[]
+  /** Environment for every listed session; null clears it. */
+  environment?: SessionEnvironment | null
 }
 
 export type CredentialKind = 'password' | 'key' | 'agent' | 'prompt'

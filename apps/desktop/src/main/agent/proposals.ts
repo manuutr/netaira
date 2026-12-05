@@ -1,3 +1,4 @@
+import { isProduction } from '@shared/environment'
 import { NET_MINUTES, safetyNet, type PlatformId } from '@netaira/cli-model'
 import { classify, MAX_COMMAND_LENGTH } from '@netaira/guard'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -165,6 +166,11 @@ export class Proposals implements ChangeProposer {
     this.changes = new Changes(d)
   }
 
+  /** The tab's session as it is now is tagged Production (a tag set mid-run applies at once). */
+  private production(tab: TermTab): boolean {
+    return isProduction(this.d.term.get(tab.tabId)?.session ?? tab.session)
+  }
+
   private ev(e: AgentEventBody): void {
     this.d.emit(e)
   }
@@ -319,8 +325,8 @@ export class Proposals implements ChangeProposer {
       if (c.kind !== 'read') return refuse(c.kind === 'blocked' ? 'blocked' : 'refused', `verify command "${v.command}" is not read-only (${c.reason})`, c.kind, [v.command])
     }
 
-    if (this.d.settings.get().aiReadOnly) {
-      return refuse('refused', 'the assistant is in read-only mode. The user can allow change proposals from the status bar or command palette', checked.disruptive.length ? 'disruptive' : 'config', rawLines,
+    if (this.d.settings.get().aiReadOnly || this.production(tab)) {
+      return refuse('refused', this.d.settings.get().aiReadOnly ? 'the assistant is in read-only mode. The user can allow change proposals from the status bar or command palette' : 'this session is tagged Production, so the assistant only reads there. The user can change the tag under Edit session › Environment', checked.disruptive.length ? 'disruptive' : 'config', rawLines,
         // Live eval (docs/EVALS.md): after this refusal answers tended to be only about the refusal.
         'Nothing was applied. Your answer still leads with the finding and the evidence: quote the lines that show it exactly as the device printed them, in inline backticks. Then give these lines, the rollback and the verify commands for the user to apply by hand')
     }
@@ -422,11 +428,12 @@ export class Proposals implements ChangeProposer {
       for (const c of skipped) this.d.audit.append({ ...base, command: c, kind: 'config', decision: 'rejected', reason: 'unticked by the user (the other lines were approved)', approver, durationMs: null, bytes: null, redactions: null })
     }
 
-    // Read-only switched on while the card waited: the setting wins over the approval.
-    if (this.d.settings.get().aiReadOnly) {
+    // Read-only switched on (or the session tagged Production) while the card waited: that wins over the approval.
+    if (this.d.settings.get().aiReadOnly || this.production(tab)) {
+      const why = this.d.settings.get().aiReadOnly ? 'read-only mode was turned on before the approval' : 'the session was tagged Production before the approval'
       for (const [i, c] of commands.entries())
-        this.d.audit.append({ ...base, command: c, kind: kindOf(i), decision: 'refused', reason: 'read-only mode was turned on before the approval', approver, durationMs: null, bytes: null, redactions: null })
-      return { text: 'REFUSED: read-only mode was turned on before the approval. Nothing was applied.', isError: true }
+        this.d.audit.append({ ...base, command: c, kind: kindOf(i), decision: 'refused', reason: why, approver, durationMs: null, bytes: null, redactions: null })
+      return { text: `REFUSED: ${why}. Nothing was applied.`, isError: true }
     }
 
     // The device must still be the one the card was approved for.
@@ -558,7 +565,7 @@ export class Proposals implements ChangeProposer {
       this.ev({ type: 'step', runId, stepId, command, status: 'refused', kind: 'read', reason })
       return { text: `REFUSED: ${reason}. Use the IP address instead. This decision is final.`, isError: true }
     }
-    if (this.d.settings.get().aiReadOnly) return refuse(`${why}; in read-only mode the assistant only pings or traces IP addresses`)
+    if (this.d.settings.get().aiReadOnly || this.production(tab)) return refuse(`${why}; in read-only mode (or on a Production session) the assistant only pings or traces IP addresses`)
     const rationale = typeof input.reason === 'string' ? stripInvisible(input.reason) : ''
     const { approved, why: w } = await this.awaitDecision(runId, tab, { commands: [command], rationale, exec: true, notice: `${why}. Netaira runs it only if you click Approve.` }, signal)
     const approver = userInfo().username
@@ -569,6 +576,7 @@ export class Proposals implements ChangeProposer {
     }
     const settings = this.d.settings.get()
     if (settings.aiReadOnly) return refuse(`${why}; read-only mode was turned on before the approval`)
+    if (this.production(tab)) return refuse(`${why}; the session was tagged Production before the approval`)
     this.ev({ type: 'step', runId, stepId, command, status: 'running', kind: 'read' })
     const r = await this.d.term.exec(tab, command, 'read', { timeoutMs: settings.commandTimeoutMs, capBytes: settings.outputCapBytes, signal })
     return ctx.report(stepId, command, 'read', r, approver)
@@ -589,6 +597,7 @@ export class Proposals implements ChangeProposer {
       return { text: `REFUSED: ${reason}. This decision is final.`, isError: true }
     }
     if (this.d.settings.get().aiReadOnly) return refuse(`${why}; disruptive commands are not run in read-only mode`)
+    if (this.production(tab)) return refuse(`${why}; disruptive commands are not run on a session tagged Production`)
     // Review X2: the same shape rules as the guarded runner. A line that changes the mode or the
     // context never runs as one exec command; a configuration line goes through a proposal.
     const platform = tab.session.platform
@@ -611,6 +620,7 @@ export class Proposals implements ChangeProposer {
     }
     const settings = this.d.settings.get()
     if (settings.aiReadOnly) return refuse(`${why}; read-only mode was turned on before the approval`)
+    if (this.production(tab)) return refuse(`${why}; the session was tagged Production before the approval`)
     this.ev({ type: 'step', runId, stepId, command, status: 'running', kind: 'disruptive' })
     const r = await this.d.term.exec(tab, command, 'disruptive', { timeoutMs: settings.commandTimeoutMs, capBytes: settings.outputCapBytes, signal, ack, hosts: [p.hostname] })
     return ctx.report(stepId, command, 'disruptive', r, approver)

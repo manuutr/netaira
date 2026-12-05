@@ -1,3 +1,4 @@
+import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { MessageChannelMain, utilityProcess, type UtilityProcess, type WebContents } from 'electron'
 import { join } from 'node:path'
 import type { PlatformId } from '@netaira/cli-model'
@@ -608,6 +609,11 @@ export class SessionHostClient implements TabControl {
   }
 
   /** The platform as stored now: a change made during an agent run applies to its next command. */
+  private sessionNow(tab: AgentTab): Session {
+    const t = this.tabs.get(tab.tabId)
+    return t ? this.fresh(t) : tab.session
+  }
+
   private platformOf(tab: AgentTab): Session['platform'] {
     const t = this.tabs.get(tab.tabId)
     return t ? this.fresh(t).platform : tab.session.platform
@@ -652,6 +658,11 @@ export class SessionHostClient implements TabControl {
     const readOnly = !!this.settings.get().aiReadOnly
     if (readOnly && kind !== 'read')
       return { status: 'error', output: '', durationMs: 0, bytes: 0, error: `refused: "${command}" is a ${kind} command and read-only mode is on (Settings › Assistant › Read-only mode)` }
+    // A Production session: every automated change is refused, for every caller (the session as it
+    // is now: a tag set while the tab is open applies at once). The safety net's own fixed lines
+    // still go, so a change opened before the tag can be confirmed or rolled back.
+    if (kind !== 'read' && !opts.net && isProduction(this.sessionNow(tab)))
+      return { status: 'error', output: '', durationMs: 0, bytes: 0, error: `refused: "${command}" is a ${kind} command and ${PRODUCTION_REASON}` }
     // The team policy's extra blocked commands, for every caller, before anything is signed.
     const denied = policyBlocked(this.policyRules, this.platformOf(tab), command)
     if (denied) return { status: 'error', output: '', durationMs: 0, bytes: 0, error: `refused: "${command}" is ${denied}` }

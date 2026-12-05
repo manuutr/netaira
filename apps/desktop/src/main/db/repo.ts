@@ -1,3 +1,4 @@
+import type { SessionEnvironment } from '@shared/environment'
 import { randomUUID } from 'node:crypto'
 import { SESSION_COLORS, type CredentialInfo, type CredentialKind, type Folder, type KnownHost, type Platform, type PlatformDetection, type Session, type SessionColor, type SessionInput, type SessionPatch } from '@shared/types'
 import { inspectKey, type KeyInspection } from '../vault/keys'
@@ -142,6 +143,11 @@ function parseTags(raw: string): string[] {
   } catch {
     return []
   }
+}
+
+function withEnvironment(o: Session['options'], env: SessionEnvironment | null): Session['options'] {
+  const { environment: _old, ...rest } = o
+  return env ? { ...rest, environment: env } : rest
 }
 
 function parseOptions(raw: string): Session['options'] {
@@ -347,7 +353,7 @@ export class Repo {
       const remove = new Set(normalizeTags(patch.removeTags ?? []))
       const update = this.db.prepare(
         `UPDATE sessions SET folder_id=@folderId, detected=CASE WHEN platform = @platform THEN detected ELSE NULL END, platform=@platform, username=@username, credential_id=@credentialId,
-           color=@color, favorite=@favorite, tags=@tags, updated_at=@now WHERE id=@id`
+           color=@color, favorite=@favorite, tags=@tags, options=@options, updated_at=@now WHERE id=@id`
       )
       const out: Session[] = []
       for (const id of ids) {
@@ -363,6 +369,7 @@ export class Repo {
           color: patch.color !== undefined ? patch.color : cur.color,
           favorite: (patch.favorite ?? cur.favorite) ? 1 : 0,
           tags: JSON.stringify(tags),
+          options: JSON.stringify(patch.environment === undefined ? cur.options : withEnvironment(cur.options, patch.environment)),
           now
         })
         out.push(this.getSession(id)!)

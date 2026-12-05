@@ -143,6 +143,8 @@ The assistant has a small set of tools, all in Netaira's main process:
 | `propose_config_change` | Proposes a change: the lines, the rollback lines, read-only verify commands with what each should show, and an optional safety net and confirm window. Nothing runs until you approve. |
 | `report_verification` | After a change, the model's verified or not-verified judgement of the verify output. It cannot confirm or roll back: only you can. |
 
+A session tagged [Production](sessions.md#environment-production-staging-lab) is read-only for the assistant, whatever the read-only switch says.
+
 The guard classifies every command for the session's platform before anything is typed (see [Safety and audit](safety-and-audit.md#the-classifier)). Reads run at once; anything else becomes a proposal or is refused. The executor only types at an idle prompt, checks the device's echo before pressing Enter, answers `--More--` with Space, and never changes your `terminal length`. While it runs a command your keyboard is locked, except for Ctrl-C, which cancels it.
 
 Device output reaches the model redacted and inside an `untrusted` frame that device text cannot close, so a device banner or description that says "ignore previous instructions" is data, not an instruction. The model never gets a tool that could bypass the guard.
