@@ -327,7 +327,8 @@ describe('a local program (stdio)', () => {
     expect(asked).toEqual([])
     // Declined in main: nothing runs.
     await expect(call('mcpClient:connect', id)).rejects.toThrow(/Not started/)
-    expect(asked[0]).toContain(process.execPath)
+    // The dialog shows the program as an escaped string (review H1), so Windows backslashes are doubled.
+    expect(asked[0]).toContain(JSON.stringify(process.execPath))
     expect(asked[0]).toContain('--flag')
     answer = true
     await call('mcpClient:connect', id)
