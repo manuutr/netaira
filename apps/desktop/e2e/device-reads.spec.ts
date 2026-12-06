@@ -63,6 +63,9 @@ test('change check: before, a hand-typed shutdown, after: exactly that interface
   const result = panel.getByRole('region', { name: 'Change check result' })
   await expect(result.getByRole('list', { name: 'Findings' })).toContainText('interface Gi1/0/3: status connected → disabled')
   await expect(result.locator('details').filter({ hasText: 'Interfaces' }).first()).toContainText('changed')
+  // connected → disabled reads by the ladder (connected is never red for being the old value).
+  await expect(result.locator('[data-rung="ok"]', { hasText: 'connected' }).first()).toBeVisible()
+  await expect(result.locator('[data-rung="neutral"]', { hasText: 'disabled' }).first()).toBeVisible()
   await axeCheck(page, 'device panel: change check')
 
   const audit = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ source: string; kind: string; reason: string }[]> } } }).netaira.audit.list(100))

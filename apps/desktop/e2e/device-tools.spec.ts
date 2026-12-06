@@ -37,6 +37,9 @@ test('watch: a show command read again, the change since the last read shown and
   const changes = panel.getByRole('region', { name: 'Changes between reads' })
   await expect(changes).toContainText('2 lines changed', { timeout: 15_000 })
   await expect(changes).toContainText(/Gi1\/0\/3.*disabled/)
+  // Status words take the ladder here too: connected ok, disabled neutral.
+  await expect(panel.getByLabel('Latest output').locator('[data-rung="ok"]').first()).toHaveText('connected')
+  await expect(changes.locator('[data-rung="neutral"]').first()).toHaveText('disabled')
   await panel.getByRole('button', { name: 'Copy watch for ticket' }).click()
   await expect.poll(() => clip(page)).toContain('# Watched command')
   expect(await clip(page)).toMatch(/Gi1\/0\/3.*disabled/)

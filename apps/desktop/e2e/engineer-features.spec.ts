@@ -13,6 +13,9 @@ test('a paste written for another device says so and needs an explicit choice', 
   await page.keyboard.press('Control+Shift+V')
   const ask = page.getByRole('dialog', { name: 'Paste 2 lines into core-sw1?' })
   await expect(ask.getByTestId('confirm-alert')).toHaveText('This looks like config for dist-eos1; you are on core-sw1.')
+  // The title has the count; the lines carry their tags: no sentence repeats either.
+  await expect(ask.getByTestId('confirm-note')).toHaveCount(0)
+  await expect(ask).not.toContainText('Each line is sent as a command')
   // Enter does not paste: Cancel has focus; the confirm names the device it goes to.
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused()
   await expect(ask.getByRole('button', { name: 'Paste into core-sw1 anyway' })).toBeVisible()

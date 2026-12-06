@@ -610,7 +610,7 @@ export function SettingsDialog(): React.JSX.Element {
                 <Row k="termScreenReader" label="Screen reader mode" hint={`Reads new output aloud, at most once a second. Mod+Alt+B opens the scrollback as text.${srActive ? ' A screen reader is running.' : ''}`}>
                   <Toggle label="Screen reader mode" checked={form.termScreenReader} onChange={(v) => up('termScreenReader', v)} />
                 </Row>
-                <Row k="termAutocomplete" label="Autocomplete" hint="Tab, → or End accepts. Never sends a command by itself.">
+                <Row k="termAutocomplete" label="Autocomplete" hint="→ or End accepts. Tab goes to the device. Never sends a command by itself.">
                   <Toggle label="Autocomplete" checked={form.termAutocomplete} onChange={(v) => up('termAutocomplete', v)} />
                 </Row>
               </Section>

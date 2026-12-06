@@ -200,7 +200,8 @@ test('@ai never reaches the device: fast typing and paste over a slow-echo (WAN-
     await expect(ask).toBeVisible()
     // Pre-flight: each line with the guard's verdict; the "@ai" line goes to the assistant, the read is plain.
     await expect(ask.getByRole('listitem')).toHaveText(['@ai which port is aabb.cc00.0110 on?', 'show version'])
-    await expect(ask.getByTestId('confirm-note')).toContainText('1 read-only line.')
+    // One kind of line: the tags say it, no count repeats it; only the caveat that applies stays.
+    await expect(ask.getByTestId('confirm-note')).toHaveText('The prompt mode is not known, so the lines were read from exec mode.')
     await expect(ask.getByRole('button', { name: 'Paste' })).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(page.getByText('which port is aabb.cc00.0110 on?')).toBeVisible()
