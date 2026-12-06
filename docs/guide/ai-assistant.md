@@ -206,6 +206,31 @@ Netaira keeps no copy of the answers. It never polls the device or refreshes in 
 - The section appears only for sessions saved with platform FortiOS. A session left on Auto-detect needs its platform set first.
 - The assistant in a device tab uses the API. Fleet runs and workspace chat use the CLI.
 
+### PAN-OS API
+
+**Preview.** This is built from Palo Alto's XML API documentation and tested against a fake firewall, but it hasn't run against a real one yet. If a question fails or an answer looks wrong, the plain CLI still works; please report it.
+
+On a Palo Alto firewall, Aira can ask operational questions over the XML API next to her show commands. The most useful is **policy match**: the firewall itself says which security rule a flow would hit.
+
+1. On the firewall, create an admin role that allows only the XML API's **Operational Requests** (everything else in the XML API and the web and CLI tabs off), and an admin with that role. Generate its key, for example with `curl --cacert fw.pem -X POST 'https://<firewall>/api/?type=keygen' --data-urlencode 'user=netaira-ro' --data-urlencode 'password=…'` (`fw.pem` is the firewall's certificate). The key is the text inside `<key>`.
+2. In Netaira, **Edit** the session, open **Advanced** and choose **PAN-OS API › Set up…**. Enter the HTTPS management port and choose **Show certificate**. Netaira reads the certificate and sends nothing.
+3. Compare the SHA-256 fingerprint with the one your browser shows for the firewall's web interface. Paste the key and choose **Trust and save**. Netaira checks it with `show system info` before it stores anything.
+
+**What Aira can ask:**
+- `policy_match`: the security rule for a flow (source and destination zone and address, protocol, optional port and App-ID).
+- `route_lookup` and `routes`: the forwarding entry for one destination, or routing table entries (optionally one prefix and virtual router).
+- `interface`: one interface, or `all`.
+- `sessions`: sessions matching at least one filter (addresses, port, protocol, zones, App-ID).
+- `vpn`: IKE or IPsec security associations, optionally for one gateway or tunnel.
+- `ha_state`, `drop_counters` and `system_info`.
+
+**How a request is protected:** the same as the FortiOS API. In addition:
+- Netaira builds each operational command itself from that list, with every value checked and escaped. It never sends configuration, commit, export or any other request type, nor operational commands that act (`request`, `clear`).
+- The key goes in the `X-PAN-KEY` header, never in the address, so it stays out of the firewall's web logs.
+- Answers are read by a strict reader that refuses DTDs and entities. Rule names, users and descriptions are masked before the model sees them; Aira can still name a zone by its placeholder, and Netaira sends the real name.
+
+The limits of the FortiOS API apply too: direct HTTPS from this computer (no jump host), sessions saved with platform PAN-OS only, and only the assistant in a device tab uses it. Panorama is not supported.
+
 ### Checking the evidence
 
 Aira quotes the lines her findings rest on in `code` style. When a quote is a line in this session's terminal (spacing and case aside, at least 8 characters, in the last 5,000 rows), it is underlined with dots: click it (**Show in terminal**) and the terminal scrolls to that line and selects it, so you can read it in context. A quoted command links to where it ran. Anything else, such as a command she suggests, stays plain. Nothing is sent anywhere: the match is made in this window, against what your terminal already shows.
@@ -244,6 +269,35 @@ Use an account with a read-only role: **Observer** on Catalyst Center (path trac
 - **Private names are masked.** Answers are written from named fields, and the names in them are masked like any other label or hostname before the model sees them: tenants, application profiles, EPGs, vPC and policy-group names, VRFs, ACLs and device names. Aira can still refer to a tenant by its placeholder; Netaira sends the real name to the controller. A fault's description is APIC's own text: as with command output, names inside it are masked when Netaira recognises them, so an unusual name may still get through.
 
 Checked against Cisco's DevNet always-on sandboxes on 2026-12-05: Catalyst Center (device by IP, path trace, client not found) and APIC 6.1 (endpoint lookup, faults by tenant and node). A client that *is* found has not been seen yet, because the sandbox has no clients.
+
+### Meraki
+
+**Preview.** This is built from Cisco's Meraki Dashboard API reference and tested against a stand-in, but it hasn't run against a live dashboard yet. Please report a question that fails.
+
+Meraki devices have no CLI, so the dashboard API is the only way Aira can see them. Each Meraki entry is scoped to **one organization and one network**: Aira asks about a device or client you name, inside that network, and cannot list anything.
+
+| Question | What comes back |
+|---|---|
+| `device` by serial | Name, model, status, MAC, LAN and WAN addresses, firmware, tags |
+| `neighbors` by serial | LLDP and CDP neighbours per port |
+| `switch_ports` by serial (optionally one port) | Status, speed, duplex, errors and warnings, clients, traffic, neighbours |
+| `appliance_uplinks` by serial | WAN uplink state, addresses, gateway, public IP, HA role |
+| `loss_latency` by serial | Loss and latency over the last five minutes to an IP (default 8.8.8.8) |
+| `client` by MAC or IP | Where it is connected (device, port or SSID), VLAN, user, OS, first and last seen in the last 24 hours |
+
+**Add one:** **Settings › Assistant › Network controllers › Add controller…**, type **Meraki**.
+
+1. Create a password credential profile whose password is the API key of a **read-only** dashboard admin. The username is not used. A 1Password reference works too.
+2. Choose the dashboard (global `api.meraki.com`, or the Canada, China, India or FedRAMP one if your organization lives there) and the profile.
+3. Click **Read organizations**, choose the organization, then the network. Netaira checks that the key reads the network before it saves.
+
+Add one entry per network Aira should see; she picks between them by the names you give them.
+
+**How it is kept safe:**
+- **No certificate to compare.** Meraki's dashboard has a public certificate that Cisco renews, so it is checked against the public certificate authorities instead of pinned. The address is fixed in Netaira, never typed, and the key is never sent anywhere else, not even after a redirect. A proxy that inspects TLS makes every request fail.
+- **Scoped.** Every request is built from the saved organization and network and a checked serial, MAC or IP. A device in another network is refused before anything about it is shown.
+- **Gentle on the rate limit.** The organization's budget is shared with your other tools. If the dashboard says to slow down, Netaira waits once (up to 5 seconds) and then gives up. Meraki questions count towards the 8 controller questions per run.
+- **Audited and masked** like the other controllers. Device, client, user, SSID and neighbour names are masked before the model sees them. Street addresses, map coordinates and notes are never passed on.
 
 ### Outside tools (MCP)
 
