@@ -31,3 +31,18 @@ export interface FortiApiCheck {
 }
 
 export const FORTI_API_DEFAULT_PORT = 443
+
+/** PAN-OS XML API access for one saved session: the same shape as FortiOS (port, pin, sealed key). */
+export type PanosApiInfo = FortiApiInfo
+export type PanosApiCert = FortiApiCert
+
+/** What the key check read from `show system info`. */
+export interface PanosApiCheck {
+  ok: boolean
+  hostname?: string
+  model?: string
+  version?: string
+  serial?: string
+}
+
+export const PANOS_API_DEFAULT_PORT = 443

@@ -26,6 +26,7 @@ import type { FortiApiStore } from '../vendor-api/store'
 import { OUTSIDE_HINT, OutsideTools, type OutsideToolsDeps } from '../mcp-client/tools'
 import type { RunTool } from '../mcp-client/service'
 import { DOCUMENTS_HINT, DocumentTools, type DocumentToolsDeps } from '../documents/tools'
+import { PANOS_API_HINT, PanosApiTools } from '../vendor-api/panos-tools'
 
 /**
  * The per-tab chat assistant: one persistent conversation per tab, at most one run per tab, and
@@ -54,6 +55,8 @@ export interface AgentDeps {
   outside?: { forRun: () => Promise<RunTool[]> } & Pick<OutsideToolsDeps, 'service' | 'egress'>
   /** The engineer's local documents (documents/library.ts): `search_documents` is offered when one is indexed and the policy allows it. */
   documents?: Pick<DocumentToolsDeps, 'library' | 'enabled'>
+  /** PAN-OS XML API access per session (same store shape, its own row); the `panos_api` tool is offered when a session has it. */
+  panosApi?: Pick<FortiApiStore, 'info' | 'token'>
 }
 
 export class Agent {
@@ -309,7 +312,11 @@ export class Agent {
       this.d.fortiApi && FortiApiTools.available(tab, this.d.fortiApi)
         ? new FortiApiTools(tab, { store: this.d.fortiApi, term: this.d.term, audit: this.d.audit, emit: (e) => this.ev(e), privacy, settings: this.d.settings })
         : null
-    // Outside MCP tools: listed again now, so a definition changed since its approval is not offered.
+    const panos =
+      this.d.panosApi && PanosApiTools.available(tab, this.d.panosApi)
+        ? new PanosApiTools(tab, { store: this.d.panosApi, term: this.d.term, audit: this.d.audit, emit: (e) => this.ev(e), privacy, settings: this.d.settings })
+        : null
+        // Outside MCP tools: listed again now, so a definition changed since its approval is not offered.
     const o = this.d.outside
     // Not in a summon run (its inline card has no place for an outside tool's ask card).
     const outsideList = o && !req.summon ? await o.forRun().catch(() => []) : []
@@ -322,7 +329,7 @@ export class Agent {
       lib && !req.summon && DocumentTools.available(lib.library, lib.enabled())
         ? new DocumentTools({ ...lib, audit: this.d.audit, emit: (e) => this.ev(e), privacy, cite: () => `D${this.cites.set(tab.tabId, (this.cites.get(tab.tabId) ?? 0) + 1).get(tab.tabId)}` })
         : null
-    const device = combineTools(combineTools(combineTools(combineTools(cli, controllers), api), docs), outside)
+    const device = combineTools(combineTools(combineTools(combineTools(combineTools(cli, controllers), api), panos), docs), outside)
     // Per-run token budget (Trust UX): fleet/budget.ts's meter with one account that holds it all.
     const settings = this.d.settings.get()
     const budget = clampRunBudget(settings.aiRunTokenBudget)
@@ -364,7 +371,7 @@ export class Agent {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
         // The persona goes last, after every fixed rule (suggest and summon rules included).
-        return withPersona(systemPrompt(session, { iosxeRevertTimer: !!this.d.settings.get().iosxeRevertTimer }) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (api && !suggest ? `\n${FORTIOS_API_HINT}` : '') + (docs && !suggest ? `\n${DOCUMENTS_HINT}` : '') + (outside && !suggest ? `\n${OUTSIDE_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
+        return withPersona(systemPrompt(session, { iosxeRevertTimer: !!this.d.settings.get().iosxeRevertTimer }) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (api && !suggest ? `\n${FORTIOS_API_HINT}` : '') + (panos && !suggest ? `\n${PANOS_API_HINT}` : '') + (docs && !suggest ? `\n${DOCUMENTS_HINT}` : '') + (outside && !suggest ? `\n${OUTSIDE_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),

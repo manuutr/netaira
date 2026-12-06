@@ -1,6 +1,8 @@
-import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput } from '@shared/controllers'
+import { MERAKI_HOSTS, type ControllerCert, type ControllerCheck, type ControllerInfo, type ControllerInput, type MerakiChoice, type MerakiRegion } from '@shared/controllers'
 import { apicLogin, catalystLogin, type Send } from './clients'
 import { pinnedRequest, probeCert, type GetOptions, type GetResult, type PeerCert, type Target } from './pinned-https'
+import { caGet, type CaRequest, type CaResult } from './ca-https'
+import { merakiCheckScope, merakiNetworks, merakiOrganizations, type MerakiSend } from './meraki'
 import type { ControllerStore } from './store'
 
 /**
@@ -14,7 +16,7 @@ const TIMEOUT_MS = 15_000
 export interface ControllerServiceDeps {
   store: ControllerStore
   credential: (id: string) => Promise<{ username: string; password: string }>
-  net?: { probe: (t: Target) => Promise<PeerCert>; request: (o: GetOptions) => Promise<GetResult> }
+  net?: { probe: (t: Target) => Promise<PeerCert>; request: (o: GetOptions) => Promise<GetResult>; caGet?: (o: CaRequest) => Promise<CaResult> }
   now?: () => number
 }
 
@@ -55,7 +57,46 @@ export class ControllerService {
     return { pin: c.pin, fingerprint256: c.fingerprint256, subject: c.subject, issuer: c.issuer, validTo: c.validTo, selfSigned: c.selfSigned }
   }
 
+  /**
+   * Meraki, Settings only: the key's organizations, then one organization's networks, for the user
+   * to pick the one network Aira may ask about. Never offered to the model.
+   */
+  async merakiOrgs(region: MerakiRegion, credentialId: string): Promise<MerakiChoice[]> {
+    return merakiOrganizations(await this.merakiSend(region, credentialId))
+  }
+
+  async merakiNetworks(region: MerakiRegion, credentialId: string, orgId: string): Promise<MerakiChoice[]> {
+    return merakiNetworks(await this.merakiSend(region, credentialId), orgId)
+  }
+
+  private async merakiSend(region: MerakiRegion, credentialId: string): Promise<MerakiSend> {
+    const host = MERAKI_HOSTS[region]
+    if (!host) throw new Error('Choose a Meraki region')
+    const key = (await this.d.credential(credentialId)).password
+    return async (path) => {
+      const r = await (this.net.caGet ?? caGet)({ host, path, headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, maxBytes: 2 * 1024 * 1024, timeoutMs: TIMEOUT_MS })
+      return { status: r.status, body: r.body }
+    }
+  }
+
+  private async saveMeraki(input: ControllerInput, name: string): Promise<{ info: ControllerInfo; check: ControllerCheck }> {
+    const m = input.meraki
+    if (!m) throw new Error('Choose the Meraki organization and network')
+    const host = MERAKI_HOSTS[m.region]
+    if (!host) throw new Error('Choose a Meraki region')
+    const networkName = await merakiCheckScope(await this.merakiSend(m.region, input.credentialId), m)
+    const info = this.d.store.save({ id: input.id, kind: 'meraki', name, host, port: 443, credentialId: input.credentialId, pin: '', meraki: { ...m, networkName } })
+    return { info, check: { ok: true, detail: `The key reads ${networkName}` } }
+  }
+
   async save(input: ControllerInput): Promise<{ info: ControllerInfo; check: ControllerCheck }> {
+    if (input.kind === 'meraki') {
+      const name = input.name.trim()
+      if (!name || name.length > 60) throw new Error('Give the controller a name (up to 60 characters)')
+      if (this.d.store.list().some((c) => c.name === name && c.id !== input.id)) throw new Error(`A controller named ${name} already exists`)
+      if (input.id && !this.d.store.get(input.id)) throw new Error('No such controller')
+      return this.saveMeraki(input, name)
+    }
     const t = parseTarget(input.host, input.port)
     const name = input.name.trim()
     if (!name || name.length > 60) throw new Error('Give the controller a name (up to 60 characters)')

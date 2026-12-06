@@ -12,7 +12,7 @@ interface SettingsRepo {
   setSetting(key: string, value: string | null): void
 }
 
-const KINDS: ControllerKind[] = ['catalyst-center', 'apic']
+const KINDS: ControllerKind[] = ['catalyst-center', 'apic', 'meraki']
 
 export class ControllerStore {
   constructor(private readonly repo: SettingsRepo) {}
