@@ -9,18 +9,25 @@ test('fixed-width table survives a narrow pane, wrap toggle and return to the wi
   await sizeWindow(hop.app, page, 1000, 680)
   await page.keyboard.press(`${MOD}+I`)
   const grid = page.locator('.terminal-grid:visible')
+  // Round 3: the panel narrowed the pane below the table, so it wraps (prompt and left edge in view)…
+  const fit = page.getByRole('button', { name: 'Fit columns' })
+  await expect(fit).toBeVisible()
+  await expect.poll(() => grid.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+  // …and Fit columns is one click away: the table keeps its columns and scrolls sideways.
+  await fit.click()
   const wrap = page.getByRole('button', { name: /columns · Wrap/ })
   await expect(wrap).toBeVisible()
   await expect.poll(() => grid.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
   await expect.poll(hop.termText).toMatch(/Port[^\n]+Duplex[^\n]+Type/)
   await wrap.click()
-  await expect(page.getByRole('button', { name: 'Fit columns' })).toBeVisible()
+  await expect(fit).toBeVisible()
   await expect.poll(() => grid.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-  await page.getByRole('button', { name: 'Fit columns' }).click()
+  await fit.click()
   await expect.poll(hop.termText).toMatch(/Port[^\n]+Duplex[^\n]+Type/)
   await page.keyboard.press(`${MOD}+I`)
   await sizeWindow(hop.app, page, 1440, 900)
   await expect(wrap).toBeHidden()
+  await expect(fit).toBeHidden()
 })
 
 test('a long log line with double spaces is not kept as a table, so the canvas stays sharp', async ({ hop }) => {

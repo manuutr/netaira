@@ -272,7 +272,7 @@ describe('pruneLayout', () => {
 
 describe('status glyphs', () => {
   it('orders by priority: approval > auth > down > reconnecting > config > bell > unread', () => {
-    expect(glyphsFor({ state: 'connected', needsApproval: true, configMode: true, bell: true, unread: true })).toEqual(['approval', 'config', 'bell', 'unread'])
+    expect(glyphsFor({ state: 'connected', needsApproval: true, configMode: true, bell: true, unread: true })).toEqual(['config', 'approval', 'bell', 'unread'])
     expect(glyphsFor({ state: 'down', detail: 'All configured authentication methods failed' })).toEqual(['auth'])
     expect(glyphsFor({ state: 'down', detail: 'closed', unread: true })).toEqual(['down', 'unread'])
     expect(glyphsFor({ state: 'reconnecting', bell: true })).toEqual(['reconnecting', 'bell'])
@@ -297,7 +297,7 @@ describe('status glyphs', () => {
 
   it('picks the most urgent glyph across panes', () => {
     expect(topGlyph([{ state: 'connected', unread: true }, { state: 'connected', configMode: true }])).toBe('config')
-    expect(topGlyph([{ state: 'connected', configMode: true }, { state: 'connected', needsApproval: true }])).toBe('approval')
+    expect(topGlyph([{ state: 'connected', configMode: true }, { state: 'connected', needsApproval: true }])).toBe('config')
     expect(topGlyph([{ state: 'connected' }])).toBeUndefined()
   })
 

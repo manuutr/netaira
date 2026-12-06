@@ -46,7 +46,7 @@ export function RunTimer({ tabId, now, breakHint }: { tabId: string; now: number
     return (
       <Tooltip label={'Running ' + run.command} side="bottom">
         <span data-run-timer="running" className="inline-flex min-w-0 items-center gap-1 tabular-nums text-fg-muted">
-          <span className="min-w-0 max-w-[24ch] truncate font-mono">{run.command}</span>
+          <span className="min-w-0 max-w-[24ch] shrink truncate font-mono">{run.command}</span>
           <span className="shrink-0">· {clock(ms)}</span>
           {breakHint && ms >= BREAK_HINT_MS && isProbeCommand(run.command) && <span data-break-hint className="shrink-0 text-fg-subtle">· <Kbd keys="Ctrl+Shift+6" /> to stop</span>}
         </span>

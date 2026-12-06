@@ -8,6 +8,7 @@ import { notifyError } from '../../lib/connect'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
 import { drawIn, expandIn } from './motion'
+import { reducedMotion } from '../../design/theme'
 import { StanzaDiff } from './StanzaDiff'
 import { useUi } from '../../store'
 import { ReadOnlyConfirm, useReadOnlyToggle } from './read-only-toggle'
@@ -302,7 +303,13 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   }, [])
   // A new card opens to its height in the thread (once; a re-opened panel shows it in place).
   useLayoutEffect(() => {
-    if (fresh) expandIn(card.current)
+    if (!fresh) return
+    const a = expandIn(card.current)
+    // At 1280 the card used to open with a line and a half of its change visible: bring its top to
+    // the top of the thread once it has its height (a jump with reduced motion).
+    const top = () => card.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    if (a) void a.finished.then(top, () => {})
+    else top()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Approve or Reject unmounts the button that had focus: keep focus on the card (not the page),
@@ -313,12 +320,19 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   // P2-16: the device this card would change is not connected: nothing can be applied, so Approve
   // waits, and says why. (An outside tool call sends nothing to the device.)
   const offline = useUi((s) => s.tabs.find((t) => t.tabId === tabId)?.state !== 'connected') && !e.outside
+  // The engineer is in configuration mode on this session: Netaira's change starts from exec, so
+  // Approve waits until they leave it (like a disconnected session). Main refuses as well.
+  const cfgMode = useUi((s) => {
+    const t = s.tabs.find((x) => x.tabId === tabId)
+    return t?.configMode ? (t.cliMode ?? 'configuration mode') : null
+  })
+  const inConfig = !!cfgMode && !e.outside && !offline
   /** Why Approve is disabled (F02), in the order the engineer meets it. */
-  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : offline ? `${sessionName} is disconnected. Reconnect to approve.` : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
+  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : offline ? `${sessionName} is disconnected. Reconnect to approve.` : inConfig ? `${sessionName} is in ${cfgMode}; leave configuration mode first (Ctrl+Z).` : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
   const answer = async (approve: boolean) => {
     // The arming delay gates the decision itself: Enter in the hostname field lands here too.
     // Read-only gates it here too (Enter in the hostname field); main refuses as well.
-    if (busy || (approve && (readOnly || offline || !armed || !confirmed || !picked.length))) return
+    if (busy || (approve && (readOnly || offline || inConfig || !armed || !confirmed || !picked.length))) return
     setBusy(true)
     try {
       await decide(tabId, e.id, approve, approve && d ? typed : undefined, approve && perLine && picked.length < e.commands.length ? picked : undefined)
@@ -542,11 +556,16 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       )}
       {pending ? (
         // Review P1-5: the hint wrapped one word per line beside the buttons; it has its own line.
-        <div data-testid="proposal-actions" className="sticky bottom-0 z-10 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
+        // C04: flush at the bottom with the card's own background; the strip under it (the thread's
+        // bottom padding) is covered too, so no line of the change shows below the buttons.
+        <div data-testid="proposal-actions" className="sticky bottom-0 z-10 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-raised px-3 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-raised">
           {readOnly && <ReadOnlyNotice />}
-          <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
-            {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
-            {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
+          {/* Round 3: in configuration mode the reason Approve waits is the hint (it is what to do next). */}
+          <span data-testid="decision-hint" className={cn('w-full text-2xs', inConfig && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}>
+            {inConfig && !readOnly ? approveBlocked : <>
+              {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
+              {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
+            </>}
           </span>
           {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
           <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>
@@ -554,7 +573,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           </Button>
           {/* F02: a disabled Approve says why (tooltip and aria-describedby). disabledReason is always
               passed, so the wrapper never remounts the button when it arms. */}
-          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || offline || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
+          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || offline || inConfig || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
             <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
           </ArmedButton>
         </div>

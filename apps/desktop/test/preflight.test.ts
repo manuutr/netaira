@@ -28,4 +28,17 @@ describe('paste pre-flight', () => {
   it('reads Junos set lines in configuration mode', () => {
     expect(preflight('junos', ['set interfaces ge-0/0/0 disable', 'commit'], 'config').lines.map((l) => l.kind)).toEqual(['disruptive', 'config'])
   })
+
+  it('config lines at an exec prompt without configure terminal need it (round 3)', () => {
+    expect(preflight('iosxe', ['hostname dist-sw2', 'interface Gi1/0/4', ' no shutdown'], 'exec').needsConfigure).toBe(true)
+    expect(preflight('iosxe', ['interface Gi1/0/4', ' no shutdown'], 'exec').needsConfigure).toBe(true)
+    expect(preflight('iosxe', ['configure terminal', 'interface Gi1/0/4', ' no shutdown', 'end'], 'exec').needsConfigure).toBe(false)
+    expect(preflight('iosxe', ['interface Gi1/0/4', ' no shutdown'], 'config').needsConfigure).toBe(false)
+    expect(preflight('iosxe', ['show version'], 'exec').needsConfigure).toBe(false)
+    // Ordinary exec lines are not config-only, whatever their risk class.
+    for (const l of ['write memory', 'copy running-config startup-config', 'clear counters', 'clear ip bgp *', 'terminal length 0', 'debug ip packet'])
+      expect(preflight('iosxe', [l], 'exec').needsConfigure, l).toBe(false)
+    expect(preflight('eos', ['router bgp 65001'], 'exec').needsConfigure).toBe(true)
+    expect(preflight('junos', ['set interfaces ge-0/0/0 description x'], 'exec').needsConfigure).toBe(false)
+  })
 })

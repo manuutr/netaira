@@ -79,6 +79,7 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
   await expect.poll(() => clip(page)).toBe('show ip interface brief')
   await page.keyboard.press(`${MOD}+ArrowUp`)
   await blockMenu()
+  await page.getByRole('menuitem', { name: 'More', exact: true }).hover()
   await page.getByRole('menuitem', { name: /Copy for ticket/ }).click()
   await expect.poll(() => clip(page)).toContain('Device: core-sw1')
   await page.keyboard.press(`${MOD}+ArrowUp`)

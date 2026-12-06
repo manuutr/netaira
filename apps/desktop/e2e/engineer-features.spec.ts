@@ -13,8 +13,9 @@ test('a paste written for another device says so and needs an explicit choice', 
   await page.keyboard.press('Control+Shift+V')
   const ask = page.getByRole('dialog', { name: 'Paste 2 lines into core-sw1?' })
   await expect(ask.getByTestId('confirm-alert')).toHaveText('This looks like config for dist-eos1; you are on core-sw1.')
-  // The title has the count; the lines carry their tags: no sentence repeats either.
-  await expect(ask.getByTestId('confirm-note')).toHaveCount(0)
+  // The title has the count; the lines carry their tags: no sentence repeats either. Config lines at
+  // an exec prompt get the one caveat that applies (round 3).
+  await expect(ask.getByTestId('confirm-note')).toHaveText("You're at exec; these lines need configure terminal.")
   await expect(ask).not.toContainText('Each line is sent as a command')
   // Enter does not paste: Cancel has focus; the confirm names the device it goes to.
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused()
@@ -64,6 +65,8 @@ test('running ≠ startup: unsaved after config, cleared by a confirmed write; c
   await page.keyboard.type('end\r', { delay: 15 })
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await expect(page.locator('[role=tab] [data-unsaved]').first()).toBeVisible()
+  // The same marker, with the same words, in Open connections and the session tree (round 3).
+  for (const where of ['[data-open-connections]', '#session-tree']) await expect(page.locator(`${where} [data-unsaved]`).first()).toHaveAttribute('aria-label', 'Unsaved: running config differs from startup')
   // Closing asks, with Save first: it keeps the tab and types the save for you to send.
   await page.keyboard.press(`${MOD}+W`)
   const ask = page.getByRole('dialog', { name: 'Close core-sw1?' })
@@ -116,8 +119,15 @@ test('an abbreviated interface shows its full name on hover; Mod+click offers Co
   await page.keyboard.down(process.platform === 'darwin' ? 'Meta' : 'Control')
   await page.mouse.click(point.x, point.y)
   await page.keyboard.up(process.platform === 'darwin' ? 'Meta' : 'Control')
-  const dialog = page.getByRole('dialog', { name: 'Gi1/0/1' })
+  // Round 3: a popover anchored where the name was clicked, not a centred dialog.
+  const dialog = page.getByRole('dialog', { name: 'Interface Gi1/0/1' })
+  await expect(dialog).toContainText('GigabitEthernet1/0/1')
+  const box = (await dialog.boundingBox())!
+  expect(Math.abs(box.x - point.x)).toBeLessThan(40)
+  expect(box.y).toBeGreaterThan(point.y - 4)
+  expect(box.y - point.y).toBeLessThan(40)
   await dialog.getByRole('button', { name: 'Copy full name' }).click()
+  await expect(dialog).toBeHidden()
   await expect.poll(() => clip(page)).toBe('GigabitEthernet1/0/1')
   await page.mouse.move(2, 2)
   await expect(page.locator('.hop-link-tip')).toBeHidden()

@@ -49,7 +49,7 @@ export interface DataTableProps {
   testId?: string
   emptyMessage?: string
   /** Status colouring (lib/status-ladder `cellRung`): a cell that is a state takes its rung's colour; the word stays. */
-  tone?: (cell: string, header: string) => Rung | undefined
+  tone?: (cell: string, header: string, row: readonly string[], headers: readonly string[]) => Rung | undefined
 }
 
 /** Text colour per ladder rung (literal classes, so Tailwind sees them). */
@@ -256,7 +256,7 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                   {cols.map((i) => {
                     const hot = marks && diff!.cells[r]!.has(i)
                     const was = hot ? diff!.before[r]?.[i] : undefined
-                    const rung = tone?.(cellText(rows[r]![i]), headers[i] ?? '')
+                    const rung = tone?.(cellText(rows[r]![i]), headers[i] ?? '', rows[r]!.map(cellText), headers)
                     return (
                       <Tooltip key={i} label={`was: ${cellText(was) || '(empty)'}`} disabled={!hot}><td data-changed={hot || undefined} data-rung={rung} className={cn('selectable h-7 whitespace-nowrap border-b border-line/60 px-2 @[720px]/table:px-3', hot ? 'bg-warn-soft text-warn' : rung ? RUNG_TEXT[rung] : 'text-fg')}>
                         {cellText(rows[r]![i])}

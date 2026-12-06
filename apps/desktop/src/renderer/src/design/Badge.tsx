@@ -12,7 +12,7 @@ const badge = cva('inline-flex h-4 shrink-0 items-center gap-1 whitespace-nowrap
       neutral: 'border-line-strong text-fg-muted',
       accent: 'border-accent/40 text-accent',
       ok: 'border-ok/40 text-ok',
-      warn: 'border-warn/45 text-warn',
+      warn: 'border-warn/45 text-warn-ink',
       danger: 'border-danger/50 text-danger'
     }
   },

@@ -116,6 +116,9 @@
   /* semantic: state only, never decoration */
   --c-ok: #17733f;
   --c-warn: #875700;
+  /* warn as small text (11 px labels: unsaved, copied from output): AAA on the light surfaces, so it
+     stays AA once antialiasing thins it. Dark and high contrast use --c-warn. */
+  --c-warn-ink: #6b4400;
   --c-danger: #b42d33;
   --c-ok-soft: rgb(23 115 63 / 0.09);
   --c-warn-soft: rgb(135 87 0 / 0.09);
@@ -211,6 +214,7 @@
 
   --c-ok: #62cb8c;
   --c-warn: #e3ad57;
+  --c-warn-ink: var(--c-warn);
   --c-danger: #f17a78;
   --c-ok-soft: rgb(98 203 140 / 0.11);
   --c-warn-soft: rgb(227 173 87 / 0.11);
@@ -255,6 +259,7 @@
   --c-ring: #ffda70;
   --c-ok: #91efa4;
   --c-warn: #ffda70;
+  --c-warn-ink: var(--c-warn);
   --c-danger: #ffa6aa;
   --c-severe: #ffbe8a;
   --c-neutral: #c7d2dd;
@@ -377,6 +382,7 @@
   --color-accent-fg: var(--c-accent-fg);
   --color-accent-soft: var(--c-accent-soft);
   --color-ok: var(--c-ok);
+  --color-warn-ink: var(--c-warn-ink);
   --color-warn: var(--c-warn);
   --color-danger: var(--c-danger);
   --color-ok-soft: var(--c-ok-soft);

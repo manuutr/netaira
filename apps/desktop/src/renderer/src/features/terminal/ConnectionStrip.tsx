@@ -76,7 +76,7 @@ export const UNSAVED_HINT = 'Running config differs from startup: it is lost if 
 
 export function UnsavedChip() {
   return <Tooltip label={UNSAVED_HINT}>
-    <span data-unsaved role="status" aria-label="Unsaved configuration" className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn ring-1 ring-inset ring-warn/40">unsaved</span>
+    <span data-unsaved role="status" aria-label="Unsaved: running config differs from startup" className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40">unsaved</span>
   </Tooltip>
 }
 
@@ -186,7 +186,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         // While Aira acts here, her words are the strip's status: one slot, cut at its end, never under the icons.
         <AgentAtWheel activity={aira} />
       ) : fresh ? <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip> : null}
-      <span className="ml-auto flex shrink-0 items-center gap-3">
+      {/* Shrinks only through the run timer's command (A28): the hint, buttons and icons keep their width. */}
+      <span className="ml-auto flex min-w-0 items-center justify-end gap-3 [&>*:not([data-run-timer])]:shrink-0">
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
           <Tooltip label={wide.wrapped ? 'Scroll horizontally to preserve columns' : 'Wrap output to the pane width'} side="bottom">

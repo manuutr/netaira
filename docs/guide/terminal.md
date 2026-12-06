@@ -64,8 +64,9 @@ Layouts are stored on this machine with the app's other local settings. They are
   A paced paste also stops at the first line the device rejects (`% Invalid input`, `% Ambiguous command`, `% Incomplete command`), and the terminal names that line, so the rest of the configuration is not typed around the hole.
 
   Run snippets and button bar buttons are not paced. They already send one line at a time and wait for the device's prompt after each one. An insert snippet is always a single line.
-- **Copy as config**, in the right-click menu for a selection or a block, copies configuration you can paste elsewhere: prompts, `--More--` leftovers and banners such as *Building configuration...* are removed.
-- The terminal's right-click menu has copy, paste, **Explain this output** for a selection, and the block actions for the command under the pointer.
+- **Copy as config**, in the right-click menu for a selection or a block, copies configuration you can paste elsewhere: prompts, `--More--` leftovers and banners such as *Building configuration...* are removed. With a selection it copies the selection; otherwise the block under the pointer.
+- The terminal's right-click menu shows what applies where you clicked: **Copy** and **Explain selection** only with a selection, paste, Select all, Find, and the block actions for the command under the pointer. **More** holds the rest: Copy as table or Markdown, Add selection to scratchpad, Copy for ticket, Command blocks, the colour and wrap switches, and Clear scrollback.
+- A paste of configuration lines at an exec prompt, with no `configure terminal` first, says so in the confirmation: *You're at exec; these lines need configure terminal.*
 
 Links (OSC 8 hyperlinks and plain URLs) open with Ctrl+click (⌘-click), after a confirmation that shows the address.
 
@@ -146,7 +147,7 @@ Bindings match the physical key, so they work on any keyboard layout, survive re
 
 ## Saving configuration
 
-On IOS, IOS-XE, NX-OS, EOS and ASA, configuration you enter takes effect at once but is lost when the device reloads unless you save it. After a configuration command the strip and the session row say **unsaved** until the device confirms a save (`write memory` or `copy running-config startup-config`). Closing the tab asks first: **Save first** types the save at the prompt for you to send (`write memory`; `copy running-config startup-config` on NX-OS), **Close anyway** closes. Netaira never saves for you.
+On IOS, IOS-XE, NX-OS, EOS and ASA, configuration you enter takes effect at once but is lost when the device reloads unless you save it. After a configuration command the strip says **unsaved**, and Open connections and the session tree show an amber ring (*Unsaved: running config differs from startup*), until the device confirms a save (`write memory` or `copy running-config startup-config`). Closing the tab asks first: **Save first** types the save at the prompt for you to send (`write memory`; `copy running-config startup-config` on NX-OS), **Close anyway** closes. Netaira never saves for you.
 
 ![Closing core-sw1 with configuration not saved: Cancel, Save first, Close anyway](img/unsaved-close.png)
 
@@ -158,7 +159,8 @@ Netaira splits the terminal into blocks: a prompt, its command, and the output u
 
 ![A command block and its toolbar](img/command-block.png)
 
-- Hover a block, or jump between prompts with `Mod+↑` / `Mod+↓`, to see its toolbar: **Copy output** (`Mod+Alt+C`), **Re-run** (hover it for when the command ran), **Attach**, **Ask Aira** and, when the output parses, **Table** with its row count (`Mod+Alt+T`). **Copy command** and **Copy for ticket** are in the block's right-click menu and the palette.
-- Hover an abbreviated interface name (`Gi1/0/3`) to see its full name; Ctrl+click (⌘-click) it for **Copy full name**.
+- Hover a block, or jump between prompts with `Mod+↑` / `Mod+↓`, to see its toolbar: **Copy output** (`Mod+Alt+C`), **Re-run** (hover it for when the command ran), **Attach**, **Ask Aira** and, when the output parses, **Table** with its row count (`Mod+Alt+T`). **Copy command** is in the block's right-click menu, **Copy for ticket** under its **More**, and both are in the palette.
+- Hover an abbreviated interface name (`Gi1/0/3`) to see its full name; Ctrl+click (⌘-click) it for a small popover where you clicked, with **Copy full name**, **Insert show run** and **Ask Aira**.
+- **Wide output beside a panel.** Output kept at its own width (`show interfaces status`, a long log) wraps to the pane when it would fit the pane at its widest but a panel or a split has made it narrower, so the prompt and the left edge stay in view. **Fit columns** in the strip puts the columns back, with sideways scrolling; your choice holds for that terminal. Output wider than the pane has ever been keeps its columns.
 - **Re-run is safe.** The guard classifies the command first. A read-only command runs through the same checked path as the assistant's commands. Anything else (configuration, disruptive or unknown) is only typed at the prompt, without Enter, for you to review. Every re-run is in the audit log.
 - **Show as table** parses the output with the bundled TextFSM templates when one matches. Drag the grip at the top of the viewer, or focus it and press ↑ or ↓. Shift makes a larger adjustment, Home restores the default, and End expands the table. Netaira remembers the height. See [Productivity › Parsed tables](productivity.md#parsed-tables).

@@ -9,7 +9,7 @@ import { SESSION_COLORS, type Session, type SessionColor } from '@shared/types'
 import { Button, cn, CountBadge, EmptyState, Loading, Input, PanelHeader, Tooltip } from '../../design'
 import { useListMotion } from '../../design/useListMotion'
 import { FocusFrame } from '../../design/FocusFrame'
-import { SessionStatus } from '../layout/StatusGlyph'
+import { SessionStatusWithUnsaved } from '../layout/StatusGlyph'
 import { openImport } from '../import/store'
 import { backupNow, openBackups } from '../backups/store'
 import { useMulti } from '../multi/store'
@@ -934,7 +934,7 @@ export function SessionTree(): React.JSX.Element {
                   {/* Review F29: an open session shows no age (its dot says it is live); under a minute is "just now". */}
                   {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{ago(s.lastConnectedAt)}</time>}
                   {/* P2-4: a dot only while connected; an idle row draws nothing (no hollow ring on every row). */}
-                  {live.length > 0 && <SessionStatus tabs={live} />}
+                  {live.length > 0 && <SessionStatusWithUnsaved tabs={live} />}
                   {/* Review F22: below 220 px the platform badge gives way first (unless a search matched it). */}
                   {/* Production is a policy state (Aira only reads), so it carries colour; Staging and Lab are labels. */}
                   {environmentOf(s) && (

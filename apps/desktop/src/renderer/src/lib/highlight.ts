@@ -80,6 +80,14 @@ function tokens(text: string): string {
  * `plain`: a `no …` config line, where a word like `shutdown` or `connected` is a keyword being
  * removed, not a state: status words stay uncoloured, addresses and interfaces keep theirs.
  */
+/** BGP session states that are ordinary words elsewhere (`show users` has an Idle column). */
+const BGP_WORD = /^(?:Idle|Active|Connect|OpenSent|OpenConfirm)$/
+/**
+ * Where those words are BGP states: a neighbor row of a summary (address, version, AS…) or a
+ * `BGP state = …` line. Headers and other tables leave them plain.
+ */
+const BGP_LINE = /^\s*(?:\*?\s*[0-9A-Fa-f][0-9A-Fa-f.:]*\s+\d+\s+\d+\s|.*\bBGP state\s*=)/
+
 function tokenize(text: string, plain = false): string {
   // RegExp.exec supplies the named groups directly, avoiding replace's per-match argument list.
   let result = ''
@@ -88,7 +96,7 @@ function tokenize(text: string, plain = false): string {
     const g = match.groups!
     // P2-1: a negated status ("not directly connected", "No Active Message Discriminator") describes
     // an absence: no good or bad colour.
-    const skip = g.status && (plain || negated(text, match.index))
+    const skip = g.status && (plain || negated(text, match.index) || (BGP_WORD.test(match[0]) && !BGP_LINE.test(text)))
     result += text.slice(offset, match.index) + (skip ? match[0] : paintToken(match[0], g))
     offset = TOKEN.lastIndex
   }
@@ -282,6 +290,12 @@ function builtinLine(line: string, bol: boolean): string {
 const ESCAPES = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g
 // eslint-disable-next-line no-control-regex
 const SGR = /\x1b\[([0-9;]*)m/g
+/**
+ * Netaira's own status line from the session host (dim `[netaira] …`). The host batches output, so
+ * it can share a chunk with the device's reply (a paced paste stopping at `% Invalid input`): its
+ * dim colour is not the device colouring its output, and its text is written as it is.
+ */
+const NOTICE = /\x1b\[2m\[netaira\] [^\x1b]*\x1b\[0m/g
 // eslint-disable-next-line no-control-regex
 const ALT_ON = /\x1b\[\?(?:1049|1047|47)h/
 // eslint-disable-next-line no-control-regex
@@ -379,7 +393,7 @@ export class StreamHighlighter {
   private passthrough(data: string): boolean {
     if (this.altScreen || this.deviceColor || ALT_ON.test(data)) return true
     // The device colors its own output (Linux shells, some NOS): leave it alone.
-    for (const m of data.matchAll(SGR)) if (m[1] && !/^0*$/.test(m[1])) return true
+    for (const m of data.replace(NOTICE, '').matchAll(SGR)) if (m[1] && !/^0*$/.test(m[1])) return true
     return false
   }
 
@@ -395,6 +409,18 @@ export class StreamHighlighter {
   }
 
   private render(data: string): string {
+    if (!data.includes('[netaira] ')) return this.renderText(data)
+    let out = ''
+    let last = 0
+    for (const m of data.matchAll(NOTICE)) {
+      out += this.renderText(data.slice(last, m.index)) + m[0]
+      last = m.index + m[0].length
+    }
+    return out + this.renderText(data.slice(last))
+  }
+
+  private renderText(data: string): string {
+    if (!data) return ''
     let rules = this.rules()
     // Review 1.5 M5: user rules get a time budget per chunk. Past it they are skipped for the rest
     // of the chunk (the built-in colouring stays), so no rule set can freeze the window.

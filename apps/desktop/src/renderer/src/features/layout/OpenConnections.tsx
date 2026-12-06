@@ -19,7 +19,7 @@ import { MODEM_ENTRIES, startModem } from '../files/modem'
 import { backupNow, openBackups } from '../backups/store'
 import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
-import { airaMarkWins, GLYPH_LABEL, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
+import { airaMarkWins, GLYPH_LABEL, StatusGlyph, UNSAVED_LABEL, UnsavedMark, useWorkspaceSummary } from './StatusGlyph'
 import { AiraMark } from '../ai/AiraMark'
 import { airaActivityText } from '../ai/aira-state'
 import { useShortcutMap } from '../../lib/actions'
@@ -66,7 +66,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), unsaved && 'Configuration not saved to startup', paneCount > 1 && `${paneCount} panes: ${tabs.map((t) => t.title).join(', ') || 'empty'}`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), unsaved && UNSAVED_LABEL, paneCount > 1 && `${paneCount} panes: ${tabs.map((t) => t.title).join(', ') || 'empty'}`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -131,7 +131,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>
       <span className="sr-only">{title}</span>
       {/* Running ≠ startup on one of its sessions: a quiet warn ring, named in the row's tooltip. */}
-      {unsaved && <span aria-hidden data-unsaved className="size-1.5 shrink-0 rounded-full ring-1 ring-warn" />}
+      {unsaved && <UnsavedMark tip={false} />}
       {accent && <span aria-hidden className={cn('h-0.5 w-2.5 shrink-0 rounded-full', accent.bar)} />}
       {ws.zoomedPaneId && (
         <Tooltip label="Pane zoomed" shortcut={sc('pane.zoom')}>

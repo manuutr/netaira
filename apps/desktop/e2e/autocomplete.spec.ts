@@ -230,3 +230,34 @@ test('? and Tab reach the device byte-exact with the hint list open or a ghost s
     hop.sims.ios.events.off('input', onInput)
   }
 })
+
+test('the hint list never covers the lines just above a prompt at the bottom (A12, round 3)', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show logging\r')
+  await echoed(hop.termText, /Log Buffer[\s\S]*core-sw1#\s*$/)
+  await page.keyboard.type('sh ip ')
+  const hints = page.locator('.hop-hints')
+  await expect(hints).toBeVisible()
+  await expect(hints).toHaveAttribute('data-place', /^(side|below|inline)$/)
+  // Every screen line the list sits beside ends left of it: the output it would hide stays readable.
+  const covered = await page.evaluate(() => {
+    const term = (window as unknown as { __netairaTest: { raw: () => import('@xterm/xterm').Terminal } }).__netairaTest.raw()
+    const screen = term.element!.querySelector('.xterm-screen')!.getBoundingClientRect()
+    const box = document.querySelector('.hop-hints')!.getBoundingClientRect()
+    const cw = screen.width / term.cols
+    const ch = screen.height / term.rows
+    const b = term.buffer.active
+    const out: string[] = []
+    for (let y = 0; y < term.rows; y++) {
+      const top = screen.top + y * ch
+      if (top + ch <= box.top + 1 || top >= box.bottom - 1) continue
+      const text = b.getLine(b.viewportY + y)?.translateToString(true).trimEnd() ?? ''
+      if (screen.left + text.length * cw > box.left + 1) out.push(text)
+    }
+    return out
+  })
+  expect(covered).toEqual([])
+  await shot(page, 'autocomplete-bottom')
+  await page.keyboard.press('Control+U')
+})

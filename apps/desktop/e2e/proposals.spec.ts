@@ -158,6 +158,41 @@ test('proposal: the device timer expires before a confirm (EOS commit timer); Ne
   expect(rows.find((r) => r.decision === 'confirmed' && r.kind !== 'host-key')).toBeUndefined()
 })
 
+test('config mode wins the row over a pending approval, and the card waits for exec (C07, round 3)', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-CFG') }] }, { text: 'Rejected.' })
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled()
+  const row = page.locator('[data-open-connections] [role=tab]').first()
+  await expect(row.locator('[data-glyph="approval"]')).toBeVisible()
+  await shot(page, 'c07-card')
+
+  // The engineer enters configuration mode in the terminal while the card waits.
+  await page.locator('[data-terminal-area] .xterm').first().click()
+  await page.keyboard.type('conf t\r')
+  await page.keyboard.type('interface Gi1/0/3\r')
+  await expect.poll(hop.termText).toContain('core-sw1(config-if)#')
+  // Config mode is the row's glyph; the approval stays in the status bar's "needs you".
+  await expect(row.locator('[data-glyph="config"]')).toBeVisible()
+  await expect(row.locator('[data-glyph="approval"]')).toHaveCount(0)
+  await expect(page.getByText(/needs you/)).toBeVisible()
+  // Approve waits for exec, with the reason.
+  await expect(approve).toBeDisabled()
+  await expect(approve).toHaveAccessibleDescription(/core-sw1 is in config-if; leave configuration mode first \(Ctrl\+Z\)/)
+  await expect(card.getByTestId('decision-hint')).toHaveText('core-sw1 is in config-if; leave configuration mode first (Ctrl+Z).')
+  await shot(page, 'c07-config')
+  await page.locator('[data-terminal-area] .xterm').first().click()
+  await page.keyboard.press('Control+z')
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await expect(approve).toBeEnabled()
+  await expect(row.locator('[data-glyph="approval"]')).toBeVisible()
+  await card.getByRole('button', { name: /^Reject/ }).click()
+})
+
 test('proposal: a line copied from recent device output is flagged', async ({ hop }) => {
   const { page } = hop
   // The device carries a planted description; the model "relays" it into a proposal.
