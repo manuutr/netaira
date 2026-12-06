@@ -86,3 +86,9 @@ Works well, keep:
 - **Block toolbar (P2-7).** Labelled buttons only; Copy command and Copy for ticket moved to the block's right-click menu and the palette.
 - **Second connection (P2-9).** It never restores saved history. Both connections still save under the session, so the last one to save wins; acceptable for now.
 - **The session lists and right panels** came out of owner-approved rounds. The launcher stops repeating the saved list beside the tree. A single right rail is not adopted without the owner.
+- **Paste for another device.** A paste whose `hostname X` line or copied `X#` prompt names a device other than the one at the prompt gets a red line naming both; Cancel has focus and the button reads **Paste into <here> anyway**. Only compared when the current prompt's hostname is known.
+- **Paced paste stops at the first rejected line.** `% Invalid input`, `% Ambiguous command` and `% Incomplete command` in the reply to a line end the paste; the terminal names the line and the error. Unpaced pastes go at full speed as before (nothing to stop).
+- **Running ≠ startup.** IOS-family, NX-OS, EOS, ASA and AOS-CX: a configuration command marks the session **unsaved** (strip and row) until a save the device confirms (`[OK]`, `Copy complete`). Closing asks with **Save first** (types `write memory`, or `do write memory` from config mode, without Enter), **Close anyway** and Cancel. Netaira never saves by itself.
+- **Ctrl+Shift+6 hint.** IOS and IOS-XE only: a ping or traceroute past 5 s adds "Ctrl+Shift+6 to stop" to the run timer. No key is remapped.
+- **Interface names.** Hovering an abbreviated interface (`Gi1/0/3`) shows its full name; Mod+click adds **Copy full name**. No click-to-run.
+- **Copy as config.** Block right-click menu, palette and selection menu: prompts, `--More--` residue and "Building configuration" banners stripped; exec commands at a prompt dropped.

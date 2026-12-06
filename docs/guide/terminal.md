@@ -47,9 +47,11 @@ Layouts are stored on this machine with the app's other local settings. They are
 - Selecting text copies it.
 - **Edit › Copy all terminal output** copies the active terminal’s retained scrollback and screen to the clipboard. Netaira joins soft-wrapped lines and masks recognised secrets. For a shorter incident note, select the relevant lines and choose **Add selection to scratchpad** from the terminal menu.
 - `Mod+C` copies and `Mod+V` pastes (Ctrl+Shift+C / Ctrl+Shift+V on Windows and Linux). Plain Ctrl+C is the device's interrupt.
-- Pasting more than one line asks first, with a preview: each line is sent as a command. The preview marks each line with what the guard makes of it (**config**, **disruptive**, **deny-listed**), following the modes the lines enter (`configure terminal`, `interface …`, `exit`, `end`) from the mode the prompt shows, and counts them above. With a disruptive or deny-listed line, the **Paste** button is red and Cancel has focus, so Enter does not paste by accident. It only informs: Netaira does not filter what you paste or type yourself.
+- Pasting more than one line asks first, with a preview: each line is sent as a command. The preview marks each line with what the guard makes of it (**config**, **disruptive**, **deny-listed**), following the modes the lines enter (`configure terminal`, `interface …`, `exit`, `end`) from the mode the prompt shows, and counts them above. With a disruptive or deny-listed line, the **Paste** button is red and Cancel has focus, so Enter does not paste by accident. When the paste names another device, in a `hostname` line or a copied prompt (`dist-sw2#`), a red line says so and the button reads **Paste into core-sw1 anyway**. It only informs: Netaira does not filter what you paste or type yourself.
 
   ![A five-line paste: the shutdown line is marked disruptive](img/paste-preflight.png)
+
+  ![A paste that sets hostname dist-sw2, about to go to core-sw1](img/paste-foreign.png)
 - **Paste pacing** helps when a device drops characters because text arrives faster than it can read it, often on a console server or an older switch. You can set three things under Settings › Terminal › Paste, or for a session or folder with [overrides](sessions.md#per-host-overrides):
   - **Line delay**: how long to wait after each line, from 0 to 5,000 ms.
   - **Character delay**: how long to wait between characters, from 0 to 100 ms.
@@ -59,7 +61,10 @@ Layouts are stored on this machine with the app's other local settings. They are
 
   While a paced paste is running, the connection strip shows how many lines have been sent, for example *Pasting · 3 of 12 lines sent*. To stop it, press Esc or click **Stop paste**: the line being typed finishes, nothing more is sent, and the terminal says how far it got. Ctrl+C stops it at once and is sent to the device as usual. Keys you type during the paste are sent after it. The assistant does not type on that session until the paste ends.
 
+  A paced paste also stops at the first line the device rejects (`% Invalid input`, `% Ambiguous command`, `% Incomplete command`), and the terminal names that line, so the rest of the configuration is not typed around the hole.
+
   Run snippets and button bar buttons are not paced. They already send one line at a time and wait for the device's prompt after each one. An insert snippet is always a single line.
+- **Copy as config**, in the right-click menu for a selection or a block, copies configuration you can paste elsewhere: prompts, `--More--` leftovers and banners such as *Building configuration...* are removed.
 - The terminal's right-click menu has copy, paste, **Explain this output** for a selection, and the block actions for the command under the pointer.
 
 Links (OSC 8 hyperlinks and plain URLs) open with Ctrl+click (⌘-click), after a confirmation that shows the address.
@@ -139,6 +144,14 @@ Bindings match the physical key, so they work on any keyboard layout, survive re
 
 ![Settings, Keyboard](img/keyboard-settings.png)
 
+## Saving configuration
+
+On IOS, IOS-XE, NX-OS, EOS, ASA and AOS-CX, configuration you enter takes effect at once but is lost when the device reloads unless you save it. After a configuration command the strip and the session row say **unsaved** until the device confirms a save (`write memory` or `copy running-config startup-config`). Closing the tab asks first: **Save first** types `write memory` at the prompt for you to send, **Close anyway** closes. Netaira never saves for you.
+
+![Closing core-sw1 with configuration not saved: Cancel, Save first, Close anyway](img/unsaved-close.png)
+
+On IOS and IOS-XE, a ping or traceroute that runs for more than 5 seconds shows **Ctrl+Shift+6 to stop** beside the run timer: that is the device's break key, and Netaira sends it unchanged.
+
 ## Command blocks
 
 Netaira splits the terminal into blocks: a prompt, its command, and the output until the next prompt, found with the session platform's prompt grammar. Nothing is written into the terminal buffer.
@@ -146,5 +159,6 @@ Netaira splits the terminal into blocks: a prompt, its command, and the output u
 ![A command block and its toolbar](img/command-block.png)
 
 - Hover a block, or jump between prompts with `Mod+↑` / `Mod+↓`, to see its toolbar: **Copy output** (`Mod+Alt+C`), **Re-run** (hover it for when the command ran), **Attach**, **Ask Aira** and, when the output parses, **Table** with its row count (`Mod+Alt+T`). **Copy command** and **Copy for ticket** are in the block's right-click menu and the palette.
+- Hover an abbreviated interface name (`Gi1/0/3`) to see its full name; Ctrl+click (⌘-click) it for **Copy full name**.
 - **Re-run is safe.** The guard classifies the command first. A read-only command runs through the same checked path as the assistant's commands. Anything else (configuration, disruptive or unknown) is only typed at the prompt, without Enter, for you to review. Every re-run is in the audit log.
 - **Show as table** parses the output with the bundled TextFSM templates when one matches. Drag the grip at the top of the viewer, or focus it and press ↑ or ↓. Shift makes a larger adjustment, Home restores the default, and End expands the table. Netaira remembers the height. See [Productivity › Parsed tables](productivity.md#parsed-tables).
