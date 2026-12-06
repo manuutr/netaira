@@ -182,6 +182,21 @@ test('guide: sessions, terminal, palette, splits, find', async ({ hop }) => {
     await shot(page, 'lab-connected')
   })
 
+  await step(page, 'config-mode', async () => {
+    // The strip names the device's own mode; the Session popover has the details (ENGINEER-NATIVE P1-2, P2-3).
+    await page.keyboard.type('configure terminal\r', { delay: 15 })
+    await page.keyboard.type('interface gi1/0/2\r', { delay: 15 })
+    await expect(page.locator('[data-strip-mode]')).toHaveText('config-if')
+    await expect(page.locator('[data-connection-strip]')).not.toContainText('Authenticated as', { timeout: 10_000 })
+    await page.getByTestId('session-item').click()
+    await page.waitForTimeout(300)
+    await shot(page, 'config-mode', { light: true })
+    await page.keyboard.press('Escape')
+    await page.locator('.xterm:visible').first().click()
+    await page.keyboard.type('end\r', { delay: 15 })
+    await expect(page.locator('[data-strip-mode]')).toHaveCount(0)
+  })
+
   await step(page, 'session-tree', async () => {
     await showSessions(page)
     for (const f of ['DC1 Frankfurt', 'Core', 'Edge']) {

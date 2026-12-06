@@ -289,7 +289,7 @@ When a question is about how your team does something, Aira searches the documen
 
 ## Proposals, diff and approval
 
-With [read-only mode](safety-and-audit.md#read-only-mode) on (the default), proposals are refused. Turn it off from the status bar ("Read-only"), the switch in the panel header (**Assistant can propose changes**, in the device and workspace conversations), the palette (**Turn read-only mode off**) or Settings. The header switch asks first ("Let the assistant propose changes?"); turning read-only back on is one click. You still approve every change.
+With [read-only mode](safety-and-audit.md#read-only-mode) on (the default), proposals are refused. Turn it off from the status bar ("Aira read-only"), the switch in the panel header (**Assistant can propose changes**, in the device and workspace conversations), the palette (**Turn read-only mode off**) or Settings. The header switch asks first ("Let the assistant propose changes?"); turning read-only back on is one click. You still approve every change.
 
 A proposal opens an approval card in the panel:
 

@@ -4,7 +4,11 @@ The terminal is xterm.js with the WebGL renderer, edge to edge under the title b
 
 ## Tabs
 
-Tabs appear under **Open connections** in the session sidebar. Click a row to switch terminals. The selected row has a bar on its left edge. Each row shows the connection state and any pending approval, configuration mode, unknown platform or sign-in failure. A split tab shows its focused session and pane count.
+Tabs appear under **Open connections** in the session sidebar. Click a row to switch terminals. The selected row has a bar on its left edge. Each row shows the connection state and any pending approval, configuration mode, unknown platform or sign-in failure. Configuration mode outranks Aira's mark on the row. A split tab shows its focused session and **2 panes**; hover the row for the sessions in it.
+
+The strip at the top of each pane names the session and, while the device is in configuration mode, the mode in the device's own words: `config`, `config-if`, `config-router`, or `edit interfaces ge-0/0/0` on Junos. How the session connected (*Authenticated as admin*) shows there for a few seconds after connect. The **Session** item in the status bar, and the info button on the strip, open the session's details: address and log path (click to copy), platform and version, mode, how long it has been connected and the round trip.
+
+![The device in interface configuration mode, with the Session details open](img/config-mode.png)
 
 - `Ctrl+Tab` cycles tabs by most recent use (hold Ctrl). `Ctrl+PgDn` / `Ctrl+PgUp` go to the next and previous tab, `Mod+PgUp` / `Mod+PgDn` move the tab.
 - `Alt+1` … `Alt+8` go to a tab, `Alt+9` to the last one (⌘1 … ⌘9 on macOS).
@@ -82,7 +86,7 @@ Turn on **Log session output to a file** on a session (or for a whole folder wit
 
 ## Output highlighting
 
-**Output highlighting** colours interfaces, IP and MAC addresses, up and down states, errors and syslog severities. It is display-only: logs and copied text stay plain. Under a heavy flood it backs off so output keeps up. Turn it off from Settings, the palette or per host.
+**Output highlighting** colours interfaces, IP and MAC addresses, up and down states, errors and syslog severities. States follow one ladder: green for up, connected and Established, yellow for states in transition (BGP Active or Connect, OSPF EXSTART), red for down, err-disabled and failed, and grey for what is off on purpose (`administratively down`, `disabled`, `shutdown`). A negated state ("not directly connected") and the keyword after `no` in configuration get no colour. It is display-only: logs and copied text stay plain. Under a heavy flood it backs off so output keeps up. Turn it off from Settings, the palette or per host.
 
 ### Your own highlight rules
 

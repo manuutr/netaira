@@ -85,7 +85,7 @@ A run of `show routing route` on Palo Alto and Fortinet firewalls translates to 
 
 Choose **Copy run report** in the results footer for Markdown with each target’s identity, platform, requested command, result and captured output. Failed targets retain their reason. **Session → Reopen last multi-device results** brings the results back after you close them, until you start a new operation or close the window.
 
-For a single command, hover its terminal block or right-click and choose **Copy for ticket**. Netaira keeps line breaks, masks recognised secrets and marks any omitted middle section in long output. Both actions write to the local clipboard.
+For a single command, right-click its terminal block and choose **Copy for ticket**. Netaira keeps line breaks, masks recognised secrets and marks any omitted middle section in long output. Both actions write to the local clipboard.
 
 ## Config backups
 
@@ -109,7 +109,10 @@ Use the bottom-right grip to resize the multi-device results viewer horizontally
 Netaira bundles a TextFSM engine and 358 ntc-templates, covering Cisco IOS and IOS-XE, NX-OS, IOS-XR, ASA, WLC and SG first, then EOS, Junos, PAN-OS, FortiOS, AOS-CX and VRP. The command can be typed in any case and in any abbreviation the device accepts (`sh cdp nei`, `SH INV`). When a command block's output parses, the block toolbar offers **Show as table** (`Mod+Alt+T`):
 
 - sort and filter rows, choose columns, copy as CSV or TSV;
+- status cells take the same colours as output highlighting (up, down, administratively down, BGP states), with the word always shown;
 - **changed since last run** highlights new rows, changed cells (with the old value) and removed rows, compared with the previous run of the same command on the same session.
+
+The block toolbar has **Copy output**, **Re-run** (its tooltip has the time the command ran), **Ask Aira** and **Table** with the row count. **Copy command** and **Copy for ticket** are in the block's right-click menu.
 
 ![A parsed table](img/block-table.png)
 

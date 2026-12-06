@@ -9,7 +9,8 @@ At a device prompt, Netaira suggests the rest of the command from the platform's
 - **Ghost text** is the unique completion, drawn in grey after the cursor. It is an overlay, never written into the terminal, so copy, scrollback, logs and find never contain it.
 - **The hint list** under the line shows the candidates that can follow, with their help text and argument labels (`WORD`, `<1-4094>`, `A.B.C.D`).
 - **Tab, → or End accepts** the ghost text. Netaira types the missing characters to the device as keystrokes, so the device's own echo stays the source of truth.
-- **With no ghost text showing, Tab goes to the device**, and `?` always does. The device's own completion and help stay authoritative.
+- **With no ghost text showing, Tab goes to the device**, and `?` always does, byte for byte. The device's own completion and help stay authoritative.
+- **The device's own `?` answer wins.** Once the device has answered `?` at a point of the line in this session, the hint list there shows its words, marked **From the device**, and drops anything it did not list. Otherwise the list is marked **Suggestions**: it comes from Netaira's command model. After you press `?`, the hint list stays hidden for the rest of that line, so it never covers the device's help.
 
 Suggestions are computed from the line as you type it, not from the device's echo, so they keep up with fast typing; the echo re-syncs the line after Tab, `?`, history recall or a paste.
 
