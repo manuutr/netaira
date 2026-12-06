@@ -55,6 +55,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   const quick = useUi((x) => (focused ? x.quick.some((q) => q.id === focused.sessionId) : false))
   const accent = session?.color ? COLOR_CLASS[session.color] : undefined
   const paneCount = panes(ws.root).length
+  const unsaved = tabs.some((t) => t.unsaved && t.state === 'connected')
   const s = useUi.getState()
   const digit = index < 8 ? index + 1 : undefined
   // A long command finished in one of this tab's panes while it was not focused (features/liveness).
@@ -65,7 +66,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), paneCount > 1 && `${paneCount} panes: ${tabs.map((t) => t.title).join(', ') || 'empty'}`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), unsaved && 'Configuration not saved to startup', paneCount > 1 && `${paneCount} panes: ${tabs.map((t) => t.title).join(', ') || 'empty'}`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -129,6 +130,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       {/* Review F22: cut at the end (the tooltip has the whole name), never in the middle. */}
       <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>
       <span className="sr-only">{title}</span>
+      {/* Running ≠ startup on one of its sessions: a quiet warn ring, named in the row's tooltip. */}
+      {unsaved && <span aria-hidden data-unsaved className="size-1.5 shrink-0 rounded-full ring-1 ring-warn" />}
       {accent && <span aria-hidden className={cn('h-0.5 w-2.5 shrink-0 rounded-full', accent.bar)} />}
       {ws.zoomedPaneId && (
         <Tooltip label="Pane zoomed" shortcut={sc('pane.zoom')}>

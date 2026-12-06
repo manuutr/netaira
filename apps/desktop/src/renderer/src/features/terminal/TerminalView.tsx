@@ -33,6 +33,8 @@ import { CommandHistory, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
 import { preservedCols } from './wide'
 import { pasteLines } from '../../lib/paste-lines'
+import { asConfig, foreignHostname } from '../../lib/engineer-text'
+import { promptState, type AnyPlatform } from '@shared/cli'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
 import { terminals } from '../../lib/terminals'
 import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
@@ -639,10 +641,16 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // Pre-flight: each line as the guard sees it, from the mode the prompt shows. It informs; it never blocks.
       const s = sessionById(useUi.getState(), tab.sessionId)
       const pf = preflight(s?.platform ?? '', lines.slice(0, MAX_PREFLIGHT), autocomplete?.currentMode() ?? null)
-      const risky = pf.worst === 'disruptive' || pf.worst === 'blocked'
+      // Hostname-aware guard (ENGINEER-NATIVE): a paste carrying `hostname X` or an `X#` prompt, where
+      // X is not the device behind this prompt, was probably meant for another device.
+      const buf = term.buffer.active
+      const here = promptState([-2, -1, 0].map((d) => buf.getLine(buf.baseY + buf.cursorY + d)?.translateToString(true) ?? '').join('\n'), (s?.platform || 'auto') as AnyPlatform).hostname || undefined
+      const foreign = foreignHostname(lines, here)
+      const risky = pf.worst === 'disruptive' || pf.worst === 'blocked' || !!foreign
       const note = pf.supported ? preflightSummary(pf) + (pf.modeKnown ? '' : ' The prompt mode is not known, so the lines were read from exec mode.') + (lines.length > MAX_PREFLIGHT ? ` Only the first ${MAX_PREFLIGHT} lines were checked.` : '') : preflightSummary(pf)
-      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, lines.length > 1 ? 'Each line is sent as a command.' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.', 'Paste', {
+      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, lines.length > 1 ? 'Each line is sent as a command.' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.', foreign ? `Paste into ${here} anyway` : 'Paste', {
         tone: risky ? 'danger' : 'primary',
+        ...(foreign ? { alert: `This looks like config for ${foreign}; you are on ${here}.` } : {}),
         preview,
         note,
         ...(pf.supported ? { checked: pf.lines.slice(0, 200), more: Math.max(0, lines.length - 200) } : {}),
@@ -861,6 +869,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           <CM.Content {...menuSurface} className={menuContent}>
             <ContextItem label="Copy" keys="Mod+C" disabled={!hasSelection} onSelect={() => void writeClipboard(termRef.current?.getSelection() ?? '')} />
             <ContextItem label="Copy as table" disabled={!hasSelection} onSelect={() => void writeClipboard(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
+            <ContextItem label="Copy as config" disabled={!hasSelection} onSelect={() => void writeClipboard(asConfig(termRef.current?.getSelection() ?? ''))} />
             <ContextItem label="Copy as Markdown" disabled={!hasSelection} onSelect={() => void writeClipboard(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
             <ContextItem label="Paste" keys="Mod+V" onSelect={() => void pasteFromMenu()} />
             <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />
@@ -889,6 +898,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <CM.Label className={cn(menuLabel, 'font-mono')}>{menuBlock.command}</CM.Label>
                 <ContextItem label="Copy output" keys={sc('blocks.copyOutput')} onSelect={() => void blocks.copyOutput(menuBlock)} />
                 <ContextItem label="Copy command" keys={sc('blocks.copyCommand')} onSelect={() => void blocks.copyCommand(menuBlock)} />
+                <ContextItem label="Copy as config" keys={sc('blocks.copyConfig')} onSelect={() => void blocks.copyAsConfig(menuBlock)} />
                 <ContextItem label="Copy for ticket" keys={sc('blocks.copyReport')} onSelect={() => void blocks.copyForTicket(menuBlock)} />
                 {useBlocks.getState().parsed[tab.tabId]?.[menuBlock.id] && <ContextItem label="Show as table" keys={sc('blocks.table')} onSelect={() => blocks.openTable(menuBlock)} />}
                 <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />

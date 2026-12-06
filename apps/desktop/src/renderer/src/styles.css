@@ -198,6 +198,21 @@
   line-height: 18px;
   animation: fade-in var(--dur-fast) var(--ease-out);
 }
+/* An abbreviated interface's full name under the pointer (features/terminal/output-view). */
+.hop-link-tip {
+  position: absolute;
+  z-index: var(--z-hints);
+  pointer-events: none;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--c-overlay);
+  box-shadow: var(--shadow-menu);
+  color: var(--c-fg);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 18px;
+  white-space: nowrap;
+}
 /* Whose words the list holds (P1-3): the device's `?` answer, or the model's suggestions. */
 .hop-hints-source {
   padding: 0 6px;

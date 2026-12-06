@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { Button, Dialog, Tooltip, cn } from '../design'
 import { useAi } from '../features/ai/store'
-import { activeWorkspace, useUi } from '../store'
+import { activeWorkspace, sessionById, useUi } from '../store'
+import { saveCommandFor } from './engineer-text'
 import { findPane, panes } from './layout'
 import { terminals } from './terminals'
 import { closePaneAnimated } from './pane-motion'
@@ -18,6 +19,8 @@ export interface ConfirmOptions {
   preview?: string
   /** Pre-flight: the preview line by line, each marked with what the guard makes of it. */
   checked?: { text: string; kind: 'read' | 'config' | 'disruptive' | 'blocked' | 'comment'; reason: string }[]
+  /** A safety warning above everything else, in the danger colour (a paste written for another device). */
+  alert?: string
   /** One line above the preview (the pre-flight summary). */
   note?: string
   /** How many lines the preview leaves out. */
@@ -26,6 +29,8 @@ export interface ConfirmOptions {
   defaultCancel?: boolean
   /** The cancel button's label (default "Cancel"). */
   cancel?: string
+  /** A third choice between Cancel and the confirm button (askChoice resolves it as 'alt'). */
+  alt?: string
   /** On close, focus goes back where it was (a dialog under this one), not to the terminal. */
   keepFocus?: boolean
 }
@@ -34,7 +39,7 @@ interface ConfirmRequest extends ConfirmOptions {
   title: string
   description: string
   confirm: string
-  resolve: (ok: boolean) => void
+  resolve: (ok: boolean | 'alt') => void
 }
 const useConfirm = create<{ req: ConfirmRequest | null }>(() => ({ req: null }))
 
@@ -46,7 +51,13 @@ export const confirmOpen = (): boolean => !!useConfirm.getState().req
 /** A small yes/no dialog. Enter confirms (the confirm button has focus), Esc cancels. */
 export function askConfirm(title: string, description: string, confirm = 'OK', opts: ConfirmOptions = {}): Promise<boolean> {
   useConfirm.getState().req?.resolve(false)
-  return new Promise((resolve) => useConfirm.setState({ req: { title, description, confirm, ...opts, resolve } }))
+  return new Promise((resolve) => useConfirm.setState({ req: { title, description, confirm, ...opts, resolve: (v) => resolve(v === true) } }))
+}
+
+/** Three ways out (Cancel, `opts.alt`, the confirm): which one the user chose. Esc is cancel. */
+export function askChoice(title: string, description: string, confirm: string, opts: ConfirmOptions & { alt: string }): Promise<'confirm' | 'alt' | 'cancel'> {
+  useConfirm.getState().req?.resolve(false)
+  return new Promise((resolve) => useConfirm.setState({ req: { title, description, confirm, ...opts, resolve: (v) => resolve(v === 'alt' ? 'alt' : v ? 'confirm' : 'cancel') } }))
 }
 
 export function ConfirmHost(): React.JSX.Element {
@@ -54,7 +65,7 @@ export function ConfirmHost(): React.JSX.Element {
   const ok = useRef<HTMLButtonElement>(null)
   const no = useRef<HTMLButtonElement>(null)
   const keep = useRef(false)
-  const done = (v: boolean) => {
+  const done = (v: boolean | 'alt') => {
     keep.current = !!req?.keepFocus
     req?.resolve(v)
     // Unmount now (and with it the focus trap), then focus the terminal in the same task: Radix's
@@ -102,12 +113,14 @@ export function ConfirmHost(): React.JSX.Element {
           <Button ref={no} variant="secondary" onClick={() => done(false)}>
             {req?.cancel ?? 'Cancel'}
           </Button>
+          {req?.alt && <Button variant="secondary" onClick={() => done('alt')}>{req.alt}</Button>}
           <Button ref={ok} variant={req?.tone === 'primary' ? 'primary' : 'danger'} onClick={() => done(true)}>
             {req?.confirm}
           </Button>
         </>
       }
     >
+      {req?.alert && <p role="alert" data-testid="confirm-alert" className="mb-2 rounded-md bg-danger-soft px-2.5 py-1.5 text-sm font-medium text-danger">{req.alert}</p>}
       <p>{req?.description}</p>
       {req?.note && <p className="mt-2 text-sm text-fg-muted" data-testid="confirm-note">{req.note}</p>}
       {req?.checked ? (
@@ -157,13 +170,36 @@ export function liveReason(tabIds: string[]): string | undefined {
   if (running.length > 1) return `${running.length} sessions are still running a command.`
   const cmd = live[running[0]?.tabId ?? '']?.run?.command.trim() ?? ''
   if (running.length) return `${running[0]!.title} is still running ${cmd ? `“${cmd.length > 40 ? cmd.slice(0, 39) + '…' : cmd}”` : 'a command'}.`
+  // Running ≠ startup: the configuration entered here is lost on the device's next reload.
+  const unsaved = connected.filter((t) => t.unsaved)
+  if (unsaved.length > 1) return `${unsaved.length} sessions have configuration not saved to startup.`
+  if (unsaved.length) return `${unsaved[0]!.title} has configuration not saved to startup. It is lost if the device reloads.`
   return undefined
 }
 
 const titleOf = (tabIds: string[], fallback: string) => useUi.getState().tabs.find((t) => t.tabId === tabIds[0])?.title ?? fallback
 
-/** Ask before closing live work: Cancel has focus, so Enter never closes by accident. */
-const askClose = (title: string, why: string) => askConfirm(title, why, 'Close anyway', { defaultCancel: true })
+/**
+ * Ask before closing live work: Cancel has focus, so Enter never closes by accident. With unsaved
+ * configuration (running ≠ startup) a third choice, Save first, keeps the tab and types
+ * `write memory` at its prompt for the engineer to send (Enter): Netaira never saves by itself.
+ */
+async function askClose(title: string, why: string, ids: string[] = []): Promise<boolean> {
+  const unsaved = useUi.getState().tabs.find((t) => ids.includes(t.tabId) && t.unsaved && t.state === 'connected')
+  if (!unsaved) return askConfirm(title, why, 'Close anyway', { defaultCancel: true })
+  const choice = await askChoice(title, why, 'Close anyway', { defaultCancel: true, alt: 'Save first' })
+  if (choice !== 'alt') return choice === 'confirm'
+  useUi.getState().activate(unsaved.tabId)
+  requestAnimationFrame(() => {
+    const h = terminals.get(unsaved.tabId)
+    h?.focus()
+    // From a configuration prompt IOS needs `do` in front.
+    // Through the terminal's own paste path (one line, no Enter: nothing runs until you send it).
+    const platform = sessionById(useUi.getState(), unsaved.sessionId)?.platform ?? ''
+    h?.paste?.(saveCommandFor(platform, !!useUi.getState().tabs.find((t) => t.tabId === unsaved.tabId)?.configMode))
+  })
+  return false
+}
 
 /**
  * After a close, one toast says what went and offers it back. `entries` is how many closed-tab
@@ -201,7 +237,7 @@ export async function requestClosePane(paneId: string): Promise<void> {
   const why = liveReason(ids)
   const multi = !!ws && panes(ws.root).length > 1
   const name = titleOf(ids, 'pane')
-  if (why && !(await askClose(`Close ${name}?`, why))) return
+  if (why && !(await askClose(`Close ${name}?`, why, ids))) return
   const before = useUi.getState().closed
   const quick = isQuick(ids)
   if (multi) closePaneAnimated(paneId)
@@ -222,7 +258,7 @@ export async function requestCloseWorkspaces(wsIds: string[]): Promise<void> {
   const ids = list.flatMap((ws) => panes(ws.root).flatMap((p) => (p.tabId ? [p.tabId] : [])))
   const why = liveReason(ids)
   const label = `${list.length} tab${list.length === 1 ? '' : 's'}`
-  if (why && !(await askClose(`Close ${label}?`, why))) return
+  if (why && !(await askClose(`Close ${label}?`, why, ids))) return
   const before = useUi.getState().closed
   const quick = isQuick(ids)
   const entries = list.filter((ws) => panes(ws.root).some((p) => p.tabId)).length
@@ -239,7 +275,7 @@ export async function requestCloseWorkspace(wsId: string): Promise<void> {
   const focused = findPane(ws.root, ws.focusedPaneId)?.tabId
   const name = titleOf(focused ? [focused] : ids, 'tab')
   const title = ids.length > 1 ? `Close ${name} and ${ids.length - 1} more pane${ids.length > 2 ? 's' : ''}?` : `Close ${name}?`
-  if (why && !(await askClose(title, why))) return
+  if (why && !(await askClose(title, why, ids))) return
   const before = useUi.getState().closed
   const quick = isQuick(ids)
   useUi.getState().closeWorkspace(wsId)

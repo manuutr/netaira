@@ -1,4 +1,4 @@
-import { PROMPT_WAIT_MS, splitPaste, type PaceConfig } from '@shared/paste-pace'
+import { PASTE_ERROR, PROMPT_WAIT_MS, splitPaste, type PaceConfig } from '@shared/paste-pace'
 import type { PasteProgress } from '@shared/types'
 
 export type { PasteProgress }
@@ -26,6 +26,8 @@ export class PastePacer {
   private cfg: PaceConfig | null = null
   private timers: ReturnType<typeof setTimeout>[] = []
   private stopAfterLine = false
+  /** What the device said since the paste started (for PASTE_ERROR), capped. */
+  private reply = ''
   /** Between lines: what the next line still waits for. */
   private wait: { delay: boolean; prompt: boolean; sawBreak: boolean } | null = null
 
@@ -49,6 +51,7 @@ export class PastePacer {
     this.char = 0
     this.stopAfterLine = false
     this.wait = null
+    this.reply = ''
     // Not at a recognised prompt now (a Unix shell, an unmodelled platform): no prompt would be
     // recognised later either, so this paste uses the line delay only instead of 10 s per line.
     this.cfg = cfg.waitPrompt && !this.deps.atPrompt() ? { ...cfg, waitPrompt: false } : cfg
@@ -68,6 +71,16 @@ export class PastePacer {
 
   /** Device output (after the tab updated its current line): a line break, then a prompt, releases the wait. */
   output(text: string): void {
+    if (this.cfg && this.sent > 0) {
+      this.reply = (this.reply + text).slice(-8192)
+      // ANSI and CRs aside, the device rejected a line: stop there and name it.
+      const clean = this.reply.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, '')
+      const err = PASTE_ERROR.exec(clean)
+      if (err) {
+        const line = this.rejected(clean.slice(0, err.index))
+        return this.finish(true, { line, text: (this.lines[line - 1] ?? '').replace(/[\r\n]+$/, '').slice(0, 200), error: err[0].trim().slice(0, 200) })
+      }
+    }
     const w = this.wait
     if (!w || w.prompt) return
     if (!w.sawBreak && /[\r\n]/.test(text)) w.sawBreak = true
@@ -75,6 +88,26 @@ export class PastePacer {
       w.prompt = true
       this.next()
     }
+  }
+
+  /**
+   * Which sent line an error answers: the one whose echo came last before it. With a short delay
+   * and no prompt wait the next line may already be out when the error arrives, so `sent` alone
+   * would name the wrong line. Falls back to the last line sent.
+   */
+  private rejected(before: string): number {
+    let best = this.sent
+    let at = -1
+    for (let n = 1; n <= this.sent; n++) {
+      const echo = (this.lines[n - 1] ?? '').replace(/[\r\n]+$/, '').trim().slice(0, 40)
+      if (echo.length < 2) continue
+      const i = before.lastIndexOf(echo)
+      if (i >= 0 && i >= at) {
+        at = i
+        best = n
+      }
+    }
+    return best
   }
 
   private later(fn: () => void, ms: number): void {
@@ -138,10 +171,11 @@ export class PastePacer {
     this.typeLine()
   }
 
-  private finish(cancelled: boolean): void {
+  private finish(cancelled: boolean, failed?: PasteProgress['failed']): void {
     if (!this.cfg) return
     this.clearTimers()
-    const p: PasteProgress = { sent: this.sent, total: this.lines.length, done: true, ...(cancelled ? { cancelled: true } : {}) }
+    this.reply = ''
+    const p: PasteProgress = { sent: this.sent, total: this.lines.length, done: true, ...(cancelled ? { cancelled: true } : {}), ...(failed ? { failed } : {}) }
     this.cfg = null
     this.wait = null
     this.lines = []

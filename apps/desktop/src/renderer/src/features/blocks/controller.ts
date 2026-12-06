@@ -1,7 +1,7 @@
 import { resolve as resolveCommand, PROFILES, type PlatformId } from '@netaira/cli-model'
 import type { Terminal } from '@xterm/xterm'
 import { toast } from '../../lib/notify'
-import type { AnyPlatform } from '@shared/cli'
+import { promptState, type AnyPlatform } from '@shared/cli'
 import { blockOutput, BlockTracker, type Block } from '../../lib/blocks'
 import { writeClipboard } from '../../lib/clipboard'
 import { copyTicketReport, outputExcerpt, scrubTerminalText } from '../../lib/command-evidence'
@@ -11,6 +11,7 @@ import { hasTemplate, parseInWorker } from '../../lib/parse-client'
 import { parseHistory, ParseHistory } from '../../lib/table'
 import { sessionById, useUi } from '../../store'
 import { useBlocks } from './store'
+import { asConfig, saveEffect, SAVE_PLATFORMS, type ReadPrompt } from '../../lib/engineer-text'
 
 /** Under the IPC limit (200k): main redacts the whole text first, then keeps the first line and the tail for the model. */
 const ASK_MAX_CHARS = 190_000
@@ -76,6 +77,7 @@ export class BlockController {
 
   private closed(b: Block): void {
     this.emit()
+    this.trackSave(b)
     const platform = b.platform
     // Index lookup first: the end of a show tech costs nothing when no template knows the command.
     if (platform === 'auto' || !hasTemplate(platform, b.command)) return
@@ -86,6 +88,33 @@ export class BlockController {
       const prev = parseHistory.push(key, result)
       useBlocks.getState().setParsed(this.tabId, b.id, { result, at: Date.now(), prev })
     })
+  }
+
+  /**
+   * Running ≠ startup (ENGINEER-NATIVE): a configuration command on a platform that needs saving
+   * marks the tab unsaved; a save the device confirms ([OK], Copy complete) clears it. Read only:
+   * nothing is ever sent.
+   */
+  private trackSave(b: Block): void {
+    if (!SAVE_PLATFORMS.has(b.platform)) return
+    const tab = useUi.getState().tabs.find((t) => t.tabId === this.tabId)
+    if (!tab) return
+    const platform = b.platform
+    const read = (line: string): ReadPrompt | null => {
+      const p = promptState(line, platform)
+      return p.detected ? { config: p.mode === 'config', mode: p.detected.mode, command: p.pending } : null
+    }
+    const enters = (mode: string, command: string): boolean => {
+      if (!(platform in PROFILES)) return false
+      try {
+        return !!resolveCommand(platform as PlatformId, mode as never, command).enters
+      } catch {
+        return false
+      }
+    }
+    const effect = saveEffect(b.prompt, b.command, this.output(b), read, enters)
+    if (effect === 'unsaved' && !tab.unsaved) useUi.getState().updateTab({ tabId: this.tabId, unsaved: true })
+    if (effect === 'saved' && tab.unsaved) useUi.getState().updateTab({ tabId: this.tabId, unsaved: false })
   }
 
   get blocks(): readonly Block[] {
@@ -133,6 +162,18 @@ export class BlockController {
   async copyOutput(b: Block): Promise<void> {
     await writeClipboard(this.output(b))
     toast('Output copied', { description: b.command })
+  }
+
+  /**
+   * The block as configuration to paste elsewhere: prompts, pager residue and banners stripped
+   * (lib/engineer-text asConfig). A command typed in configuration mode is configuration too.
+   */
+  async copyAsConfig(b: Block): Promise<void> {
+    // The prompt and command go through the same filter as the output: `do show run` or `end` drop out.
+    const text = asConfig(`${b.prompt}${b.command}\n${this.output(b)}`)
+    if (!text) return void toast('Nothing to copy as config', { description: b.command })
+    await writeClipboard(text)
+    toast('Copied as config', { description: `${text.split('\n').length} lines` })
   }
 
   async copyCommand(b: Block): Promise<void> {

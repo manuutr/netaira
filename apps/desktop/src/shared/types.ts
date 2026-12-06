@@ -153,6 +153,8 @@ export interface PasteProgress {
   total: number
   done?: boolean
   cancelled?: boolean
+  /** The paste stopped because the device rejected a line (ENGINEER-NATIVE: stop at the first error). */
+  failed?: { line: number; text: string; error: string }
 }
 
 export interface CredentialInfo {

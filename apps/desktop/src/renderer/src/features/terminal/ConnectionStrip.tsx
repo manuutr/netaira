@@ -71,6 +71,15 @@ export function ConfigModeChip({ mode }: { mode: string }) {
   </Tooltip>
 }
 
+/** Running ≠ startup: configuration was entered and not saved yet. Netaira never saves by itself. */
+export const UNSAVED_HINT = 'Running config differs from startup: it is lost if the device reloads. Netaira never saves by itself.'
+
+export function UnsavedChip() {
+  return <Tooltip label={UNSAVED_HINT}>
+    <span data-unsaved role="status" aria-label="Unsaved configuration" className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn ring-1 ring-inset ring-warn/40">unsaved</span>
+  </Tooltip>
+}
+
 export function reconnectTab(tab: Tab) {
   void window.netaira.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
 }
@@ -168,6 +177,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         </span>
       </Tooltip>}
       {cfgMode && <ConfigModeChip mode={cfgMode} />}
+      {tab.unsaved && tab.state === 'connected' && <UnsavedChip />}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
@@ -187,7 +197,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
             </button>
           </Tooltip>
         )}
-        {!aira && <RunTimer tabId={tab.tabId} now={now} />}
+        {!aira && <RunTimer tabId={tab.tabId} now={now} breakHint={session?.platform === 'ios' || session?.platform === 'iosxe'} />}
         {/* Uptime lives in the status bar's vitals (one home); the strip keeps the session identity. */}
         {session && <ConnectionDetails tab={tab} name={session.name} info />}
       </span>
