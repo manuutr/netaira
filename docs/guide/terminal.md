@@ -145,6 +145,6 @@ Netaira splits the terminal into blocks: a prompt, its command, and the output u
 
 ![A command block and its toolbar](img/command-block.png)
 
-- Hover a block, or jump between prompts with `Mod+↑` / `Mod+↓`, to see its toolbar: **copy output** (`Mod+Alt+C`), **copy command**, **re-run**, **ask the AI about this block**, and **show as table** (`Mod+Alt+T`).
+- Hover a block, or jump between prompts with `Mod+↑` / `Mod+↓`, to see its toolbar: **Copy output** (`Mod+Alt+C`), **Re-run** (hover it for when the command ran), **Attach**, **Ask Aira** and, when the output parses, **Table** with its row count (`Mod+Alt+T`). **Copy command** and **Copy for ticket** are in the block's right-click menu and the palette.
 - **Re-run is safe.** The guard classifies the command first. A read-only command runs through the same checked path as the assistant's commands. Anything else (configuration, disruptive or unknown) is only typed at the prompt, without Enter, for you to review. Every re-run is in the audit log.
 - **Show as table** parses the output with the bundled TextFSM templates when one matches. Drag the grip at the top of the viewer, or focus it and press ↑ or ↓. Shift makes a larger adjustment, Home restores the default, and End expands the table. Netaira remembers the height. See [Productivity › Parsed tables](productivity.md#parsed-tables).
