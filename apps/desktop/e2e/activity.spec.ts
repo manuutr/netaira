@@ -147,7 +147,7 @@ test('the read-only control is one switch: loosening asks, tightening is one cli
   await expect(ctl).toHaveRole('switch')
   await expect(ctl).toHaveAccessibleName('Aira can propose changes')
   await expect(ctl).toHaveAttribute('aria-checked', 'false')
-  await expect(ctl).toHaveText('Read-only')
+  await expect(ctl).toHaveText('Aira read-only')
   // Keep read-only: nothing changes.
   await ctl.click()
   const ask = page.getByTestId('read-only-confirm')
@@ -176,8 +176,8 @@ test('the read-only control is one switch: loosening asks, tightening is one cli
   await ask.getByRole('button', { name: 'Keep read-only' }).click()
   // The lock and the word stay at any width (G10): no icon-only switch below 1000 px.
   await page.setViewportSize({ width: 900, height: 700 })
-  await expect(ctl).toHaveText('Read-only')
-  await expect(ctl.getByText('Read-only')).toBeVisible()
+  await expect(ctl).toHaveText('Aira read-only')
+  await expect(ctl.getByText('Aira read-only')).toBeVisible()
 })
 
 test('toasts step aside from an open popover or dialog, and come back when it closes', async ({ hop }) => {

@@ -23,8 +23,12 @@ export const READ_ONLY_COPY = {
 
 const TIGHTENED_TOAST = 'read-only-tightened'
 
-/** The state word a control shows (never cut: a narrow control shows its icon instead). */
-export const readOnlyStateText = (readOnly: boolean): string => (readOnly ? 'Read-only' : 'Changes allowed')
+/**
+ * The state words the status bar shows (never cut). ENGINEER-NATIVE P1-1: read-only names its scope
+ * (Aira and everything else Netaira sends for you, see the tooltip), so a green "Read-only" can't be
+ * read as the device session's own mode while the prompt says (config)#.
+ */
+export const readOnlyStateText = (readOnly: boolean): string => (readOnly ? 'Aira read-only' : 'Changes allowed')
 
 export interface ReadOnlyToggle {
   /** The saved mode (read-only until settings load). */
