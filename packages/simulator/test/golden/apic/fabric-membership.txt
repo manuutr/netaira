@@ -1,0 +1,7 @@
+apic1# show fabric membership
+ Serial Number  Node ID  Name       Model            Role        State   Pod  Address       Version
+ -------------  -------  ---------  ---------------  ----------  ------  ---  ------------  ---------------
+ FDO21120AAA    101      leaf101    N9K-C93180YC-FX  leaf        active  1    10.0.72.64    n9000-16.0(2h)
+ FDO21120AAB    102      leaf102    N9K-C93180YC-FX  leaf        active  1    10.0.72.65    n9000-16.0(2h)
+ FDO21130AAA    201      spine201   N9K-C9332C       spine       active  1    10.0.72.66    n9000-16.0(2h)
+apic1# 

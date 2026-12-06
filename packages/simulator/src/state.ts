@@ -9,7 +9,7 @@
 import { now as clockNow } from './core/runtime.ts'
 
 /** Platform ids; the same ids as @netaira/cli-model profiles where they overlap. */
-export type SimPlatform = 'ios' | 'nxos' | 'eos' | 'junos' | 'panos' | 'fortios' | 'iosxr' | 'asa' | 'aireos' | 'c9800' | 'aoscx' | 'vrp' | 'routeros'
+export type SimPlatform = 'ios' | 'nxos' | 'eos' | 'junos' | 'panos' | 'fortios' | 'iosxr' | 'asa' | 'aireos' | 'c9800' | 'aoscx' | 'vrp' | 'routeros' | 'apic'
 
 export interface Counters {
   inPkts: number

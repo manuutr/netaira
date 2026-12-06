@@ -62,6 +62,10 @@ const SLUGS: Record<string, Platform | null> = {
   huawei: 'vrp',
   'huawei-vrp': 'vrp',
   'huawei-vrpv8': 'vrp',
+  apic: 'apic',
+  'cisco-apic': 'apic',
+  'cisco-aci': 'apic',
+  'cisco-aci-apic': 'apic',
   // Known, but not a Netaira Platform yet (tier 3 and older switch OSes).
   'aruba-os': null,
   'aruba-osswitch': null,
@@ -115,6 +119,7 @@ export function guessPlatform(text: string | null | undefined): Platform | undef
   if (/ aos ?cx /.test(t)) return 'aoscx'
   if (/ vrp | huawei /.test(t)) return 'vrp'
   if (/ aireos /.test(t)) return 'aireos'
+  if (/ apic /.test(t)) return 'apic'
   if (/ asa /.test(t)) return 'asa'
   if (/ ios /.test(t)) return 'ios'
   return undefined

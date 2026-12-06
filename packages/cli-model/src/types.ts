@@ -6,7 +6,7 @@
  */
 
 /** Every modelled platform, Cisco first. Adding one: an id here, a profile, a tree file (see trees/index.ts). */
-export const PLATFORM_IDS = ['ios', 'iosxe', 'nxos', 'iosxr', 'asa', 'c9800', 'aireos', 'ciscosb', 'ftd', 'eos', 'junos', 'panos', 'fortios', 'aoscx', 'vrp'] as const
+export const PLATFORM_IDS = ['ios', 'iosxe', 'nxos', 'iosxr', 'asa', 'c9800', 'aireos', 'ciscosb', 'ftd', 'apic', 'eos', 'junos', 'panos', 'fortios', 'aoscx', 'vrp'] as const
 export type PlatformId = (typeof PLATFORM_IDS)[number]
 
 /**
@@ -300,13 +300,20 @@ export interface PlatformProfile {
    * (RouterOS `[` `{` `:` scripting, for example).
    */
   forbidden?: RegExp
+  /**
+   * The CLI is a Unix shell (Cisco APIC: the NX-OS style commands are programs run by bash).
+   * Words are program names and options, so they are matched exactly, never as abbreviations
+   * (`sh` is the Bourne shell, not `show`), and anything that does not resolve to a read is
+   * `blocked`, never `config`: an unmodelled word is an arbitrary program.
+   */
+  shell?: boolean
   /** Evidence that identifies this platform (see `fingerprint`). */
   fingerprint: FingerprintSignals
   /** The read-only command that prints this platform's version banner (used by `probeCommand`). */
   probe: string
 }
 
-export type PromptStyle = 'cisco' | 'nxos' | 'junos' | 'panos' | 'fortios' | 'aireos' | 'bare' | 'vrp'
+export type PromptStyle = 'cisco' | 'nxos' | 'junos' | 'panos' | 'fortios' | 'aireos' | 'bare' | 'vrp' | 'apic'
 
 export type EvidenceKind = 'sshServerVersion' | 'banner' | 'prompt' | 'showVersion'
 

@@ -30,6 +30,12 @@
   - The palette command shows on any active tab; on a disconnected or local one main refuses with "No such tab". Hiding it there would be cleaner.
   - Suggest-mode cards say "Waiting for Aira's judgement" after apply, though the model cannot judge there (found while building plans; predates them).
   - Not built yet: saving plans as files, and exporting a finished change as Markdown for the change ticket.
+- **APIC over SSH (preview, 2026-12-05): capture real output, then leave preview.** The DevNet always-on APIC answered HTTPS but not SSH (port 22 timed out), so the platform, parsers and simulator follow Cisco's documentation. On a real APIC (or the reservable ACI simulator), record and add as fixtures:
+  - the login banner, the prompt, `show version` and `acidiag version` (fingerprint);
+  - `moquery -c fvTenant`, `moquery -c fvCEp` (a few objects), `moquery -c fabricNode`, and `moquery` with no match (block layout, key padding, the "no objects" text);
+  - `show endpoints`, `show endpoints ip A`, a vPC endpoint and an endpoint with several IPs (column widths, how the node pair and vPC name print);
+  - harmless probes that settle the shell: `show version ; echo hi`, `echo $(id)`, `show version && echo hi`, `show ver`, `sh version`, and whether `show` pages long output.
+  - If `show` accepts abbreviations, they still stay refused (the first word is a program); only widen with evidence. Not modelled yet: `fabric <nodes> show …` (runs on switches), `show` families beyond the list, an endpoint equivalents row for multi-device runs.
 - **Network controllers (Catalyst Center, APIC), shipped unreleased 2026-12-05.**
   - **Client lookup found-path unverified.** The DevNet sandbox has no clients, so only "not found" was seen live. Check it on a Catalyst Center with wireless or wired clients.
   - **Live smoke test:** `NETAIRA_LIVE_CONTROLLERS=1 CATALYST_USER=… CATALYST_PASSWORD=… APIC_USER=… APIC_PASSWORD=… npx vitest run apps/desktop/test/controllers.live.test.ts`. The sandbox credentials are on Cisco's DevNet sandbox pages.

@@ -20,6 +20,8 @@ import { describe, expect, it } from 'vitest'
  *  - engine.ts and canonical.ts: they ARE the tokenizer and the canonicaliser.
  *  - policy-deny.ts `plainWords`: the as-typed fallback candidate, compared in addition to the
  *    canonical one (it can only block more).
+ *  - trees/apic.ts: the APIC CLI is bash (profile `shell`), so moquery gets its argv literally,
+ *    never abbreviated; splitting a quoted `-x` value into its options is what moquery does too.
  */
 
 const root = join(__dirname, '../../..')
@@ -43,7 +45,9 @@ const SHAPES: [string, RegExp][] = [
 /** Lines allowed to keep a shape, with why (file basename → line substrings). */
 const ALLOWED: Record<string, string[]> = {
   // The as-typed fallback candidate of a policy pattern (see the header).
-  'policy-deny.ts': ['.split(/\\s+/)']
+  'policy-deny.ts': ['.split(/\\s+/)'],
+  // moquery -x 'a=1 b=2': the shell argv, split the way moquery splits it (see the header).
+  'apic.ts': ['.split(/\\s+/)']
 }
 
 describe('Phase 8 lint: rules use the shared canonicaliser, not raw tokens', () => {

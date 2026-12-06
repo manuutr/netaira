@@ -19,6 +19,8 @@ export const BACKUP_COMMANDS: Readonly<Record<PlatformId, string>> = {
   aireos: 'show run-config commands',
   ciscosb: 'show running-config',
   ftd: 'show running-config',
+  // APIC: the NX-OS style configuration export of the fabric policy [unverified on a real APIC].
+  apic: 'show running-config',
   eos: 'show running-config',
   junos: 'show configuration | display set',
   panos: 'show config running',

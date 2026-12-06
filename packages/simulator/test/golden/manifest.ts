@@ -17,6 +17,7 @@ import { c9800 } from './c9800.ts'
 import { aoscx } from './aoscx.ts'
 import { vrp } from './vrp.ts'
 import { routeros } from './routeros.ts'
+import { apic } from './apic.ts'
 
 const IOS = 'docs/research/cli-cisco-ios.md'
 
@@ -103,4 +104,4 @@ export const ios: GoldenEntry[] = [
   }
 ]
 
-export const manifest: GoldenEntry[] = [...ios, ...eos, ...nxos, ...junos, ...panos, ...fortios, ...iosxr, ...asa, ...aireos, ...c9800, ...aoscx, ...vrp, ...routeros]
+export const manifest: GoldenEntry[] = [...ios, ...eos, ...nxos, ...junos, ...panos, ...fortios, ...iosxr, ...asa, ...aireos, ...c9800, ...aoscx, ...vrp, ...routeros, ...apic]

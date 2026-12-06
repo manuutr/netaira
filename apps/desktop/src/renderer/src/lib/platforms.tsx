@@ -14,6 +14,7 @@ export const PLATFORM_SHORT: Readonly<Record<SessionPlatform, string>> = {
   aireos: 'AIR',
   ciscosb: 'SB',
   ftd: 'FTD',
+  apic: 'ACI',
   eos: 'EOS',
   junos: 'JUN',
   panos: 'PAN',
@@ -31,6 +32,7 @@ const HINT: Partial<Record<Platform, string>> = {
   aireos: 'legacy wireless controller',
   ciscosb: 'small business switches',
   ftd: 'Firepower Threat Defense',
+  apic: 'ACI controller shell, read-only',
   aoscx: 'CX switches'
 }
 

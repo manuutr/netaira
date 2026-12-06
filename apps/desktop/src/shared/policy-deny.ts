@@ -107,7 +107,9 @@ export const CONFIG_DUMPS: Readonly<Partial<Record<Platform, readonly string[]>>
   fortios: ['show', 'show full-configuration'],
   aoscx: ['show running-config', 'show startup-config', 'show checkpoint'],
   vrp: ['display current-configuration', 'display saved-configuration', 'display configuration', 'display this'],
-  aireos: ['show run-config', 'show running-config']
+  aireos: ['show run-config', 'show running-config'],
+  // APIC: `moquery -x rsp-subtree=full` prints any part of the fabric policy, so it counts as a dump.
+  apic: ['show running-config', 'moquery']
 }
 
 const TECH = ['show tech-support']

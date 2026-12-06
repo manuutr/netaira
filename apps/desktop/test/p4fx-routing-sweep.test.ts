@@ -21,7 +21,7 @@ const withSession = (p: PlatformId) => CONFIG_SESSIONS[p].enter.length > 0 && !C
 describe('routing sweep over every cli-model line', { timeout: 30_000 }, () => {
   it('covers every platform with thousands of lines', () => {
     expect(LINES.length).toBeGreaterThan(process.env.NETAIRA_SAMPLE_SWEEP ? 10_000 : 100_000)
-    expect(new Set(LINES.map((l) => l.platform)).size).toBe(15)
+    expect(new Set(LINES.map((l) => l.platform)).size).toBe(16)
   })
 
   it('R1: no read is rerouted into a configuration session', () => {

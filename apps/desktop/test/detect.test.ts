@@ -24,7 +24,8 @@ const EXPECT: Record<SimPlatform, PlatformId | 'unknown'> = {
   c9800: 'c9800',
   aoscx: 'aoscx',
   vrp: 'vrp',
-  routeros: 'unknown'
+  routeros: 'unknown',
+  apic: 'apic'
 }
 
 const sims: RunningSim[] = []

@@ -19,6 +19,8 @@ export const PLATFORM_MAP: Readonly<Record<string, readonly string[]>> = {
   junos: ['juniper_junos'],
   panos: ['paloalto_panos'],
   fortios: ['fortinet'],
+  // ntc-templates has no APIC templates: moquery and show endpoints use Netaira's own parsers (native.ts).
+  apic: [],
   aoscx: ['aruba_aoscx'],
   vrp: ['huawei_vrp'],
   routeros: ['mikrotik_routeros']

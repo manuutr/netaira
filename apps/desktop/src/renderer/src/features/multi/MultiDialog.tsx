@@ -15,6 +15,7 @@ import { PLATFORM_SHORT, platformLabel } from '../../lib/platforms'
 import { useUi } from '../../store'
 import { mergeTables } from './tables'
 import { attachRun, isFinal, subscribeMulti, useMulti, type TargetResult } from './store'
+import { parserSource } from '@netaira/parsers/match'
 
 type Kind = keyof Required<TargetSpec>
 
@@ -529,7 +530,7 @@ function Results(): React.JSX.Element {
                 headers={res.table.headers}
                 rows={res.table.rows}
                 title={row?.target.name}
-                source={`TextFSM · ${res.table.template.replace(/\.textfsm$/, '')}`}
+                source={parserSource(res.table.template)}
                 resetKey={selected}
                 className="flex-1"
               />

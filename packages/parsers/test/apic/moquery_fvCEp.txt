@@ -1,0 +1,26 @@
+Total Objects shown: 1
+
+# fv.CEp
+name         : 00:50:56:A1:20:01
+annotation   :
+childAction  :
+contName     :
+dn           : uni/tn-Acme/ap-shop/epg-db/cep-00:50:56:A1:20:01
+encap        : vlan-120
+extMngdBy    :
+fabricPathDn : topology/pod-1/paths-102/pathep-[eth1/7]
+id           : 0
+idepdn       :
+ip           : 10.1.20.21
+lcC          : learned
+lcOwn        : local
+mac          : 00:50:56:A1:20:01
+mcastAddr    : not-applicable
+modTs        : 2026-11-20T09:14:02.118+00:00
+monPolDn     : uni/tn-common/monepg-default
+nameAlias    :
+rn           : cep-00:50:56:A1:20:01
+status       :
+uid          : 0
+uuid         :
+vmmSrc       :

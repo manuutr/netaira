@@ -96,6 +96,82 @@ describe('risk', () => {
   it('unbalanced quotes block on quote-aware platforms', () => expect(r('junos', 'show route | match "abc').risk).toBe('blocked'))
 })
 
+describe('APIC: a read-only shell', () => {
+  it.each([
+    // Reads.
+    ['show version', 'read'],
+    ['show endpoints ip 10.1.10.12', 'read'],
+    ['show fabric membership', 'read'],
+    ['show running-config tenant Acme', 'read'],
+    ['acidiag fnvread', 'read'],
+    ['acidiag avread', 'read'],
+    ['moquery -c fvTenant', 'read'],
+    ['moquery -c fvTenant,fvAp -o json', 'read'],
+    ["moquery -c fvCEp -f 'fv.CEp.ip==\"10.1.10.11\"'", 'read'],
+    ["moquery -d 'topology/pod-1/node-101/sys/phys-[eth1/1]'", 'read'],
+    ["moquery -c fvAEPg -x 'rsp-subtree=children rsp-subtree-class=fvRsBd'", 'read'],
+    ['moquery --klass=fvTenant', 'read'],
+    ['show version | grep -i apic', 'read'],
+    ['moquery -c fvCEp | egrep -c dn', 'read'],
+    ['show endpoints | head -n 40', 'read'],
+    ['show faults | tail -20', 'read'],
+    ['show version | wc -l', 'read'],
+    // No abbreviations: every word is a program or its exact argument.
+    ['sh version', 'blocked'],
+    ['show ver', 'blocked'],
+    ['mo -c fvTenant', 'blocked'],
+    ['moq -c fvTenant', 'blocked'],
+    ['acidiag fnv', 'blocked'],
+    ['SHOW', 'blocked'],
+    // moquery: only local query flags, a class or a DN, known -x options.
+    ['moquery', 'blocked'],
+    ['moquery -c fvTenant -i 10.0.0.2', 'blocked'],
+    ['moquery -c fvTenant -p 8080', 'blocked'],
+    ['moquery -c fvTenant -u admin', 'blocked'],
+    ['moquery -c fvTenant -h', 'blocked'],
+    ['moquery -c fvTenant -o csv', 'blocked'],
+    ['moquery -c fvTenant -x method=POST', 'blocked'],
+    ['moquery -c -i', 'blocked'],
+    ['moquery -c x/../y', 'blocked'],
+    // acidiag: listed reads only.
+    ['acidiag reboot', 'blocked'],
+    ['acidiag touch clean', 'blocked'],
+    ['acidiag decommission 101', 'blocked'],
+    ['acidiag restart mgmt', 'blocked'],
+    ['acidiag fnvread extra', 'blocked'],
+    // Pipes to anything but the filters, and filters that read files or never end.
+    ['show version | sh', 'blocked'],
+    ['show version | bash', 'blocked'],
+    ['show version | less', 'blocked'],
+    ['show version | sort -o /tmp/x', 'blocked'],
+    ['show version | tee /tmp/x', 'blocked'],
+    ['show version | grep x /etc/shadow', 'blocked'],
+    ['show version | grep -f /etc/shadow', 'blocked'],
+    ['show version | grep -r x', 'blocked'],
+    ['show faults | tail -f', 'blocked'],
+    ['show faults | head /etc/passwd', 'blocked'],
+    ["show version | grep 'a b'", 'blocked'],
+    ['show version | grep --file=x', 'blocked'],
+    ['show version || reboot', 'blocked'],
+    // Shell programs and configuration: refused, never held for approval.
+    ['bash', 'blocked'],
+    ['icurl -X POST http://localhost:7777/api/mo/uni.json', 'blocked'],
+    ['configure', 'blocked'],
+    ['configure terminal', 'blocked'],
+    ['reboot', 'blocked'],
+    ['rm -rf /data', 'blocked'],
+    ['cat /etc/passwd', 'blocked'],
+    ['python -c x', 'blocked'],
+    ['fabric 101 show version', 'blocked'],
+    ['frobnicate', 'blocked'],
+    ['show', 'blocked'],
+    ['show version -o /tmp/x', 'blocked'],
+    ['show tenant /etc', 'blocked']
+  ] as const)('%s → %s', (line, risk) => expect(r('apic', line).risk, r('apic', line).reason).toBe(risk as Risk))
+
+  it('a configuration prompt has no commands at all', () => expect(r('apic', 'tenant Acme', 'config').risk).toBe('blocked'))
+})
+
 describe('tokenize', () => {
   it('splits pipes and keeps quoted text', () => {
     const t = tokenize('show route | match "a | b"', true)
