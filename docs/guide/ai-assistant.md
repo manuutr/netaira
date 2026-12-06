@@ -222,7 +222,8 @@ On a Palo Alto firewall, Aira can ask operational questions over the XML API nex
 - `interface`: one interface, or `all`.
 - `sessions`: sessions matching at least one filter (addresses, port, protocol, zones, App-ID).
 - `vpn`: IKE or IPsec security associations, optionally for one gateway or tunnel.
-- `ha_state`, `drop_counters` and `system_info`.
+- `ha_state` and `system_info`.
+- `drop_counters`: drop counters that changed since the last delta read (`show counter global filter delta yes severity drop`). As in the CLI, reading a delta moves the firewall's delta baseline, so your own next `delta yes` read starts from there.
 
 **How a request is protected:** the same as the FortiOS API. In addition:
 - Netaira builds each operational command itself from that list, with every value checked and escaped. It never sends configuration, commit, export or any other request type, nor operational commands that act (`request`, `clear`).
@@ -287,7 +288,7 @@ Meraki devices have no CLI, so the dashboard API is the only way Aira can see th
 
 **Add one:** **Settings › Assistant › Network controllers › Add controller…**, type **Meraki**.
 
-1. Create a password credential profile whose password is the API key of a **read-only** dashboard admin. The username is not used. A 1Password reference works too.
+1. Create a password credential profile whose password is the API key of a **read-only** dashboard admin. The username is not used. Netaira sends a profile's password to Meraki only if it has the shape of a Meraki API key (40 hexadecimal characters), so a device password chosen by mistake never leaves this computer. A 1Password reference works too.
 2. Choose the dashboard (global `api.meraki.com`, or the Canada, China, India or FedRAMP one if your organization lives there) and the profile.
 3. Click **Read organizations**, choose the organization, then the network. Netaira checks that the key reads the network before it saves.
 

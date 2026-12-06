@@ -79,13 +79,33 @@ const errText = (a: MerakiAnswer): string => {
   }
 }
 
+/** A Meraki refusal: Netaira's own words, and Meraki's error text apart (`detail`), framed as untrusted. */
+export class MerakiError extends ControllerError {
+  constructor(
+    message: string,
+    readonly detail?: string
+  ) {
+    super(message)
+  }
+}
+
 export function merakiOk(a: MerakiAnswer, what: string): void {
   if (a.status >= 200 && a.status < 300) return
-  const e = errText(a)
-  if (a.status === 401) throw new ControllerError(`${what}: Meraki refused the API key (HTTP 401${e ? `: ${e}` : ''}); check the key in the credential profile`)
-  if (a.status === 403) throw new ControllerError(`${what}: the key's admin has no access to this (HTTP 403)`)
-  if (a.status === 429) throw new ControllerError(`${what}: the organization's API rate limit was hit (HTTP 429); try again in a few seconds`)
-  throw new ControllerError(`${what}: HTTP ${a.status}${e ? ` (${e})` : ''}`)
+  const e = errText(a) || undefined
+  if (a.status === 401) throw new MerakiError(`${what}: Meraki refused the API key (HTTP 401); check the key in the credential profile`, e)
+  if (a.status === 403) throw new MerakiError(`${what}: the key's admin has no access to this (HTTP 403)`, e)
+  if (a.status === 429) throw new MerakiError(`${what}: the organization's API rate limit was hit (HTTP 429); try again in a few seconds`, e)
+  throw new MerakiError(`${what}: HTTP ${a.status}`, e)
+}
+
+/**
+ * Meraki API keys are 40 hexadecimal characters. A profile password of any other shape (an SSH or
+ * enable password) is never sent to Meraki's cloud, whichever profile the renderer names.
+ */
+export function merakiKey(password: string): string {
+  const k = password.trim()
+  if (!/^[0-9a-f]{40}$/i.test(k)) throw new ControllerError('The credential profile\'s password is not a Meraki API key (40 hexadecimal characters); nothing was sent')
+  return k
 }
 
 function lines(fields: [string, unknown][]): string {

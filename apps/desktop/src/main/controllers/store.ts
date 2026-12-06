@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { ControllerInfo, ControllerKind } from '@shared/controllers'
+import { merakiHost, type ControllerInfo, type ControllerKind } from '@shared/controllers'
 
 /**
  * Saved controllers: kind, name, host, port, the credential profile and the trusted certificate pin.
@@ -22,7 +22,7 @@ export class ControllerStore {
     if (!raw) return []
     try {
       const j = JSON.parse(raw) as unknown
-      return Array.isArray(j) ? (j as ControllerInfo[]).filter((c) => c && KINDS.includes(c.kind) && typeof c.id === 'string') : []
+      return Array.isArray(j) ? (j as ControllerInfo[]).filter((c) => c && KINDS.includes(c.kind) && typeof c.id === 'string' && (c.kind !== 'meraki' || (!!c.meraki && merakiHost(c.meraki.region) === c.host))) : []
     } catch {
       return []
     }
