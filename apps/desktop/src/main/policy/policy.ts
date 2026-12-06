@@ -116,7 +116,13 @@ export const PolicySchema = z.strictObject({
   /** `true`: the TFTP server may serve files but never receive them. */
   disableTftpReceive: z.boolean().optional(),
   /** `true`: the local MCP server (outside agents) cannot be turned on. */
-  disableMcpServer: z.boolean().optional()
+  disableMcpServer: z.boolean().optional(),
+  /** `true`: Aira cannot call outside MCP tools (Settings › Assistant › Outside tools). */
+  disableMcpClient: z.boolean().optional(),
+  /** Outside MCP servers allowed: name, URL or command patterns (`*` matches anything); others are refused. */
+  allowedMcpServers: z.array(z.string().trim().min(1).max(300)).max(100).optional(),
+  /** Outside tools allowed: `server/tool` patterns (`*` matches anything); others cannot be enabled. */
+  allowedMcpTools: z.array(z.string().trim().min(1).max(200)).max(200).optional()
 })
 
 export type Policy = z.infer<typeof PolicySchema>
@@ -139,6 +145,9 @@ export function locksOf(p: Policy): PolicyLocks {
     tftpDisabled: !!p.disableTftpServer,
     tftpReceiveDisabled: !!p.disableTftpServer || !!p.disableTftpReceive,
     mcpServerDisabled: !!p.disableMcpServer,
+    mcpClientDisabled: !!p.disableMcpClient,
+    allowedMcpServers: p.allowedMcpServers ?? null,
+    allowedMcpTools: p.allowedMcpTools ?? null,
     blockedCommands: blocked,
     fleetMaxConcurrency: p.fleet?.maxConcurrency ?? null,
     fleetMaxTokenBudget: p.fleet?.maxTokenBudget ?? null,
@@ -173,6 +182,8 @@ export const FAIL_CLOSED: PolicyLocks = {
   tftpDisabled: true,
   tftpReceiveDisabled: true,
   mcpServerDisabled: true,
+  // No outside tool is called, and no local program is started for one.
+  mcpClientDisabled: true,
   // AI is off anyway; set explicitly so no image is accepted if that ever changes.
   assistantImagesDisabled: true,
   builtinPersonasOnly: true

@@ -228,6 +228,14 @@ const api: NetairaApi = {
     plan: (req) => inv('agent:plan', req),
     onEvent: (cb) => on<[AgentEvent]>('agent:event', cb)
   },
+  mcpClient: {
+    list: () => inv('mcpClient:list'),
+    save: (input) => inv('mcpClient:save', input),
+    remove: (id) => inv('mcpClient:remove', id),
+    setServer: (id, patch) => inv('mcpClient:setServer', { id, ...patch }),
+    connect: (id) => inv('mcpClient:connect', id),
+    setTool: (id, tool, on) => inv('mcpClient:setTool', { id, tool, on })
+  },
   mcp: {
     status: () => inv('mcp:status'),
     newToken: (client) => inv('mcp:newToken', { client }),

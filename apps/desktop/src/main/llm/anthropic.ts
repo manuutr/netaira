@@ -150,7 +150,7 @@ export class AnthropicProvider implements LlmProvider {
           description: t.description,
           input_schema: t.inputSchema as Anthropic.Beta.BetaTool.InputSchema,
           // Server-validated inputs. Inputs are short CLI lines, so eager streaming buys nothing.
-          strict: true
+          strict: t.strict !== false
         })),
         messages: toParams(req.messages)
       }

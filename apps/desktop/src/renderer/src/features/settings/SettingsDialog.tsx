@@ -23,6 +23,7 @@ import { openSettings, useSettingsNav } from '../../lib/settings-nav'
 import { useUi } from '../../store'
 import { AssistantSection } from './AssistantSection'
 import { ControllersSection } from './ControllersSection'
+import { OutsideToolsSection } from './OutsideToolsSection'
 import { DataPanel } from './DataPanel'
 import { KeyboardPanel } from './KeyboardPanel'
 import { Row, Section, Toggle } from './parts'
@@ -468,6 +469,9 @@ export function SettingsDialog(): React.JSX.Element {
               </Section>
               <Section title="Network controllers">
                 <ControllersSection />
+              </Section>
+              <Section title="Outside tools">
+                <OutsideToolsSection />
               </Section>
               <Section title="Agent access">
                 <AgentAccessSection />

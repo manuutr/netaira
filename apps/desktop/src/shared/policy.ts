@@ -26,6 +26,12 @@ export interface PolicyLocks {
   tftpReceiveDisabled: boolean
   /** The local MCP server cannot be turned on (`disableMcpServer`; see `mcpBlockedBy`). */
   mcpServerDisabled: boolean
+  /** Aira cannot call outside MCP tools (`disableMcpClient`; shared/mcp-client.ts). */
+  mcpClientDisabled: boolean
+  /** Outside MCP servers allowed (name, URL or command patterns); null: any the engineer adds. */
+  allowedMcpServers: string[] | null
+  /** Outside tools allowed (`server/tool` patterns); null: any the engineer enables. */
+  allowedMcpTools: string[] | null
   /** Extra blocked command patterns, per platform key ("all" applies everywhere). */
   blockedCommands: Record<string, string[]>
   fleetMaxConcurrency: number | null
@@ -66,6 +72,9 @@ export const NO_LOCKS: PolicyLocks = {
   tftpDisabled: false,
   tftpReceiveDisabled: false,
   mcpServerDisabled: false,
+  mcpClientDisabled: false,
+  allowedMcpServers: null,
+  allowedMcpTools: null,
   blockedCommands: {},
   fleetMaxConcurrency: null,
   fleetMaxTokenBudget: null,

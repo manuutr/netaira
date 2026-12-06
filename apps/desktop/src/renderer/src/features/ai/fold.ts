@@ -19,7 +19,8 @@ export function foldedSteps(entries: readonly Entry[]): Set<string> {
       continue
     }
     if (e.kind === 'proposal') {
-      card = e.state === 'approved' || e.change ? e : null
+      // An outside tool call's card shows the arguments, not the answer: its step row stays.
+      card = (e.state === 'approved' || e.change) && !e.outside ? e : null
       lines = new Set(card ? [...card.commands, ...(card.wrapper?.before ?? []), ...(card.wrapper?.after ?? []), ...(card.rollback ?? []), ...(card.verify ?? []).map((v) => v.command)].map(norm) : [])
       continue
     }

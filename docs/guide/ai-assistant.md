@@ -245,6 +245,33 @@ Use an account with a read-only role: **Observer** on Catalyst Center (path trac
 
 Checked against Cisco's DevNet always-on sandboxes on 2026-12-05: Catalyst Center (device by IP, path trace, client not found) and APIC 6.1 (endpoint lookup, faults by tenant and node). A client that *is* found has not been seen yet, because the sandbox has no clients.
 
+### Outside tools (MCP)
+
+Aira can call tools on MCP servers you add, such as a NetBox, IP Fabric or Meraki MCP server, when they answer a question better than the device. You choose each tool; nothing is on until you turn it on.
+
+**Add a server:** **Settings › Assistant › Outside tools › Add server…**
+
+- **Address (HTTP):** the server's Streamable HTTP endpoint, usually ending in `/mcp`, and an optional bearer token. Use `https` for a server on another computer; plain `http` is accepted only on this computer. Leave tokens out of the address: put them in **Token**.
+- **Program on this computer (stdio):** the program to start, its arguments one per line, and environment variables. Netaira starts it without a shell, so each line is passed as written. It gets your variables and a minimal system environment (`PATH`, home and temp folders), never Netaira's own. Variables that change how a program or its interpreter loads (`PATH`, `NODE_OPTIONS`, `LD_*`, `DYLD_*`, `PYTHON*`, `JAVA_TOOL_OPTIONS` and similar) are refused. The program, each argument and each shown value can be up to 400 characters, so the start dialog can show all of it. On Windows, name an `.exe`: a `.cmd` or `.bat` needs a shell, which Netaira does not use.
+
+Tokens and environment values are encrypted in the vault and never shown again.
+
+**Turn tools on:** press **Review tools**. Netaira connects (for a program, a system dialog shows the exact program, arguments and environment values, with control and invisible characters escaped and values of variables whose names look secret hidden, and asks before starting it; after any change it asks again and says what changed) and lists the server's tools with their descriptions, every one off. **What Aira reads** under each tool shows the description and input schema exactly as Aira will be offered them; Aira never gets more than that. Turn on the ones Aira may call. A server can say a tool **only reads**; Netaira shows that claim but cannot check it, so give the server an account with read-only rights.
+
+**When a server changes a tool:** turning a tool on pins its name, description and input schema. Each time Netaira connects (from Settings, or when you ask Aira something) it compares the server's list with the pins. If a tool's definition changed or it is gone, Netaira stops offering it and marks it **changed, review** until you turn it on again. Changing a server's address, program, arguments or environment turns all its tools off. A new address on a different host also needs the token again.
+
+**When Aira calls one:**
+
+- **Ask before each call** is on for a new server. The call waits on a card in the Assistant panel that shows the tool and the exact arguments that will be sent, with real names. Nothing is sent until you press **Approve**. With it off, Aira sends real names to the server without asking; each call is still logged. On a session tagged Production, Netaira always asks. Read-only mode does not stop outside tools, because they send nothing to the device, but it does not approve them either.
+- **Real names go to the server.** Aira sees device names and labels as aliases. Netaira puts the real names back into the arguments before it sends them, because the server needs them. The answer coming back is masked again before Aira reads it.
+- **Logged.** Every call is written to **What left this machine** (destination, tool and the arguments as sent) and to the audit log as an **outside tool** row, even when request logging is off for model requests. A team policy that requires that log refuses a call it cannot record.
+- **Untrusted.** Tool descriptions and answers come from the server. Aira gets them as untrusted data, like command output: cleaned, names masked, size-capped (20,000 characters per answer, and Netaira stops reading an HTTP response past 4 MB) and framed. Netaira never reads the server's own instructions, and it never lets a server ask Aira's model for anything.
+- **Limits:** 10 outside tool calls per question. Netaira connects only when you press **Review tools** or ask Aira something with a tool on; it never polls a server. A program keeps running until you turn the server off, edit or remove it, or quit Netaira.
+
+Only Aira in a session's Assistant panel uses outside tools. [Agent access](#agent-access-mcp), suggestions, Plan a change and fleet investigations never do.
+
+**Team policy:** `disableMcpClient` turns outside tools off. `allowedMcpServers` and `allowedMcpTools` limit which servers and tools can be used. With **Keep the assistant on this machine** on, only programs and servers at `localhost`, `127.0.0.0/8` or `::1` can be used. A program can still reach the network itself (`mcp-remote`, a cloud server started with `npx`), so when the team policy keeps the assistant on this machine, a program is allowed only if `allowedMcpServers` lists its full path. `allowedMcpServers` matches URLs and full program paths, never the names you give servers. See [team policy](team-policy.md).
+
 ## Proposals, diff and approval
 
 With [read-only mode](safety-and-audit.md#read-only-mode) on (the default), proposals are refused. Turn it off from the status bar ("Read-only"), the switch in the panel header (**Assistant can propose changes**, in the device and workspace conversations), the palette (**Turn read-only mode off**) or Settings. The header switch asks first ("Let the assistant propose changes?"); turning read-only back on is one click. You still approve every change.

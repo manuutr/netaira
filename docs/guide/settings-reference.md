@@ -47,6 +47,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Connection** | Makes one minimal request with the values above. Nothing is saved until you press Save. | — | `aiConnection`<br>`netaira://settings/assistant/aiConnection` |
 | **Persona** | The assistant's name, avatar and manner. Tone and focus only: read-only mode, approvals, the command guard and redaction always apply. | Aira (built-in) | `assistantPersonas`<br>`netaira://settings/assistant/assistantPersonas` |
 | **Controllers** | Aira asks them read-only questions during an investigation: path trace, where a client or endpoint is attached, faults. Nothing is polled or synced. | — | `controllers`<br>`netaira://settings/assistant/controllers` |
+| **Outside tools** | MCP servers Aira may ask during an investigation, such as a source of truth or a monitoring system. Each tool starts off. Calls are logged under What left this machine, with the real names they send. | — | `mcpClient`<br>`netaira://settings/assistant/mcpClient` |
 | **Agent access** | Outside agents (Claude Code, Codex and other MCP clients) use your open sessions through Netaira: reads pass the guard, changes become cards you approve, and everything is in the audit log. | — | `mcpServer`<br>`netaira://settings/assistant/mcpServer` |
 | **Connect an agent** | Copies a setup line with a new token. Netaira keeps only a fingerprint of it, so copy it again to connect another agent; older tokens stop working. | — | `mcpToken`<br>`netaira://settings/assistant/mcpToken` |
 | **Agent access port** | On 127.0.0.1 only. Change it if another program uses it. | — | `mcpPort`<br>`netaira://settings/assistant/mcpPort` |
@@ -158,6 +159,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
-73 settings in 14 sections.
+74 settings in 14 sections.
 
 <!-- /generated:settings -->
