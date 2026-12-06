@@ -108,7 +108,7 @@ These belong to one part of the window and are not rebindable.
 
 | Where | Key | Action |
 | --- | --- | --- |
-| Terminal | Tab, → or End | Accept the autocomplete ghost text (Tab goes to the device when none is showing) |
+| Terminal | → or End | Accept the autocomplete ghost text (Tab always goes to the device) |
 | Terminal, after `@ai ` | `@`, then Up/Down, Tab or Enter, Esc | Open the session list, choose, insert, close |
 | Terminal | Ctrl+click (⌘-click) on a link | Open it, after a confirmation |
 | Terminal | Esc | Always goes to the device, even while the assistant drives the session. Stop the assistant with `Mod+.` (Stop the assistant) |

@@ -12,7 +12,7 @@ const ghostText = (page: Page) => async () => (await ghost(page)).text
 /** Wait until the device has echoed what we typed (the screen is current). */
 const echoed = async (termText: () => Promise<string>, re: RegExp) => expect.poll(termText).toMatch(re)
 
-test('ghost text at the IOS-XE prompt: Tab, → and End accept, Tab without a ghost goes to the device, hints show help', async ({ hop }) => {
+test('ghost text at the IOS-XE prompt: → and End accept, Tab always goes to the device, hints show help', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
   await page.keyboard.type('sh')
@@ -31,9 +31,14 @@ test('ghost text at the IOS-XE prompt: Tab, → and End accept, Tab without a gh
   expect(await hop.termText()).not.toMatch(/show ip interfaceerface/)
   await page.keyboard.type(' br')
   await expect.poll(ghostText(page)).toBe('ief')
-  // Tab accepts a visible ghost, like → and End.
+  // Tab never accepts, even with a ghost shown: one 0x09 to the device, whose own completion answers.
+  const got: string[] = []
+  const onInput = (d: string) => void got.push(d)
+  hop.sims.ios.events.on('input', onInput)
   await page.keyboard.press('Tab')
-  await echoed(hop.termText, /core-sw1#show ip interface brief$/)
+  await expect.poll(() => got.join('')).toBe('\t')
+  hop.sims.ios.events.off('input', onInput)
+  await echoed(hop.termText, /core-sw1#show ip interface brief\s*$/)
   expect(await ghostText(page)()).toBe('')
   await page.keyboard.press('Enter')
   await echoed(hop.termText, /Vlan10[\s\S]*core-sw1#\s*$/)
@@ -176,7 +181,7 @@ test('ghost text waits for the echo: it is never drawn ahead of characters the d
   for (const s of seen) expect(Math.abs(s.left - s.cursor)).toBeLessThan(1.5)
 })
 
-test('? and Tab reach the device byte-exact with the hint list open; the device’s own ? answer wins (ENGINEER-NATIVE P1-3)', async ({ hop }) => {
+test('? and Tab reach the device byte-exact with the hint list open or a ghost shown; the device’s own ? answer wins (ENGINEER-NATIVE P1-3)', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
   const got: string[] = []
@@ -211,6 +216,15 @@ test('? and Tab reach the device byte-exact with the hint list open; the device�
     await expect(hints).toHaveAttribute('data-source', 'device')
     await expect(hints.locator('.hop-hints-source')).toHaveText('From the device')
     await expect(hints).toContainText('IP ARP table')
+    await page.keyboard.press('Control+U')
+    await echoed(hop.termText, /core-sw1#\s*$/)
+    // ? with a ghost shown: one '?', the ghost is not typed.
+    await page.keyboard.type('show vers')
+    await expect.poll(ghostText(page)).toBe('ion')
+    got.length = 0
+    await page.keyboard.press('?')
+    await expect.poll(() => got.join('')).toBe('?')
+    await echoed(hop.termText, /version[\s\S]*core-sw1#show vers\s*$/)
     await page.keyboard.press('Control+U')
   } finally {
     hop.sims.ios.events.off('input', onInput)

@@ -5,7 +5,7 @@ import { toast } from '../lib/notify'
 import type { Cell } from '@netaira/parsers'
 import { writeClipboard } from '../lib/clipboard'
 import { cellText, compareCells, toDelimited, type TableDiff } from '../lib/table'
-import type { Rung } from '../lib/status-ladder'
+import { RUNG_TEXT, type Rung } from '../lib/status-ladder'
 import { Button } from './Button'
 import { cn } from './cn'
 import { Input } from './Input'
@@ -53,7 +53,6 @@ export interface DataTableProps {
 }
 
 /** Text colour per ladder rung (literal classes, so Tailwind sees them). */
-const RUNG_TEXT: Record<Rung, string> = { ok: 'text-ok', warn: 'text-warn', severe: 'text-severe', danger: 'text-danger', neutral: 'text-neutral' }
 
 /**
  * The one table (round 2): block tables in a terminal pane and the multi-device Table tab. Sort by

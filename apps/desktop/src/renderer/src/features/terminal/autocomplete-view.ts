@@ -5,9 +5,9 @@ import { DeviceHelp, LiveHarvest, reconcileLine, screenMode, suggest, type Sugge
 /**
  * Terminal autocomplete: ghost text after the cursor and a small hint list under the line, drawn as
  * DOM over the xterm canvas. Nothing is written into the terminal buffer, so ghost text never
- * reaches copy, scrollback, logs or find. Accepting (Tab, → or End) types only the remaining characters
- * through the normal input path. With no ghost on screen, Tab goes to the device (its own completion),
- * and Enter and everything else always go to the device.
+ * reaches copy, scrollback, logs or find. Accepting (→ or End) types only the remaining characters
+ * through the normal input path. Tab, `?`, Enter and everything else always go to the device: keys an
+ * IOS engineer relies on are never intercepted (ENGINEER-NATIVE P1-3).
  *
  * The typed line comes from the caller's local tracking (lib/aiprefix), so a suggestion is ready in
  * the keystroke handler without waiting for the device echo. The screen is the source of truth: once
@@ -91,7 +91,7 @@ export class TermAutocomplete {
   keydown(e: KeyboardEvent): boolean {
     this.keyAt = e.timeStamp || performance.now()
     if (!this.ghost) return false
-    const accept = (e.key === 'Tab' || e.key === 'ArrowRight' || e.key === 'End') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey
+    const accept = (e.key === 'ArrowRight' || e.key === 'End') && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey
     if (!accept) return false
     // The DOM may be stale (scrolled back, setting turned off, assistant started): check again, and
     // let the key go to the device if the ghost should no longer be there.

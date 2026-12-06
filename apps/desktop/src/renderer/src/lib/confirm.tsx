@@ -121,7 +121,7 @@ export function ConfirmHost(): React.JSX.Element {
       }
     >
       {req?.alert && <p role="alert" data-testid="confirm-alert" className="mb-2 rounded-md bg-danger-soft px-2.5 py-1.5 text-sm font-medium text-danger">{req.alert}</p>}
-      <p>{req?.description}</p>
+      {req?.description && <p>{req.description}</p>}
       {req?.note && <p className="mt-2 text-sm text-fg-muted" data-testid="confirm-note">{req.note}</p>}
       {req?.checked ? (
         <div role="list" aria-label="Lines to paste" className="selectable mt-3 max-h-48 overflow-auto rounded-md border border-line bg-term py-1.5 font-mono text-xs leading-5">

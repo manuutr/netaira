@@ -56,3 +56,28 @@ export function cellRung(cell: string, header = ''): Rung | undefined {
 export function negated(line: string, index: number): boolean {
   return /\b(?:not|no|non)(?:[ -]+[A-Za-z]+){0,2}[ -]+$/i.test(line.slice(Math.max(0, index - 40), index))
 }
+
+/** Tailwind text colour per rung (one map for tables, Watch and Check). */
+export const RUNG_TEXT: Record<Rung, string> = { ok: 'text-ok', warn: 'text-warn', severe: 'text-severe', danger: 'text-danger', neutral: 'text-neutral' }
+
+const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s+')
+/** Every status word or phrase, longest first, as whole words (`up` never matches `uplink`). */
+const WORDS = new RegExp(`(?<![\\w-])(?:${[...TABLE.keys()].sort((a, b) => b.length - a.length).map(esc).join('|')})(?![\\w-])`, 'gi')
+
+/**
+ * A line of device output cut into plain text and status words with their rung, for plain-text
+ * views (Watch output, Check diffs). Negated words ("not connected") stay plain.
+ */
+export function ladderSpans(line: string): { text: string; rung?: Rung }[] {
+  const out: { text: string; rung?: Rung }[] = []
+  let at = 0
+  for (const m of line.matchAll(WORDS)) {
+    const i = m.index!
+    if (negated(line, i)) continue
+    if (i > at) out.push({ text: line.slice(at, i) })
+    out.push({ text: m[0], rung: rungOf(m[0]) })
+    at = i + m[0].length
+  }
+  if (at < line.length || !out.length) out.push({ text: line.slice(at) })
+  return out
+}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
 import { ClipboardCopy, RefreshCw, X } from 'lucide-react'
 import type { ChangeReport, CheckDiff, NeighborLink, NeighborView } from '@shared/device-reads'
@@ -308,7 +309,8 @@ function CheckResult({ c }: { c: CheckDiff }) {
         {c.changed.map((x) => (
           <div key={x.key} className="font-mono">
             <span className="text-warn">~ </span><span className="text-fg">{x.key}</span>
-            {x.changes.map((ch) => <div key={ch.column} className="pl-4 text-fg-muted">{ch.column.toLowerCase().replace(/_/g, ' ')}: <span className="text-danger">{ch.before || '(empty)'}</span> → <span className="text-ok">{ch.after || '(empty)'}</span></div>)}
+            {/* A state keeps its ladder colour on both sides (connected is never red because it was before). */}
+            {x.changes.map((ch) => <div key={ch.column} className="pl-4 text-fg-muted">{ch.column.toLowerCase().replace(/_/g, ' ')}: <Value text={ch.before} fallback="text-fg-muted" /> → <Value text={ch.after} fallback="text-fg" /></div>)}
           </div>
         ))}
         {c.added.map((row, i) => <DiffRow key={`a${i}`} op="add" text={rowText(row)} />)}
@@ -325,9 +327,19 @@ function DiffRow({ op, text }: { op: 'add' | 'del'; text: string }) {
   return (
     <div className="truncate font-mono" title={text}>
       <span className={op === 'add' ? 'text-ok' : 'text-danger'}>{op === 'add' ? '+ ' : '− '}</span>
-      <span className="text-fg-muted">{text}</span>
+      <span className="text-fg-muted"><Laddered text={text} /></span>
     </div>
   )
+}
+
+/** Plain device text with its status words in their ladder colour (lib/status-ladder). */
+function Laddered({ text }: { text: string }) {
+  return <>{ladderSpans(text).map((s, i) => (s.rung ? <span key={i} data-rung={s.rung} className={RUNG_TEXT[s.rung]}>{s.text}</span> : s.text))}</>
+}
+
+function Value({ text, fallback }: { text: string; fallback: string }) {
+  const rung = cellRung(text)
+  return <span data-rung={rung} className={rung ? RUNG_TEXT[rung] : fallback}>{text || '(empty)'}</span>
 }
 
 // ------------------------------------------------------------------ watch
@@ -417,7 +429,7 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
       {lastOk?.output !== undefined && (
         <pre aria-label="Latest output" className="selectable max-h-80 overflow-auto rounded-md border border-line bg-term px-2.5 py-2 font-mono text-xs leading-5 text-fg-muted">
           {lastOk.output.split('\n').map((line, i) => (
-            <div key={i} className={cn('whitespace-pre', added.has(i) && 'bg-warn/12 text-fg')}>{line || ' '}</div>
+            <div key={i} className={cn('whitespace-pre', added.has(i) && 'bg-warn/12 text-fg')}>{line ? <Laddered text={line} /> : ' '}</div>
           ))}
         </pre>
       )}
@@ -445,7 +457,7 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
                 )}
               </div>
               {(r.changed ?? []).slice(0, 8).map((c, i) => (
-                <div key={i} className="truncate font-mono" title={c.text}><span className={c.op === 'add' ? 'text-ok' : 'text-danger'}>{c.op === 'add' ? '+ ' : '− '}</span><span className="text-fg-muted">{c.text}</span></div>
+                <div key={i} className="truncate font-mono" title={c.text}><span className={c.op === 'add' ? 'text-ok' : 'text-danger'}>{c.op === 'add' ? '+ ' : '− '}</span><span className="text-fg-muted"><Laddered text={c.text} /></span></div>
               ))}
             </div>
           ))

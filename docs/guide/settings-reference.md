@@ -92,7 +92,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Output highlighting** | Colors interfaces, IPs, MACs, up/down states, errors and syslog severity. Display only: logs and copy stay plain. | On | `termHighlight`<br>`netaira://settings/terminal/termHighlight` |
 | **Highlight rules** | Your own patterns, painted over the built-in colours while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides. | My rules | `termHighlightSets`<br>`netaira://settings/terminal/termHighlightSets` |
 | **Screen reader mode** | Reads new output of the active tab through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text. | Off | `termScreenReader`<br>`netaira://settings/terminal/termScreenReader` |
-| **Autocomplete** | Ghost text and command help at the device prompt, from the platform's command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own. | On | `termAutocomplete`<br>`netaira://settings/terminal/termAutocomplete` |
+| **Autocomplete** | Ghost text and command help at the device prompt, from the platform's command model. → or End accepts; Tab always goes to the device. Never sends a command of its own. | On | `termAutocomplete`<br>`netaira://settings/terminal/termAutocomplete` |
 
 ### Terminal › Paste
 

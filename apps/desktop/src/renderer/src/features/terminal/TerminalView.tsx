@@ -647,12 +647,20 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const here = promptState([-2, -1, 0].map((d) => buf.getLine(buf.baseY + buf.cursorY + d)?.translateToString(true) ?? '').join('\n'), (s?.platform || 'auto') as AnyPlatform).hostname || undefined
       const foreign = foreignHostname(lines, here)
       const risky = pf.worst === 'disruptive' || pf.worst === 'blocked' || !!foreign
-      const note = pf.supported ? preflightSummary(pf) + (pf.modeKnown ? '' : ' The prompt mode is not known, so the lines were read from exec mode.') + (lines.length > MAX_PREFLIGHT ? ` Only the first ${MAX_PREFLIGHT} lines were checked.` : '') : preflightSummary(pf)
-      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, lines.length > 1 ? 'Each line is sent as a command.' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.', foreign ? `Paste into ${here} anyway` : 'Paste', {
+      // One fact in one place: the title has the count and each line carries its tag. The summary
+      // stays only when the lines are of mixed kinds, and the caveats only when they apply.
+      const mixed = (['blocked', 'disruptive', 'config', 'read'] as const).filter((k) => pf.counts[k]).length > 1
+      const note = (pf.supported
+        ? (mixed ? preflightSummary(pf) : '') + (pf.modeKnown ? '' : ' The prompt mode is not known, so the lines were read from exec mode.') + (lines.length > MAX_PREFLIGHT ? ` Only the first ${MAX_PREFLIGHT} lines were checked.` : '')
+        : preflightSummary(pf)
+      ).trim()
+      // A single line says whether it runs; several lines are several commands, which the list shows.
+      const description = lines.length > 1 ? '' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.'
+      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, description, foreign ? `Paste into ${here} anyway` : 'Paste', {
         tone: risky ? 'danger' : 'primary',
         ...(foreign ? { alert: `This looks like config for ${foreign}; you are on ${here}.` } : {}),
         preview,
-        note,
+        ...(note ? { note } : {}),
         ...(pf.supported ? { checked: pf.lines.slice(0, 200), more: Math.max(0, lines.length - 200) } : {}),
         // A disruptive or deny-listed line: Enter does not paste by accident.
         defaultCancel: risky
