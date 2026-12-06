@@ -23,7 +23,7 @@ describe('highlightLine', () => {
     ['10.0.0.2  4  65002  0  0  1  0  0 03:02:11 Idle', 'Idle', 31],
     ['Gi1/0/2  administratively down down', 'administratively down down', 90],
     ['Gi1/0/4  err-disabled  1', 'err-disabled', 31],
-    ['Et3   notconnect   1', 'notconnect', 31],
+    ['Et3   notconnect   1', 'notconnect', 90],
     ['Gi1/0/1 is up, line protocol is up', 'up', 32],
     ['BGP state = Established, up for 1d', 'Established', 32],
     ['10.0.0.9 4 65009 0 0 1 0 0 never Active', 'Active', 33]
@@ -70,6 +70,23 @@ describe('highlightLine', () => {
     expect(highlightLine(' no shutdown', true)).toBe(' no shutdown')
     expect(highlightLine(' no ip address 10.0.0.1 255.255.255.0', true)).toMatch(/^ no ip address \x1b\[36m10\.0\.0\.1/)
     expect(highlightLine(' description uplink to isp-r2', true)).toBe(' description \x1b[90muplink to isp-r2\x1b[39m')
+  })
+
+  it("a host notice in the same chunk as device output does not turn colouring off (round 3)", () => {
+    const out: string[] = []
+    const h = new StreamHighlighter((x) => out.push(x), () => true)
+    const notice = '\r\x1b[2K\x1b[2m[netaira] Paste stopped at line 2 (show bogus): % Invalid input detected at \'^\' marker. 2 of 4 lines sent.\x1b[0m\r\n'
+    h.push("core-sw1#show bogus\r\n             ^\r\n% Invalid input detected at '^' marker.\r\n" + notice + 'core-sw1#')
+    const all = out.join('')
+    expect(all).toMatch(/\x1b\[31m% Invalid input/)
+    expect(all).toContain(notice)
+  })
+
+  it('BGP states only on neighbor rows and BGP state lines, never in other headers (round 3)', () => {
+    expect(highlightLine('    Line       User       Host(s)              Idle       Location', false)).not.toMatch(/\x1b\[3[123]mIdle/)
+    expect(highlightLine('  Interface    User               Mode         Idle     Peer Address', false)).not.toMatch(/\x1b\[3[123]mIdle/)
+    expect(highlightLine('  BGP state = Idle, down for 00:03:02', false)).toMatch(/\x1b\[31mIdle/)
+    expect(highlightLine('  BGP state = Active', false)).toMatch(/\x1b\[33mActive/)
   })
 
   it('negations and settings are not states (ENGINEER-NATIVE P2-1)', () => {

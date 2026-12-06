@@ -48,7 +48,7 @@ export function StatusGlyph({ glyph, className, tooltip = true }: { glyph: Glyph
         return <RefreshCw className="size-3.5 animate-spin text-warn [animation-duration:1.6s] motion-reduce:animate-none" />
       case 'config':
         // Review F06: the status-bar size, no extra tracking; it fades in as the mode starts.
-        return <span className="animate-fade-in rounded-sm bg-warn-soft px-1 text-2xs font-semibold leading-[14px] text-warn">CFG</span>
+        return <span className="animate-fade-in rounded-sm bg-warn-soft px-1 text-2xs font-semibold leading-[14px] text-warn-ink">CFG</span>
       case 'unknown':
         return <ShieldOff className="size-3.5 text-warn" />
       case 'bell':
@@ -130,6 +130,23 @@ export const airaMarkWins = (activity: AiraActivity | null, glyph: Glyph | undef
  * green dot for a quiet, connected session (tabs need no mark for that; lists do). Nothing when it
  * has no open tab.
  */
+/** Running ≠ startup on a connected session: one marker, the same in Open connections and the tree. */
+export const UNSAVED_LABEL = 'Unsaved: running config differs from startup'
+export function UnsavedMark({ className }: { className?: string }): React.JSX.Element {
+  return (
+    <Tooltip label={UNSAVED_LABEL}>
+      <span role="img" aria-label={UNSAVED_LABEL} data-unsaved className={cn('size-1.5 shrink-0 rounded-full ring-1 ring-warn', className)} />
+    </Tooltip>
+  )
+}
+
+/** SessionStatus plus the unsaved marker when one of its tabs has configuration not saved (tree rows). */
+export function SessionStatusWithUnsaved({ tabs, className }: { tabs: Tab[]; className?: string }): React.JSX.Element | null {
+  const unsaved = tabs.some((t) => t.unsaved && t.state === 'connected')
+  if (!unsaved) return <SessionStatus tabs={tabs} className={className} />
+  return <span className="inline-flex items-center gap-1.5"><SessionStatus tabs={tabs} className={className} /><UnsavedMark /></span>
+}
+
 export function SessionStatus({ tabs, className }: { tabs: Tab[]; className?: string }): React.JSX.Element | null {
   const flags = useFlags(tabs.map((t) => t.tabId))
   const unknown = useUnknownPlatform()

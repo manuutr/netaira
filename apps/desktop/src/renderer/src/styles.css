@@ -198,6 +198,24 @@
   line-height: 18px;
   animation: fade-in var(--dur-fast) var(--ease-out);
 }
+/* A12: no room below or beside the lines above the prompt: one row on the prompt line, words only. */
+.hop-hints[data-place='inline'] {
+  display: flex !important;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+.hop-hints[data-place='inline'] .hop-hints-source,
+.hop-hints[data-place='inline'] .hop-hint-help {
+  display: none;
+}
+.hop-hints[data-place='inline'] .hop-hint {
+  padding: 0;
+  line-height: inherit;
+}
 /* An abbreviated interface's full name under the pointer (features/terminal/output-view). */
 .hop-link-tip {
   position: absolute;

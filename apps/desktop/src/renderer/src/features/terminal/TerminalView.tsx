@@ -14,7 +14,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { ContextMenu as CM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, cn, Input, Tooltip } from '../../design'
-import { ContextItem, MenuCheckboxItem, menuContent, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
+import { ContextItem, MenuCheckboxItem, MenuChevron, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
 import { trySplit } from '../actions/builtin'
 import { notifyError } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
@@ -29,7 +29,7 @@ import { installCaret } from './caret'
 import { ConnectionStrip, reconnectTab } from './ConnectionStrip'
 import { ModemStrip } from '../files/modem'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
-import { CommandHistory, TargetDialog } from './TranscriptTools'
+import { CommandHistory, InterfacePopover, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
 import { preservedCols } from './wide'
 import { pasteLines } from '../../lib/paste-lines'
@@ -91,6 +91,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<(() => void) | null>(null)
   const wrap = useRef(false)
+  /** Wrap was turned on by a panel narrowing the pane, not by the engineer (round 3). */
+  const autoWrap = useRef(false)
+  /** The engineer chose Wrap or Fit columns: the pane's width no longer decides. */
+  const wrapChosen = useRef(false)
   const raw = useRef(false)
   /** Mirrors `raw` for the context menu's check (the highlighter reads the ref). */
   const [rawColors, setRawColors] = useState(false)
@@ -98,7 +102,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   const [wide, setWide] = useState(0)
   const [blockTools, setBlockTools] = useState(true)
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [target, setTarget] = useState<NetworkTarget | null>(null)
+  const [target, setTarget] = useState<(NetworkTarget & { at: { x: number; y: number } }) | null>(null)
   const [pendingLines, setPendingLines] = useState<number | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
   const clearRef = useRef<() => void>(() => {})
@@ -186,6 +190,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     termRef.current = term
     let tableCols = 0
     let historyCols = 0
+    let paneCols = 0
     const fitGrid = () => {
       if (!term.element || !host.current?.offsetWidth) return
       const dims = fit.proposeDimensions()
@@ -197,6 +202,23 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (term.buffer.active.type === 'normal' && term.buffer.active.length >= 25_000 && dims.cols < term.cols) historyCols = Math.max(historyCols, term.cols)
       const preserved = preservedCols(tableCols, historyCols, cellWidth, window.devicePixelRatio)
       const overflow = term.buffer.active.type === 'normal' && preserved > dims.cols
+      // Round 3 (ENGINEER-NATIVE "Wide output beside a panel"): kept columns that stop fitting
+      // because the pane got narrower (a panel opened, a split) wrap, so the prompt and the left
+      // edge stay in view; Fit columns is one click away in the strip. Output that arrives wider
+      // than the pane keeps its columns (the engineer just asked for that table). Deep scrollback
+      // (kept to avoid a long reflow) and the engineer's own choice are left alone.
+      // It fitted before this resize and does not now.
+      const narrowed = paneCols > 0 && dims.cols < paneCols && preserved <= paneCols
+      paneCols = dims.cols
+      if (!wrapChosen.current) {
+        if (overflow && narrowed && !wrap.current && historyCols < preserved) {
+          wrap.current = autoWrap.current = true
+          setWrapped(true)
+        } else if (!overflow && autoWrap.current) {
+          wrap.current = autoWrap.current = false
+          setWrapped(false)
+        }
+      }
       const cols = overflow && !wrap.current ? preserved : dims.cols
       term.element.style.width = cols > dims.cols ? Math.ceil(cols * cellWidth + 16) + 'px' : ''
       if (term.cols !== cols || term.rows !== dims.rows) term.resize(cols, dims.rows)
@@ -285,7 +307,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         queueMicrotask(() => { queuedFit = false; if (!disposed) fitGrid() })
       })
       term.buffer.onBufferChange(fitGrid)
-      installTargetLinks(term, setTarget)
+      installTargetLinks(term, (t, at) => setTarget({ ...t, at }))
       let away = false
       let incoming = 0
       term.onLineFeed(() => { if (away) incoming++ })
@@ -651,7 +673,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // stays only when the lines are of mixed kinds, and the caveats only when they apply.
       const mixed = (['blocked', 'disruptive', 'config', 'read'] as const).filter((k) => pf.counts[k]).length > 1
       const note = (pf.supported
-        ? (mixed ? preflightSummary(pf) : '') + (pf.modeKnown ? '' : ' The prompt mode is not known, so the lines were read from exec mode.') + (lines.length > MAX_PREFLIGHT ? ` Only the first ${MAX_PREFLIGHT} lines were checked.` : '')
+        ? (mixed ? preflightSummary(pf) : '') + (pf.needsConfigure ? " You're at exec; these lines need configure terminal." : '') + (pf.modeKnown ? '' : ' The prompt mode is not known, so the lines were read from exec mode.') + (lines.length > MAX_PREFLIGHT ? ` Only the first ${MAX_PREFLIGHT} lines were checked.` : '')
         : preflightSummary(pf)
       ).trim()
       // A single line says whether it runs; several lines are several commands, which the list shows.
@@ -862,6 +884,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   }
 
   const toggleWrap = () => {
+    wrapChosen.current = true
+    autoWrap.current = false
     wrap.current = !wrap.current
     setWrapped(wrap.current)
     fitRef.current?.()
@@ -875,44 +899,64 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         </CM.Trigger>
         <CM.Portal>
           <CM.Content {...menuSurface} className={menuContent}>
-            <ContextItem label="Copy" keys="Mod+C" disabled={!hasSelection} onSelect={() => void writeClipboard(termRef.current?.getSelection() ?? '')} />
-            <ContextItem label="Copy as table" disabled={!hasSelection} onSelect={() => void writeClipboard(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
-            <ContextItem label="Copy as config" disabled={!hasSelection} onSelect={() => void writeClipboard(asConfig(termRef.current?.getSelection() ?? ''))} />
-            <ContextItem label="Copy as Markdown" disabled={!hasSelection} onSelect={() => void writeClipboard(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
+            {/* Round 3: what applies here, once. Selection items only with a selection; one Copy as
+                config (the selection's when there is one, else the block's); rare items under More. */}
+            {hasSelection && (
+              <>
+                <ContextItem label="Copy" keys="Mod+C" onSelect={() => void writeClipboard(termRef.current?.getSelection() ?? '')} />
+                <ContextItem label="Copy as config" onSelect={() => void writeClipboard(asConfig(termRef.current?.getSelection() ?? ''))} />
+                <ContextItem label="Explain selection" onSelect={() => explainSelection(tab.tabId, termRef.current ? visibleSelection(termRef.current) : '')} />
+              </>
+            )}
             <ContextItem label="Paste" keys="Mod+V" onSelect={() => void pasteFromMenu()} />
             <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />
             <ContextItem label="Select all" keys={sc('edit.selectAll')} onSelect={() => termRef.current?.selectAll()} />
-            <CM.Separator className={menuSeparator} />
-            <MenuCheckboxItem as={CM.CheckboxItem} label="Command block tools" checked={blockTools} onCheckedChange={setBlockTools} />
-            <ContextItem label="Command blocks…" onSelect={() => setHistoryOpen(true)} />
-            <MenuCheckboxItem
-              as={CM.CheckboxItem}
-              label="Semantic colors"
-              checked={!rawColors}
-              onCheckedChange={(on) => {
-                raw.current = !on
-                setRawColors(!on)
-              }}
-            />
-            <MenuCheckboxItem as={CM.CheckboxItem} label="Wrap long lines" checked={wrapped} onCheckedChange={(on) => on !== wrapped && toggleWrap()} />
             <ContextItem label="Find…" keys={sc('terminal.find') ?? 'Mod+F'} onSelect={() => setFindOpen(true)} />
-            <ContextItem label="Clear scrollback" keys={sc('terminal.clear')} onSelect={() => clearRef.current()} />
-            <CM.Separator className={menuSeparator} />
-            <ContextItem label="Add selection to scratchpad" disabled={!hasSelection} onSelect={() => appendTerminalSelection(tab.tabId)} />
-            <ContextItem label="Explain selection" disabled={!hasSelection} onSelect={() => explainSelection(tab.tabId, termRef.current ? visibleSelection(termRef.current) : '')} />
             {blocks && menuBlock && (
               <>
                 <CM.Separator className={menuSeparator} />
                 <CM.Label className={cn(menuLabel, 'font-mono')}>{menuBlock.command}</CM.Label>
                 <ContextItem label="Copy output" keys={sc('blocks.copyOutput')} onSelect={() => void blocks.copyOutput(menuBlock)} />
                 <ContextItem label="Copy command" keys={sc('blocks.copyCommand')} onSelect={() => void blocks.copyCommand(menuBlock)} />
-                <ContextItem label="Copy as config" keys={sc('blocks.copyConfig')} onSelect={() => void blocks.copyAsConfig(menuBlock)} />
-                <ContextItem label="Copy for ticket" keys={sc('blocks.copyReport')} onSelect={() => void blocks.copyForTicket(menuBlock)} />
+                {!hasSelection && <ContextItem label="Copy as config" keys={sc('blocks.copyConfig')} onSelect={() => void blocks.copyAsConfig(menuBlock)} />}
                 {useBlocks.getState().parsed[tab.tabId]?.[menuBlock.id] && <ContextItem label="Show as table" keys={sc('blocks.table')} onSelect={() => blocks.openTable(menuBlock)} />}
                 <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />
                 <ContextItem label="Ask Aira about this block" onSelect={() => blocks.ask(menuBlock)} />
               </>
             )}
+            <CM.Separator className={menuSeparator} />
+            <CM.Sub>
+              <CM.SubTrigger className={menuItem}>
+                <span className="flex-1">More</span>
+                <MenuChevron />
+              </CM.SubTrigger>
+              <CM.Portal>
+                <CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
+                  {hasSelection && (
+                    <>
+                      <ContextItem label="Copy as table" onSelect={() => void writeClipboard(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
+                      <ContextItem label="Copy as Markdown" onSelect={() => void writeClipboard(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
+                      <ContextItem label="Add selection to scratchpad" onSelect={() => appendTerminalSelection(tab.tabId)} />
+                    </>
+                  )}
+                  {blocks && menuBlock && <ContextItem label="Copy for ticket" keys={sc('blocks.copyReport')} onSelect={() => void blocks.copyForTicket(menuBlock)} />}
+                  {(hasSelection || (blocks && menuBlock)) && <CM.Separator className={menuSeparator} />}
+                  <ContextItem label="Command blocks…" onSelect={() => setHistoryOpen(true)} />
+                  <MenuCheckboxItem as={CM.CheckboxItem} label="Command block tools" checked={blockTools} onCheckedChange={setBlockTools} />
+                  <MenuCheckboxItem
+                    as={CM.CheckboxItem}
+                    label="Semantic colors"
+                    checked={!rawColors}
+                    onCheckedChange={(on) => {
+                      raw.current = !on
+                      setRawColors(!on)
+                    }}
+                  />
+                  <MenuCheckboxItem as={CM.CheckboxItem} label="Wrap long lines" checked={wrapped} onCheckedChange={(on) => on !== wrapped && toggleWrap()} />
+                  <ContextItem label="Clear scrollback" keys={sc('terminal.clear')} onSelect={() => clearRef.current()} />
+                </CM.SubContent>
+              </CM.Portal>
+            </CM.Sub>
             <CM.Separator className={menuSeparator} />
             <ContextItem
               label="Split right"
@@ -953,7 +997,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           useUi.getState().activate(tab.tabId)
           useUi.getState().set({ aiOpen: true })
         }}>Attach</button>}
-      {target && termRef.current && <TargetDialog term={termRef.current} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />}
+      {target && termRef.current && (target.kind === 'interface'
+        ? <InterfacePopover term={termRef.current} target={target} at={target.at} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />
+        : <TargetDialog term={termRef.current} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />)}
       {historyOpen && blocks && <CommandHistory ctl={blocks} close={() => setHistoryOpen(false)} />}
       {pendingLines !== null && <button className="terminal-pill absolute bottom-3 right-3" onClick={() => { termRef.current?.scrollToBottom(); termRef.current?.focus() }}>
         Jump to bottom{pendingLines > 0 && ' · ' + pendingLines + ' new'}

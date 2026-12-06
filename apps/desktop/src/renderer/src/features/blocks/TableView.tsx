@@ -2,7 +2,7 @@ import { ViewerGrip } from '../../design/ViewerGrip'
 import { useMemo, useState } from 'react'
 import { cn, DataTable } from '../../design'
 import { diffTables } from '../../lib/table'
-import { cellRung } from '../../lib/status-ladder'
+import { rowRung } from '../../lib/status-ladder'
 import { fmtTime } from '../../lib/time'
 import type { BlockController } from './controller'
 import { useBlocks } from './store'
@@ -28,7 +28,12 @@ export function TableView({ ctl }: { ctl: BlockController }): React.JSX.Element 
   }
   const changes = diff?.comparable ? diff.status.filter((s) => s !== 'same').length + diff.removed.length : 0
   const since = parsed.prev ? fmtTime(parsed.prev.at, true) : ''
-  const extra = diff?.comparable ? (
+  // Nothing changed: plain text, nothing to press (round 3); changes get the toggle.
+  const extra = diff?.comparable && !changes ? (
+    <span data-table-changes="none" className="min-w-0 shrink truncate whitespace-nowrap px-2 text-2xs text-fg-subtle">
+      No changes<span className="hidden @[480px]/table:inline"> since {since}</span>
+    </span>
+  ) : diff?.comparable ? (
     <button
       type="button"
       aria-pressed={showChanges}
@@ -62,7 +67,7 @@ export function TableView({ ctl }: { ctl: BlockController }): React.JSX.Element 
         onClose={close}
         autoFocusFilter
         resetKey={blockId}
-        tone={cellRung}
+        tone={rowRung}
         className="flex-1"
       />
     </div>

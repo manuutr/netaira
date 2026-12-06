@@ -28,4 +28,12 @@ describe('paste pre-flight', () => {
   it('reads Junos set lines in configuration mode', () => {
     expect(preflight('junos', ['set interfaces ge-0/0/0 disable', 'commit'], 'config').lines.map((l) => l.kind)).toEqual(['disruptive', 'config'])
   })
+
+  it('config lines at an exec prompt without configure terminal need it (round 3)', () => {
+    expect(preflight('iosxe', ['hostname dist-sw2', 'interface Gi1/0/4', ' no shutdown'], 'exec').needsConfigure).toBe(true)
+    expect(preflight('iosxe', ['interface Gi1/0/4', ' no shutdown'], 'exec').needsConfigure).toBe(true)
+    expect(preflight('iosxe', ['configure terminal', 'interface Gi1/0/4', ' no shutdown', 'end'], 'exec').needsConfigure).toBe(false)
+    expect(preflight('iosxe', ['interface Gi1/0/4', ' no shutdown'], 'config').needsConfigure).toBe(false)
+    expect(preflight('iosxe', ['show version'], 'exec').needsConfigure).toBe(false)
+  })
 })

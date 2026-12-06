@@ -23,6 +23,11 @@ export interface Preflight {
   modeKnown: boolean
   lines: PreflightLine[]
   counts: Record<PreflightKind, number>
+  /**
+   * A configuration line comes while the walk is still at exec (no `configure terminal` first): the
+   * device would reject it there. Only from a known exec prompt.
+   */
+  needsConfigure: boolean
   /** The riskiest line, or null when nothing was classified. */
   worst: Exclude<PreflightKind, 'comment'> | null
 }
@@ -34,7 +39,8 @@ const AI = /^\s*@ai\b/i
 
 export function preflight(platform: string, lines: readonly string[], start: ModeId | null): Preflight {
   const counts: Record<PreflightKind, number> = { read: 0, config: 0, disruptive: 0, blocked: 0, comment: 0 }
-  if (!isPlatform(platform)) return { supported: false, modeKnown: !!start, lines: lines.map((text) => ({ text, kind: 'config', reason: '' })), counts, worst: null }
+  if (!isPlatform(platform)) return { supported: false, modeKnown: !!start, needsConfigure: false, lines: lines.map((text) => ({ text, kind: 'config', reason: '' })), counts, worst: null }
+  let needsConfigure = false
   let mode: ModeId = start ?? 'exec'
   const out: PreflightLine[] = []
   let worst: Preflight['worst'] = null
@@ -48,13 +54,14 @@ export function preflight(platform: string, lines: readonly string[], start: Mod
     out.push({ text, kind: c.kind, reason: c.reason })
     counts[c.kind]++
     if (!worst || ORDER.indexOf(c.kind) > ORDER.indexOf(worst)) worst = c.kind
+    if (start === 'exec' && mode === 'exec' && (c.kind === 'config' || c.kind === 'disruptive') && c.nextMode !== 'config' && !c.leavesConfig) needsConfigure = true
     // The mode the next line is typed in.
     if (c.leavesConfig) {
       const word = (c.expanded || text).trim().toLowerCase()
       mode = /^end\b/.test(word) || mode === 'config' ? 'exec' : 'config'
     } else if (c.nextMode) mode = c.nextMode
   }
-  return { supported: true, modeKnown: !!start, lines: out, counts, worst }
+  return { supported: true, modeKnown: !!start, needsConfigure, lines: out, counts, worst }
 }
 
 /** "3 configuration lines, 1 disruptive", for the dialog title area. */

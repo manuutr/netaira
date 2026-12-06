@@ -188,9 +188,12 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   const term = page.locator('[data-terminal-area] .xterm').first()
   await term.click({ button: 'right', position: { x: 200, y: 60 } })
   const menu = page.getByRole('menu')
-  for (const name of ['Copy', 'Paste', 'Paste to device…', 'Select all', 'Find…', 'Clear scrollback', 'Explain selection', 'Split right', 'Split down', 'Close pane']) await expect(menu.getByRole('menuitem', { name, exact: true })).toBeVisible()
-  // No selection: Copy and Explain are disabled.
-  await expect(menu.getByRole('menuitem', { name: 'Copy', exact: true })).toHaveAttribute('data-disabled', '')
+  for (const name of ['Paste', 'Paste to device…', 'Select all', 'Find…', 'More', 'Split right', 'Split down', 'Close pane']) await expect(menu.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  // No selection: the selection's items are not there at all (round 3), and rare items wait under More.
+  for (const name of ['Copy', 'Explain selection', 'Copy as config', 'Clear scrollback']) await expect(menu.getByRole('menuitem', { name, exact: true })).toHaveCount(0)
+  await menu.getByRole('menuitem', { name: 'More', exact: true }).hover()
+  await expect(page.getByRole('menuitem', { name: 'Clear scrollback', exact: true })).toBeVisible()
+  await page.keyboard.press('ArrowLeft')
   await menu.getByRole('menuitem', { name: 'Select all', exact: true }).click()
   await term.click({ button: 'right', position: { x: 200, y: 60 } })
   await page.getByRole('menu').getByRole('menuitem', { name: 'Copy', exact: true }).click()

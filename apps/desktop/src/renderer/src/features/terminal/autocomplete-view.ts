@@ -255,14 +255,42 @@ export class TermAutocomplete {
         })
       )
       const x = ox + Math.max(0, this.anchor.x + line.length - s.partial.length) * cell.w
-      // Under the line, or above it near the bottom of the screen (one more row for the source label).
+      // Under the line when there is room (one more row for the source label).
       const below = vrow + 2 + rows.length <= this.term.rows
-      Object.assign(this.hintEl.style, {
-        display: 'block',
-        left: `${Math.min(x, Math.max(0, (this.term.cols - 40) * cell.w))}px`,
-        top: below ? `${oy + (vrow + 1) * cell.h + 2}px` : '',
-        bottom: below ? '' : `${(this.term.element?.clientHeight ?? 0) - (oy + vrow * cell.h) + 2}px`
-      })
+      const height = this.term.element?.clientHeight ?? 0
+      if (below) {
+        Object.assign(this.hintEl.style, { display: 'block', left: `${Math.min(x, Math.max(0, (this.term.cols - 40) * cell.w))}px`, top: `${oy + (vrow + 1) * cell.h + 2}px`, bottom: '', height: '', lineHeight: '', maxWidth: '' })
+        this.hintEl.dataset['place'] = 'below'
+      } else {
+        // A12: no room below (the prompt is at the bottom). The lines just above the prompt are what
+        // the engineer is reading (an error, the last output), so they are never covered: the list
+        // goes to their right, bottom-aligned with the prompt line; when they are too long for that,
+        // it becomes one row on the prompt line itself, after the cursor (words only).
+        const need = rows.length + 1
+        const end = col + s.ghost.length
+        let text = end
+        for (let r = Math.max(0, vrow - need); r < vrow; r++) text = Math.max(text, b.getLine(b.viewportY + r)?.translateToString(true).trimEnd().length ?? 0)
+        this.hintEl.dataset['place'] = ''
+        Object.assign(this.hintEl.style, { display: 'block', top: '', left: '0px', maxWidth: '' })
+        const widthCols = Math.ceil(this.hintEl.offsetWidth / cell.w)
+        const side = text + 2
+        if (side + widthCols <= this.term.cols) {
+          Object.assign(this.hintEl.style, { left: `${ox + side * cell.w}px`, bottom: `${height - (oy + (vrow + 1) * cell.h)}px` })
+          this.hintEl.dataset['place'] = 'side'
+        } else {
+          const at = end + 2
+          this.hintEl.dataset['place'] = 'inline'
+          Object.assign(this.hintEl.style, {
+            left: `${ox + at * cell.w}px`,
+            bottom: '',
+            top: `${oy + vrow * cell.h}px`,
+            height: `${cell.h}px`,
+            lineHeight: `${cell.h}px`,
+            maxWidth: `${Math.max(0, this.term.cols - at) * cell.w}px`
+          })
+        }
+        if (this.hintEl.dataset['place'] !== 'inline') Object.assign(this.hintEl.style, { height: '', lineHeight: '' })
+      }
     } else this.hintEl.style.display = 'none'
 
     if (t0 && !this.keyAt) {

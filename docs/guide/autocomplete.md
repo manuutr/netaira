@@ -12,6 +12,8 @@ At a device prompt, Netaira suggests the rest of the command from the platform's
 - **Tab and `?` always go to the device**, byte for byte, even with ghost text showing. The device's own completion and help are authoritative; Netaira's suggestions can disagree with them.
 - **The device's own `?` answer wins.** Once the device has answered `?` at a point of the line in this session, the hint list there shows its words, marked **From the device**, and drops anything it did not list. Otherwise the list is marked **Suggestions**: it comes from Netaira's command model. After you press `?`, the hint list stays hidden for the rest of that line, so it never covers the device's help.
 
+When the prompt is at the bottom of the pane, the hint list never covers the lines just above it (an error, the output you are reading): it sits to their right, or, when they are too long, becomes one row of words on the prompt line after the cursor.
+
 Suggestions are computed from the line as you type it, not from the device's echo, so they keep up with fast typing; the echo re-syncs the line after Tab, `?`, history recall or a paste.
 
 ## Values learned from your own commands
