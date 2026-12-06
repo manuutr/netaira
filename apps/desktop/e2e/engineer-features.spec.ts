@@ -135,3 +135,14 @@ test('a ping past 5 s on IOS says how to stop it, and Ctrl+Shift+6 stops it', as
   expect(sent).toBeGreaterThan(0)
   expect(sent).toBeLessThan(200)
 })
+
+test('a pasted change marks the session unsaved too', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await setClipboard(page, 'configure terminal\ninterface GigabitEthernet1/0/3\nshutdown\nend\n')
+  await page.keyboard.press('Control+Shift+V')
+  const ask = page.getByRole('dialog', { name: 'Paste 4 lines into core-sw1?' })
+  await ask.getByRole('button', { name: 'Paste' }).click()
+  await expect.poll(hop.termText).toMatch(/\(config-if\)#end\s*core-sw1#\s*$/)
+  await expect(page.locator('[data-connection-strip] [data-unsaved]')).toBeVisible()
+})

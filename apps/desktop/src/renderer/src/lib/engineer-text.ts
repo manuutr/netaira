@@ -72,6 +72,55 @@ const abbrev = (typed: string, word: string, min: number): boolean => typed.leng
 /** The device said the save worked: IOS `[OK]`, NX-OS and EOS `Copy complete`, `bytes copied`. */
 export const saveSucceeded = (output: string): boolean => /\[OK\]|Copy complete|bytes copied in|Copy completed successfully/i.test(output)
 
+/** A prompt line as the session's grammar reads it: its mode and the command typed after it. */
+export interface ReadPrompt {
+  config: boolean
+  /** The grammar's mode id (`config`, `config-if`), for `enters`. */
+  mode: string
+  command: string
+}
+
+/** A device's rejection of the line above it (IOS family, EOS, NX-OS wording). */
+const REJECTED = /^\s*% ?(?:Invalid input|Ambiguous|Incomplete)/m
+
+/**
+ * What a command block did to running ≠ startup, read from every prompt in it: a block can hold
+ * several commands when they were typed ahead or pasted (the tracker only splits on quiet
+ * prompts). Each prompted command, in order: a configuration line the device accepted that does
+ * not just enter a sub-mode makes it 'unsaved'; a save the device confirmed makes it 'saved'.
+ * null when the block changes nothing. Pure: `read` and `enters` come from the session's grammar.
+ */
+export function saveEffect(
+  prompt: string,
+  command: string,
+  output: string,
+  read: (line: string) => ReadPrompt | null,
+  enters: (mode: string, command: string) => boolean
+): 'unsaved' | 'saved' | null {
+  const first = read(prompt + command)
+  const steps: { at: ReadPrompt | null; command: string; reply: string[] }[] = [{ at: first, command, reply: [] }]
+  for (const line of output.split('\n')) {
+    const p = read(line)
+    if (p) steps.push({ at: p, command: p.command, reply: [] })
+    else steps.at(-1)!.reply.push(line)
+  }
+  let effect: 'unsaved' | 'saved' | null = null
+  for (const s of steps) {
+    const c = s.command.trim()
+    if (!c) continue
+    const reply = s.reply.join('\n')
+    if (isSaveCommand(c)) {
+      if (saveSucceeded(reply)) effect = 'saved'
+      continue
+    }
+    if (!s.at?.config) continue
+    // Moving around changes nothing; `do` runs an exec command; a rejected line changed nothing.
+    if (/^(?:end|exit|do\s|\^Z)/i.test(c) || REJECTED.test(reply) || enters(s.at.mode, c)) continue
+    effect = 'unsaved'
+  }
+  return effect
+}
+
 // ---------------------------------------------------------------- ping and traceroute
 
 /** A command that runs until it finishes or Ctrl+Shift+6 stops it on IOS-family devices. */

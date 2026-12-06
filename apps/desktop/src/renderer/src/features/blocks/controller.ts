@@ -11,8 +11,7 @@ import { hasTemplate, parseInWorker } from '../../lib/parse-client'
 import { parseHistory, ParseHistory } from '../../lib/table'
 import { sessionById, useUi } from '../../store'
 import { useBlocks } from './store'
-import { asConfig, isSaveCommand, saveSucceeded, SAVE_PLATFORMS } from '../../lib/engineer-text'
-import { PASTE_ERROR } from '@shared/paste-pace'
+import { asConfig, saveEffect, SAVE_PLATFORMS, type ReadPrompt } from '../../lib/engineer-text'
 
 /** Under the IPC limit (200k): main redacts the whole text first, then keeps the first line and the tail for the model. */
 const ASK_MAX_CHARS = 190_000
@@ -98,32 +97,24 @@ export class BlockController {
    */
   private trackSave(b: Block): void {
     if (!SAVE_PLATFORMS.has(b.platform)) return
-    const command = b.command.trim()
     const tab = useUi.getState().tabs.find((t) => t.tabId === this.tabId)
     if (!tab) return
-    if (isSaveCommand(command)) {
-      if (tab.unsaved && saveSucceeded(this.output(b))) useUi.getState().updateTab({ tabId: this.tabId, unsaved: false })
-      return
+    const platform = b.platform
+    const read = (line: string): ReadPrompt | null => {
+      const p = promptState(line, platform)
+      return p.detected ? { config: p.mode === 'config', mode: p.detected.mode, command: p.pending } : null
     }
-    if (b.mode !== 'config' || !command || tab.unsaved) return
-    // Moving around configuration mode changes nothing; a `do` runs an exec command; a line the
-    // device rejected changed nothing either.
-    if (/^(?:end|exit|do\s|\^Z)/i.test(command) || PASTE_ERROR.test(this.output(b))) return
-    // Entering a sub-mode (`interface Gi1/0/2`, `router bgp 65001`) is moving, not changing: what
-    // is then typed inside marks it. Looking around an interface leaves nothing unsaved.
-    if (this.movedMode(b)) return
-    useUi.getState().updateTab({ tabId: this.tabId, unsaved: true })
-  }
-
-  /** The command enters a configuration sub-mode (cli-model's `enters`): moving, not changing. */
-  private movedMode(b: Block): boolean {
-    const d = promptState(b.prompt, b.platform).detected
-    if (!d || !(b.platform in PROFILES)) return false
-    try {
-      return !!resolveCommand(b.platform as PlatformId, d.mode, b.command.trim()).enters
-    } catch {
-      return false
+    const enters = (mode: string, command: string): boolean => {
+      if (!(platform in PROFILES)) return false
+      try {
+        return !!resolveCommand(platform as PlatformId, mode as never, command).enters
+      } catch {
+        return false
+      }
     }
+    const effect = saveEffect(b.prompt, b.command, this.output(b), read, enters)
+    if (effect === 'unsaved' && !tab.unsaved) useUi.getState().updateTab({ tabId: this.tabId, unsaved: true })
+    if (effect === 'saved' && tab.unsaved) useUi.getState().updateTab({ tabId: this.tabId, unsaved: false })
   }
 
   get blocks(): readonly Block[] {

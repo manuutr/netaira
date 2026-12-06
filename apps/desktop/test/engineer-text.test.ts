@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asConfig, expandInterface, foreignHostname, isProbeCommand, isSaveCommand, pastedHostnames, saveCommandFor, saveSucceeded } from '../src/renderer/src/lib/engineer-text'
+import { asConfig, expandInterface, foreignHostname, isProbeCommand, isSaveCommand, pastedHostnames, saveCommandFor, saveEffect, saveSucceeded } from '../src/renderer/src/lib/engineer-text'
 
 describe('paste: whose config is this', () => {
   it('finds hostname lines and prompts the paste carries', () => {
@@ -27,6 +27,34 @@ describe('running and startup', () => {
     expect(saveSucceeded('Building configuration...\r\n[OK]\r\n')).toBe(true)
     expect(saveSucceeded('[########################################] 100%\r\nCopy complete.')).toBe(true)
     expect(saveSucceeded('% Invalid input detected')).toBe(false)
+  })
+})
+
+describe('what a block did to startup', () => {
+  // A stand-in for the grammar: `host(config…)#cmd` is config, `host#cmd` is exec.
+  const read = (line: string) => {
+    const m = /^[\w-]+(?:\((config[\w-]*)\))?#(.*)$/.exec(line)
+    return m ? { config: !!m[1], mode: m[1] ?? 'exec', command: m[2]! } : null
+  }
+  const enters = (mode: string, c: string) => mode === 'config' && /^(?:interface|router)\s/i.test(c)
+  const run = (prompt: string, command: string, ...out: string[]) => saveEffect(prompt, command, out.join('\n'), read, enters)
+
+  it('a configuration line marks it; moving into a sub-mode does not', () => {
+    expect(run('R1(config-if)#', 'shutdown')).toBe('unsaved')
+    expect(run('R1(config)#', 'interface Gi1/0/3')).toBeNull()
+    expect(run('R1(config-if)#', 'end')).toBeNull()
+    expect(run('R1(config)#', 'do show ip int brief', 'Interface  IP-Address')).toBeNull()
+  })
+  it('a rejected line changes nothing', () => {
+    expect(run('R1(config-if)#', 'descriptionn x', '                   ^', "% Invalid input detected at '^' marker.")).toBeNull()
+  })
+  it('reads every prompt of a typed-ahead or pasted block', () => {
+    expect(run('R1#', 'configure terminal', 'Enter configuration commands, one per line.  End with CNTL/Z.', 'R1(config)#interface Gi1/0/3', 'R1(config-if)#shutdown', 'R1(config-if)#end')).toBe('unsaved')
+    expect(run('R1#', 'configure terminal', 'R1(config)#interface Gi1/0/3', 'R1(config-if)#end')).toBeNull()
+  })
+  it('a confirmed save after the change wins; an unconfirmed one does not', () => {
+    expect(run('R1(config-if)#', 'shutdown', 'R1(config-if)#end', 'R1#write memory', 'Building configuration...', '[OK]')).toBe('saved')
+    expect(run('R1#', 'write memory', '% Error opening nvram:startup-config')).toBeNull()
   })
 })
 
