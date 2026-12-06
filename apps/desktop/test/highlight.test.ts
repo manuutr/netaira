@@ -21,7 +21,8 @@ describe('highlightLine', () => {
     ['  10  aabb.cc00.0110  DYNAMIC  Gi1/0/5', 'aabb.cc00.0110', 35],
     ['mac 00:1c:73:aa:bb:cc', '00:1c:73:aa:bb:cc', 35],
     ['10.0.0.2  4  65002  0  0  1  0  0 03:02:11 Idle', 'Idle', 31],
-    ['Gi1/0/2  administratively down down', 'down', 31],
+    ['Gi1/0/2  administratively down down', 'administratively down down', 90],
+    ['Gi1/0/4  err-disabled  1', 'err-disabled', 31],
     ['Et3   notconnect   1', 'notconnect', 31],
     ['Gi1/0/1 is up, line protocol is up', 'up', 32],
     ['BGP state = Established, up for 1d', 'Established', 32],
@@ -65,8 +66,23 @@ describe('highlightLine', () => {
     expect(highlightLine('core-sw1(config-if)#', true)).toBe('\x1b[1mcore-sw1(config-if)#\x1b[22m')
     expect(highlightLine('% Invalid input detected at \'^\' marker.', true)).toMatch(/^\x1b\[31m%/)
     expect(highlightLine('!', true)).toBe('\x1b[90m!\x1b[39m')
-    expect(highlightLine(' no shutdown', true)).toMatch(/^ \x1b\[31mno\x1b\[39m/)
+    // P2-1: `no` is config syntax, not an error, and the keyword it removes is not a state.
+    expect(highlightLine(' no shutdown', true)).toBe(' no shutdown')
+    expect(highlightLine(' no ip address 10.0.0.1 255.255.255.0', true)).toMatch(/^ no ip address \x1b\[36m10\.0\.0\.1/)
     expect(highlightLine(' description uplink to isp-r2', true)).toBe(' description \x1b[90muplink to isp-r2\x1b[39m')
+  })
+
+  it('negations and settings are not states (ENGINEER-NATIVE P2-1)', () => {
+    // An absence, not a state: no good or bad colour.
+    expect(highlightLine('  Gateway of last resort is not set; 10.0.0.0/8 is not directly connected', false)).not.toMatch(/\x1b\[3[123]mconnected/)
+    expect(highlightLine('No Active Message Discriminator.', false)).not.toMatch(/\x1b\[33mActive/)
+    // `show logging` settings: disabled is off on purpose (neutral), never red.
+    const log = highlightLine('    Console logging: disabled', false)
+    expect(log).toMatch(/\x1b\[90mdisabled/)
+    expect(log).not.toMatch(/\x1b\[31m/)
+    // A real failure keeps red; a suspended member is degraded (red in the terminal, which has no orange).
+    expect(highlightLine('Gi1/0/9  err-disabled', false)).toMatch(/\x1b\[31merr-disabled/)
+    expect(highlightLine('Gi1/0/1 is up, line protocol is down', false)).toMatch(/\x1b\[31mdown/)
   })
 
   it('a prompt-like string mid-line is not a prompt', () => {

@@ -49,14 +49,14 @@ describe('design tokens meet WCAG AA', () => {
       // c-app: the app base the title bar and status bar sit on (1.8 inset panels).
       for (const s of ['c-canvas', 'c-app', 'c-surface', 'c-raised', 'c-overlay', 'c-float', 'term-bg']) {
         const bg = parse(t[s]!, [0, 0, 0])
-        for (const f of ['c-fg', 'c-fg-muted', 'c-fg-subtle', 'c-accent', 'c-ok', 'c-warn', 'c-danger', 'c-info', 'term-fg']) {
+        for (const f of ['c-fg', 'c-fg-muted', 'c-fg-subtle', 'c-accent', 'c-ok', 'c-warn', 'c-severe', 'c-danger', 'c-neutral', 'c-info', 'term-fg']) {
           expect(ratio(parse(t[f]!, bg), bg), `${f} on ${s}`).toBeGreaterThanOrEqual(4.5)
         }
       }
     })
     it(`${name}: risk labels on their soft tints, and the primary button`, () => {
       const bg = parse(t['c-surface']!, [0, 0, 0])
-      for (const k of ['ok', 'warn', 'danger', 'accent']) {
+      for (const k of ['ok', 'warn', 'severe', 'danger', 'neutral', 'accent']) {
         const tint = parse(t[`c-${k}-soft`]!, bg)
         expect(ratio(parse(t[`c-${k}`]!, tint), tint), `${k} on ${k}-soft`).toBeGreaterThanOrEqual(4.5)
       }

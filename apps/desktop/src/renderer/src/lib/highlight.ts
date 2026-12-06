@@ -8,6 +8,7 @@
  */
 
 import { LIMITS, PALETTE_SLOTS, ruleRegExp, type HighlightRule, type PaletteSlot } from '@shared/highlight-rules'
+import { negated, rungOf, type Rung } from './status-ladder'
 
 const ESC = '\x1b'
 const FG = (n: number) => `${ESC}[${n}m`
@@ -38,12 +39,13 @@ const TOKEN = new RegExp(
     // IPv6: needs "::" or all 8 groups, so clock times like 00:01:02 never match.
     `(?<ipv6>(?<![\\w:.])(?=[0-9a-fA-F:]*::|(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4})[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7}(?:\\/\\d{1,3})?(?![\\w:]))`,
     `(?<iface>(?<![\\w-])(?:(?:${CISCO_LONG}) ?\\d+(?:[/.:]\\d+)*|(?:${CISCO_SHORT})\\d+(?:[/.:]\\d+)*|(?:ge|xe|et|fe|so|gr|lt)-\\d+\\/\\d+\\/\\d+(?:[.:]\\d+)?|(?:ae|lo|em|fxp|me)\\d+(?:\\.\\d+)?|irb\\.\\d+)(?![\\w/]))`,
-    `(?<admin>\\badministratively down\\b)`,
+    // Off on purpose, with the protocol column after it ("administratively down down"): one neutral run.
+    `(?<admin>\\badministratively down\\b(?: +down\\b)?)`,
     `(?<stamp>\\b(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,6})?\\b)`,
     `(?<vlan>\\b[Vv][Ll][Aa][Nn] +\\d{1,4}\\b)`,
-    `(?<bad>(?<![/\\w-])(?:down|Down|DOWN|notconnect|notconnected|disabled|err-disabled|errdisabled|Idle|failed|Failed|FAILED|BLK|blocking|shutdown|inactive|suspended|notpresent|sfpAbsent|unreachable|Unreachable)(?![/\\w-]))`,
-    `(?<warn>(?<![/\\w-])(?:Active|Connect|OpenSent|OpenConfirm|INIT|EXSTART|EXCHANGE|LOADING|2WAY|LRN|LIS|LRN|monitoring|testing|dormant|flapping|Flapping)(?![/\\w-]))`,
-    `(?<good>(?<![/\\w-])(?:up|Up|UP|connected|Established|ESTAB|FULL|FWD|forwarding|reachable|Reachable)(?![/\\w-]))`,
+    // Status words (lib/status-ladder decides the colour). Case as devices print them, so prose
+    // ("an active route") is left alone.
+    `(?<status>(?<![/\\w-])(?:down|Down|DOWN|notconnect|notconnected|disabled|err-disabled|errdisabled|Idle|failed|Failed|FAILED|BLK|blocking|shutdown|inactive|suspended|notpresent|sfpAbsent|unreachable|Unreachable|Active|Connect|OpenSent|OpenConfirm|INIT|EXSTART|EXCHANGE|LOADING|2WAY|LRN|LIS|monitoring|testing|dormant|flapping|Flapping|up|Up|UP|connected|Established|ESTAB|FULL|FWD|forwarding|reachable|Reachable)(?![/\\w-]))`,
     `(?<quiet>\\b(?:unassigned|never)\\b)`
   ].join('|'),
   'g'
@@ -74,15 +76,32 @@ function tokens(text: string): string {
   return tokenize(text)
 }
 
-function tokenize(text: string): string {
+/**
+ * `plain`: a `no …` config line, where a word like `shutdown` or `connected` is a keyword being
+ * removed, not a state: status words stay uncoloured, addresses and interfaces keep theirs.
+ */
+function tokenize(text: string, plain = false): string {
   // RegExp.exec supplies the named groups directly, avoiding replace's per-match argument list.
   let result = ''
   let offset = 0
   for (let match = TOKEN.exec(text); match; match = TOKEN.exec(text)) {
-    result += text.slice(offset, match.index) + paintToken(match[0], match.groups!)
+    const g = match.groups!
+    // P2-1: a negated status ("not directly connected", "No Active Message Discriminator") describes
+    // an absence: no good or bad colour.
+    const skip = g.status && (plain || negated(text, match.index))
+    result += text.slice(offset, match.index) + (skip ? match[0] : paintToken(match[0], g))
     offset = TOKEN.lastIndex
   }
   return result + text.slice(offset)
+}
+
+/** ANSI for a ladder rung. The terminal has no orange: severe shares danger's red; neutral is the muted grey. */
+const RUNG_PAINT: Record<Rung, (s: string) => string> = {
+  ok: (s) => paint(s, C.green),
+  warn: (s) => paint(s, C.yellow),
+  severe: (s) => paint(s, C.red),
+  danger: (s) => paint(s, C.red),
+  neutral: dim
 }
 
 function paintToken(token: string, groups: Record<string, string | undefined>): string {
@@ -90,12 +109,13 @@ function paintToken(token: string, groups: Record<string, string | undefined>): 
   if (groups.mac) return paint(token, C.magenta)
   if (groups.ipv4 || groups.ipv6) return paint(token, C.cyan)
   if (groups.stamp) return dim(token)
-  if (groups.admin) return dim(token.slice(0, -4)) + paint(token.slice(-4), C.red)
+  if (groups.admin) return dim(token)
   if (groups.vlan) return paint(token, C.magenta)
   if (groups.iface) return paint(token, C.blue)
-  if (groups.bad) return paint(token, C.red)
-  if (groups.warn) return paint(token, C.yellow)
-  if (groups.good) return paint(token, C.green)
+  if (groups.status) {
+    const rung = rungOf(token)
+    return rung ? RUNG_PAINT[rung](token) : token
+  }
   if (groups.quiet) return dim(token)
   return token
 }
@@ -239,8 +259,9 @@ function builtinLine(line: string, bol: boolean): string {
     if (/^\s*!/.test(line)) return dim(line)
     const desc = /^(\s*description )(.*)$/.exec(line)
     if (desc) return desc[1] + dim(desc[2]!)
+    // P2-1: `no` is ordinary config syntax, not an error: left as typed, and its keywords are not states.
     const no = /^(\s*)(no)( .*)$/.exec(line)
-    if (no) return no[1] + paint(no[2]!, C.red) + tokens(no[3]!)
+    if (no) return no[1]! + no[2]! + tokenize(no[3]!, true)
     const sec = SECTION.exec(line)
     if (sec) return BOLD + sec[1] + NORMAL + tokens(line.slice(sec[1]!.length))
   }
