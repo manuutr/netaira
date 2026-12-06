@@ -550,7 +550,7 @@ export function SettingsDialog(): React.JSX.Element {
                 <Row k="logTemplate" label="Log file name" hint="Tokens: %S session, %H host, %P port, %U user, %Y %M %D date, %h %m %s time. Use / for subfolders, e.g. %Y-%M/%S_%D.log">
                   <Input value={form.logTemplate} onChange={(e) => up('logTemplate', e.target.value)} className="font-mono text-xs" aria-label="Log file name" aria-describedby="log-name-example" />
                   {/* P2-14: the name this pattern gives now, worked out exactly as the logger does. */}
-                  <p id="log-name-example" data-testid="log-name-example" className="mt-1 truncate font-mono text-2xs text-fg-subtle" title={logExample(form.logTemplate)}>
+                  <p id="log-name-example" data-testid="log-name-example" className="mt-1 truncate text-2xs text-fg-subtle" title={logExample(form.logTemplate)}>
                     e.g. {logExample(form.logTemplate)}
                   </p>
                 </Row>

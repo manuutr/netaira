@@ -237,7 +237,7 @@ export function TransferQueue({ open, compact }: { open: boolean; compact: boole
           {dir ? (
             <>
               <span className="shrink-0">Saves to</span>
-              <span data-download-dir className="min-w-0 flex-1 truncate text-left font-mono [direction:rtl]" title={dir}><bdi>{dir}</bdi></span>
+              <span data-download-dir className="min-w-0 flex-1 truncate text-left [direction:rtl]" title={dir}><bdi>{dir}</bdi></span>
             </>
           ) : (
             <span className="min-w-0 flex-1 truncate">No download folder yet</span>
