@@ -61,3 +61,26 @@ test('palette: "bgp" lists only commands that name it, and a bare word offers no
   await search.fill('10.0.0.1')
   await expect(options.filter({ hasText: /^Connect to/ }).first()).toBeVisible()
 })
+
+test('Escape closes the palette even the moment it gets focus, before the dialog has settled', async ({ hop }) => {
+  const { page } = hop
+  // Under load the test's Escape could land between the input taking focus (autoFocus, at commit)
+  // and Radix's Escape handling becoming active; it was lost and the palette stayed open. Fire it in
+  // exactly that gap.
+  await page.evaluate(() => {
+    const on = (e: FocusEvent) => {
+      const t = e.target as HTMLElement
+      if (t.getAttribute('aria-label') !== 'Command palette') return
+      document.removeEventListener('focusin', on, true)
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    }
+    document.addEventListener('focusin', on, true)
+  })
+  await page.keyboard.press(`${MOD}+K`)
+  await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeHidden()
+  // And the ordinary case still works (Esc leaving a picked group first: actions.spec).
+  await page.keyboard.press(`${MOD}+K`)
+  await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeHidden()
+})
