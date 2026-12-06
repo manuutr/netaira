@@ -44,7 +44,7 @@ test('audit log and settings open from the palette', async ({ hop }) => {
   await hop.page.keyboard.press(`${MOD}+K`)
   await hop.page.keyboard.type('audit')
   await hop.page.keyboard.press('Enter')
-  await expect(hop.page.getByRole('dialog', { name: 'AI audit log' })).toBeVisible()
+  await expect(hop.page.getByRole('dialog', { name: 'Audit log' })).toBeVisible()
 })
 
 test('telnet session: in-band login and a command', async ({ hop }) => {

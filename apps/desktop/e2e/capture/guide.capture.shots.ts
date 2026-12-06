@@ -622,7 +622,7 @@ test('guide: assistant, proposal, safety net, audit and egress logs', async ({ h
     await page.keyboard.press(`${MOD}+K`)
     await page.keyboard.type('audit')
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog', { name: 'AI audit log' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Audit log' })).toBeVisible()
     await page.waitForTimeout(400)
     await shot(page, 'audit-log', { light: true })
   })

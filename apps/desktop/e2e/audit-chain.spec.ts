@@ -18,7 +18,7 @@ async function openAudit(page: Page) {
   await page.keyboard.press(`${MOD}+K`)
   await page.getByRole('combobox', { name: 'Command palette' }).fill('>Open audit log')
   await page.keyboard.press('Enter')
-  const dlg = page.getByRole('dialog', { name: 'AI audit log' })
+  const dlg = page.getByRole('dialog', { name: 'Audit log' })
   await expect(dlg).toBeVisible()
   return dlg
 }
@@ -123,4 +123,23 @@ test.describe('team policy: assistantLocalOnly', () => {
     await expect(page.evaluate(() => window.netaira.settings.update({ aiLocalOnly: false }))).rejects.toThrow(/managed by the team policy/)
     await expect(page.evaluate(() => window.netaira.ai.test({ provider: 'ollama', model: 'qwen3:8b', endpoint: 'https://gpu-box.example:11434' }))).resolves.toMatchObject({ ok: false, code: 'policy', message: expect.stringMatching(/not on this machine/) })
   })
+})
+
+test('the audit log fits 1440 px: no sideways scroll, no all-empty columns, the full reason on hover (P1-10)', async ({ hop }) => {
+  const { page } = hop
+  // A first connection writes a host-key row whose reason is one long SHA256 word.
+  await hop.connect('core-sw1')
+  const dlg = await openAudit(page)
+  await expect(dlg.getByRole('row').nth(1)).toBeVisible()
+  const headers = await dlg.getByRole('columnheader').allTextContents()
+  expect(headers.slice(0, 4)).toEqual(['Time', 'Device', 'Command', 'Decision'])
+  expect(headers.at(-1)).toBe('Reason')
+  for (const gone of ['Approver', 'Duration', 'Redacted']) expect(headers).not.toContain(gone)
+  const overflow = await dlg.locator('table').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(0)
+  const keyRow = dlg.getByRole('row').filter({ hasText: 'host key' }).first()
+  await expect(keyRow.getByRole('cell').last()).toHaveAttribute('title', /SHA256:/)
+  // The hash chain is explained where it is checked.
+  await dlg.getByRole('button', { name: 'Verify integrity' }).hover()
+  await expect(page.getByRole('tooltip')).toContainText('hash of the one before it')
 })

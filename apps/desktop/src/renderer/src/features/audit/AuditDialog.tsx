@@ -4,7 +4,7 @@ import { writeClipboard } from '../../lib/clipboard'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../../lib/notify'
 import type { AuditExportFormat, AuditRow, AuditVerifyResult } from '@shared/types'
-import { Badge, Button, Dialog, EmptyState, errorText, Input, LoadError, Loading, MenuText, menuContent, menuItem, menuSurface, useLoad } from '../../design'
+import { Badge, Button, Dialog, EmptyState, errorText, Input, LoadError, Loading, MenuText, menuContent, menuItem, menuSurface, Tooltip, useLoad } from '../../design'
 import { useUi } from '../../store'
 import { fmtWhen } from '../../lib/time'
 
@@ -25,6 +25,31 @@ const TONE: Record<AuditRow['decision'], 'ok' | 'warn' | 'danger' | 'neutral'> =
   expired: 'warn',
   unknown: 'danger'
 }
+
+/** The neutral badge naming where a row came from, when it was not Aira. */
+function SOURCE_BADGE(r: AuditRow): string | null {
+  switch (r.source) {
+    case 'app': return 'auto-detect'
+    case 'snippet': return 'snippet'
+    case 'multi': return 'multi-device'
+    case 'transfer': case 'forward': return r.kind
+    case 'tftp': return 'TFTP'
+    case 'outside-tool': return 'outside tool'
+    case 'capture': return 'packet capture'
+    case 'backup': return 'backup'
+    case 'fleet': return r.lane ? `fleet · ${r.lane}` : 'fleet'
+    case 'safety-net': return 'safety net'
+    case 'neighbors': return 'neighbors'
+    case 'change-check': return 'change check'
+    case 'plan': return 'your plan'
+    case 'watch': return 'watch'
+    default: return null
+  }
+}
+
+/** Approver, duration and redactions in one cell; empty when a row has none of them. */
+const detailsOf = (r: AuditRow): string =>
+  [r.approver ? `by ${r.approver}` : '', r.durationMs !== null ? `${(r.durationMs / 1000).toFixed(1)}s` : '', r.redactions ? `${r.redactions} redacted` : ''].filter(Boolean).join(' · ')
 
 /** The local date and time as YYYY-MM-DD HH:MM:SS: the date filter compares its first ten characters. */
 const isoStamp = (ts: number) => {
@@ -128,21 +153,25 @@ export function AuditDialog(): React.JSX.Element {
     return rows.filter((r) => [r.command, r.sessionName, r.host, r.decision, r.reason, r.approver ?? ''].some((v) => v.toLowerCase().includes(needle)))
   }, [rows, q])
 
+  // P1-10: no column that is empty for every row.
+  const details = shown.some((r) => detailsOf(r))
   return (
     <Dialog
       open={open}
       onOpenChange={(o) => !o && useUi.getState().set({ auditOpen: false })}
-      title="AI audit log"
-      description="Every command Netaira sent or tried to send for you, including blocked, refused and rejected ones. Append-only, and each row is linked to the one before it by hash."
+      title="Audit log"
+      description="Every command Netaira sent or tried to send to a device, blocked and rejected ones included."
       className="w-[min(1100px,96vw)]"
       footer={
         <>
           <span className="mr-auto text-2xs text-fg-subtle">
             {shown.length} of {rows.length} entries
           </span>
-          <Button variant="secondary" disabled={!rows.length || (verify?.busy ?? false)} onClick={() => void runVerify()}>
-            <ShieldCheck /> Verify integrity
-          </Button>
+          <Tooltip label="The log is append-only and each row carries the hash of the one before it: a changed or removed row breaks the chain.">
+            <Button variant="secondary" disabled={!rows.length || (verify?.busy ?? false)} onClick={() => void runVerify()}>
+              <ShieldCheck /> Verify integrity
+            </Button>
+          </Tooltip>
           <DM.Root>
             <DM.Trigger asChild>
               <Button variant="secondary" disabled={!rows.length || exporting}>
@@ -189,13 +218,23 @@ export function AuditDialog(): React.JSX.Element {
       ) : list.loading && !list.data ? (
         <Loading what="the audit log" />
       ) : shown.length === 0 ? (
-        rows.length ? <EmptyState title={`No entry matches “${q.trim()}”.`} /> : <EmptyState title="No commands from Aira yet." hint="Commands Aira runs or tries appear here. Ask Aira" shortcut="ai.summon" />
+        rows.length ? <EmptyState title={`No entry matches “${q.trim()}”.`} /> : <EmptyState title="Nothing sent yet." hint="Commands Aira, runs and backups send appear here. Ask Aira" shortcut="ai.summon" />
       ) : (
-        <div className="max-h-[60vh] overflow-auto rounded-md border border-line">
-          <table className="w-full text-left text-xs">
+        <div className="max-h-[60vh] overflow-y-auto overflow-x-hidden rounded-md border border-line">
+          {/* P1-10: fixed columns, so nothing scrolls sideways at 1440; Command gets the room. Approver,
+              duration and redactions fold into one Details cell, shown only when a row has any. */}
+          <table className="w-full table-fixed text-left text-xs">
+            <colgroup>
+              <col className="w-36" />
+              <col className="w-40" />
+              <col />
+              <col className="w-44" />
+              {details && <col className="w-28" />}
+              <col className="w-[26%]" />
+            </colgroup>
             <thead className="sticky top-0 bg-raised text-2xs text-fg-subtle">
               <tr>
-                {['Time', 'Device', 'Command', 'Decision', 'Approver', 'Duration', 'Redacted', 'Reason'].map((h) => (
+                {['Time', 'Device', 'Command', 'Decision', ...(details ? ['Details'] : []), 'Reason'].map((h) => (
                   <th key={h} className="whitespace-nowrap px-2.5 py-2 font-medium">
                     {h}
                   </th>
@@ -206,36 +245,24 @@ export function AuditDialog(): React.JSX.Element {
               {shown.map((r) => (
                 <tr key={r.id} className="border-t border-line align-top hover:bg-hover">
                   <td className="whitespace-nowrap px-2.5 py-1.5 tabular-nums text-fg-subtle">{fmtWhen(r.ts, { seconds: true })}</td>
-                  <td className="whitespace-nowrap px-2.5 py-1.5 text-fg-muted">
+                  <td className="truncate px-2.5 py-1.5 text-fg-muted" title={`${r.sessionName} · ${r.host}`}>
                     {r.sessionName}
-                    <div className="font-mono text-2xs text-fg-subtle">{r.host}</div>
+                    <div className="truncate font-mono text-2xs text-fg-subtle">{r.host}</div>
                   </td>
-                  <td className="px-2.5 py-1.5 font-mono text-fg">{r.command}</td>
+                  <td className="break-words px-2.5 py-1.5 font-mono text-fg">{r.command}</td>
                   <td className="px-2.5 py-1.5">
                     <div className="flex flex-wrap gap-1">
                       <Badge tone={TONE[r.decision]}>{r.decision.replace(/-/g, ' ')}</Badge>
                       {r.kind === 'config' && <Badge tone="warn">config</Badge>}
                       {r.kind === 'disruptive' && <Badge tone="danger">disruptive</Badge>}
-                      {r.source === 'app' && <Badge tone="neutral">auto-detect</Badge>}
-                      {r.source === 'snippet' && <Badge tone="neutral">snippet</Badge>}
-                      {r.source === 'multi' && <Badge tone="neutral">multi-device</Badge>}
-                      {(r.source === 'transfer' || r.source === 'forward') && <Badge tone="neutral">{r.kind}</Badge>}
-                      {r.source === 'tftp' && <Badge tone="neutral">TFTP</Badge>}
-                      {r.source === 'outside-tool' && <Badge tone="neutral">outside tool</Badge>}
-                      {r.source === 'capture' && <Badge tone="neutral">packet capture</Badge>}
-                      {r.source === 'backup' && <Badge tone="neutral">backup</Badge>}
-                      {r.source === 'fleet' && <Badge tone="neutral">{r.lane ? `fleet · ${r.lane}` : 'fleet'}</Badge>}
-                      {r.source === 'safety-net' && <Badge tone="neutral">safety net</Badge>}
-                      {r.source === 'neighbors' && <Badge tone="neutral">neighbors</Badge>}
-                      {r.source === 'change-check' && <Badge tone="neutral">change check</Badge>}
-                      {r.source === 'plan' && <Badge tone="neutral">your plan</Badge>}
-                      {r.source === 'watch' && <Badge tone="neutral">watch</Badge>}
+                      {SOURCE_BADGE(r) && <Badge tone="neutral">{SOURCE_BADGE(r)}</Badge>}
                     </div>
                   </td>
-                  <td className="whitespace-nowrap px-2.5 py-1.5 text-fg-muted">{r.approver ?? '—'}</td>
-                  <td className="whitespace-nowrap px-2.5 py-1.5 tabular-nums text-fg-subtle">{r.durationMs !== null ? `${(r.durationMs / 1000).toFixed(1)}s` : '—'}</td>
-                  <td className="px-2.5 py-1.5 tabular-nums text-fg-subtle">{r.redactions || '—'}</td>
-                  <td className="max-w-72 px-2.5 py-1.5 text-fg-subtle">{r.reason}</td>
+                  {details && <td className="px-2.5 py-1.5 text-fg-subtle" data-audit-details>{detailsOf(r)}</td>}
+                  {/* The whole reason on hover; two lines in the table (a host-key SHA256 is one long word). */}
+                  <td className="px-2.5 py-1.5 text-fg-subtle" title={r.reason}>
+                    <span className="line-clamp-2 break-all">{r.reason}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>

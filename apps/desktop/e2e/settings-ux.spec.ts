@@ -188,7 +188,7 @@ test('a failed read says so (with a retry) instead of showing an empty list', as
   await page.keyboard.press('Escape')
   await expect(kh).toBeHidden()
   await palette('open audit log')
-  const audit = page.getByRole('dialog', { name: 'AI audit log' })
+  const audit = page.getByRole('dialog', { name: 'Audit log' })
   await expect(audit.getByRole('alert')).toContainText('Could not read the audit log: database is locked')
   await expect(audit.getByText('Nothing yet')).toHaveCount(0)
 })

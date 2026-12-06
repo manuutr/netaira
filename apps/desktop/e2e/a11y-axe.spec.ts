@@ -64,7 +64,7 @@ test('axe: empty state, palette, settings, session dialog, known hosts, audit lo
   await closeDialog(page)
 
   await run(page, 'Open audit log')
-  await expect(page.getByRole('dialog', { name: 'AI audit log' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Audit log' })).toBeVisible()
   await axeCheck(page, 'audit log')
   await closeDialog(page)
 })
@@ -251,8 +251,9 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
   }
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
-  // The first connection hands off from the first run to the checklist, already open (F13).
-  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'true')
+  // The first connection hands off from the first run to the checklist as one line (P1-7); open it.
+  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'false')
+  await list.getByRole('button', { name: /Getting started/ }).click()
   await expect(list.locator('[data-item=connect]')).toBeVisible()
   await axeCheck(page, 'getting started checklist')
 
