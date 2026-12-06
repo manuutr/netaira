@@ -4,8 +4,8 @@ import { expect, MOD, stubDialogs, test } from './fixtures'
 
 /**
  * Local documents: add a design standard in Settings (main's picker, stubbed), then Aira searches it
- * and cites a passage. The source chip comes from the tool result: the passage shows on a click,
- * the citation the model made up ([D9]) renders nothing, the audit has the query and the file but
+ * and cites a passage. The source chip comes from the tool result (D1, the only passage the search
+ * returns): the passage shows on a click, the audit has the query and the file but
  * not the text, and the device name in the passage reaches the model masked.
  */
 test('add a document in Settings, then Aira answers from it with a source', async ({ hop }) => {
@@ -27,7 +27,9 @@ test('add a document in Settings, then Aira answers from it with a source', asyn
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   hop.llm.ollama.script.push(
     { tools: [{ name: 'search_documents', arguments: { query: 'uplink lacp standard', max_results: 2, reason: 'what the standard says' } }] },
-    { text: 'The standard asks for LACP active on a two-member port-channel [D1]. See also [D9].' }
+    // Cites the id the search returns (one file, one LACP passage: D1). A made-up citation rendering
+    // nothing is covered in test/documents.test.ts ("only ones a search returned").
+    { text: 'The standard asks for LACP active on a two-member port-channel [D1].' }
   )
   await page.keyboard.press(`${MOD}+I`)
   const setup = page.getByRole('form', { name: 'Connect a model' })
@@ -50,6 +52,7 @@ test('add a document in Settings, then Aira answers from it with a source', asyn
   const passage = page.getByRole('region', { name: 'Passage D1' })
   await expect(passage).toContainText('Never use mode on.')
   await expect(passage).toHaveCSS('opacity', '1')
+  await expect(page.getByRole('log', { name: 'Assistant conversation' })).not.toContainText('[D9]')
   await page.getByRole('log', { name: 'Assistant conversation' }).screenshot({ path: test.info().outputPath('documents-answer.png') })
 
   const rows = await page.evaluate(() => window.netaira.audit.list(50))

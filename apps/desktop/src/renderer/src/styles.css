@@ -678,3 +678,9 @@
 @keyframes cited-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cited-row { animation: none; } }
 [data-reduce-motion] .cited-row { animation: none; }
+
+/* Data text is exact: `=>`, `!=` and `->` stay two characters in every mono field and block, as
+   they are in the terminal (which never joins them). Inherited, so children of .font-mono follow. */
+.font-mono {
+  font-variant-ligatures: none;
+}
