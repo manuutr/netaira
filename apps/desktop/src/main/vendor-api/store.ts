@@ -12,8 +12,14 @@ export type { FortiApiInfo }
  * request to that session's own host and pinned certificate, and never returned over IPC.
  */
 
-const KEY = 'vendor_api_fortios'
-const aad = (sessionId: string) => `setting:fortios_api_token:${sessionId}`
+/** Where one vendor's entries live: the settings row and the AAD label of its tokens. */
+export interface VendorNs {
+  key: string
+  aad: string
+}
+export const FORTIOS_NS: VendorNs = { key: 'vendor_api_fortios', aad: 'fortios_api_token' }
+/** PAN-OS keys: their own row and AAD, so a FortiOS token never decrypts as a PAN-OS key. */
+export const PANOS_NS: VendorNs = { key: 'vendor_api_panos', aad: 'panos_api_key' }
 
 interface Entry {
   port: number
@@ -33,11 +39,16 @@ interface SettingsRepo {
 export class FortiApiStore {
   constructor(
     private readonly repo: SettingsRepo,
-    private readonly cipher: SecretCipher
+    private readonly cipher: SecretCipher,
+    private readonly ns: VendorNs = FORTIOS_NS
   ) {}
 
+  private aad(sessionId: string): string {
+    return `setting:${this.ns.aad}:${sessionId}`
+  }
+
   private all(): Record<string, Entry> {
-    const raw = this.repo.getSetting(KEY)
+    const raw = this.repo.getSetting(this.ns.key)
     if (!raw) return {}
     try {
       const j = JSON.parse(raw) as unknown
@@ -48,7 +59,7 @@ export class FortiApiStore {
   }
 
   private write(m: Record<string, Entry>): void {
-    this.repo.setSetting(KEY, Object.keys(m).length ? JSON.stringify(m) : null)
+    this.repo.setSetting(this.ns.key, Object.keys(m).length ? JSON.stringify(m) : null)
   }
 
   info(sessionId: string): FortiApiInfo | null {
@@ -67,7 +78,7 @@ export class FortiApiStore {
    * saved one; a new pin with no token at all is allowed (the token can come later).
    */
   async save(sessionId: string, v: { port: number; pin: string; token?: string }, at = Date.now()): Promise<FortiApiInfo> {
-    const sealed = v.token ? (await this.cipher.encrypt(Buffer.from(v.token, 'utf8'), aad(sessionId))).toString('base64') : undefined
+    const sealed = v.token ? (await this.cipher.encrypt(Buffer.from(v.token, 'utf8'), this.aad(sessionId))).toString('base64') : undefined
     const m = this.all()
     const prev = m[sessionId]
     m[sessionId] = { port: v.port, pin: v.pin, pinnedAt: prev?.pin === v.pin ? prev.pinnedAt : at, ...((sealed ?? prev?.token) ? { token: sealed ?? prev!.token } : {}) }
@@ -77,7 +88,7 @@ export class FortiApiStore {
 
   async token(sessionId: string): Promise<string | undefined> {
     const enc = this.all()[sessionId]?.token
-    return enc ? (await this.cipher.decrypt(Buffer.from(enc, 'base64'), aad(sessionId))).toString('utf8') : undefined
+    return enc ? (await this.cipher.decrypt(Buffer.from(enc, 'base64'), this.aad(sessionId))).toString('utf8') : undefined
   }
 
   forget(sessionId: string): void {

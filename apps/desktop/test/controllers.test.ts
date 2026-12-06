@@ -333,7 +333,7 @@ describe('controller setup', () => {
     expect(parseTarget('dnac.example.net', 443)).toEqual({ host: 'dnac.example.net', port: 443 })
     expect(() => parseTarget('http://dnac.example.net', 443)).toThrow(/HTTPS/)
     expect(() => parseTarget('a b', 443)).toThrow()
-    const map = controllerHandlers({ list: () => [], probe: async () => ({}) as never, save: async () => ({}) as never, remove: () => undefined })
+    const map = controllerHandlers({ list: () => [], probe: async () => ({}) as never, save: async () => ({}) as never, remove: () => undefined, merakiOrgs: async () => [], merakiNetworks: async () => [] })
     expect(() => map['controllers:save']!.schema.parse({ kind: 'apic', name: 'x', host: 'h', port: 443, credentialId: 'c', pin: 'bad' })).toThrow()
     expect(() => map['controllers:save']!.schema.parse({ kind: 'meraki', name: 'x', host: 'h', port: 443, credentialId: 'c', pin: 'SHA256:' + 'a'.repeat(43) })).toThrow()
     expect(() => map['controllers:probe']!.schema.parse({ host: 'h', port: 443, password: 'x' })).toThrow()

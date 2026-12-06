@@ -97,13 +97,21 @@ const api: NetairaApi = {
     list: () => inv('controllers:list'),
     probe: (host, port) => inv('controllers:probe', { host, port }),
     save: (input) => inv('controllers:save', input),
-    remove: (id) => inv('controllers:remove', id)
+    remove: (id) => inv('controllers:remove', id),
+    merakiOrgs: (region, credentialId) => inv('controllers:merakiOrgs', { region, credentialId }),
+    merakiNetworks: (region, credentialId, orgId) => inv('controllers:merakiNetworks', { region, credentialId, orgId })
   },
   fortiApi: {
     info: (sessionId) => inv('fortiApi:info', { sessionId }),
     probe: (sessionId, port) => inv('fortiApi:probe', { sessionId, port }),
     save: (req) => inv('fortiApi:save', req),
     forget: (sessionId) => inv('fortiApi:forget', { sessionId })
+  },
+  panosApi: {
+    info: (sessionId) => inv('panosApi:info', { sessionId }),
+    probe: (sessionId, port) => inv('panosApi:probe', { sessionId, port }),
+    save: (req) => inv('panosApi:save', req),
+    forget: (sessionId) => inv('panosApi:forget', { sessionId })
   },
   knownHosts: {
     list: () => inv('knownHosts:list'),
