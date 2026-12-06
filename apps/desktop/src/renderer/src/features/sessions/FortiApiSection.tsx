@@ -10,8 +10,33 @@ import { notifyError } from '../../lib/connect'
  *
  * Steps: Show certificate (main connects and reads it, sends nothing) → compare → paste the token →
  * Trust and save (main checks the token first). The token never comes back to the renderer.
+ *
+ * The same section serves PAN-OS (XML API key, `show system info` check): `vendor="panos"`.
  */
-export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX.Element {
+const COPY = {
+  fortios: {
+    title: 'FortiOS API',
+    device: 'FortiGate',
+    pitch: 'Lets Aira ask read-only questions over HTTPS: policy lookup, routes, IPsec, SD-WAN health and logs.',
+    secret: 'API token',
+    from: 'From execute api-user generate-key',
+    role: "Use an API user with a read-only profile. Netaira only sends reads, but the profile is the device's own limit.",
+    admin: "the FortiGate's admin page"
+  },
+  panos: {
+    title: 'PAN-OS API',
+    device: 'firewall',
+    pitch: 'Lets Aira ask read-only questions over HTTPS: security policy match, routes, sessions, VPN, HA and drop counters.',
+    secret: 'API key',
+    from: 'From the XML API keygen request',
+    role: "Generate the key for an admin whose role allows only XML API operational requests. Netaira only sends reads, but the role is the firewall's own limit.",
+    admin: "the firewall's web interface"
+  }
+} as const
+
+export function FortiApiSection({ sessionId, vendor = 'fortios' }: { sessionId: string; vendor?: 'fortios' | 'panos' }): React.JSX.Element {
+  const api = vendor === 'panos' ? window.netaira.panosApi : window.netaira.fortiApi
+  const t = COPY[vendor]
   const [info, setInfo] = useState<FortiApiInfo | null | undefined>(undefined)
   const [editing, setEditing] = useState(false)
   const [port, setPort] = useState(FORTI_API_DEFAULT_PORT)
@@ -22,7 +47,7 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
 
   useEffect(() => {
     let live = true
-    window.netaira.fortiApi.info(sessionId).then(
+    api.info(sessionId).then(
       (i) => {
         if (!live) return
         setInfo(i)
@@ -33,13 +58,13 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
     return () => {
       live = false
     }
-  }, [sessionId])
+  }, [sessionId, api])
 
   const probe = async () => {
     setBusy('probe')
     setCert(null)
     try {
-      setCert(await window.netaira.fortiApi.probe(sessionId, port))
+      setCert(await api.probe(sessionId, port))
     } catch (e) {
       notifyError('Could not read the certificate', e)
     } finally {
@@ -51,7 +76,7 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
     if (!cert) return
     setBusy('save')
     try {
-      const r = await window.netaira.fortiApi.save({ sessionId, port, pin: cert.pin, ...(token.trim() ? { token: token.trim() } : {}) })
+      const r = await api.save({ sessionId, port, pin: cert.pin, ...(token.trim() ? { token: token.trim() } : {}) })
       setInfo(r.info)
       setChecked([r.check.hostname, r.check.model, r.check.version].filter(Boolean).join(' · ') || null)
       setEditing(false)
@@ -66,7 +91,7 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
 
   const remove = async () => {
     try {
-      await window.netaira.fortiApi.forget(sessionId)
+      await api.forget(sessionId)
       setInfo(null)
       setChecked(null)
       setEditing(false)
@@ -82,17 +107,17 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
   /** The shown certificate is not the trusted one: the saved token is not reused for it. */
   const repin = cert?.matchesSaved === false
   return (
-    <section aria-label="FortiOS API" className="col-span-6 grid grid-cols-6 gap-3 rounded-md border border-line p-3">
+    <section aria-label={t.title} className="col-span-6 grid grid-cols-6 gap-3 rounded-md border border-line p-3">
       <div className="col-span-6 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm text-fg">FortiOS API</div>
+          <div className="text-sm text-fg">{t.title}</div>
           <p className="text-xs text-fg-muted">
             {setUp ? (
               <>
-                Aira can ask this FortiGate read-only questions over HTTPS port {info.port}.{checked ? ` Checked: ${checked}.` : ''}
+                Aira can ask this {t.device} read-only questions over HTTPS port {info.port}.{checked ? ` Checked: ${checked}.` : ''}
               </>
             ) : (
-              'Lets Aira ask read-only questions over HTTPS: policy lookup, routes, IPsec, SD-WAN health and logs.'
+              t.pitch
             )}
           </p>
         </div>
@@ -113,11 +138,11 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
       {editing && (
         <>
           <div className="col-span-2">
-            <Label htmlFor="forti-api-port" className="mb-1 block">
+            <Label htmlFor={`${vendor}-api-port`} className="mb-1 block">
               HTTPS port
             </Label>
             <Input
-              id="forti-api-port"
+              id={`${vendor}-api-port`}
               inputMode="numeric"
               value={String(port)}
               onChange={(e) => {
@@ -137,24 +162,24 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
               <code className="block break-all text-fg">{cert.fingerprint256}</code>
               <div className="text-fg-muted">
                 {cert.matchesSaved === false ? 'This is not the certificate you trusted before. ' : ''}
-                Compare it with the SHA-256 fingerprint your browser shows for the FortiGate&apos;s admin page. Valid until {cert.validTo}.
+                Compare it with the SHA-256 fingerprint your browser shows for {t.admin}. Valid until {cert.validTo}.
               </div>
             </div>
           )}
           {cert && (
             <div className="col-span-6">
-              <Label htmlFor="forti-api-token" className="mb-1 block">
-                API token
+              <Label htmlFor={`${vendor}-api-token`} className="mb-1 block">
+                {t.secret}
               </Label>
               <Input
-                id="forti-api-token"
+                id={`${vendor}-api-token`}
                 type="password"
                 autoComplete="off"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={info?.hasToken && !repin ? 'Saved; type to replace' : 'From execute api-user generate-key'}
+                placeholder={info?.hasToken && !repin ? 'Saved; type to replace' : t.from}
               />
-              <p className="mt-1 text-xs text-fg-muted">Use an API user with a read-only profile. Netaira only sends reads, but the profile is the device's own limit.</p>
+              <p className="mt-1 text-xs text-fg-muted">{t.role}</p>
             </div>
           )}
           <div className="col-span-6 flex justify-end gap-2">
@@ -173,7 +198,7 @@ export function FortiApiSection({ sessionId }: { sessionId: string }): React.JSX
               size="sm"
               variant="primary"
               disabled={!cert || (!token.trim() && (!info?.hasToken || repin)) || busy !== null}
-              disabledReason={!cert ? 'Show the certificate first' : busy ? '' : repin ? 'Enter the API token again for the new certificate' : 'Enter the API token'}
+              disabledReason={!cert ? 'Show the certificate first' : busy ? '' : repin ? `Enter the ${t.secret} again for the new certificate` : `Enter the ${t.secret}`}
               onClick={() => void save()}
             >
               {busy === 'save' ? 'Checking…' : 'Trust and save'}

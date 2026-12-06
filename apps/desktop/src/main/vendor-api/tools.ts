@@ -222,7 +222,7 @@ const HOST_KEYS = /^(?:hostname|host_name|devname|peer_hostname|system_name|sysn
  * Teach the conversation's privacy dictionary the labels and device names in an API answer, by
  * key: the CLI-shaped discovery cannot see a JSON field. Bounded walk: a huge answer is capped later.
  */
-export function discoverJson(privacy: Pick<NetworkPrivacy, 'discoverField'>, body: string): void {
+export function discoverJson(privacy: Pick<NetworkPrivacy, 'discoverField'>, body: string, keys: { label: RegExp; host: RegExp } = { label: LABEL_KEYS, host: HOST_KEYS }): void {
   let root: unknown
   try {
     root = JSON.parse(body)
@@ -238,7 +238,7 @@ export function discoverJson(privacy: Pick<NetworkPrivacy, 'discoverField'>, bod
     }
     for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
       if (typeof x === 'string' && x.trim()) {
-        const field = LABEL_KEYS.test(k) ? 'DESCRIPTION' : HOST_KEYS.test(k) ? 'HOSTNAME' : null
+        const field = keys.label.test(k) ? 'DESCRIPTION' : keys.host.test(k) ? 'HOSTNAME' : null
         if (!field) continue
         privacy.discoverField(field, x)
         // The model reads the value as JSON text: a quote or backslash in it is escaped there.
