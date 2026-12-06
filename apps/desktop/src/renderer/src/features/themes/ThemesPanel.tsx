@@ -144,8 +144,10 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
         <span data-check="ligatures">Ligatures: {word(res ? res.lig.length > 0 : undefined)}</span>
         <span data-check="nerd">Nerd Font glyphs: {word(res ? res.nerd.length === NERD_GLYPHS.length : undefined)}</span>
       </div>
-      {/* P1-11: the terminal joins these pairs when Font ligatures is on (TerminalView's character joiner). */}
-      {res && res.lig.length > 0 && !form.termLigatures && <p className="text-2xs text-fg-subtle">The terminal draws these apart until Font ligatures is on.</p>}
+      {/* P1-11: checked by typing -> => != at a prompt in a ligature font with the old switch on:
+          the terminal (WebGL renderer) still draws each character apart. That is the one true
+          statement, so the switch that claimed otherwise is gone. */}
+      {res && res.lig.length > 0 && <p className="text-2xs text-fg-subtle">The terminal draws these as separate characters, so output stays exact.</p>}
       {res && res.nerd.length > 0 && res.nerd.length < NERD_GLYPHS.length && <p className="text-2xs text-fg-subtle">Some Nerd Font glyphs are missing: a patched font has all of them.</p>}
     </div>
   )
@@ -339,9 +341,6 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
             <span className="text-xs text-fg-subtle">px, line height</span>
             <Input type="number" min={1} max={2} step={0.05} value={form.termLineHeight} onChange={(e) => up('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height" />
           </div>
-        </Row>
-        <Row k="termLigatures" label="Font ligatures" hint="Joins -> => != <= >= in fonts that have them.">
-          <Toggle label="Font ligatures" checked={form.termLigatures} onChange={(v) => up('termLigatures', v)} />
         </Row>
         <Row k="fontPreview" label="Font preview">
           <FontPreview form={form} />

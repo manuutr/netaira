@@ -70,15 +70,13 @@ test('theme generator: AA report, save, use for the terminal; import an iTerm2 f
   expect(file.term.background).toBe('#12171f')
 
   // The font preview checks by drawing. The bundled JetBrains Mono joins -> and friends but has
-  // no Nerd glyphs. The terminal joins them only with Font ligatures on, and the preview says so
-  // once, beside the switch (P1-11: one true statement, font and ligatures in one place).
+  // no Nerd glyphs. The terminal draws them apart, and the preview says so once (P1-11: no switch
+  // that claims otherwise).
   const fonts = dlg.locator('[data-font-preview]')
   await expect(fonts.locator('[data-check="ligatures"]')).toHaveText('Ligatures: yes')
   await expect(fonts.locator('[data-check="nerd"]')).toHaveText('Nerd Font glyphs: no')
-  await expect(fonts).toContainText('The terminal draws these apart until Font ligatures is on.')
-  await expect(fonts).not.toContainText('no ligature support')
-  await dlg.getByRole('switch', { name: 'Font ligatures', exact: true }).click()
-  await expect(fonts).not.toContainText('draws these apart')
+  await expect(fonts).toContainText('The terminal draws these as separate characters, so output stays exact.')
+  await expect(dlg.getByRole('switch', { name: 'Font ligatures' })).toHaveCount(0)
   // A font without ligatures says no (the generic monospace on this machine). The font field is here too.
   await dlg.getByLabel('Terminal font').fill('monospace')
   await expect(fonts.locator('[data-check="ligatures"]')).toHaveText('Ligatures: no')

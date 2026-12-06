@@ -49,6 +49,19 @@ test('plan a change: written by hand, approved on the card, verified, confirmed;
   expect(rows.find((r) => r.decision === 'confirmed')).toMatchObject({ source: 'safety-net' })
   expect(rows.some((r) => r.source === 'agent')).toBe(false)
   expect(hop.llm.ollama.requests.filter((r) => r.path === '/api/chat')).toEqual([])
+
+  // P1-10: approved rows fill the Details column (approver, duration), and the table still fits
+  // 1440 px: Command keeps room for an interface name, a long reason wraps inside its cell.
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('>Open audit log')
+  await page.keyboard.press('Enter')
+  const audit = page.getByRole('dialog', { name: 'Audit log' })
+  await expect(audit.getByRole('columnheader', { name: 'Details' })).toBeVisible()
+  const applied = audit.getByRole('row').filter({ hasText: 'description E2E-PLAN' }).first()
+  await expect(applied.locator('[data-audit-details]')).toContainText(/by \S+ · \d+\.\ds/)
+  expect(await audit.locator('table').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBeLessThanOrEqual(0)
+  const command = audit.getByRole('columnheader', { name: 'Command' })
+  expect((await command.boundingBox())!.width).toBeGreaterThanOrEqual(240)
 })
 
 test('plan a change: a refused plan says why, and its text is still there on reopening', async ({ hop }) => {

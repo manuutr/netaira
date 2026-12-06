@@ -111,7 +111,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Import and export** | Preview a Netaira, iTerm2, MobaXterm (.ini) or Royal TS (.rtcp or .termcolors) palette. | — | `themeImport`<br>`netaira://settings/themes/themeImport` |
 | **Font** | Any installed monospace font. Empty uses the bundled JetBrains Mono. | Bundled JetBrains Mono | `termFontFamily`<br>`netaira://settings/themes/termFontFamily` |
 | **Size and spacing** | Font size and line height of the terminal. | 13 px, line height 1.2 | `termFontSize`<br>`netaira://settings/themes/termFontSize` |
-| **Font ligatures** | Join operator pairs such as arrows in the terminal font. | — | `termLigatures`<br>`netaira://settings/themes/termLigatures` |
 | **Font preview** | A sample in the terminal font that checks, by drawing them, whether it has ligatures and Nerd Font glyphs. | — | `fontPreview`<br>`netaira://settings/themes/fontPreview` |
 
 ### Keyboard
@@ -159,6 +158,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
-74 settings in 14 sections.
+73 settings in 14 sections.
 
 <!-- /generated:settings -->

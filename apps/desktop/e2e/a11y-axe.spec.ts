@@ -269,6 +269,14 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
   await expect(page.getByRole('dialog', { name: 'Overrides for core-sw1' })).toBeVisible()
   await axeCheck(page, 'overrides: session')
   await closeDialog(page)
+  // The tag editor is a custom combobox: chips, a remove button each, the tags-in-use listbox.
+  await treeRow(page, 'core-sw1').first().click({ button: 'right' })
+  await (await sessionMenuItem(page, 'Tags…')).click()
+  const tags = page.getByRole('combobox', { name: 'Tags' })
+  await tags.pressSequentially('core,lab,')
+  await expect(page.locator('[data-tag-chip]')).toHaveCount(2)
+  await axeCheck(page, 'tags dialog')
+  await closeDialog(page)
 })
 
 test('axe: connection details, endpoint history and completed assistant code', async ({ hop }) => {

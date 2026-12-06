@@ -11,15 +11,15 @@ The sidebar stays visible when you connect. **Open connections** lists your term
 ## The tree
 
 - **Folders** nest to any depth. Drag sessions and folders to move them; a folder can never end up inside itself.
-- **Tags** are free-form lowercase labels (`core`, `prod`, `dc1`). The chips above the tree filter by tag.
+- **Tags** are free-form lowercase labels (`core`, `prod`, `dc1`). **Tags…** edits them as chips and offers the tags already in use. The chips above the tree filter by tag.
 - **Colors** mark a session with a short dash in its connection row and a marker in the tree.
 - **Favorites** and **Recent** sit at the top.
-- **Search** filters by name, host and tag and highlights the matches.
+- **Search** filters by name, host and tag and highlights the matches. `#prod` matches tags only.
 - **Multi-select** (Ctrl/⌘-click, Shift-click) opens **bulk edit**, and the context menu works on the whole selection: run on, send to, back up, investigate across devices.
 - **Rename** inline with F2; **duplicate** from the context menu.
 - The tree is a single Tab stop: arrow keys move, Enter connects, Delete deletes (with a confirmation).
 
-Right-click a session for its menu: connect (or connect in a split), run on and send to many devices, investigate across devices, back up, config history, edit, overrides, favorites, tags, color, rename and delete. A folder's menu adds a new session or subfolder here, run on or send to the folder, back up the folder, schedule backups, import sessions here and overrides for the folder.
+Right-click a session for its menu: **Connect**, **Connect in split**, **Run a show command…**, **Edit…** and **Delete…**. **More** holds send to many devices, investigate across devices, back up, config history, rename, overrides, duplicate, favorite, tags and color. A folder's menu adds a new session or subfolder here, run on or send to the folder, back up the folder, schedule backups, import sessions here and overrides for the folder.
 
 ## Quick connect
 
@@ -35,7 +35,7 @@ Right-click a session for its menu: connect (or connect in a split), run on and 
 
 ![Quick connect](img/quick-connect.png)
 
-The platform starts as Auto-detect. **Save as session** in the tab menu keeps it.
+A broken address such as `admin@10.1.1.` is refused before connecting, and saved sessions and recent endpoints that start with what you type are listed below. The platform starts as Auto-detect. **Save as session** in the tab menu keeps it.
 
 **Go to session or host…** (`Mod+P`) is the switcher: type part of a name or host to jump to an open tab or connect to a saved session.
 
@@ -107,7 +107,7 @@ Config backups are not part of the export; see [Productivity › Config backups]
 
 ## Per-host overrides
 
-Right-click a session or folder › **Overrides…** (also **Overrides for this session…** in the palette).
+Right-click a session › **More** › **Overrides…**, or a folder › **Overrides…** (also **Overrides for this session…** in the palette).
 
 ![The overrides dialog](img/overrides-dialog.png)
 

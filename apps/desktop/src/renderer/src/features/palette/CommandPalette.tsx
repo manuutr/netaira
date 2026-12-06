@@ -142,7 +142,9 @@ export function CommandPalette(): React.JSX.Element | null {
   const { mode } = parsePalette(search)
   const typed = mode === 'sessions' ? search.slice(1).trim() : search
   // P1-8: only text with '.', '@' or ':' is offered as a target; a bare word is a search.
-  const quick = (mode === 'all' || mode === 'sessions') && looksLikeTarget(typed) ? parseQuickConnect(typed) : null
+  const parsedTarget = (mode === 'all' || mode === 'sessions') && looksLikeTarget(typed) ? parseQuickConnect(typed) : null
+  // "10.20" typed to find a session is a search until it is a whole address: no red row here (Mod+O says it).
+  const quick = parsedTarget && !parsedTarget.ok && parsedTarget.error.startsWith('Invalid IPv4') ? null : parsedTarget
   // Typed targets connect as typed (no stored credential); say so when a saved session is the same device.
   const saved =
     quick?.ok

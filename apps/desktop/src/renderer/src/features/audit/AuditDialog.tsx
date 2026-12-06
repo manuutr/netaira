@@ -224,12 +224,12 @@ export function AuditDialog(): React.JSX.Element {
               duration and redactions fold into one Details cell, shown only when a row has any. */}
           <table className="w-full table-fixed text-left text-xs">
             <colgroup>
-              <col className="w-36" />
-              <col className="w-40" />
+              <col className="w-32" />
+              <col className="w-32" />
               <col />
-              <col className="w-44" />
+              <col className="w-40" />
               {details && <col className="w-28" />}
-              <col className="w-[26%]" />
+              <col className="w-[22%]" />
             </colgroup>
             <thead className="sticky top-0 bg-raised text-2xs text-fg-subtle">
               <tr>
@@ -260,7 +260,7 @@ export function AuditDialog(): React.JSX.Element {
                   {details && <td className="px-2.5 py-1.5 text-fg-subtle" data-audit-details>{detailsOf(r)}</td>}
                   {/* The whole reason on hover; two lines in the table (a host-key SHA256 is one long word). */}
                   <td className="px-2.5 py-1.5 text-fg-subtle" title={r.reason}>
-                    <span className="line-clamp-2 break-all">{r.reason}</span>
+                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{r.reason}</span>
                   </td>
                 </tr>
               ))}

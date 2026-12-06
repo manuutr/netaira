@@ -46,3 +46,18 @@ test('Quick Connect validates the address and lists saved sessions that start wi
   const pw = page.locator('[role=dialog] input[type=password]')
   await expect.poll(async () => (await pw.isVisible()) || /core-sw1#\s*$/.test(await hop.termText())).toBe(true)
 })
+
+test('palette: "bgp" lists only commands that name it, and a bare word offers no quick connect (P1-8)', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(`${MOD}+K`)
+  const search = page.getByRole('combobox', { name: 'Command palette' })
+  await search.fill('>bgp')
+  const options = page.getByRole('dialog', { name: 'Command palette' }).getByRole('option')
+  await expect(options.filter({ hasText: 'Investigate across devices' })).toHaveCount(1)
+  for (const noise of ['Focus the next area', 'Take a workspace tour', 'Show getting started', 'Config backups and diff']) await expect(options.filter({ hasText: noise })).toHaveCount(0)
+  await search.fill('bgp')
+  await expect(page.getByText('Quick connect', { exact: true })).toHaveCount(0)
+  await expect(options.filter({ hasText: /^Connect to/ })).toHaveCount(0)
+  await search.fill('10.0.0.1')
+  await expect(options.filter({ hasText: /^Connect to/ }).first()).toBeVisible()
+})

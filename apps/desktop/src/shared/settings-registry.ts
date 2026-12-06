@@ -121,7 +121,6 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'themeImport', section: 'themes', label: 'Import and export', keywords: 'itermcolors iterm2 json share theme' },
   { key: 'termFontFamily', section: 'themes', label: 'Font', keywords: 'terminal typeface monospace family' },
   { key: 'termFontSize', section: 'themes', label: 'Size and spacing', keywords: 'terminal font size line height zoom' },
-  { key: 'termLigatures', section: 'themes', label: 'Font ligatures', keywords: 'joined glyphs operators' },
   { key: 'fontPreview', section: 'themes', label: 'Font preview', keywords: 'ligatures nerd font glyphs powerline' },
   // Keyboard
   { key: 'keymap', section: 'keyboard', label: 'Shortcuts', keywords: 'keybindings keymap hotkeys rebind' },
@@ -163,10 +162,15 @@ export interface SettingsTarget {
  * Rows that moved to another section, by their old section: links written before the move
  * (`netaira://settings/terminal/termFontSize`) still land on the row (engineer-native P1-11).
  */
-const MOVED_FROM: Readonly<Record<string, SettingsSection>> = { termFontFamily: 'terminal', termFontSize: 'terminal', termLigatures: 'terminal' }
+const MOVED_FROM: Readonly<Record<string, SettingsSection>> = { termFontFamily: 'terminal', termFontSize: 'terminal' }
+
+/** Keys that became part of another row: the Terminal tab's theme dropdown is the palette list now; the ligature switch (the terminal never joined them) is the preview's note. */
+const ALIASES: Readonly<Record<string, { key: string; from: SettingsSection }>> = { termTheme: { key: 'themeLibrary', from: 'terminal' }, termLigatures: { key: 'fontPreview', from: 'terminal' } }
 
 /** The definition a `section/key` pair names: in that section, or moved out of it. */
 const defIn = (section: SettingsSection, key: string): SettingDef | undefined => {
+  const alias = ALIASES[key]
+  if (alias && alias.from === section) return settingDef(alias.key)
   const def = settingDef(key)
   return def && (def.section === section || MOVED_FROM[key] === section) ? def : undefined
 }
@@ -180,9 +184,9 @@ export function resolveTarget(target: string | undefined): SettingsTarget {
   const [a, b] = target.split('/')
   if (b !== undefined && a && isSection(a)) {
     const def = defIn(a, b)
-    return def ? { tab: tabOfSection(def.section), section: def.section, key: b } : { tab: tabOfSection(a), section: a }
+    return def ? { tab: tabOfSection(def.section), section: def.section, key: def.key } : { tab: tabOfSection(a), section: a }
   }
-  const def = settingDef(target)
+  const def = settingDef(ALIASES[target]?.key ?? target)
   if (def) return { tab: tabOfSection(def.section), section: def.section, key: def.key }
   if (isSection(target)) return { tab: tabOfSection(target), section: target }
   const tab = SETTINGS_TABS.find(([id]) => id === target)
@@ -239,5 +243,5 @@ export function parseDeepLink(url: string): DeepLink | null {
   if (!isSection(section)) return null
   if (!key) return { kind: 'settings', section }
   const def = defIn(section, key)
-  return def ? { kind: 'settings', section: def.section, key } : { kind: 'settings', section }
+  return def ? { kind: 'settings', section: def.section, key: def.key } : { kind: 'settings', section }
 }

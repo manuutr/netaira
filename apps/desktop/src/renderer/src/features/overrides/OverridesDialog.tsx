@@ -21,7 +21,7 @@ export const openOverrides = (scope: 'session' | 'folder', id: string): void => 
 
 type Def = { key: OverrideKey; label: string; group: 'Terminal' | 'Connection' | 'Paste'; settingsKey: string }
 const DEFS: Def[] = [
-  { key: 'termTheme', label: 'Theme', group: 'Terminal', settingsKey: 'themeLibrary' },
+  { key: 'termTheme', label: 'Theme', group: 'Terminal', settingsKey: 'termTheme' },
   { key: 'termFontFamily', label: 'Font', group: 'Terminal', settingsKey: 'termFontFamily' },
   { key: 'termFontSize', label: 'Font size', group: 'Terminal', settingsKey: 'termFontSize' },
   { key: 'termLineHeight', label: 'Line height', group: 'Terminal', settingsKey: 'termFontSize' },

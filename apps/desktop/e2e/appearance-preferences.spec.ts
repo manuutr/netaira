@@ -6,8 +6,6 @@ test('high contrast and reduced motion persist and reach an open terminal', asyn
   await page.keyboard.press(`${MOD}+Comma`)
   await page.getByRole('radio', { name: 'High contrast', exact: true }).click()
   await page.getByRole('switch', { name: 'Reduce motion', exact: true }).click()
-  await page.getByRole('tab', { name: 'Themes and fonts', exact: true }).click()
-  await page.getByRole('switch', { name: 'Font ligatures', exact: true }).click()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'contrast')
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '')

@@ -118,7 +118,7 @@ Open **Settings › Themes and fonts** to compare 20 built-in terminal palettes.
 
 - **Create a theme.** Under **Your themes**, expand **Create a theme**. Pick a base and an accent, dark or light, and Netaira builds a full terminal theme in OKLCH: 16 ANSI colours, cursor and selection. A live preview and contrast rows (text, dim text, every ANSI colour, selection) update as you drag. Save it, use it, export it as JSON, or delete it. Custom themes colour the terminal only; the app's own colours, including the safety colours on approval cards and risk labels, never change with a theme.
 - **Import:** Netaira JSON, iTerm2 `.itermcolors`, Royal TS `.rtcp` or `.termcolors` and the `[Colors]` section of a MobaXterm `.ini`. Keys missing from a file are filled from the Netaira palette and listed, and the import opens as a draft you keep or discard.
-- **Fonts:** the terminal font, its size and line height, and **Font ligatures**, beside a preview that checks the font for ligatures and Nerd Font glyphs. With Font ligatures on, the terminal joins `->`, `=>`, `!=`, `<=` and `>=` in fonts that have them; off, it draws each character on its own.
+- **Fonts:** the terminal font, its size and line height, beside a preview that checks the font for ligatures and Nerd Font glyphs. The terminal draws `->`, `=>` and `!=` as separate characters even in a ligature font, so output stays exact.
 
 
 ![The theme generator in the light app theme](img/theme-generator-light.png)

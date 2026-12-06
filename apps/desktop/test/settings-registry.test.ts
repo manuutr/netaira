@@ -67,7 +67,10 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(parseDeepLink('netaira://settings/terminal/termScrollback')).toEqual({ kind: 'settings', section: 'terminal', key: 'termScrollback' })
     // A row that moved (P1-11: the font now lives in Themes and fonts): an old link still lands on it.
     expect(parseDeepLink('netaira://settings/terminal/termFontSize')).toEqual({ kind: 'settings', section: 'themes', key: 'termFontSize' })
-    expect(resolveTarget('terminal/termLigatures')).toEqual({ tab: 'themes', section: 'themes', key: 'termLigatures' })
+    expect(resolveTarget('terminal/termLigatures')).toEqual({ tab: 'themes', section: 'themes', key: 'fontPreview' })
+    // The Terminal tab's theme dropdown became the palette list.
+    expect(parseDeepLink('netaira://settings/terminal/termTheme')).toEqual({ kind: 'settings', section: 'themes', key: 'themeLibrary' })
+    expect(resolveTarget('termTheme')).toEqual({ tab: 'themes', section: 'themes', key: 'themeLibrary' })
     expect(parseDeepLink('netaira://settings/notifications')).toEqual({ kind: 'settings', section: 'notifications' })
     // Unknown key: the section only. Unknown section: refused.
     expect(parseDeepLink('netaira://settings/terminal/apiKey')).toEqual({ kind: 'settings', section: 'terminal' })
