@@ -146,7 +146,7 @@ Bindings match the physical key, so they work on any keyboard layout, survive re
 
 ## Saving configuration
 
-On IOS, IOS-XE, NX-OS, EOS, ASA and AOS-CX, configuration you enter takes effect at once but is lost when the device reloads unless you save it. After a configuration command the strip and the session row say **unsaved** until the device confirms a save (`write memory` or `copy running-config startup-config`). Closing the tab asks first: **Save first** types `write memory` at the prompt for you to send, **Close anyway** closes. Netaira never saves for you.
+On IOS, IOS-XE, NX-OS, EOS and ASA, configuration you enter takes effect at once but is lost when the device reloads unless you save it. After a configuration command the strip and the session row say **unsaved** until the device confirms a save (`write memory` or `copy running-config startup-config`). Closing the tab asks first: **Save first** types the save at the prompt for you to send (`write memory`; `copy running-config startup-config` on NX-OS), **Close anyway** closes. Netaira never saves for you.
 
 ![Closing core-sw1 with configuration not saved: Cancel, Save first, Close anyway](img/unsaved-close.png)
 

@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { Button, Dialog, Tooltip, cn } from '../design'
 import { useAi } from '../features/ai/store'
-import { activeWorkspace, useUi } from '../store'
+import { activeWorkspace, sessionById, useUi } from '../store'
+import { saveCommandFor } from './engineer-text'
 import { findPane, panes } from './layout'
 import { terminals } from './terminals'
 import { closePaneAnimated } from './pane-motion'
@@ -194,7 +195,8 @@ async function askClose(title: string, why: string, ids: string[] = []): Promise
     h?.focus()
     // From a configuration prompt IOS needs `do` in front.
     // Through the terminal's own paste path (one line, no Enter: nothing runs until you send it).
-    h?.paste?.((useUi.getState().tabs.find((t) => t.tabId === unsaved.tabId)?.configMode ? 'do ' : '') + 'write memory')
+    const platform = sessionById(useUi.getState(), unsaved.sessionId)?.platform ?? ''
+    h?.paste?.(saveCommandFor(platform, !!useUi.getState().tabs.find((t) => t.tabId === unsaved.tabId)?.configMode))
   })
   return false
 }

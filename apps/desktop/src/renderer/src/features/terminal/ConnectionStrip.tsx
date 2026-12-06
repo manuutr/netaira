@@ -72,7 +72,7 @@ export function ConfigModeChip({ mode }: { mode: string }) {
 }
 
 /** Running ≠ startup: configuration was entered and not saved yet. Netaira never saves by itself. */
-export const UNSAVED_HINT = 'Running config differs from startup. Save with write memory (or copy running-config startup-config).'
+export const UNSAVED_HINT = 'Running config differs from startup: it is lost if the device reloads. Netaira never saves by itself.'
 
 export function UnsavedChip() {
   return <Tooltip label={UNSAVED_HINT}>
