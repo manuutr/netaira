@@ -18,6 +18,13 @@
   - A server that changes its tool list mid-session (`notifications/tools/list_changed`) is caught at the next connect or run, not at once.
   - The first question after app start waits for each enabled server to connect (up to 15 s). A status line in the panel while it connects would explain the pause.
   - The policy keys `disableMcpClient`, `allowedMcpServers` and `allowedMcpTools` need the release after 1.8.5 on every machine before a policy uses them.
+- **Local documents (2026-12-05), follow-ups.**
+  - **PDF.** Only `.md`, `.txt` and `.html` are read. Vendor guides are mostly PDFs; pdf.js (`pdfjs-dist`) is the candidate, if its size and main-process bundling are acceptable.
+  - **Workspace chat** does not search documents: it is one model call with no tools. Device tabs only, and not in a summoned (inline) answer, whose card has no source list.
+  - Under `disableDocuments` the list is hidden, so documents added earlier stay in the data folder until the policy is lifted or the folder is deleted. Listing them with Remove only would be kinder.
+  - **Inline citations.** `[D1]` stays plain text in the answer; the chips under it carry the source. Linking the inline marker to its chip could follow.
+  - **Lexical limits.** Keyword search misses synonyms ("port-channel" vs "LAG"); a small built-in synonym list for network terms is cheaper than embeddings.
+  - The policy key `disableDocuments` needs the release after 1.8.5 on every machine before a policy uses it (unknown keys fail closed).
 - **Plan a change (2026-12-05), follow-ups.**
   - The palette command shows on any active tab; on a disconnected or local one main refuses with "No such tab". Hiding it there would be cleaner.
   - Suggest-mode cards say "Waiting for Aira's judgement" after apply, though the model cannot judge there (found while building plans; predates them).

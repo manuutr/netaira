@@ -12,6 +12,8 @@ import { FolderSync } from '../src/main/backup/sync'
 import { coreHandlers, type Handler, type Pickers, type Services } from '../src/main/ipc'
 import { agentHandlers } from '../src/main/ipc/agent'
 import { mcpHandlers } from '../src/main/ipc/mcp'
+import { documentsHandlers } from '../src/main/ipc/documents'
+import { DocumentLibrary } from '../src/main/documents/library'
 import { McpService } from '../src/main/mcp/service'
 import { blocksHandlers } from '../src/main/ipc/blocks'
 import { PacketWorkspace } from '../src/main/packets/workspace'
@@ -234,6 +236,10 @@ beforeAll(async () => {
   const updates = new UpdateService({ backend: () => { throw new Error('no updater in tests') }, settings: () => settings.get(), locks: () => NO_LOCKS, version: '0.7.0', mode: () => 'auto', openSessions: () => 0, emit: () => {}, releaseUrl: () => null, dev: true, installOnQuit: false })
   settings.onChange = () => crash.apply()
   handlers = { ...handlers, ...privacyHandlers({ updates, crash }) }
+  // Local documents: the picker is main's; a document with a secret in it never comes back over IPC.
+  const doc = join(dir, 'runbook.md')
+  writeFileSync(doc, '# Uplinks\n\nLACP active. password CANARY-PASSWORD-7f3a\n')
+  handlers = { ...handlers, ...documentsHandlers({ library: new DocumentLibrary(join(dir, 'documents')), pick: async () => [doc], reveal: () => {}, disabled: () => false }) }
   handlers = { ...handlers, ...backupHandlers({ service: backupSvc, store: backupStore, saveFile: async () => join(dir, 'cfg.txt'), confirm: async () => true, audit: new AuditLog(db) }) }
   teardown = () => {
     svc.sync.stop()
@@ -729,6 +735,23 @@ describe('IPC never returns secrets', () => {
       { kind: 'interface', device: 'lo', seconds: 121, filter: '' }]) {
       expect(() => handlers['packets:open']!.schema.parse(req)).toThrow()
     }
+  })
+
+  it('documents: files come from main\'s picker, documents are named by id, passages never cross IPC', async () => {
+    expect(await call('documents:list')).toEqual([])
+    const r = await call<{ added: { id: string; name: string; passages: number }[] }>('documents:add')
+    expect(r.added).toEqual([expect.objectContaining({ name: 'runbook.md', passages: 1 })])
+    const id = r.added[0]!.id
+    expect(await call('documents:reindex', id)).toMatchObject({ id, passages: 1 })
+    await call('documents:reveal', id)
+    await call('documents:remove', id)
+    expect(await call('documents:list')).toEqual([])
+    // No path, no extra field, nothing unbounded.
+    expect(() => handlers['documents:add']!.schema.parse({ path: '/etc/shadow' })).toThrow()
+    expect(() => handlers['documents:add']!.schema.parse(['/etc/shadow'])).toThrow()
+    expect(() => handlers['documents:remove']!.schema.parse('x'.repeat(65))).toThrow()
+    expect(() => handlers['documents:reindex']!.schema.parse({ id, password: 'CANARY-PASSWORD-7f3a' })).toThrow()
+    expect(() => handlers['documents:list']!.schema.parse({ password: 'CANARY-PASSWORD-7f3a' })).toThrow()
   })
 
   it('no handler result or error ever contained a canary, a key body, or a secret-named field', () => {

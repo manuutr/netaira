@@ -34,6 +34,8 @@ import { CAPTURE_DRAFT, WORKSPACE_DRAFT } from './drafts'
 import { AI_INSET } from './look'
 import { useAiraState, useWorkspaceAiraState } from './useAiraState'
 import { MissingModel } from './MissingModel'
+import { DocumentSources } from './DocumentSources'
+import { answerSources } from './sources'
 
 /**
  * GitHub Copilot CLI streams no reasoning in prompt mode on most models: until anything arrives the
@@ -248,6 +250,7 @@ export function AiPanel(): React.JSX.Element {
                       {(i === 0 || entries[i - 1]?.kind === 'user') && e.persona && e.persona.name !== persona.name && <div data-persona-label="" className="-mb-1 text-2xs font-medium text-fg-subtle">{e.persona.name}</div>}
                       {e.thinking && <ThinkingBlock text={e.thinking} live={running && i === entries.length - 1 && !e.text} />}
                       {e.text && (running && i === entries.length - 1 ? <StreamingAnswer text={e.text} /> : <Markdown text={e.text} tabId={tab.tabId} />)}
+                      {!(running && i === entries.length - 1) && <DocumentSources key={e.id} {...answerSources(entries, i)} />}
                     </div>
                   )
                 case 'step':

@@ -2,7 +2,7 @@
 import './legacy-identity'
 import { AccountClients } from './llm/account-clients'
 import { setProviderEventLog } from './llm/cloud-http'
-import { app, BrowserWindow, clipboard, dialog, Notification, powerMonitor, session, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, Notification, powerMonitor, session, shell, type WebContents } from 'electron'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { networkInterfaces, release } from 'node:os'
 import { join } from 'node:path'
@@ -69,6 +69,9 @@ import { registerTrustIpc } from './ipc/trust'
 import { registerControllerIpc } from './ipc/controllers'
 import { ControllerStore } from './controllers/store'
 import { ControllerService } from './controllers/service'
+import { DocumentLibrary } from './documents/library'
+import { registerDocumentsIpc } from './ipc/documents'
+import { DOCUMENT_EXTENSIONS } from '@shared/documents'
 import { registerVendorApiIpc } from './ipc/vendor-api'
 import { FortiApiStore } from './vendor-api/store'
 import { FortiApiService } from './vendor-api/service'
@@ -801,6 +804,21 @@ if (primary) void app.whenReady().then(async () => {
   // Outside tools (G4): MCP servers the engineer saved; connected only from Settings or a run.
   const outside = new OutsideToolsService({ store: outsideStore, locks: () => policy.locks, settings, version: app.getVersion(), confirm: pickers.confirm })
   registerMcpClientIpc(outside)
+  // Local documents (G7): indexed in the data folder, searched by Aira; a team policy can turn them off.
+  const documents = new DocumentLibrary(join(app.getPath('userData'), 'documents'))
+  void documents.load()
+  const documentsEnabled = () => !policy.locks.documentsDisabled
+  registerDocumentsIpc({
+    library: documents,
+    disabled: () => !documentsEnabled(),
+    pick: async (wc) => {
+      const opts = { title: 'Add documents', filters: [{ name: 'Documents', extensions: [...DOCUMENT_EXTENSIONS] }], properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[] }
+      const win = BrowserWindow.fromWebContents(wc)
+      const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+      return r.canceled ? [] : r.filePaths.slice(0, 50)
+    },
+    reveal: (path) => shell.showItemInFolder(path)
+  })
   const agent = new Agent({
     term,
     controllers: { list: () => controllerStore.list(), credential: controllerCredential },
@@ -812,6 +830,7 @@ if (primary) void app.whenReady().then(async () => {
     stanzaReads: true,
     fortiApi,
     outside: { forRun: () => outside.forRun(), service: outside, egress: () => ({ log: egress, required: policy.locks.egressLogRequired }) },
+    documents: { library: documents, enabled: documentsEnabled },
     emit: (e) => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)

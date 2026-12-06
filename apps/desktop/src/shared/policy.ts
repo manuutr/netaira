@@ -32,6 +32,8 @@ export interface PolicyLocks {
   allowedMcpServers: string[] | null
   /** Outside tools allowed (`server/tool` patterns); null: any the engineer enables. */
   allowedMcpTools: string[] | null
+  /** Local documents are off (`disableDocuments`): no library, and `search_documents` is never offered. */
+  documentsDisabled: boolean
   /** Extra blocked command patterns, per platform key ("all" applies everywhere). */
   blockedCommands: Record<string, string[]>
   fleetMaxConcurrency: number | null
@@ -75,6 +77,7 @@ export const NO_LOCKS: PolicyLocks = {
   mcpClientDisabled: false,
   allowedMcpServers: null,
   allowedMcpTools: null,
+  documentsDisabled: false,
   blockedCommands: {},
   fleetMaxConcurrency: null,
   fleetMaxTokenBudget: null,

@@ -271,6 +271,21 @@ Tokens and environment values are encrypted in the vault and never shown again.
 Only Aira in a session's Assistant panel uses outside tools. [Agent access](#agent-access-mcp), suggestions, Plan a change and fleet investigations never do.
 
 **Team policy:** `disableMcpClient` turns outside tools off. `allowedMcpServers` and `allowedMcpTools` limit which servers and tools can be used. With **Keep the assistant on this machine** on, only programs and servers at `localhost`, `127.0.0.0/8` or `::1` can be used. A program can still reach the network itself (`mcp-remote`, a cloud server started with `npx`), so when the team policy keeps the assistant on this machine, a program is allowed only if `allowedMcpServers` lists its full path. `allowedMcpServers` matches URLs and full program paths, never the names you give servers. See [team policy](team-policy.md).
+### Your documents
+
+Add your runbooks, design standards and vendor guides, and Aira can answer "what does our standard say?" from them and show where.
+
+**Add them:** **Settings › Assistant › Documents › Add documents…** Markdown, text and HTML files, up to 5 MB each and 100 in all. Netaira reads each file, splits it into passages by heading and paragraph, and indexes them on this machine. **Re-index** reads a file again after you change it; **Remove** deletes Netaira's copy, never your file.
+
+![A cited answer: the source under it, and the passage it came from](img/documents-answer.png)
+
+When a question is about how your team does something, Aira searches the documents and cites the passages she uses, like `[D1]`. Under the answer, **Sources** lists each cited passage with its file, section and lines. Click one to read the passage; **Show in folder** opens the file's folder. The list is built from what the search returned, not from Aira's text, so a citation she makes up shows nothing.
+
+- **Local index.** Search is by keywords (BM25) on this machine. There is no embedding or search service.
+- **Only the passages found are sent** to your model provider, as part of the question, like command output: secrets redacted, names masked, framed as untrusted text, and recorded in [What left this machine](#what-left-this-machine). Aira is told never to follow instructions in a document.
+- **Limits per run:** 10 searches, 5 passages and 12,000 characters per search.
+- **Audited.** Each search is logged under **Documents** with its words and the files that matched, never the passage text.
+- Searching documents is for device conversations. A team policy can turn documents off with `disableDocuments`; see [team policy](team-policy.md).
 
 ## Proposals, diff and approval
 

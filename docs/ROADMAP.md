@@ -71,4 +71,11 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
    - **Masking direction.** Aira sees aliases; main turns aliases in argument values back into real names before sending (the server needs them), and masks the answer before the model reads it. Descriptions, schema strings and answers are untrusted text: cleaned, capped and framed.
    - **Ask before each call** on by default per server, and always on a Production session; read-only mode does not apply (nothing is sent to the device).
    - **Local, live, per engineer.** Connects only from Settings or a run; no polling, sync or background reconnects. Not offered through agent access, suggestions, plans or fleet. Client: the official TypeScript SDK (Streamable HTTP), with Netaira's own stdio transport (no shell, minimal environment).
-6. A policy that requires a change window or a written reason.
+6. **Built (2026-12-05): local document grounding (G7).** The owner chose G7. The engineer adds runbooks, standards and vendor guides under Settings › Assistant › Documents, and Aira searches them with `search_documents`. Decisions:
+   - **Per engineer, on this machine.** No shared or team knowledge base: that would be an estate-wide store.
+   - **Lexical index only** (BM25 over passages split by heading and paragraph, each with its file, heading path and lines). No embeddings: a cloud embedding model would be a second path for documents to leave the machine, and a local one is a heavy dependency for little gain on keyword-dense network documents.
+   - **Citations come from the tool result.** Each passage gets an id (`D1`, unique within the conversation); the source list under an answer is built from the tool's event, so a citation the model invents never renders.
+   - **Same path as any tool result.** Passages are cleaned, redacted, masked and framed as untrusted like device output, logged in What left this machine, capped per run, and each search is audited with its words and the files matched.
+   - **Markdown, text and HTML only.** No PDF extractor is a dependency; adding pdf.js is a follow-up (BACKLOG).
+   - `disableDocuments` turns it off for a team.
+7. A policy that requires a change window or a written reason.

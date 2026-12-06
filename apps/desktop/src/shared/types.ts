@@ -1,6 +1,7 @@
 import type { OutsideServerInfo, OutsideServerSave, OutsideToolListing } from './mcp-client'
 import type { SessionEnvironment } from './environment'
 import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput } from './controllers'
+import type { DocumentInfo, DocumentSource } from './documents'
 import type { FortiApiCert, FortiApiCheck, FortiApiInfo } from './vendor-api'
 import type { AccountAction, AccountProvider, AccountState, CloudProvider, Effort, EffortChoice } from './providers'
 import type { FleetEvent, FleetInfo, FleetMentionRequest, FleetMentionResult, FleetScopePreview, FleetScopeSpec, FleetStartRequest } from './fleet'
@@ -508,7 +509,9 @@ export type AgentEventBody =
       /** What the filter kept ("showing last 30 of 2,410 lines"), or why it failed. */
       filterNote?: string
       /** Where the step ran when it is not the tab's device: a saved controller's name. */
-      target?: string }
+      target?: string
+      /** `search_documents`: the passages found, for the answer's source list (built in main, never from model text). */
+      sources?: DocumentSource[] }
   | {
       type: 'proposal'
       runId: string
@@ -1092,6 +1095,16 @@ export interface NetairaApi {
     /** Trust `pin` (the one probe just showed), log in once with the credential profile, then save. */
     save(input: ControllerInput): Promise<{ info: ControllerInfo; check: ControllerCheck }>
     remove(id: string): Promise<void>
+  }
+  /** Local documents Aira may search (Settings › Assistant › Documents). Files are chosen in main's picker. */
+  documents: {
+    list(): Promise<DocumentInfo[]>
+    /** Opens the file picker in main and indexes the files chosen. */
+    add(): Promise<{ added: DocumentInfo[]; skipped: { name: string; reason: string }[] }>
+    remove(id: string): Promise<void>
+    reindex(id: string): Promise<DocumentInfo>
+    /** Show the document's file in the system file manager. */
+    reveal(id: string): Promise<void>
   }
   /** FortiOS REST API access for a saved FortiGate session (read-only assistant questions). */
   fortiApi: {

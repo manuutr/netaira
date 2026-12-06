@@ -36,7 +36,7 @@ If the file cannot be read, is not valid JSON or text, has an unknown key (a typ
 
 Fix the file and restart Netaira.
 
-**New keys and older versions.** Because an unknown key fails closed, deploy a policy that uses a key only once every machine runs a version that knows it: `disableTftpServer` and `disableTftpReceive` need 1.5 or later; `assistantImages` needs 1.8 or later; `personas` needs 1.8.2 or later; `disableMcpServer`, `disableMcpClient`, `allowedMcpServers` and `allowedMcpTools` need the release after 1.8.5.
+**New keys and older versions.** Because an unknown key fails closed, deploy a policy that uses a key only once every machine runs a version that knows it: `disableTftpServer` and `disableTftpReceive` need 1.5 or later; `assistantImages` needs 1.8 or later; `personas` needs 1.8.2 or later; `disableMcpServer`, `disableMcpClient`, `allowedMcpServers`, `allowedMcpTools` and `disableDocuments` need the release after 1.8.5.
 
 ## Keys
 
@@ -68,6 +68,7 @@ All keys except `version` are optional. Anything not set stays the user's choice
 | `disableMcpClient` | boolean | `true`: Aira cannot call [outside tools](guide/ai-assistant.md#outside-tools-mcp) (MCP servers a user adds), and no local MCP program is started. An invalid policy turns them off too. Outside tool calls are written to the "what left this machine" log, so `requireEgressLog` does not turn them off; it refuses a call that cannot be recorded. With `assistantLocalOnly`, only servers at a loopback address and programs that `allowedMcpServers` lists by full path can be used (a program can reach the network itself, so without that list no program is allowed). |
 | `allowedMcpServers` | array of patterns (up to 100) | Only these outside MCP servers can be used. A pattern matches a server's URL (scheme, host and path, no query) or the full path of its program; `*` matches anything. Examples: `"https://netbox.example.net/*"`, `"/opt/ipfabric/bin/ipf-mcp"`, `"C:\\Tools\\mcp\\*"`. Server names never match: the user chooses them. A program given by a bare name (`npx`, `ipf-mcp`) is found through `PATH`, so no pattern allows it, and a path with `..` in it never matches. Any other server is shown as not allowed and is never connected. |
 | `allowedMcpTools` | array of `server/tool` patterns (up to 200) | Only these outside tools can be turned on, e.g. `"netbox/*"`, `"*/get_*"`. Others are listed as not allowed by policy. The server part matches the name the user gave the server, so it does not bind by itself: it holds only together with an `allowedMcpServers` list of URLs or paths, and only as far as the user cannot give one allowed server another allowed server's name. To limit tools on every server alike, use `*/` patterns. |
+| `disableDocuments` | boolean | `true`: no [local documents](guide/ai-assistant.md#your-documents). Settings › Assistant › Documents shows "Managed by policy", main refuses to add, re-index or show one, and the assistant is never offered `search_documents`. Documents already added stay in the data folder (`documents/`) but are neither listed nor searched while the key is set. Also set by an invalid policy. |
 
 ### Blocked commands
 
