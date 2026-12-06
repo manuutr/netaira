@@ -1,4 +1,4 @@
-import { Columns3, WrapText } from 'lucide-react'
+import { Columns3, Pencil, RotateCw, WrapText, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
@@ -46,6 +46,16 @@ export function AlertJump({ tab }: { tab: Tab }) {
     useUi.getState().activate(tab.tabId)
     requestAnimationFrame(() => terminals.get(tab.tabId)?.term.scrollToLine(alert.marker.line))
   }}><Roll value={alert.count} /></button></Tooltip>
+}
+
+/** A strip action: its words in a wide strip, its icon (with the same name and a tooltip) below 500 px. */
+function StripAction({ label, icon, onClick, children }: { label: string; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
+  return <>
+    <Button size="sm" variant="ghost" className="shrink-0 @max-[500px]/strip:hidden" onClick={onClick}>{children}</Button>
+    <Tooltip label={label}>
+      <button type="button" aria-label={label} className="hidden size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg active:bg-active @max-[500px]/strip:flex" onClick={onClick}>{icon}</button>
+    </Tooltip>
+  </>
 }
 
 /** How long the strip shows how the session connected ("Authenticated as admin"). */
@@ -141,9 +151,10 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       </span>
       {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
       {!gaveUp && <>
-        <Button size="sm" variant="ghost" onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</Button>
-        {session && !session.ephemeral && <Button size="sm" variant="ghost" onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</Button>}
-        <Button size="sm" variant="ghost" onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</Button>
+        {/* P2-16: below 500 px of strip the three actions fold to icons (same names, tooltips), so the headline keeps its room. */}
+        <StripAction label="Reconnect" icon={<RotateCw aria-hidden className="size-3.5" />} onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</StripAction>
+        {session && !session.ephemeral && <StripAction label="Edit session" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</StripAction>}
+        <StripAction label="Close" icon={<X aria-hidden className="size-3.5" />} onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</StripAction>
       </>}
     </> : <>
       {/* The session as a tab (design C, docs/design/juice-2026-12-05): its name, the protocol in small

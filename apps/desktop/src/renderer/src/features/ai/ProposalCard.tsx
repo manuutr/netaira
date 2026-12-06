@@ -310,12 +310,15 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   useEffect(() => {
     if (!pending && document.activeElement === document.body) card.current?.focus({ preventScroll: true })
   }, [pending])
+  // P2-16: the device this card would change is not connected: nothing can be applied, so Approve
+  // waits, and says why. (An outside tool call sends nothing to the device.)
+  const offline = useUi((s) => s.tabs.find((t) => t.tabId === tabId)?.state !== 'connected') && !e.outside
   /** Why Approve is disabled (F02), in the order the engineer meets it. */
-  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
+  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : offline ? `${sessionName} is disconnected. Reconnect to approve.` : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
   const answer = async (approve: boolean) => {
     // The arming delay gates the decision itself: Enter in the hostname field lands here too.
     // Read-only gates it here too (Enter in the hostname field); main refuses as well.
-    if (busy || (approve && (readOnly || !armed || !confirmed || !picked.length))) return
+    if (busy || (approve && (readOnly || offline || !armed || !confirmed || !picked.length))) return
     setBusy(true)
     try {
       await decide(tabId, e.id, approve, approve && d ? typed : undefined, approve && perLine && picked.length < e.commands.length ? picked : undefined)
@@ -551,7 +554,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           </Button>
           {/* F02: a disabled Approve says why (tooltip and aria-describedby). disabledReason is always
               passed, so the wrapper never remounts the button when it arms. */}
-          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
+          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || offline || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
             <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
           </ArmedButton>
         </div>

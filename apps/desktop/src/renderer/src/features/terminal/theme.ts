@@ -15,7 +15,7 @@ export const netairaDark: Palette = {
 }
 export const netairaLight: Palette = {
   black: '#1d1f23', red: '#b42d33', green: '#1d7440', yellow: '#865a00', blue: '#1f5bb8', magenta: '#8338ad', cyan: '#0a6c60', white: '#555a62',
-  brightBlack: '#666b73', brightRed: '#c2393e', brightGreen: '#1f7f47', brightYellow: '#946300', brightBlue: '#2a66c4', brightMagenta: '#9142bd', brightCyan: '#0b766a', brightWhite: '#17181b'
+  brightBlack: '#5b6068', brightRed: '#c2393e', brightGreen: '#1f7f47', brightYellow: '#946300', brightBlue: '#2a66c4', brightMagenta: '#9142bd', brightCyan: '#0b766a', brightWhite: '#17181b'
 }
 
 export interface TermThemeDef {
