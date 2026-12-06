@@ -120,6 +120,14 @@
   --c-ok-soft: rgb(23 115 63 / 0.09);
   --c-warn-soft: rgb(135 87 0 / 0.09);
   --c-danger-soft: rgb(180 45 51 / 0.08);
+  /*
+   * The status ladder (ENGINEER-NATIVE "status ladder"): ok, warn, severe, danger, and neutral for
+   * unknown or administratively down. Always paired with the state's word, never colour alone.
+   */
+  --c-severe: #a3460c;
+  --c-severe-soft: rgb(163 70 12 / 0.09);
+  --c-neutral: #5b5f67;
+  --c-neutral-soft: rgb(91 95 103 / 0.1);
   /* text and icons on a solid danger fill (danger-solid, the window Close button): >= 4.5:1 */
   --c-danger-fg: #ffffff;
 
@@ -207,6 +215,10 @@
   --c-ok-soft: rgb(98 203 140 / 0.11);
   --c-warn-soft: rgb(227 173 87 / 0.11);
   --c-danger-soft: rgb(241 122 120 / 0.11);
+  --c-severe: #f0955a;
+  --c-severe-soft: rgb(240 149 90 / 0.11);
+  --c-neutral: #9a9ea6;
+  --c-neutral-soft: rgb(154 158 166 / 0.12);
   --c-danger-fg: #1a0606;
 
   --c-ring: rgb(94 201 182 / 0.6);
@@ -244,6 +256,8 @@
   --c-ok: #91efa4;
   --c-warn: #ffda70;
   --c-danger: #ffa6aa;
+  --c-severe: #ffbe8a;
+  --c-neutral: #c7d2dd;
   --c-info: #b3d5ff;
   --term-bg: #08090b;
   --term-fg: #ffffff;
@@ -368,6 +382,10 @@
   --color-ok-soft: var(--c-ok-soft);
   --color-warn-soft: var(--c-warn-soft);
   --color-danger-soft: var(--c-danger-soft);
+  --color-severe: var(--c-severe);
+  --color-severe-soft: var(--c-severe-soft);
+  --color-neutral: var(--c-neutral);
+  --color-neutral-soft: var(--c-neutral-soft);
   --color-danger-fg: var(--c-danger-fg);
   --color-ring: var(--c-ring);
   --color-scrim: var(--c-scrim);

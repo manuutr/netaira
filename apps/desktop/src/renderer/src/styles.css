@@ -198,6 +198,13 @@
   line-height: 18px;
   animation: fade-in var(--dur-fast) var(--ease-out);
 }
+/* Whose words the list holds (P1-3): the device's `?` answer, or the model's suggestions. */
+.hop-hints-source {
+  padding: 0 6px;
+  color: var(--c-fg-subtle);
+  font-size: 10px;
+  line-height: 16px;
+}
 .hop-hint {
   display: flex;
   gap: 12px;

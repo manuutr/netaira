@@ -5,6 +5,7 @@ import { toast } from '../lib/notify'
 import type { Cell } from '@netaira/parsers'
 import { writeClipboard } from '../lib/clipboard'
 import { cellText, compareCells, toDelimited, type TableDiff } from '../lib/table'
+import type { Rung } from '../lib/status-ladder'
 import { Button } from './Button'
 import { cn } from './cn'
 import { Input } from './Input'
@@ -47,7 +48,12 @@ export interface DataTableProps {
   className?: string
   testId?: string
   emptyMessage?: string
+  /** Status colouring (lib/status-ladder `cellRung`): a cell that is a state takes its rung's colour; the word stays. */
+  tone?: (cell: string, header: string) => Rung | undefined
 }
+
+/** Text colour per ladder rung (literal classes, so Tailwind sees them). */
+const RUNG_TEXT: Record<Rung, string> = { ok: 'text-ok', warn: 'text-warn', severe: 'text-severe', danger: 'text-danger', neutral: 'text-neutral' }
 
 /**
  * The one table (round 2): block tables in a terminal pane and the multi-device Table tab. Sort by
@@ -56,7 +62,7 @@ export interface DataTableProps {
  * filter takes the row, so it works in a 230 px split pane. Keyboard: / filters, Esc clears the
  * filter, then closes.
  */
-export function DataTable({ label, headers, rows, title, extra, diff, source, onClose, autoFocusFilter, resetKey, className, testId, emptyMessage }: DataTableProps): React.JSX.Element {
+export function DataTable({ label, headers, rows, title, extra, diff, source, onClose, autoFocusFilter, resetKey, className, testId, emptyMessage, tone }: DataTableProps): React.JSX.Element {
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
   const [hidden, setHidden] = useState<Set<number>>(new Set())
@@ -251,8 +257,9 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                   {cols.map((i) => {
                     const hot = marks && diff!.cells[r]!.has(i)
                     const was = hot ? diff!.before[r]?.[i] : undefined
+                    const rung = tone?.(cellText(rows[r]![i]), headers[i] ?? '')
                     return (
-                      <Tooltip key={i} label={`was: ${cellText(was) || '(empty)'}`} disabled={!hot}><td data-changed={hot || undefined} className={cn('selectable h-7 whitespace-nowrap border-b border-line/60 px-2 @[720px]/table:px-3 text-fg', hot && 'bg-warn-soft text-warn')}>
+                      <Tooltip key={i} label={`was: ${cellText(was) || '(empty)'}`} disabled={!hot}><td data-changed={hot || undefined} data-rung={rung} className={cn('selectable h-7 whitespace-nowrap border-b border-line/60 px-2 @[720px]/table:px-3', hot ? 'bg-warn-soft text-warn' : rung ? RUNG_TEXT[rung] : 'text-fg')}>
                         {cellText(rows[r]![i])}
                       </td></Tooltip>
                     )

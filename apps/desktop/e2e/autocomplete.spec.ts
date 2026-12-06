@@ -175,3 +175,44 @@ test('ghost text waits for the echo: it is never drawn ahead of characters the d
   expect(seen.length).toBeGreaterThan(0)
   for (const s of seen) expect(Math.abs(s.left - s.cursor)).toBeLessThan(1.5)
 })
+
+test('? and Tab reach the device byte-exact with the hint list open; the device’s own ? answer wins (ENGINEER-NATIVE P1-3)', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  const got: string[] = []
+  const onInput = (d: string) => void got.push(d)
+  hop.sims.ios.events.on('input', onInput)
+  try {
+    await page.keyboard.type('show ip ')
+    await echoed(hop.termText, /core-sw1#show ip$/)
+    const hints = page.locator('.hop-hints')
+    // Netaira's model: marked as suggestions, never as the device's word.
+    await expect(hints).toBeVisible()
+    await expect(hints.locator('.hop-hints-source')).toHaveText('Suggestions')
+    expect(await ghostText(page)()).toBe('')
+    // Tab with the list open and no ghost: one 0x09, nothing else.
+    got.length = 0
+    await page.keyboard.press('Tab')
+    await expect.poll(() => got.join('')).toBe('\t')
+    // ? with the list open: one '?', and the list stays off the device's help for the rest of the line.
+    got.length = 0
+    await page.keyboard.press('?')
+    await expect.poll(() => got.join('')).toBe('?')
+    await echoed(hop.termText, /arp\s+IP ARP table[\s\S]*core-sw1#show ip$/)
+    await expect(hints).toBeHidden()
+    await page.keyboard.type('a')
+    await expect(hints).toBeHidden()
+    expect(got.join('')).toBe('?a')
+    await page.keyboard.press('Control+C')
+    await echoed(hop.termText, /core-sw1#\s*$/)
+    // Next time at the same point, the list is the device's own words.
+    await page.keyboard.type('show ip ')
+    await expect(hints).toBeVisible()
+    await expect(hints).toHaveAttribute('data-source', 'device')
+    await expect(hints.locator('.hop-hints-source')).toHaveText('From the device')
+    await expect(hints).toContainText('IP ARP table')
+    await page.keyboard.press('Control+U')
+  } finally {
+    hop.sims.ios.events.off('input', onInput)
+  }
+})

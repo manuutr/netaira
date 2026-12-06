@@ -7,7 +7,10 @@ test('connection details, address copy and clearing an empty search', async ({ h
   await page.getByRole('button', { name: 'Session details, core-sw1' }).click()
   const pop = page.getByRole('dialog', { name: 'Session details, core-sw1' })
   await expect(pop).toContainText('Authenticated')
-  await expect(pop).toContainText('UTF-8')
+  // P2-3: what engineers reach for, once each: the address (click copies), platform, log path.
+  await expect(pop.locator('[data-session-row=address]')).toContainText(/admin@127\.0\.0\.1:\d+/)
+  await expect(pop.locator('[data-session-row=platform]')).toContainText('IOS-XE')
+  await expect(pop).not.toContainText('UTF-8')
   await expect(pop.locator('[data-session-row=mode]')).toContainText('Privileged exec')
   await expect(pop.locator('[data-session-row=uptime]')).toContainText(/under a minute|\d+ min/)
   await expect(pop.locator('[data-session-row=rtt]')).toContainText('Round trip')

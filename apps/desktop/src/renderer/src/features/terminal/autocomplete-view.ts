@@ -1,6 +1,6 @@
 import type { ModeId, PlatformId } from '@netaira/cli-model'
 import type { Terminal } from '@xterm/xterm'
-import { LiveHarvest, reconcileLine, screenMode, suggest, type Suggestion } from '../../lib/autocomplete'
+import { DeviceHelp, LiveHarvest, reconcileLine, screenMode, suggest, type Suggestion } from '../../lib/autocomplete'
 
 /**
  * Terminal autocomplete: ghost text after the cursor and a small hint list under the line, drawn as
@@ -41,13 +41,22 @@ export class TermAutocomplete {
   private anchor: { x: number; row: number } | null = null
   private ghostEl: HTMLDivElement
   private hintEl: HTMLDivElement
-  private shown: Suggestion & { line: string } = { ghost: '', partial: '', candidates: [], line: '' }
+  private shown: Suggestion & { line: string } = { ghost: '', partial: '', candidates: [], source: 'model', line: '' }
+  /**
+   * The user pressed `?` on this line (P1-3): the device's help is on screen and is the authority,
+   * so the hint list stays away until the next line (it would cover that help); the ghost waits
+   * for the next key.
+   */
+  private helpOnLine = false
+  private helpPrinting = false
   private keyAt = 0
   private lastKey = 0
   private lastOutput = 0
   /** The user started this line from an empty prompt and no echo of it has shown yet. */
   private typed = false
   readonly harvest: LiveHarvest
+  /** The words this device listed for `?` in this session (passive, like `harvest`). */
+  readonly help: DeviceHelp
   /** keydown → ghost in the DOM, in ms: includes the echo round trip and any wait for the CPU. */
   readonly latencies: number[] = []
   /** The suggestion work itself (one render, ms), for the e2e budget: steady when the machine is busy. */
@@ -58,6 +67,7 @@ export class TermAutocomplete {
     private readonly host: AutocompleteHost
   ) {
     this.harvest = new LiveHarvest(host.platform)
+    this.help = new DeviceHelp(host.platform)
     this.ghostEl = document.createElement('div')
     this.ghostEl.className = 'hop-ghost'
     this.ghostEl.setAttribute('aria-hidden', 'true')
@@ -98,11 +108,20 @@ export class TermAutocomplete {
   sent(data: string, before: string | null): void {
     this.lastKey = performance.now()
     if (data === '\r' && before !== null) this.harvest.ran(before, this.mode, this.shownLine())
+    if (data === '?') {
+      // The device answers with its own help: learn its words, and keep the hints off it.
+      // After Tab or history recall the local line is unknown: the screen's copy is the device's.
+      const line = before ?? this.shownLine()
+      if (line !== undefined) this.help.asked(line, this.mode)
+      this.helpOnLine = true
+      this.helpPrinting = true
+    } else this.helpPrinting = false
     if (data.endsWith('\r') || data.includes('\x03')) {
       // A new line: the mode comes from the next prompt.
       this.mode = null
       this.anchor = null
       this.typed = false
+      this.helpOnLine = false
     } else if (before === '') this.typed = true
     this.render()
   }
@@ -111,6 +130,7 @@ export class TermAutocomplete {
   output(data: string): void {
     this.lastOutput = performance.now()
     this.harvest.output(data)
+    this.help.output(data)
   }
 
   /** xterm parsed output: re-read the prompt and the typed text when the screen is current. */
@@ -188,8 +208,8 @@ export class TermAutocomplete {
     const line = this.host.line()
     const p = this.host.platform()
     const b = this.term.buffer.active
-    if (!this.canShow() || !p || line === null || !this.mode || !this.anchor) return this.hide()
-    const s = { ...suggest(p, this.mode, line, this.harvest.live), line }
+    if (!this.canShow() || !p || line === null || !this.mode || !this.anchor || this.helpPrinting) return this.hide()
+    const s = { ...suggest(p, this.mode, line, this.harvest.live, this.help), line }
     this.shown = s
     const cell = cellSize(this.term)
     const col = this.anchor.x + line.length
@@ -211,8 +231,15 @@ export class TermAutocomplete {
     } else this.ghostEl.style.display = 'none'
 
     const rows = s.candidates.filter((c) => c.kind !== 'cr' || s.candidates.length > 1).slice(0, HINT_ROWS)
-    if (rows.length && line.trim()) {
+    if (rows.length && line.trim() && !this.helpOnLine) {
+      // Whose words these are: the device's own `?` answer, or Netaira's model (suggestions only).
+      const source = document.createElement('div')
+      source.className = 'hop-hints-source'
+      source.dataset['source'] = s.source
+      source.textContent = s.source === 'device' ? 'From the device' : 'Suggestions'
+      this.hintEl.dataset['source'] = s.source
       this.hintEl.replaceChildren(
+        source,
         ...rows.map((c) => {
           const r = document.createElement('div')
           r.className = 'hop-hint'
@@ -228,8 +255,8 @@ export class TermAutocomplete {
         })
       )
       const x = ox + Math.max(0, this.anchor.x + line.length - s.partial.length) * cell.w
-      // Under the line, or above it near the bottom of the screen.
-      const below = vrow + 1 + rows.length <= this.term.rows
+      // Under the line, or above it near the bottom of the screen (one more row for the source label).
+      const below = vrow + 2 + rows.length <= this.term.rows
       Object.assign(this.hintEl.style, {
         display: 'block',
         left: `${Math.min(x, Math.max(0, (this.term.cols - 40) * cell.w))}px`,

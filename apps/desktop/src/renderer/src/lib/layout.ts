@@ -376,6 +376,33 @@ export function detectConfigMode(line: string, above = ''): boolean | undefined 
   return undefined
 }
 
+/** The parts of a detected prompt the mode text needs (cli-model `DetectedMode`). */
+export interface PromptModeInput {
+  level: 'user' | 'exec' | 'config' | 'sub-config'
+  /** Cisco-style sub-mode suffix (`config-if`), FortiOS/AireOS/VRP context. */
+  context?: string
+  /** Junos/PAN-OS `[edit …]` path. */
+  editPath?: string[]
+}
+
+/** Longest mode text kept: a Junos edit path can be long, and the strip shows a stub with the rest in the tooltip. */
+const MODE_TEXT_MAX = 48
+
+/**
+ * The device's own name for the configuration mode its prompt shows (ENGINEER-NATIVE P1-2), or
+ * undefined outside configuration: `config`, `config-if`, `config-router` as IOS, NX-OS and EOS
+ * print it; `edit interfaces ge-0/0/0` for Junos `[edit interfaces ge-0/0/0]`; the context for
+ * FortiOS, AireOS and VRP views. Device text is untrusted: printable characters only, capped.
+ */
+export function promptModeText(d: PromptModeInput | null | undefined): string | undefined {
+  if (!d || (d.level !== 'config' && d.level !== 'sub-config')) return undefined
+  const raw = d.editPath ? ['edit', ...d.editPath].join(' ') : d.context ?? 'config'
+  // eslint-disable-next-line no-control-regex
+  const text = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim()
+  if (!text) return 'config'
+  return text.length > MODE_TEXT_MAX ? text.slice(0, MODE_TEXT_MAX - 1) + '…' : text
+}
+
 /**
  * The CLI mode shown in the status bar: `exec` (user EXEC, `>`), `priv` (privileged EXEC, `#`) or
  * `config`. `mode` is the block tracker's prompt mode; `configMode` is the tab's regex flag, which

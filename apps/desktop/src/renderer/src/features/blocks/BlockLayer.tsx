@@ -1,8 +1,8 @@
-import { ClipboardList, Copy, MessageSquareText, RotateCw, SquareChevronRight, Table2 } from 'lucide-react'
+import { Copy, MessageSquareText, RotateCw, Table2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react'
 import { useDrafts } from '../ai/drafts'
 import { useUi } from '../../store'
-import { fmtTime, fmtWhen } from '../../lib/time'
+import { fmtWhen } from '../../lib/time'
 import { cn, Tooltip } from '../../design'
 import { useShortcut } from '../../lib/actions'
 import { useBlockError } from './useBlockError'
@@ -206,8 +206,6 @@ function Toolbar({
 }): React.JSX.Element {
   const keys = {
     copyOutput: useShortcut('blocks.copyOutput'),
-    copyCommand: useShortcut('blocks.copyCommand'),
-    copyReport: useShortcut('blocks.copyReport'),
     rerun: useShortcut('blocks.rerun'),
     ask: useShortcut('blocks.ask'),
     table: useShortcut('blocks.table')
@@ -247,25 +245,16 @@ function Toolbar({
       className="absolute z-[7] flex max-w-[calc(100%-8px)] items-center gap-px overflow-hidden rounded-lg bg-overlay p-0.5 text-xs shadow-menu animate-fade-in"
       style={{ top, right }}
     >
-      {hostWidth > 680 && <Tooltip label={fmtWhen(block.closedAt, { seconds: true, cap: true })}><time className="px-1 text-2xs text-fg-subtle">{fmtTime(block.closedAt)}</time></Tooltip>}
+      {/* P2-7: every button says what it does (an icon alone only in a narrow pane). Copy command and
+          Copy for ticket live in the block's right-click menu and the palette; the time is on hover. */}
       <Tooltip label="Copy output" shortcut={keys.copyOutput}>
         <button type="button" aria-label="Copy output" className={toolBtn} onClick={() => void ctl.copyOutput(block)}>
           <Copy />{showLabels && <span>Copy output</span>}
         </button>
       </Tooltip>
-      <Tooltip label="Copy command" shortcut={keys.copyCommand}>
-        <button type="button" aria-label="Copy command" className={toolBtn} onClick={() => void ctl.copyCommand(block)}>
-          <SquareChevronRight />
-        </button>
-      </Tooltip>
-      <Tooltip label="Copy for ticket" shortcut={keys.copyReport}>
-        <button type="button" aria-label="Copy for ticket" className={toolBtn} onClick={() => void ctl.copyForTicket(block)}>
-          <ClipboardList />
-        </button>
-      </Tooltip>
-      <Tooltip label="Re-run (read-only commands run; anything else is only typed)" shortcut={keys.rerun}>
+      <Tooltip label={`Ran at ${fmtWhen(block.closedAt, { seconds: true })}. Re-run: read-only commands run; anything else is only typed.`} shortcut={keys.rerun}>
         <button type="button" aria-label="Re-run" className={toolBtn} onClick={() => void ctl.rerun(block)}>
-          <RotateCw />
+          <RotateCw />{showLabels && <span>Re-run</span>}
         </button>
       </Tooltip>
       {showLabels && <button type="button" className={toolBtn} onClick={() => {
@@ -280,10 +269,10 @@ function Toolbar({
       {rows !== undefined && (
         <>
           <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
-          <Tooltip label={changes ? `Table · ${changes} change${changes === 1 ? '' : 's'} since the last run` : 'Show as table'} shortcut={keys.table}>
+          <Tooltip label={changes ? `${rows} rows · ${changes} change${changes === 1 ? '' : 's'} since the last run` : `Show as table · ${rows} rows`} shortcut={keys.table}>
             <button type="button" aria-label="Show as table" className={cn(toolBtn, 'font-medium text-fg')} onClick={() => ctl.openTable(block)}>
               <Table2 />
-              <span className="tabular-nums">{rows}</span>
+              <span>Table <span className="tabular-nums">{rows}</span></span>
               {changes > 0 && <span aria-hidden className="size-1.5 rounded-full bg-warn" />}
             </button>
           </Tooltip>

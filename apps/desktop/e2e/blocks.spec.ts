@@ -26,8 +26,8 @@ test('a pointer-opened command toolbar stays available while reading its tooltip
   })
   await page.mouse.move(point.x, point.y)
   const bar = page.getByRole('toolbar', { name: 'Command block: show clock' })
-  const copy = bar.getByRole('button', { name: 'Copy command', exact: true })
-  const tip = page.getByRole('tooltip').filter({ hasText: 'Copy command' })
+  const copy = bar.getByRole('button', { name: 'Copy output', exact: true })
+  const tip = page.getByRole('tooltip').filter({ hasText: 'Copy output' })
   // A tooltip opens on a pointer move over its trigger. On a slow runner (Windows CI) the toolbar
   // can re-render under a pointer that has stopped, and that one synthetic move is lost; a real
   // mouse keeps moving. Hover again until it opens; what is tested is that it then stays open.
@@ -40,7 +40,8 @@ test('a pointer-opened command toolbar stays available while reading its tooltip
   await page.waitForTimeout(500)
   await expect(tip).toBeVisible()
   await copy.click()
-  await expect.poll(() => clip(page)).toBe('show clock')
+  await expect.poll(() => clip(page)).toMatch(/\d{2}:\d{2}:\d{2}/)
+  expect(await clip(page)).not.toContain('show clock')
   await page.mouse.move(2, 2)
   await expect(bar).toBeHidden()
 })
@@ -64,11 +65,23 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
 
   await bar.getByRole('button', { name: 'Copy output' }).click()
   await expect.poll(() => clip(page)).toBe(first!.output)
-  await bar.getByRole('button', { name: 'Copy command' }).click()
+  // P2-7: labelled buttons only; the row count reads "Table 15", the time is on hover.
+  await expect(bar.getByRole('button', { name: 'Show as table' })).toContainText(/Table \d+/)
+  await expect(bar.locator('time')).toHaveCount(0)
+  // Copy command and Copy for ticket are in the block's right-click menu.
+  const blockMenu = async () => {
+    const rail = (await page.getByTestId('block-rail').boundingBox())!
+    const screen = (await page.locator('.xterm-screen').first().boundingBox())!
+    await page.mouse.click(screen.x + 40, rail.y + Math.min(rail.height / 2, 30), { button: 'right' })
+  }
+  await blockMenu()
+  await page.getByRole('menuitem', { name: /Copy command/ }).click()
   await expect.poll(() => clip(page)).toBe('show ip interface brief')
-
-  await bar.getByRole('button', { name: 'Copy for ticket' }).click()
+  await page.keyboard.press(`${MOD}+ArrowUp`)
+  await blockMenu()
+  await page.getByRole('menuitem', { name: /Copy for ticket/ }).click()
   await expect.poll(() => clip(page)).toContain('Device: core-sw1')
+  await page.keyboard.press(`${MOD}+ArrowUp`)
   expect(await clip(page)).toContain('    show ip interface brief')
   expect(await clip(page)).toContain('Vlan10')
 
@@ -78,7 +91,10 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
   await tableBtn.click()
   const table = page.getByTestId('block-table')
   await expect(table).toBeVisible()
-  await expect(table.getByText('First run')).toBeVisible()
+  // P2-8: no "First run" explanation; status cells take the ladder's colour, the word stays.
+  await expect(table.getByText('First run')).toHaveCount(0)
+  await expect(table.locator('td[data-rung=neutral]').filter({ hasText: 'administratively down' }).first()).toBeVisible()
+  await expect(table.locator('td[data-rung=ok]').filter({ hasText: /^up$/ }).first()).toBeVisible()
   const grip = page.getByRole('separator', { name: 'Resize table viewer' })
   await page.locator('[data-table-drawer]').evaluate(async (drawer) => {
     await Promise.all(drawer.getAnimations().map((animation) => animation.finished))

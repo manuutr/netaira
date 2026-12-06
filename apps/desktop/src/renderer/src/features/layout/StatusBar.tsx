@@ -315,8 +315,8 @@ export function StatusBar(): React.JSX.Element {
         </Tooltip>
       )}
       {settings && (
-        // G10: the one read-only control. A lock and the word, never cut at any width: "Read-only"
-        // in the accent, or an open lock and "Changes allowed" in the warn colour. Loosening asks
+        // G10: the one read-only control. A lock and the words, never cut at any width: "Aira
+        // read-only" in neutral (P1-1), or an open lock and "Changes allowed" in the warn colour. Loosening asks
         // first (ReadOnlyConfirm); a policy lock changes nothing and says so.
         <ReadOnlyConfirm state={ro} side="top">
           <Tooltip label={`${ro.hint}${ro.locked ? '' : ' Also in Settings → Assistant → Read-only mode.'}`} side="top" disabled={ro.confirming}>
@@ -333,9 +333,11 @@ export function StatusBar(): React.JSX.Element {
               className={cn(
                 item,
                 'font-medium',
-                ro.readOnly ? 'text-accent hover:bg-accent-soft hover:text-accent' : 'rounded-full bg-warn-soft px-2 text-warn hover:bg-warn-soft hover:text-warn',
+                // P1-1: neutral, not the ok/accent green: it is the app's automation scope, never the
+                // session's mode (the pane strip shows that), so it must not look like "safe" in (config)#.
+                ro.readOnly ? 'text-fg-muted' : 'rounded-full bg-warn-soft px-2 text-warn hover:bg-warn-soft hover:text-warn',
                 ro.locked && 'cursor-default',
-                ro.confirming && (ro.readOnly ? 'bg-accent-soft' : 'bg-warn-soft')
+                ro.confirming && (ro.readOnly ? 'bg-active text-fg' : 'bg-warn-soft')
               )}
             >
               {ro.readOnly ? <Lock aria-hidden className="size-3" /> : <LockOpen aria-hidden className="size-3" />}

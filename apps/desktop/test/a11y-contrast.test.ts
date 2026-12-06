@@ -57,9 +57,9 @@ const THEMES = [
 
 const SURFACES = ['c-canvas', 'c-surface', 'c-raised', 'c-overlay', 'term-bg']
 /** Row and control backgrounds drawn on a surface: hover, selected (active), the tints. */
-const LAYERS = ['c-hover', 'c-active', 'c-accent-soft', 'c-ok-soft', 'c-warn-soft', 'c-danger-soft']
+const LAYERS = ['c-hover', 'c-active', 'c-accent-soft', 'c-ok-soft', 'c-warn-soft', 'c-severe-soft', 'c-danger-soft', 'c-neutral-soft']
 const NEUTRAL = ['c-fg', 'c-fg-muted', 'c-fg-subtle']
-const STATE = ['c-accent', 'c-ok', 'c-warn', 'c-danger']
+const STATE = ['c-accent', 'c-ok', 'c-warn', 'c-severe', 'c-danger', 'c-neutral']
 
 describe('every text/background pair meets WCAG AA (4.5:1)', () => {
   for (const [name, t] of THEMES) {

@@ -3,6 +3,6 @@
  * the status bar, the assistant's chip and the palette.
  */
 export const READ_ONLY_ON =
-  'Read-only mode: Netaira sends only show commands for you (Aira, snippets, send-to-many, multi-device runs) and blocks uploads. What you type is not affected.'
+  'Read-only mode: what Netaira sends for you is show commands only (Aira, snippets, Run on many devices, Plan a change), and uploads are blocked. Not the device session: what you type is not affected.'
 export const READ_ONLY_OFF =
-  'Read-only mode is off: Aira, snippets and send-to-many can make changes, each after your approval. Uploads are allowed.'
+  'Read-only mode is off: Aira, snippets, Run on many devices and Plan a change can make changes, each after your approval. Uploads are allowed.'
