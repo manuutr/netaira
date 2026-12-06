@@ -36,10 +36,12 @@ A file at the admin location always wins. Otherwise the `NETAIRA_POLICY` environ
 | `disableCrashReports`, `crashReportDsn` | Forbid crash reports, or send them to your own server. A policy can never turn crash reports on for a user |
 | `disableTftpServer`, `disableTftpReceive` | Turn the built-in [TFTP server](connections.md#tftp-server) off, or let it serve but never receive. Read-only mode does not cover it |
 | `disableMcpServer` | Keep [agent access](ai-assistant.md#agent-access-mcp) (outside agents through the local MCP server) off. Policies with `assistantLocalOnly`, `allowedProviders` or `requireEgressLog` keep it off too |
+| `disableMcpClient` | Turn [outside tools](ai-assistant.md#outside-tools-mcp) off: Aira calls no MCP server and no local MCP program is started |
+| `allowedMcpServers`, `allowedMcpTools` | Limit outside tools to these servers (name, URL or program patterns) and these `server/tool` patterns. `*` matches anything. With `assistantLocalOnly`, only local programs and loopback servers can be used |
 
 A policy whose `allowedProviders` is `["ollama"]` and whose `allowedOllamaEndpoints` are all loopback addresses is local only too, without the key. Users can choose the same restriction for themselves: Settings › Assistant › **Keep the assistant on this machine**. Details in [POLICY.md › Local only](../POLICY.md#local-only).
 
-A policy with an unknown key fails closed, so deploy one that uses `disableTftpServer` or `disableTftpReceive` only once every machine runs 1.5 or later, and one that uses `assistantImages` only once every machine runs 1.8 or later, and one that uses `personas` only once every machine runs 1.8.2 or later, and one that uses `disableMcpServer` only once every machine runs the release after 1.8.5.
+A policy with an unknown key fails closed, so deploy one that uses `disableTftpServer` or `disableTftpReceive` only once every machine runs 1.5 or later, and one that uses `assistantImages` only once every machine runs 1.8 or later, and one that uses `personas` only once every machine runs 1.8.2 or later, and one that uses `disableMcpServer`, `disableMcpClient`, `allowedMcpServers` or `allowedMcpTools` only once every machine runs the release after 1.8.5.
 
 Blocked commands apply to everything Netaira sends for the user (the assistant, suggest mode, fleet workers, snippets, send to many, multi-device runs, config backups and the auto-detect probe), never to what the user types. Blocking one command that prints the configuration blocks the platform's other ways of printing it too (`show running-config`, `show startup-config`, `show configuration` …).
 

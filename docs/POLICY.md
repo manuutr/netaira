@@ -36,7 +36,7 @@ If the file cannot be read, is not valid JSON or text, has an unknown key (a typ
 
 Fix the file and restart Netaira.
 
-**New keys and older versions.** Because an unknown key fails closed, deploy a policy that uses a key only once every machine runs a version that knows it: `disableTftpServer` and `disableTftpReceive` need 1.5 or later; `assistantImages` needs 1.8 or later; `personas` needs 1.8.2 or later; `disableMcpServer` needs the release after 1.8.5.
+**New keys and older versions.** Because an unknown key fails closed, deploy a policy that uses a key only once every machine runs a version that knows it: `disableTftpServer` and `disableTftpReceive` need 1.5 or later; `assistantImages` needs 1.8 or later; `personas` needs 1.8.2 or later; `disableMcpServer`, `disableMcpClient`, `allowedMcpServers` and `allowedMcpTools` need the release after 1.8.5.
 
 ## Keys
 
@@ -65,6 +65,9 @@ All keys except `version` are optional. Anything not set stays the user's choice
 | `disableTftpServer` | boolean | `true`: the built-in [TFTP server](guide/connections.md#tftp-server) cannot be started. The palette entry says it is turned off by your team policy, and main refuses a start. Read-only mode does not gate the TFTP server, so a locked-down fleet should set this key. |
 | `disableTftpReceive` | boolean | `true`: the TFTP server may serve files but never receive them. The receive switch shows "Managed by policy". Implied by `disableTftpServer`. |
 | `disableMcpServer` | boolean | `true`: [agent access](guide/ai-assistant.md#agent-access-mcp) cannot be turned on. It is also kept off by an invalid policy and by `assistantLocalOnly`, `allowedProviders` or `requireEgressLog`, because an outside agent's model can be neither checked nor logged. |
+| `disableMcpClient` | boolean | `true`: Aira cannot call [outside tools](guide/ai-assistant.md#outside-tools-mcp) (MCP servers a user adds), and no local MCP program is started. An invalid policy turns them off too. Outside tool calls are written to the "what left this machine" log, so `requireEgressLog` does not turn them off; it refuses a call that cannot be recorded. With `assistantLocalOnly`, only local programs and servers at a loopback address can be used. |
+| `allowedMcpServers` | array of patterns (up to 100) | Only these outside MCP servers can be used. A pattern matches a server's name, its URL (scheme, host and path, no query) or its program (as typed, or the file name); `*` matches anything. Examples: `"https://netbox.example.net/*"`, `"ipf-mcp"`. Any other server is shown as not allowed and is never connected. |
+| `allowedMcpTools` | array of `server/tool` patterns (up to 200) | Only these outside tools can be turned on, e.g. `"netbox/*"`, `"*/get_*"`. Others are listed as not allowed by policy. |
 
 ### Blocked commands
 

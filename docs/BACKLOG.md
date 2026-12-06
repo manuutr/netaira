@@ -11,6 +11,13 @@
   - A change proposed by an agent cannot be judged by it (`report_verification` is bound to a run); the engineer reads the checks. A per-change verification tool could follow.
   - No SSE stream (GET answers 405) and no session id: enough for Claude Code and the official SDK client; check Codex and other clients.
   - The policy key `disableMcpServer` needs the release after 1.8.5 on every machine before a policy uses it (unknown keys fail closed).
+- **Outside tools (MCP client, 2026-12-05), follow-ups.**
+  - Checked against servers built with the official SDK (stdio and Streamable HTTP) only. Try a real NetBox, IP Fabric and Meraki MCP server, and note any that need OAuth (not supported: give a token instead) or SSE-only transport (not supported).
+  - Answer masking learns names from known fields (host names, descriptions, aliases) and the conversation's dictionary. Per-server field hints (NetBox `name`, `display`) would mask more without aliasing every `name` key.
+  - Images, audio and resource links in tool results are dropped with a note; structured content is used only when there is no text.
+  - A server that changes its tool list mid-session (`notifications/tools/list_changed`) is caught at the next connect or run, not at once.
+  - The first question after app start waits for each enabled server to connect (up to 15 s). A status line in the panel while it connects would explain the pause.
+  - The policy keys `disableMcpClient`, `allowedMcpServers` and `allowedMcpTools` need the release after 1.8.5 on every machine before a policy uses them.
 - **Plan a change (2026-12-05), follow-ups.**
   - The palette command shows on any active tab; on a disconnected or local one main refuses with "No such tab". Hiding it there would be cleaner.
   - Suggest-mode cards say "Waiting for Aira's judgement" after apply, though the model cannot judge there (found while building plans; predates them).
