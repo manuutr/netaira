@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
 import { SquareActivity } from 'lucide-react'
-import { cn, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
+import { cn, dataText, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
 import { uiNum } from '../../design/typography'
 import { cliModeLabel } from '../../lib/layout'
-import type { Tab } from '../../store'
+import { sessionById, useUi, type Tab } from '../../store'
+import { writeClipboard } from '../../lib/clipboard'
+import { toast } from '../../lib/notify'
+import { notifyError } from '../../lib/connect'
+import { detectedText, useTabPlatform } from '../sessions/PlatformDetect'
 import { AlertJump } from '../terminal/ConnectionStrip'
 import { useSignals } from '../terminal/liveness'
 import { RttSparkline } from './Sparkline'
@@ -25,10 +29,31 @@ function Activity({ id }: { id: string }): React.JSX.Element {
   return <span aria-hidden className="relative inline-flex h-3 w-0.5">{at > 0 && <span key={at} className="activity-blip" />}</span>
 }
 
-/** The popover's rows. Mounted only while it is open, so "Connected for" ticks only then. */
-function SessionRows({ tab }: { tab: Tab }): React.JSX.Element {
+/** One row's value that copies itself on click: an address or a log path engineers paste elsewhere. */
+function CopyValue({ text, what }: { text: string; what: string }): React.JSX.Element {
+  const copy = async () => {
+    try { await writeClipboard(text); toast.success(what + ' copied') }
+    catch (err) { notifyError('Could not copy the ' + what.toLowerCase(), err) }
+  }
+  return (
+    <Tooltip label="Click to copy" side="top">
+      <button type="button" aria-label={`${what} ${text}, copy`} onClick={() => void copy()} className={cn('-mx-1 min-w-0 truncate rounded-sm px-1 text-left text-fg hover:bg-hover active:bg-active', dataText)}>
+        {text}
+      </button>
+    </Tooltip>
+  )
+}
+
+/**
+ * The session popover's rows (P2-3), shared by the status bar's Session item and the pane strip's
+ * info button (one body, so they never disagree): what an engineer reaches for, each once. Address
+ * and log path copy on click. Mounted only while open, so "Connected for" ticks only then.
+ */
+export function SessionRows({ tab }: { tab: Tab }): React.JSX.Element {
   const mode = useCliMode(tab)
   const vitals = useSignals((s) => s[tab.tabId]?.vitals)
+  const session = useUi((s) => sessionById(s, tab.sessionId))
+  const platform = useTabPlatform(tab)
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15_000)
@@ -36,41 +61,53 @@ function SessionRows({ tab }: { tab: Tab }): React.JSX.Element {
   }, [])
   const connectedAt = vitals?.connectedAt
   const rtt = vitals?.sampledAt ? vitals.echoRtt : undefined
+  const address = session ? (session.username ? session.username + '@' : '') + session.host + (session.protocol === 'serial' ? '' : ':' + session.port) : ''
   const row = 'contents'
+  const dt = 'text-fg-subtle'
   return (
-    <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-1.5 text-xs">
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1.5 text-xs">
       {tab.state !== 'connected' && (
-        <div className={row}><dt className="text-fg-subtle">State</dt><dd className="text-fg">{tab.state}</dd></div>
+        <div className={row}><dt className={dt}>State</dt><dd className="text-fg">{tab.state}</dd></div>
+      )}
+      {address && (
+        <div className={row} data-session-row="address"><dt className={dt}>Address</dt><dd className="min-w-0"><CopyValue text={address} what="Address" /></dd></div>
+      )}
+      {platform?.state === 'known' && (
+        <div className={row} data-session-row="platform"><dt className={dt}>Platform</dt><dd className="text-fg">{detectedText(platform.platform, platform.version)}</dd></div>
       )}
       {mode && (
         <div className={row} data-session-row="mode">
-          <dt className="text-fg-subtle">Mode</dt>
-          <dd data-cli-mode={mode} className={cn(mode === 'config' ? 'text-warn' : 'text-fg')}>{MODE_TEXT[mode]}</dd>
+          <dt className={dt}>Mode</dt>
+          <dd data-cli-mode={mode} className={cn('min-w-0 truncate', mode === 'config' ? 'text-warn' : 'text-fg')}>
+            {MODE_TEXT[mode]}{mode === 'config' && tab.cliMode && <span className={dataText}> · {tab.cliMode}</span>}
+          </dd>
         </div>
       )}
       {connectedAt && (
         <div className={row} data-session-row="uptime">
-          <dt className="text-fg-subtle">Connected for</dt>
+          <dt className={dt}>Connected for</dt>
           <dd className={cn('text-fg', uiNum)} title={fmtWhen(connectedAt, { seconds: true })}>{durationText(now - connectedAt)}</dd>
         </div>
       )}
       {tab.state === 'connected' && (
         <div className={row} data-session-row="rtt">
-          <dt className="text-fg-subtle">Round trip</dt>
+          <dt className={dt}>Round trip</dt>
           <dd className={cn('flex items-center gap-2 text-fg', uiNum)}>
             <span aria-label="Device echo round trip">{rtt !== undefined ? `${rtt} ms` : 'Waiting for an echo'}</span>
             <RttSparkline id={tab.tabId} className="shrink-0" />
           </dd>
         </div>
       )}
-      {/* Where the connection got to (the last step: "Authenticated as admin"), not every step. */}
+      {/* Where the connection got to (the last step: "Authenticated as admin"): the strip shows it only for a moment. */}
       {vitals?.steps.length ? (
-        <div className={row}>
-          <dt className="text-fg-subtle">Connection</dt>
-          <dd className="text-fg-muted">{vitals.steps.at(-1)}</dd>
+        <div className={row} data-session-row="login">
+          <dt className={dt}>Connection</dt>
+          <dd className="min-w-0 truncate text-fg-muted">{vitals.steps.at(-1)}</dd>
         </div>
       ) : null}
-      <div className={row}><dt className="text-fg-subtle">Encoding</dt><dd className="text-fg-muted">UTF-8</dd></div>
+      {tab.logPath && (
+        <div className={row} data-session-row="log"><dt className={dt}>Log file</dt><dd className="min-w-0"><CopyValue text={tab.logPath} what="Log path" /></dd></div>
+      )}
     </dl>
   )
 }
@@ -109,7 +146,9 @@ export function SessionItem({ tab, name, className }: { tab: Tab; name: string; 
           align="end"
           sideOffset={8}
           aria-label={label}
-          className="w-64"
+          className="w-72"
+          // Focus the popover, not its first copy button: its tooltip would take the first Esc.
+          onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus() }}
           onCloseAutoFocus={(event) => {
             // A keyboard shortcut can open another dialog while this popover is unmounting.
             const active = document.activeElement
