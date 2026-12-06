@@ -20,6 +20,8 @@ test('plan a change: written by hand, approved on the card, verified, confirmed;
   await dlg.getByLabel('Rollback lines').fill('interface Gi1/0/2\nno description')
   await dlg.getByLabel('Checks').fill('show running-config interface Gi1/0/2 => description E2E-PLAN')
   await dlg.getByLabel('Reason').fill('CHG-1042: label the port')
+  // Mono fields show `=>` as typed, never joined into one glyph.
+  await expect(dlg.getByLabel('Checks')).toHaveCSS('font-variant-ligatures', 'none')
   await dlg.screenshot({ path: test.info().outputPath('change-plan-dialog.png') })
   await dlg.getByRole('button', { name: 'Review and approve' }).click()
   await expect(dlg).toBeHidden()

@@ -58,7 +58,11 @@ test('set up FortiOS API access: compare the certificate, check the token, never
     await expect(api).toContainText('fgt-edge1 · FortiGate-60F · v7.4.5')
     await expect(api.getByText(/^SHA256:/)).toBeVisible()
     expect(seen.every((u) => u === '/api/v2/monitor/system/status')).toBe(true)
+    // Guide picture: the earlier 401 toast would read as if this setup failed. Hidden for the shot only.
+    const toasts = (v: string) => page.evaluate((x) => document.querySelectorAll<HTMLElement>('[data-sonner-toaster]').forEach((t) => (t.style.visibility = x)), v)
+    await toasts('hidden')
     await page.screenshot({ path: test.info().outputPath('fortios-api-set-up.png') })
+    await toasts('')
 
     // The token is never sent back to the page.
     const html = await page.content()
