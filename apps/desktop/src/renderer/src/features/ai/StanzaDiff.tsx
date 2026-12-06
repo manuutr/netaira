@@ -40,13 +40,23 @@ export function StanzaDiff({ e, ticked, platform }: { e: ProposalEntry; ticked: 
       {open &&
         diffs.map((d) => {
           const added = d.after.filter((l) => !d.before.includes(l)).length
-          const height = Math.min(320, Math.max(3, d.before.length + added) * LINE + 8)
-          return (
-            <div key={d.head} data-testid="stanza-diff-view" data-changed={d.changed} className="mb-1.5 overflow-hidden rounded-md border border-line bg-term" style={{ height }}>
-              <DiffView original={{ text: d.before.join('\n'), platform }} modified={{ text: d.after.join('\n'), platform }} sideBySide={false} collapseUnchanged onChanges={() => {}} labels={[`${d.head}, running config`, `${d.head}, after the change (predicted)`]} />
-            </div>
-          )
+          return <StanzaView key={d.head} head={d.head} changed={d.changed} before={d.before} after={d.after} rows={Math.max(3, d.before.length + added)} platform={platform} />
         })}
+    </div>
+  )
+}
+
+/**
+ * One stanza's diff. Long lines wrap (P0, 2026-12-06: "ip address 10.0.0.1 255.255.255.25" was cut
+ * at the card's edge), so the view grows to Monaco's content height, up to 480 px, from a first
+ * guess of one row per line.
+ */
+function StanzaView({ head, changed, before, after, rows, platform }: { head: string; changed: number; before: string[]; after: string[]; rows: number; platform: string }): React.JSX.Element {
+  const [content, setContent] = useState(0)
+  const height = Math.min(480, (content || rows * LINE) + 8)
+  return (
+    <div data-testid="stanza-diff-view" data-changed={changed} className="mb-1.5 overflow-hidden rounded-md border border-line bg-term" style={{ height }}>
+      <DiffView original={{ text: before.join('\n'), platform }} modified={{ text: after.join('\n'), platform }} sideBySide={false} collapseUnchanged wrap onHeight={setContent} onChanges={() => {}} labels={[`${head}, running config`, `${head}, after the change (predicted)`]} />
     </div>
   )
 }

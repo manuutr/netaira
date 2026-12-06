@@ -536,6 +536,22 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           }
         }
         if (e.type !== 'keydown') return true
+        // Esc that closes something of Netaira's (the block table, a selected block) is Netaira's
+        // only: sent on, IOS would take it as a prefix and swallow the next key ("show" → "how").
+        // With nothing of ours open, Esc goes to the device as typed.
+        if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+          const blocks = useBlocks.getState()
+          if (blocks.table[tab.tabId] != null) {
+            e.preventDefault()
+            blocks.openTable(tab.tabId, null)
+            return false
+          }
+          if (blocks.selected[tab.tabId] != null) {
+            e.preventDefault()
+            blocks.select(tab.tabId, null)
+            return false
+          }
+        }
         // Esc stops a paced paste after the line being sent (it is not sent to the device then).
         if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && useSignals.getState()[tab.tabId]?.paste) {
           e.preventDefault()
@@ -667,6 +683,18 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (!term.element?.style.width && el.scrollLeft) el.scrollLeft = 0
     }
     term.textarea?.addEventListener('focus', unscroll)
+    // Wide output kept at its columns scrolls sideways on purpose, but typing brings the cursor
+    // back into view: the prompt (the left edge, "core-sw1(config)#") is what an engineer reads first.
+    const followCursor = term.onData(() => {
+      if (!term.element?.style.width) return
+      const screen = term.element.querySelector<HTMLElement>('.xterm-screen')
+      if (!screen) return
+      const x = (term.buffer.active.cursorX * screen.getBoundingClientRect().width) / term.cols
+      const view = el.clientWidth - 32
+      if (x < view) {
+        if (el.scrollLeft) el.scrollLeft = 0
+      } else if (x < el.scrollLeft || x > el.scrollLeft + view) el.scrollLeft = Math.max(0, x - view / 2)
+    })
     // The padding around the grid takes the terminal theme's background too.
     const paintBg = () => {
       const bg = term.options.theme?.background ?? ''
@@ -729,6 +757,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       clearTimeout(fitTimer)
       ro.disconnect()
       term.textarea?.removeEventListener('focus', unscroll)
+      followCursor.dispose()
       el.removeEventListener('paste', onPaste, true)
       motionQuery.removeEventListener('change', reapply)
       window.removeEventListener('netaira:theme', onTheme)

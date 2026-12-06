@@ -519,7 +519,7 @@ export type AgentEventBody =
       commands: string[]
       rationale: string
       /** The platform's own lines around the change (configure terminal … end, configure … commit and-quit). */
-      wrapper?: { before: string[]; after: string[]; abort?: string[] }
+      wrapper?: { before: string[]; after: string[]; abort?: string[]; /** Lines wait in a candidate until commit (Junos, EOS sessions…); otherwise each takes effect as typed (IOS). */ candidate?: boolean }
       /** The guard marks a line disruptive: the user approves by typing `confirm` (the device hostname). */
       disruptive?: { reasons: string[]; confirm: string }
       /** A single exec command (reload, clear …), not a configuration change. */
