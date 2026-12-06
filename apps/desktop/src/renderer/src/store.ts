@@ -40,6 +40,8 @@ export interface Tab {
   agentBusy?: boolean
   /** Prompt shows a configuration mode, e.g. "(config-if)#". */
   configMode?: boolean
+  /** The device's own name for that mode, from the prompt (`config-if`, `edit interfaces`): lib/layout promptModeText. */
+  cliMode?: string
   /** BEL received while the pane was not focused. */
   bell?: boolean
   /** Output arrived while the pane was not visible. */

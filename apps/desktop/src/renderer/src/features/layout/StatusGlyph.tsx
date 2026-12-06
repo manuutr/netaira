@@ -115,11 +115,15 @@ export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyp
   return { title, glyph, tabs, focused, activity }
 }
 
-/** The states that outrank Aira's mark on a row: the connection itself is gone or failing. */
-const CONNECTION_FAILING: readonly Glyph[] = ['auth', 'down', 'reconnecting']
+/**
+ * The states that outrank Aira's mark on a row: the connection gone or
+ * failing, and the device in configuration mode (ENGINEER-NATIVE P1-2: safety state is the loudest;
+ * Aira's halo still runs along the row while she works).
+ */
+const OUTRANKS_AIRA: readonly Glyph[] = ['auth', 'down', 'reconnecting', 'config']
 
-/** Aira's mark wins the row's status slot while she acts on it, unless the connection is failing. */
-export const airaMarkWins = (activity: AiraActivity | null, glyph: Glyph | undefined): activity is AiraActivity => !!activity && !(glyph && CONNECTION_FAILING.includes(glyph))
+/** Aira's mark wins the row's status slot while she acts on it, unless a safety or connection state holds it. */
+export const airaMarkWins = (activity: AiraActivity | null, glyph: Glyph | undefined): activity is AiraActivity => !!activity && !(glyph && OUTRANKS_AIRA.includes(glyph))
 
 /**
  * A saved session's live state in lists (tree, switcher): the same glyph its tab shows, or a small

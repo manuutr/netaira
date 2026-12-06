@@ -1,7 +1,9 @@
+import { detectMode } from '@netaira/cli-model'
 import { describe, expect, it } from 'vitest'
 import {
   closePane,
   detectConfigMode,
+  promptModeText,
   deserialize,
   findPane,
   focusAfterClose,
@@ -322,5 +324,28 @@ describe('touchMru', () => {
     expect(touchMru(['a', 'b', 'c'], 'c', ['a', 'b', 'c'])).toEqual(['c', 'a', 'b'])
     expect(touchMru(['a', 'b', 'c'], 'a', ['a', 'c', 'd'])).toEqual(['a', 'c', 'd'])
     expect(touchMru([], 'x', ['y'])).toEqual(['y'])
+  })
+})
+
+describe('promptModeText (ENGINEER-NATIVE P1-2)', () => {
+  const at = (platform: Parameters<typeof detectMode>[0], text: string) => promptModeText(detectMode(platform, text))
+  it('names the configuration mode in the device’s own words', () => {
+    expect(at('iosxe', 'core-sw1(config)#')).toBe('config')
+    expect(at('iosxe', 'core-sw1(config-if)#')).toBe('config-if')
+    expect(at('iosxe', 'core-sw1(config-router)#router-id 1.1.1.1')).toBe('config-router')
+    expect(at('nxos', 'leaf-101(config-if)#')).toBe('config-if')
+    expect(at('eos', 'dist-eos1(config-if-Et1)#')).toBe('config-if-Et1')
+    expect(at('junos', '[edit interfaces ge-0/0/0]\nadmin@mx1#')).toBe('edit interfaces ge-0/0/0')
+    expect(at('junos', '[edit]\nadmin@mx1#')).toBe('edit')
+  })
+  it('says nothing outside configuration', () => {
+    expect(at('iosxe', 'core-sw1#')).toBeUndefined()
+    expect(at('iosxe', 'core-sw1>')).toBeUndefined()
+    expect(at('junos', 'admin@mx1>')).toBeUndefined()
+    expect(promptModeText(null)).toBeUndefined()
+  })
+  it('keeps device text printable and short', () => {
+    expect(promptModeText({ level: 'sub-config', context: 'config-\u0007if' })).toBe('config-if')
+    expect(promptModeText({ level: 'sub-config', editPath: ['x'.repeat(80)] })!.length).toBeLessThanOrEqual(48)
   })
 })

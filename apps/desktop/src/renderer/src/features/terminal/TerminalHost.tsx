@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
-import { detectConfigMode, findPane, panes } from '../../lib/layout'
+import { detectConfigMode, findPane, panes, promptModeText } from '../../lib/layout'
 import { terminals } from '../../lib/terminals'
 import { activeWorkspace, sessionById, useUi } from '../../store'
 import { promptState, type AnyPlatform } from '@shared/cli'
@@ -103,9 +103,21 @@ function Watch({ tabId }: { tabId: string }): null {
         const y = buf.baseY + buf.cursorY
         const line = buf.getLine(y)?.translateToString(true) ?? ''
         const above = buf.getLine(y - 1)?.translateToString(true) ?? ''
-        const cfg = detectConfigMode(line, above)
-        const patch: { configMode?: boolean; unread?: boolean; title?: string } = {}
+        // The prompt read by the platform's grammar (the session's, or any for Auto-detect) gives
+        // the device's own mode text; the plain regex stays the fallback and can only widen it, so
+        // the close confirm (lib/confirm) never misses a config prompt (ENGINEER-NATIVE P1-2).
+        const sess = sessionById(s, tab.sessionId)
+        const above2 = buf.getLine(y - 2)?.translateToString(true) ?? ''
+        const detected = sess ? promptState(above2 + '\n' + above + '\n' + line, (sess.platform || 'auto') as AnyPlatform).detected : null
+        const regex = detectConfigMode(line, above)
+        const modeText = promptModeText(detected)
+        const cfg = regex === true || modeText !== undefined ? true : detected && !detected.pending.trim() ? false : regex
+        const patch: { configMode?: boolean; cliMode?: string; unread?: boolean; title?: string } = {}
         if (cfg !== undefined && cfg !== !!tab.configMode) patch.configMode = cfg
+        if (cfg !== undefined) {
+          const text = cfg ? modeText ?? 'config' : undefined
+          if (text !== tab.cliMode) patch.cliMode = text
+        }
         // G6: a quick connect named by its address takes the device's hostname once its prompt shows.
         if (tab.state === 'connected' && isAddressNamed(tab.sessionId)) {
           const session = sessionById(s, tab.sessionId)

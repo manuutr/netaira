@@ -48,6 +48,19 @@ export function AlertJump({ tab }: { tab: Tab }) {
   }}><Roll value={alert.count} /></button></Tooltip>
 }
 
+/** How long the strip shows how the session connected ("Authenticated as admin"). */
+const STATUS_FRESH_MS = 5000
+
+/**
+ * The device's configuration mode as its prompt names it (`config-if`, `edit interfaces`): safety
+ * state, so warn colour, in the device's own words, in mono. It fades in as the mode starts.
+ */
+export function ConfigModeChip({ mode }: { mode: string }) {
+  return <Tooltip label={`Configuration mode · ${mode}`}>
+    <span data-strip-mode={mode} role="status" aria-label={`Configuration mode ${mode}`} className={cn('animate-fade-in min-w-0 max-w-[14rem] shrink truncate rounded-sm bg-warn-soft px-1 text-2xs font-medium leading-4 text-warn', dataText)}>{mode}</span>
+  </Tooltip>
+}
+
 export function reconnectTab(tab: Tab) {
   void window.netaira.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
 }
@@ -101,6 +114,11 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const detailHint = auth ? detail + '. Check the credentials or the device’s AAA configuration.' : detail
   const wait = v?.retryWait ? v.retryWait / 1000 : retry || 1
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
+  // P2-2: "Authenticated as admin" is news for a few seconds after connect, then the strip is quiet
+  // (the Session popover keeps how it connected). Connecting steps always show.
+  const fresh = tab.state !== 'connected' || !v?.connectedAt || now - v.connectedAt < STATUS_FRESH_MS
+  // P1-2: the device's own configuration mode, from its prompt, beside the session name.
+  const cfgMode = tab.state === 'connected' && tab.configMode ? tab.cliMode ?? 'config' : undefined
   const finishing = useProgressFinish(connecting, tab.state === 'connected')
   // State text cross-fades as it changes (connecting → connected → lost): keyed, so each new text
   // fades in with the shared cross-fade (.hop-xfade-in, design/motion CrossFade): opacity only, so it
@@ -138,6 +156,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           <span data-strip-protocol className="shrink-0 text-[10px] font-medium uppercase tracking-[0.06em] text-fg-subtle @max-[420px]/strip:hidden">{session.protocol}</span>
         </span>
       </Tooltip>}
+      {cfgMode && <ConfigModeChip mode={cfgMode} />}
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>
@@ -145,7 +164,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       </> : aira ? (
         // While Aira acts here, her words are the strip's status: one slot, cut at its end, never under the icons.
         <AgentAtWheel activity={aira} />
-      ) : <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip>}
+      ) : fresh ? <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip> : null}
       <span className="ml-auto flex shrink-0 items-center gap-3">
         {wide && (
           // In the strip, not floating over the output: it never covers the last lines.
