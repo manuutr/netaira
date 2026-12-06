@@ -1,10 +1,10 @@
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
-import { Check, CornerDownLeft, Loader2, TriangleAlert, Zap } from 'lucide-react'
+import { Check, CornerDownLeft, Loader2, Server, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { cn, CommandFooter, CommandInputRow, CommandSurface, commandInput, commandRow } from '../../design'
 import { recentEndpoints } from '../../lib/quick-history'
-import { quickConnect } from '../../lib/connect'
-import { parseQuickConnect, type QuickTarget } from '../../lib/quickconnect'
+import { focusOrOpen, quickConnect } from '../../lib/connect'
+import { parseQuickConnect, quickMatches, type QuickTarget } from '../../lib/quickconnect'
 import { useUi } from '../../store'
 
 const PROTO_LABEL: Record<QuickTarget['protocol'], string> = { ssh: 'SSH', telnet: 'Telnet', raw: 'Raw TCP', serial: 'Serial' }
@@ -38,7 +38,11 @@ export function QuickConnect(): React.JSX.Element {
     const timer = setTimeout(() => useUi.getState().set({ quickOpen: false }), 200)
     return () => clearTimeout(timer)
   }, [open, state])
-  const suggestions = open ? recentEndpoints().filter((v) => v !== text && v.toLowerCase().includes(text.toLowerCase())).slice(0, 4) : []
+  const sessions = useUi((s) => s.sessions)
+  // P2-6: saved sessions and recent endpoints that start with what is typed.
+  const matches = open ? quickMatches(text, sessions.filter((s) => !s.ephemeral), recentEndpoints()) : { sessions: [], recents: [] }
+  const suggestions = matches.recents
+  const anyMatch = matches.sessions.length + suggestions.length > 0
   const parsed = parseQuickConnect(text)
   const close = () => useUi.getState().set({ quickOpen: false })
   const go = async () => {
@@ -67,9 +71,9 @@ export function QuickConnect(): React.JSX.Element {
                 autoFocus
                 ref={input}
                 aria-autocomplete="list"
-                aria-controls={suggestions.length && !pending ? 'quick-endpoints' : undefined}
+                aria-controls={anyMatch && !pending ? 'quick-endpoints' : undefined}
                 onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown' && !pending && suggestions.length) {
+                  if (e.key === 'ArrowDown' && !pending && anyMatch) {
                     e.preventDefault()
                     history.current?.querySelector('button')?.focus()
                   }
@@ -110,17 +114,26 @@ export function QuickConnect(): React.JSX.Element {
               </div>
             )}
             {state === 'down' && <button className="mt-1 flex h-7 items-center rounded-md px-2 text-accent transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active" onClick={close}>Show connection details</button>}
-            {!pending && suggestions.length > 0 && <div id="quick-endpoints" role="group" aria-label="Recent endpoints" ref={history} onKeyDown={(e) => {
+            {!pending && anyMatch && <div id="quick-endpoints" ref={history} onKeyDown={(e) => {
               if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
               const button = (e.target as HTMLElement).closest('button')
               if (!button) return
               e.preventDefault()
-              const next = e.key === 'ArrowDown' ? button.nextElementSibling : button.previousElementSibling
-              if (next instanceof HTMLButtonElement) next.focus()
+              const all = [...(history.current?.querySelectorAll('button') ?? [])]
+              const next = all[all.indexOf(button) + (e.key === 'ArrowDown' ? 1 : -1)]
+              if (next) next.focus()
               else input.current?.focus()
-            }} className="mt-2 border-t border-line pt-2">
-              <p className="px-2 pb-0.5 text-2xs font-medium text-fg-subtle">Recent endpoints</p>
-              {suggestions.map((endpoint) => <button key={endpoint} type="button" className={cn(commandRow, 'w-full font-mono text-xs transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg active:bg-active')} onClick={() => acceptHistory(endpoint)}><span className="truncate">{endpoint}</span></button>)}
+            }} className="mt-2 space-y-1 border-t border-line pt-2">
+              {matches.sessions.length > 0 && <div role="group" aria-label="Saved sessions">
+                <p className="px-2 pb-0.5 text-2xs font-medium text-fg-subtle">Saved sessions</p>
+                {matches.sessions.map((s) => <button key={s.id} type="button" className={cn(commandRow, 'w-full transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg active:bg-active')} onClick={() => { close(); focusOrOpen(s) }}>
+                  <Server /><span className="truncate">{s.name}</span><span className="truncate font-mono text-2xs text-fg-subtle">{s.username ? s.username + '@' : ''}{s.host}:{s.port}</span>
+                </button>)}
+              </div>}
+              {suggestions.length > 0 && <div role="group" aria-label="Recent endpoints">
+                <p className="px-2 pb-0.5 text-2xs font-medium text-fg-subtle">Recent endpoints</p>
+                {suggestions.map((endpoint) => <button key={endpoint} type="button" className={cn(commandRow, 'w-full font-mono text-xs transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg active:bg-active')} onClick={() => acceptHistory(endpoint)}><span className="truncate">{endpoint}</span></button>)}
+              </div>}
             </div>}
           </div>
           <CommandFooter hints={[['Enter', 'connect'], ['Esc', 'close']]} />

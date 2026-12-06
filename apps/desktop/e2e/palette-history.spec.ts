@@ -29,3 +29,20 @@ test('Quick Connect history can be selected with the arrow keys', async ({ hop }
   await expect(input).toBeFocused()
   await expect(input).toHaveValue('telnet://lab-switch:23')
 })
+
+test('Quick Connect validates the address and lists saved sessions that start with the text (P2-6)', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(MOD + '+O')
+  const input = page.getByRole('textbox', { name: 'Quick connect' })
+  await input.fill('admin@10.1.1.')
+  await expect(page.locator('#quick-connect-hint')).toContainText('Invalid IPv4 address "10.1.1."')
+  await input.fill('core')
+  const saved = page.getByRole('group', { name: 'Saved sessions' })
+  await expect(saved.getByRole('button', { name: /^core-sw1 / })).toBeVisible()
+  await expect(saved.getByRole('button', { name: /dist-eos1/ })).toHaveCount(0)
+  await saved.getByRole('button', { name: /^core-sw1 / }).first().click()
+  await expect(input).toBeHidden()
+  // The saved session opens (its stored credential or a password prompt), not a typed copy.
+  const pw = page.locator('[role=dialog] input[type=password]')
+  await expect.poll(async () => (await pw.isVisible()) || /core-sw1#\s*$/.test(await hop.termText())).toBe(true)
+})
