@@ -1,8 +1,8 @@
 import type { OutsideServerInfo, OutsideServerSave, OutsideToolListing } from './mcp-client'
 import type { SessionEnvironment } from './environment'
-import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput } from './controllers'
+import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput, MerakiChoice, MerakiRegion } from './controllers'
 import type { DocumentInfo, DocumentSource } from './documents'
-import type { FortiApiCert, FortiApiCheck, FortiApiInfo } from './vendor-api'
+import type { FortiApiCert, FortiApiCheck, FortiApiInfo, PanosApiCert, PanosApiCheck, PanosApiInfo } from './vendor-api'
 import type { AccountAction, AccountProvider, AccountState, CloudProvider, Effort, EffortChoice } from './providers'
 import type { FleetEvent, FleetInfo, FleetMentionRequest, FleetMentionResult, FleetScopePreview, FleetScopeSpec, FleetStartRequest } from './fleet'
 import type { CommandPlan, CommandRunResult, Keymap, MultiEvent, MultiPreview, MultiPreviewRequest, MultiStartRequest, ResolvedTarget, Snippet, SnippetInput, TargetSpec } from './productivity'
@@ -1089,7 +1089,7 @@ export interface NetairaApi {
     /** Import ~/.ssh/known_hosts (fixed path, read in main). */
     importOpenSsh(): Promise<KnownHostsImport>
   }
-  /** Network controllers (Catalyst Center, APIC) Aira may ask read-only questions. */
+  /** Network controllers (Catalyst Center, APIC, Meraki) Aira may ask read-only questions. */
   controllers: {
     list(): Promise<ControllerInfo[]>
     /** Connect and read the certificate. Sends nothing. */
@@ -1097,6 +1097,10 @@ export interface NetairaApi {
     /** Trust `pin` (the one probe just showed), log in once with the credential profile, then save. */
     save(input: ControllerInput): Promise<{ info: ControllerInfo; check: ControllerCheck }>
     remove(id: string): Promise<void>
+    /** Meraki: the organizations the profile's API key can read (main uses the key; it never comes here). */
+    merakiOrgs(region: MerakiRegion, credentialId: string): Promise<MerakiChoice[]>
+    /** Meraki: one organization's networks, to pick the one Aira may ask about. */
+    merakiNetworks(region: MerakiRegion, credentialId: string, orgId: string): Promise<MerakiChoice[]>
   }
   /** Local documents Aira may search (Settings › Assistant › Documents). Files are chosen in main's picker. */
   documents: {
@@ -1115,6 +1119,15 @@ export interface NetairaApi {
     probe(sessionId: string, port: number): Promise<FortiApiCert>
     /** Trust `pin` (the one probe just showed) and check the token; stored only if the check passes. */
     save(req: { sessionId: string; port: number; pin: string; token?: string }): Promise<{ info: FortiApiInfo; check: FortiApiCheck }>
+    forget(sessionId: string): Promise<void>
+  }
+  /** PAN-OS XML API access for a saved Palo Alto session (read-only assistant questions). The key never comes back. */
+  panosApi: {
+    info(sessionId: string): Promise<PanosApiInfo | null>
+    /** Connect to the session's host and port and read its certificate. Sends nothing. */
+    probe(sessionId: string, port: number): Promise<PanosApiCert>
+    /** Trust `pin` and check the key with `show system info`; stored only if the check passes. */
+    save(req: { sessionId: string; port: number; pin: string; token?: string }): Promise<{ info: PanosApiInfo; check: PanosApiCheck }>
     forget(sessionId: string): Promise<void>
   }
   serial: { list(): Promise<SerialPortInfo[]> }
