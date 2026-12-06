@@ -1,7 +1,7 @@
 import { resolve as resolveCommand, PROFILES, type PlatformId } from '@netaira/cli-model'
 import type { Terminal } from '@xterm/xterm'
 import { toast } from '../../lib/notify'
-import type { AnyPlatform } from '@shared/cli'
+import { promptState, type AnyPlatform } from '@shared/cli'
 import { blockOutput, BlockTracker, type Block } from '../../lib/blocks'
 import { writeClipboard } from '../../lib/clipboard'
 import { copyTicketReport, outputExcerpt, scrubTerminalText } from '../../lib/command-evidence'
@@ -12,6 +12,7 @@ import { parseHistory, ParseHistory } from '../../lib/table'
 import { sessionById, useUi } from '../../store'
 import { useBlocks } from './store'
 import { asConfig, isSaveCommand, saveSucceeded, SAVE_PLATFORMS } from '../../lib/engineer-text'
+import { PASTE_ERROR } from '@shared/paste-pace'
 
 /** Under the IPC limit (200k): main redacts the whole text first, then keeps the first line and the tail for the model. */
 const ASK_MAX_CHARS = 190_000
@@ -105,9 +106,24 @@ export class BlockController {
       return
     }
     if (b.mode !== 'config' || !command || tab.unsaved) return
-    // Moving around configuration mode changes nothing; a `do` runs an exec command.
-    if (/^(?:end|exit|do\s|\^Z)/i.test(command)) return
+    // Moving around configuration mode changes nothing; a `do` runs an exec command; a line the
+    // device rejected changed nothing either.
+    if (/^(?:end|exit|do\s|\^Z)/i.test(command) || PASTE_ERROR.test(this.output(b))) return
+    // Entering a sub-mode (`interface Gi1/0/2`, `router bgp 65001`) is moving, not changing: what
+    // is then typed inside marks it. Looking around an interface leaves nothing unsaved.
+    if (this.movedMode(b)) return
     useUi.getState().updateTab({ tabId: this.tabId, unsaved: true })
+  }
+
+  /** The command enters a configuration sub-mode (cli-model's `enters`): moving, not changing. */
+  private movedMode(b: Block): boolean {
+    const d = promptState(b.prompt, b.platform).detected
+    if (!d || !(b.platform in PROFILES)) return false
+    try {
+      return !!resolveCommand(b.platform as PlatformId, d.mode, b.command.trim()).enters
+    } catch {
+      return false
+    }
   }
 
   get blocks(): readonly Block[] {
@@ -162,7 +178,8 @@ export class BlockController {
    * (lib/engineer-text asConfig). A command typed in configuration mode is configuration too.
    */
   async copyAsConfig(b: Block): Promise<void> {
-    const text = asConfig((b.mode === 'config' ? b.command + '\n' : '') + this.output(b))
+    // The prompt and command go through the same filter as the output: `do show run` or `end` drop out.
+    const text = asConfig(`${b.prompt}${b.command}\n${this.output(b)}`)
     if (!text) return void toast('Nothing to copy as config', { description: b.command })
     await writeClipboard(text)
     toast('Copied as config', { description: `${text.split('\n').length} lines` })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asConfig, expandInterface, foreignHostname, isProbeCommand, isSaveCommand, pastedHostnames, saveSucceeded } from '../src/renderer/src/lib/engineer-text'
+import { asConfig, expandInterface, foreignHostname, isProbeCommand, isSaveCommand, pastedHostnames, saveCommandFor, saveSucceeded } from '../src/renderer/src/lib/engineer-text'
 
 describe('paste: whose config is this', () => {
   it('finds hostname lines and prompts the paste carries', () => {
@@ -11,6 +11,8 @@ describe('paste: whose config is this', () => {
     expect(foreignHostname(['hostname CORE-SW1'], 'core-sw1')).toBeNull()
     expect(foreignHostname(['hostname core-sw2'], 'core-sw1')).toBe('core-sw2')
     expect(foreignHostname(['hostname core-sw2'], undefined)).toBeNull()
+    // A prompt cut short, or a paste with the FQDN: the same device.
+    expect(foreignHostname(['hostname core-sw1.dc1.example.net'], 'core-sw1')).toBeNull()
   })
 })
 
@@ -71,5 +73,18 @@ describe('copy as config', () => {
   })
   it('keeps commands typed at a config prompt', () => {
     expect(asConfig('core-sw1(config)#interface Gi1/0/2\ncore-sw1(config-if)#no shutdown\ncore-sw1(config-if)#end')).toBe('interface Gi1/0/2\nno shutdown')
+  })
+  it('keeps exit-address-family and drops do show at a prompt', () => {
+    const typed = ['R1(config-router-af)#exit-address-family', 'R1(config-router)#do show ip bgp summary', 'R1(config-router)#do sh run', 'R1(config-router)#exit', 'R1(config)#write', 'R1(config)#endpoint x']
+    expect(asConfig(typed.join('\n'))).toBe('exit-address-family\nendpoint x')
+  })
+})
+
+describe('the save to type', () => {
+  it('per platform and mode', () => {
+    expect(saveCommandFor('iosxe', false)).toBe('write memory')
+    expect(saveCommandFor('ios', true)).toBe('do write memory')
+    expect(saveCommandFor('nxos', true)).toBe('copy running-config startup-config')
+    expect(saveCommandFor('eos', true)).toBe('write memory')
   })
 })

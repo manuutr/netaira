@@ -187,6 +187,28 @@ describe('PastePacer', () => {
     expect(writes).toHaveLength(2)
   })
 
+  it('names the line the error answers even when the next one is already out', () => {
+    const { pacer, writes, progress } = make()
+    pacer.start('interface Gi1/0/2\rswitchport mode trunkk\rno shutdown\rdescription x\r', cfg({ lineMs: 50 }))
+    pacer.output('interface Gi1/0/2\r\nR1(config-if)#')
+    vi.advanceTimersByTime(50)
+    pacer.output('switchport mode trunkk\r\n')
+    vi.advanceTimersByTime(50)
+    expect(writes).toHaveLength(3)
+    // The error for line 2 arrives after line 3 went out.
+    pacer.output("% Invalid input detected at '^' marker.\r\n")
+    expect(progress.at(-1)?.failed).toEqual({ line: 2, text: 'switchport mode trunkk', error: "% Invalid input detected at '^' marker." })
+  })
+
+  it('stops on % Ambiguous and % Incomplete too', () => {
+    for (const reply of ['% Ambiguous command:  "sh i"', '% Incomplete command.']) {
+      const { pacer, progress } = make()
+      pacer.start('a\rb\r', cfg({ lineMs: 100 }))
+      pacer.output('a\r\n' + reply + '\r\n')
+      expect(progress.at(-1)).toMatchObject({ done: true, failed: { line: 1, error: reply } })
+    }
+  })
+
   it('a clean reply does not stop it', () => {
     const { pacer, writes } = make()
     pacer.start('a\rb\r', cfg({ lineMs: 100 }))

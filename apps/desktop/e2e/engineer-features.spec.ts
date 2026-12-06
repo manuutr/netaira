@@ -50,6 +50,12 @@ test('running ≠ startup: unsaved after config, cleared by a confirmed write; c
   await expect(strip.locator('[data-strip-mode]')).toHaveText('config')
   await expect(strip.locator('[data-unsaved]')).toHaveCount(0)
   await page.keyboard.type('interface gi1/0/3\r', { delay: 15 })
+  // Moving into a sub-mode changes nothing; a rejected line changes nothing.
+  await expect(strip.locator('[data-strip-mode]')).toHaveText('config-if')
+  await page.keyboard.type('descriptionn x\r', { delay: 15 })
+  await expect.poll(hop.termText).toMatch(/% Invalid input[\s\S]*\(config-if\)#\s*$/)
+  await page.waitForTimeout(300)
+  await expect(strip.locator('[data-unsaved]')).toHaveCount(0)
   await page.keyboard.type('description modes-test\r', { delay: 15 })
   await expect(strip.locator('[data-unsaved]')).toBeVisible()
   await page.keyboard.type('end\r', { delay: 15 })
@@ -124,4 +130,8 @@ test('a ping past 5 s on IOS says how to stop it, and Ctrl+Shift+6 stops it', as
   await page.keyboard.press('Control+Shift+6')
   await expect.poll(hop.termText, { timeout: 5000 }).toMatch(/Success rate[\s\S]*core-sw1#\s*$/)
   await expect(hint).toBeHidden()
+  // The break key stopped it: fewer than the 200 asked for went out.
+  const sent = Number(/Success rate is \d+ percent \(\d+\/(\d+)\)/.exec(await hop.termText())?.[1])
+  expect(sent).toBeGreaterThan(0)
+  expect(sent).toBeLessThan(200)
 })

@@ -31,13 +31,26 @@ export function pastedHostnames(lines: readonly string[]): string[] {
 export function foreignHostname(lines: readonly string[], current: string | undefined): string | null {
   if (!current) return null
   const me = current.toLowerCase()
-  return pastedHostnames(lines).find((h) => h !== me) ?? null
+  // A prompt shows a hostname cut short (or the paste carries the FQDN): a prefix is the same device.
+  return pastedHostnames(lines).find((h) => !h.startsWith(me) && !me.startsWith(h)) ?? null
 }
 
 // ---------------------------------------------------------------- running ≠ startup
 
-/** Platforms where configuration takes effect as typed and has to be saved to survive a reload. */
-export const SAVE_PLATFORMS: ReadonlySet<string> = new Set(['ios', 'iosxe', 'nxos', 'asa', 'eos', 'ciscosb', 'aoscx'])
+/**
+ * Platforms where configuration takes effect as typed and has to be saved to survive a reload,
+ * and whose save confirmation saveSucceeded reads (checked against the simulator's vendors).
+ */
+export const SAVE_PLATFORMS: ReadonlySet<string> = new Set(['ios', 'iosxe', 'nxos', 'asa', 'eos'])
+
+/**
+ * The save to type for the engineer (never sent by Netaira): NX-OS has no `write memory`; IOS needs
+ * `do` from configuration mode, while NX-OS, EOS and ASA take exec commands there as they are.
+ */
+export function saveCommandFor(platform: string, inConfig: boolean): string {
+  if (platform === 'nxos') return 'copy running-config startup-config'
+  return (inConfig && (platform === 'ios' || platform === 'iosxe') ? 'do ' : '') + 'write memory'
+}
 
 /**
  * A command that saves the running configuration, in any abbreviation IOS accepts: `wr`, `write`,
@@ -113,6 +126,12 @@ const PROMPT_PREFIX = /^[A-Za-z][\w.-]{0,62}(?:\([\w./:-]{1,40}\))?[#>]\s?/
 const NOT_CONFIG = /^(?:Building configuration\.\.\.|Current configuration\s*:.*|Enter configuration commands, one per line\..*|% .*)$/
 
 /**
+ * Typed at a prompt but not configuration: show (also `do show`), `end`, `exit` (not
+ * `exit-address-family`), `configure terminal`, saves and copies. Each word must end the token.
+ */
+const EXEC_AT_PROMPT = /^(?:do\s+)?(?:sh(?:o(?:w)?)?(?:\s|$)|end$|exit$|conf(?:i(?:g(?:u(?:r(?:e)?)?)?)?)?(?:\s+t(?:e(?:r(?:m(?:i(?:n(?:a(?:l)?)?)?)?)?)?)?)?$|wr(?:i(?:t(?:e)?)?)?(?:\s|$)|copy\s)/i
+
+/**
  * Terminal text as configuration to paste elsewhere: prompts (`R1(config-if)#`), pager residue
  * (`--More--`, its backspaces) and the device's banners ("Building configuration...") removed, the
  * commands typed at a prompt kept, trailing spaces trimmed, no blank runs at the ends.
@@ -125,7 +144,7 @@ export function asConfig(text: string): string {
     if (prompt) {
       line = line.slice(prompt[0].length)
       // A bare prompt or a show/exit typed at one is not configuration.
-      if (!line.trim() || /^(?:sh(?:o(?:w)?)?|do sh|end|exit|conf(?:i(?:g(?:u(?:r(?:e)?)?)?)?)?(?: t(?:e(?:r(?:m(?:i(?:n(?:a(?:l)?)?)?)?)?)?)?)?|wr.*|copy .*)\b/i.test(line.trim())) continue
+      if (!line.trim() || EXEC_AT_PROMPT.test(line.trim())) continue
     }
     if (NOT_CONFIG.test(line.trim())) continue
     out.push(line)
