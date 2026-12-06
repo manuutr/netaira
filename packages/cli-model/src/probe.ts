@@ -164,6 +164,8 @@ const VRP: ProbeSpec = {
   }
 }
 const AIREOS: ProbeSpec = { verbs: { ping: 'ping' }, options: { ping: {}, traceroute: {} } }
+/** APIC: ping and traceroute are not modelled (the tree blocks them). */
+const APIC: ProbeSpec = { verbs: {}, options: { ping: {}, traceroute: {} } }
 
 const SPECS: Readonly<Record<PlatformId, ProbeSpec>> = {
   ios: IOS,
@@ -180,7 +182,8 @@ const SPECS: Readonly<Record<PlatformId, ProbeSpec>> = {
   fortios: FORTIOS,
   aoscx: AOSCX,
   vrp: VRP,
-  aireos: AIREOS
+  aireos: AIREOS,
+  apic: APIC
 }
 
 export interface ProbeOption {

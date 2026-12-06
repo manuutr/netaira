@@ -105,6 +105,19 @@ export const FP_CISCO = {
     { kind: 'sshServerVersion', re: /^SSH-[\d.]+-CISCO_WLC/, weight: 0.8, note: 'SSH-2.0-CISCO_WLC (nmap, netmiko autodetect)' },
     { kind: 'banner', re: /^User: ?$/m, weight: 0.3, note: 'AireOS asks "User:" after SSH auth' }
   ],
+  // APIC `show version` is a fabric table (Role, Pod, Node, Name, Version) whose controller rows
+  // carry an APIC release like 6.0(2h) [unverified layout, from Cisco documentation]. The prompt
+  // (`apic1#`) has the IOS shape, so it adds nothing: only the version table decides.
+  apic: [
+    {
+      kind: 'showVersion',
+      re: /^\s*Role\s+Pod\s+Node\s+Name\s+Version\s*$[\s\S]*^\s*controller\s+\d+\s+\d+\s+\S+\s+\d+\.\d+\(\w+\)/m,
+      weight: 0.95,
+      version: /^\s*controller\s+\d+\s+\d+\s+\S+\s+(\d+\.\d+\(\w+\))/m,
+      note: 'show version fabric table with a controller row'
+    },
+    { kind: 'banner', re: /Application Policy Infrastructure Controller/i, weight: 0.6, note: 'APIC login banner [unverified]' }
+  ],
   ftd: [
     { kind: 'showVersion', re: /Cisco Firepower Threat Defense|Threat Defense \(\d+\) Version|Cisco Secure Firewall Threat Defense/, weight: 0.95, version: /Version (\d[\w.()-]*)/, model: /Model\s+: (.+?) \(/, note: '"Firepower Threat Defense" model line' },
     { kind: 'prompt', re: /^> ?$/, weight: 0.4, note: 'bare > prompt' }

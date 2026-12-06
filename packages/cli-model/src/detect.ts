@@ -152,6 +152,17 @@ export function detectMode(platform: PlatformId, text: string): DetectedMode | n
       if (!ctx) return { mode: 'config', level: 'config', hostname: m[3]!, prompt, pending, banner: m[2] || undefined }
       return { mode: subMode(platform, ctx), level: 'sub-config', hostname: m[3]!, prompt, pending, context: ctx, banner: m[2] || undefined }
     }
+    case 'apic': {
+      // apic1# is the shell; apic1(config)# the APIC configuration mode (not supported, every line
+      // is refused there). A bash prompt after `bash` (admin@apic1:~>) is not recognised, so the
+      // executor never types into a raw shell.
+      const m = /^([\w.\-]+)(?:\((config[\w.\-]*)\))?#\s?(.*)$/.exec(last)
+      if (!m) return null
+      const pending = m[3] ?? ''
+      const prompt = last.slice(0, last.length - pending.length).trimEnd()
+      if (m[2]) return { mode: 'config', level: m[2] === 'config' ? 'config' : 'sub-config', hostname: m[1]!, prompt, pending, context: m[2] }
+      return { mode: 'exec', level: 'exec', hostname: m[1]!, prompt, pending }
+    }
     case 'bare': {
       // FTD restricted CLI: the prompt is just ">".
       const m = /^>\s?(.*)$/.exec(last)

@@ -102,11 +102,12 @@ interface WalkCtx {
 
 const MAX_INTERPRETATIONS = 48
 
-function matchKeywords(node: CommandNode, t: string): CommandNode[] {
+function matchKeywords(node: CommandNode, t: string, exact = false): CommandNode[] {
   let prefix: CommandNode[] | undefined
   for (const k of node.keywords) {
     const w = k.word!
     if (w === t) return [k]
+    if (exact) continue
     if (w.startsWith(t)) (prefix ??= []).push(k)
   }
   if (!prefix) return []
@@ -134,7 +135,8 @@ function walk(ctx: WalkCtx, node: CommandNode, i: number, steps: Step[]): void {
     return
   }
   const t = ctx.lower[i]!
-  const kws = t === '' ? [] : matchKeywords(node, t)
+  // A shell (APIC) runs programs by their exact name: `sh` is the Bourne shell, not `show`.
+  const kws = t === '' ? [] : matchKeywords(node, t, ctx.model.profile.shell)
   // Phase 8 M1: under a deny-listed open head (`request ...` on PAN-OS), a word that only
   // abbreviates a modelled read child may also abbreviate an unmodelled sibling (`in` is `info` or
   // `install`). Keep the open head's meaning as one more interpretation, so the worst one counts.
@@ -633,6 +635,13 @@ export function resolve(platform: PlatformId, mode: ModeId, line: string, opts: 
       risk = p.risk
       reason = p.reason
     }
+  }
+
+  // A shell platform (APIC) is read-only in Netaira: an unmodelled word is an arbitrary program,
+  // so anything that is not a modelled read is refused, never offered for approval.
+  if (model.profile.shell && risk !== 'read' && risk !== 'blocked') {
+    risk = 'blocked'
+    reason = `${reason}; ${model.profile.label} sessions are read-only in Netaira (its CLI is a Linux shell)`
   }
 
   const primary = base.primary

@@ -2,8 +2,10 @@ export * from './types'
 export * from './match'
 export { TextFSM, TextFSMError, TextFSMTemplateError, splitLines, type FsmCell, type ListItem } from './textfsm'
 export { convertPyRegex, compilePyRegex, PyRegexError } from './pyre'
+export { parseMoquery, parseShowEndpoints } from './native'
 
 import { lookup } from './match'
+import { nativeParser } from './native'
 import { TEMPLATES } from './templates.generated'
 import { TextFSM, TextFSMError, splitLines, type FsmCell } from './textfsm'
 import { ParseTimeoutError, type Cell, type ParseOptions, type ParseResult } from './types'
@@ -130,6 +132,9 @@ function parseFirewallRoutes(template: string, platform: string, text: string, o
  * regex can be stopped (a worker or a vm context with a timeout): see the desktop app.
  */
 export function parseOutput(platform: string, command: string, text: string, opts: ParseOptions = {}): ParseResult | null {
+  // Netaira's own parsers (APIC moquery, show endpoints) for output ntc-templates does not cover.
+  const native = nativeParser(platform, command)
+  if (native) return native.parse(text, opts)
   const e = lookup(platform, command)
   if (!e || e.template.includes(':') || TEMPLATES[e.template] === undefined) return null
   let parsed: ReturnType<typeof parseWithTemplate>

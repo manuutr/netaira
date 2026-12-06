@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { PROFILES } from '@netaira/cli-model'
 import { classify, fingerprint, GUARD_PLATFORMS, probeCommand, type GuardPlatform } from '../src'
 
 describe('probeCommand under the guard', () => {
@@ -12,10 +13,12 @@ describe('probeCommand under the guard', () => {
     expect([...p.covers, ...p.others].sort()).toEqual([...cands].sort())
     for (const c of p.covers) expect(classify(p.command, c).kind, `${p.command} on ${c}`).toBe('read')
     // Where the probe is not read, it must be a command the device does not know (it prints an
-    // error), never a recognised state-changing or blocked one.
+    // error), never a recognised state-changing or blocked one. On a shell platform (APIC) an
+    // unknown command is refused rather than held for approval, so it is blocked but unresolved.
     for (const o of p.others) {
       const r = classify(p.command, o)
-      expect(r.kind === 'read' || (r.kind === 'config' && !r.resolved), `${p.command} on ${o}: ${r.kind} ${r.reason}`).toBe(true)
+      const unknown = !r.resolved && (r.kind === 'config' || (r.kind === 'blocked' && !!PROFILES[o].shell))
+      expect(r.kind === 'read' || unknown, `${p.command} on ${o}: ${r.kind} ${r.reason}`).toBe(true)
     }
   })
 

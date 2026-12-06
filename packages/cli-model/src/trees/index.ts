@@ -1,6 +1,7 @@
 import type { TreeSource } from '../dsl'
 import type { ModeId, PlatformId } from '../types'
 import { AIREOS_TREES } from './aireos'
+import { APIC_TREES } from './apic'
 import { AOSCX_TREES } from './aoscx'
 import { VRP_TREES } from './vrp'
 import { ASA_TREES } from './asa'
@@ -25,6 +26,7 @@ export const TREES: Readonly<Record<PlatformId, Partial<Record<ModeId, TreeSourc
   aireos: AIREOS_TREES,
   ciscosb: SB_TREES,
   ftd: FTD_TREES,
+  apic: APIC_TREES,
   eos: EOS_TREES,
   junos: JUNOS_TREES,
   panos: PANOS_TREES,

@@ -8,6 +8,7 @@ export { NTC_COMMIT } from './index.generated'
 import { canonicalize, PLATFORM_IDS, type PlatformId } from '@netaira/cli-model'
 import { BUNDLED, INDEX_ROWS } from './index.generated'
 import { PLATFORM_MAP } from './platforms'
+import { nativeParser, nativeTemplates } from './native'
 import { compilePyRegex, pyMatch } from './pyre'
 
 export interface IndexEntry {
@@ -94,6 +95,8 @@ export function lookup(platform: string, command: string): IndexEntry | null {
 
 /** The bundled template that parses `command` on `platform`, or null (no template, not bundled, a pipe). */
 export function findTemplate(platform: string, command: string): string | null {
+  const native = nativeParser(platform, command)
+  if (native) return native.template
   const e = lookup(platform, command)
   return e && BUNDLED.has(e.template) ? e.template : null
 }
@@ -101,15 +104,15 @@ export function findTemplate(platform: string, command: string): string | null {
 export interface TemplateInfo {
   template: string
   ntcPlatform: string
-  /** The index Command pattern (ntc syntax, e.g. `sh[[ow]] ip int[[erface]] br[[ief]]`). */
+  /** The index Command pattern (ntc syntax, e.g. `sh[[ow]] ip int[[erface]] br[[ief]]`); for Netaira's own parsers (`netaira_…`), an example command. */
   command: string
 }
 
 /** Bundled templates, optionally for one Netaira platform, in index order. */
 export function listTemplates(platform?: string): TemplateInfo[] {
   const ntc = platform === undefined ? null : PLATFORM_MAP[platform]
-  if (platform !== undefined && !ntc) return []
-  const out: TemplateInfo[] = []
+  const out: TemplateInfo[] = nativeTemplates(platform)
+  if (platform !== undefined && !ntc) return out
   const seen = new Set<string>()
   for (const p of ntc ?? [...new Set(Object.values(PLATFORM_MAP).flat())]) {
     for (const e of getIndex()) {

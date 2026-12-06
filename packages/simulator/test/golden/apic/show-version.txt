@@ -1,0 +1,10 @@
+apic1# show version
+ Role        Pod         Node        Name                      Version
+ ----------  ----------  ----------  ------------------------  --------------------
+ controller  1           1           apic1                     6.0(2h)
+ controller  1           2           apic2                     6.0(2h)
+ controller  1           3           apic3                     6.0(2h)
+ leaf        1           101         leaf101                   n9000-16.0(2h)
+ leaf        1           102         leaf102                   n9000-16.0(2h)
+ spine       1           201         spine201                  n9000-16.0(2h)
+apic1# 

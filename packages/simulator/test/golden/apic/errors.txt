@@ -1,0 +1,3 @@
+apic1# shwo version
+bash: shwo: command not found
+apic1# 
