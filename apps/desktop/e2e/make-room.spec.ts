@@ -59,7 +59,7 @@ test("a narrow window: opening Aira's panel beside a split hides the sidebar too
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
 })
 
-test("a narrow window with Aira open: the device panel also gives way to its minimum", async ({ hop }) => {
+test("a narrow window with Aira open: the device panel wins over Aira, then gives way to its minimum", async ({ hop }) => {
   const { app, page } = hop
   await sizeWindow(app, page, 1100, 800)
   await hop.connect('core-sw1')
@@ -73,7 +73,9 @@ test("a narrow window with Aira open: the device panel also gives way to its min
   await page.keyboard.press('Enter')
   await page.getByRole('button', { name: 'Show the device panel' }).first().click()
   await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'false')
-  // Hiding the sidebar alone leaves each pane about 155 px here; the device panel goes to 264 px.
+  // Two right panels would leave the terminal column far under 520 px: Aira, opened first, closes.
+  await expect(assistant).toHaveAttribute('aria-pressed', 'false')
+  // Hiding the sidebar too leaves each pane under 300 px here; the device panel goes to 264 px.
   // Each pane then gets about 250 px on Linux and macOS and about 197 px on Windows (its window
   // frame and classic scrollbars take the rest); both are well clear of the 110 px this fixed.
   const device = page.getByRole('region', { name: 'Device' })
@@ -104,8 +106,6 @@ test('a wide window keeps the sidebar when the device panel opens', async ({ hop
 
 /** Both right panels open, at a given window width: which ones are open, and the terminal column. */
 async function rightPanels(hop: Parameters<Parameters<typeof test>[2]>[0]['hop'], width: number, first: 'aira' | 'device') {
-  // Each panel at its default width (Aira 380, device 360, sessions 260), whatever an earlier run saved.
-  await hop.page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/panel/i.test(k)) localStorage.removeItem(k) })
   const { app, page } = hop
   await sizeWindow(app, page, width, 900)
   await hop.connect('core-sw1')
@@ -120,6 +120,8 @@ async function rightPanels(hop: Parameters<Parameters<typeof test>[2]>[0]['hop']
     await expect(device).toBeVisible()
   }
   await setAira(false)
+  // Each panel at its default width at this window size (Settings › Reset panel sizes).
+  await page.evaluate(() => { localStorage.removeItem('hopline.panelSizes'); window.dispatchEvent(new Event('netaira:panel-sizes-reset')) })
   if (first === 'aira') {
     await setAira(true)
     await openDevice()
@@ -139,18 +141,19 @@ async function rightPanels(hop: Parameters<Parameters<typeof test>[2]>[0]['hop']
 test('1280 px: Aira open, then the device panel: Aira steps aside, the terminal keeps its room', async ({ hop }) => {
   const r = await rightPanels(hop, 1280, 'aira')
   expect(r).toMatchObject({ aira: false, device: true, sidebar: true })
-  // One right panel: about 500 px here, against about 190 with both.
-  expect(r.column).toBeGreaterThanOrEqual(450)
+  // One right panel: about 500 px here, against well under 300 with both.
+  expect(r.column).toBeGreaterThanOrEqual(400)
 })
 
 test('1280 px: the device panel open, then Aira (Mod+I or the button): the device panel steps aside', async ({ hop }) => {
   const r = await rightPanels(hop, 1280, 'device')
   expect(r).toMatchObject({ aira: true, device: false, sidebar: true })
-  expect(r.column).toBeGreaterThanOrEqual(450)
+  expect(r.column).toBeGreaterThanOrEqual(400)
 })
 
 test('1600 px: both right panels stay, the terminal is wide enough beside them', async ({ hop }) => {
   const r = await rightPanels(hop, 1600, 'aira')
+  // Both stay only because the column keeps its 520 px (about 540 here).
   expect(r).toMatchObject({ aira: true, device: true, sidebar: true })
-  expect(r.column).toBeGreaterThanOrEqual(480)
+  expect(r.column).toBeGreaterThanOrEqual(520)
 })

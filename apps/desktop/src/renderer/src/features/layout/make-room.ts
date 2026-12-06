@@ -6,12 +6,12 @@ import { useDevice } from '../device/store'
 export const MIN_PANE_PX = 300
 
 /**
- * Narrower than this, the terminal column cannot hold a device's output (about 60 columns of the
+ * Narrower than this, the terminal column cannot hold a device's output (about 64 columns of the
  * 13 px font): two right panels at once give way to the one opened last (lead's decision,
- * 2026-12-06, "about 520 px"). 480 keeps both at 1600 px with default widths (the column is 513
- * there) and still acts at 1280 (about 190 px).
+ * 2026-12-06). At 1600 px with default widths the column is about 540, so both stay; at 1280 it
+ * would be well under 300.
  */
-export const MIN_COLUMN_PX = 480
+export const MIN_COLUMN_PX = 520
 
 /** How long the "Sessions hidden" chip stays (it also goes when the sessions come back). */
 const NOTICE_MS = 6000
