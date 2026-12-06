@@ -102,3 +102,15 @@ test('font preview: missing Nerd glyphs are a muted dash, not tofu; the colour f
     if ((await g.getAttribute('data-glyph')) === 'missing') await expect(g).toHaveText(/^—\s*$/)
   }
 })
+
+test('the log file name pattern shows the name it gives (P2-14)', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(`${MOD}+Comma`)
+  const dlg = page.getByRole('dialog', { name: 'Settings' })
+  await dlg.getByRole('tab', { name: 'Connections' }).click()
+  const example = dlg.getByTestId('log-name-example')
+  await expect(example).toHaveText(/^e\.g\. core-sw1_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.log$/)
+  await dlg.getByRole('textbox', { name: 'Log file name' }).fill('%Y-%M/../%S')
+  // Worked out as the logger does: ".." is dropped and ".log" is always added.
+  await expect(example).toHaveText(/^e\.g\. \d{4}-\d{2}\/core-sw1\.log$/)
+})

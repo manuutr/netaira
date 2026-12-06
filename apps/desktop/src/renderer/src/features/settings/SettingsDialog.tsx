@@ -11,7 +11,6 @@ import type { Settings } from '@shared/types'
 import { SETTINGS_SECTIONS, SETTINGS_TABS, searchSettings, tabOfSection, type SettingDef, type SettingsTab } from '@shared/settings-registry'
 import { Badge, Button, cn, Dialog, Input, Kbd, Segmented, Select } from '../../design'
 import { useSnippets } from '../snippets/store'
-import { ThemeOptions } from '../themes/ThemeOptions'
 import { TermPreview } from '../themes/TerminalPreview'
 import { openKnownHosts } from '../knownhosts/KnownHostsDialog'
 import { CredentialsPanel } from '../credentials/CredentialsPanel'
@@ -28,6 +27,10 @@ import { DocumentsSection } from './DocumentsSection'
 import { DataPanel } from './DataPanel'
 import { KeyboardPanel } from './KeyboardPanel'
 import { Row, Section, Toggle } from './parts'
+import { logFileName } from '@shared/log-template'
+
+/** The log file name a pattern gives for an example session, now. */
+const logExample = (template: string): string => logFileName(template, { session: 'core-sw1', host: '10.0.0.1', port: 22, user: 'admin' }, new Date())
 import { SecurityPanel } from './SecurityPanel'
 import { PrivacyPanel } from './PrivacyPanel'
 import { ThemesPanel } from '../themes/ThemesPanel'
@@ -56,7 +59,6 @@ const draftField = (el: Element | null): boolean =>
   el instanceof HTMLTextAreaElement || (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'range', 'file'].includes(el.type))
 const TAB_ICONS = { general: PanelsTopLeft, assistant: MessagesSquare, connections: Network, terminal: SquareTerminal, themes: Palette, keyboard: Keyboard, credentials: KeyRound, security: ShieldCheck, privacy: BellRing, data: DatabaseBackup }
 
-export const MONO_FONTS = ['JetBrains Mono', 'Cascadia Code', 'Fira Code', 'SF Mono', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Ubuntu Mono', 'IBM Plex Mono']
 
 /** The button bar is a per-machine view preference, kept by the snippets store. */
 function BarToggle(): React.JSX.Element {
@@ -546,7 +548,11 @@ export function SettingsDialog(): React.JSX.Element {
                   </div>
                 </Row>
                 <Row k="logTemplate" label="Log file name" hint="Tokens: %S session, %H host, %P port, %U user, %Y %M %D date, %h %m %s time. Use / for subfolders, e.g. %Y-%M/%S_%D.log">
-                  <Input value={form.logTemplate} onChange={(e) => up('logTemplate', e.target.value)} className="font-mono text-xs" aria-label="Log file name" />
+                  <Input value={form.logTemplate} onChange={(e) => up('logTemplate', e.target.value)} className="font-mono text-xs" aria-label="Log file name" aria-describedby="log-name-example" />
+                  {/* P2-14: the name this pattern gives now, worked out exactly as the logger does. */}
+                  <p id="log-name-example" data-testid="log-name-example" className="mt-1 truncate font-mono text-2xs text-fg-subtle" title={logExample(form.logTemplate)}>
+                    e.g. {logExample(form.logTemplate)}
+                  </p>
                 </Row>
                 <Row k="logTimestamps" label="Timestamp each line" hint="Prefix logged lines with [hh:mm:ss.ms].">
                   <Toggle label="Timestamp each line" checked={form.logTimestamps} onChange={(v) => up('logTimestamps', v)} />
@@ -559,38 +565,10 @@ export function SettingsDialog(): React.JSX.Element {
           )}
           {tab === 'terminal' && (
             <>
-              <Section id="terminal" title="Text and cursor">
-                <Row k="termTheme" label="Theme">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <Select value={form.termTheme} onChange={(e) => up('termTheme', e.target.value)} aria-label="Terminal theme" className="min-w-0 max-w-56">
-                      <ThemeOptions custom={themes} />
-                    </Select>
-                    <Button size="sm" variant="ghost" onClick={() => {
-                      go('themes')
-                      setPending({ selector: '[data-setting-key="themeLibrary"]', n: Date.now(), focus: 'control' })
-                    }}>Browse palettes…</Button>
-                  </div>
-                </Row>
-                <Row k="termFontFamily" label="Font" hint="Empty uses the bundled JetBrains Mono.">
-                  <Input list="mono-fonts" value={form.termFontFamily} onChange={(e) => up('termFontFamily', e.target.value)} placeholder="JetBrains Mono (bundled)" aria-label="Terminal font" />
-                  <datalist id="mono-fonts">
-                    {MONO_FONTS.map((f) => (
-                      <option key={f} value={f} />
-                    ))}
-                  </datalist>
-                </Row>
-                <Row k="termFontSize" label="Size and spacing">
-                  <div className="flex items-center gap-2">
-                    <Input type="number" min={8} max={32} step={0.5} value={form.termFontSize} onChange={(e) => up('termFontSize', Math.min(32, Math.max(8, Number(e.target.value))))} className="w-20" aria-label="Font size" />
-                    <span className="text-xs text-fg-subtle">px, line height</span>
-                    <Input type="number" min={1} max={2} step={0.05} value={form.termLineHeight} onChange={(e) => up('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height" />
-                  </div>
-                </Row>
+              {/* P1-11: theme and font live in Themes and fonts only; this tab keeps the cursor. */}
+              <Section id="terminal" title="Cursor">
                 <Row k="termSmoothCaret" label="Smooth caret movement">
                   <Toggle label="Smooth caret movement" checked={form.termSmoothCaret} onChange={(v) => up('termSmoothCaret', v)} />
-                </Row>
-                <Row k="termLigatures" label="Font ligatures">
-                  <Toggle label="Font ligatures" checked={form.termLigatures} onChange={(v) => up('termLigatures', v)} />
                 </Row>
                 <Row k="termCursorStyle" label="Cursor">
                   <div className="flex items-center gap-3">

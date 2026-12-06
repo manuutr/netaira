@@ -34,7 +34,7 @@ test('Verify integrity reports the chain and its head; both exports carry it', a
   await expect(dlg.getByRole('row')).toHaveCount(3)
   await dlg.getByRole('button', { name: 'Verify integrity' }).click()
   const verdict = dlg.getByTestId('audit-verify')
-  await expect(verdict).toContainText('Chain intact. 2 rows, head hash')
+  await expect(verdict).toContainText(/Chain intact\. 2 rows, .* Head hash/)
   const head = (await dlg.getByTestId('audit-head').textContent())!.trim()
   expect(head).toMatch(/^[0-9a-f]{64}$/)
 
@@ -139,7 +139,7 @@ test('the audit log fits 1440 px: no sideways scroll, no all-empty columns, the 
   expect(overflow).toBeLessThanOrEqual(0)
   const keyRow = dlg.getByRole('row').filter({ hasText: 'host key' }).first()
   await expect(keyRow.getByRole('cell').last()).toHaveAttribute('title', /SHA256:/)
-  // The hash chain is explained where it is checked.
-  await dlg.getByRole('button', { name: 'Verify integrity' }).hover()
-  await expect(page.getByRole('tooltip')).toContainText('hash of the one before it')
+  // The hash chain is explained where it is checked, in the Verify integrity result.
+  await dlg.getByRole('button', { name: 'Verify integrity' }).click()
+  await expect(dlg.getByTestId('audit-verify')).toContainText('each holding the hash of the one before it')
 })

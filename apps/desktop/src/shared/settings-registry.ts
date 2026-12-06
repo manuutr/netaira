@@ -92,12 +92,8 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'logTimestamps', section: 'logging', label: 'Timestamp each line', keywords: 'time prefix log' },
   { key: 'logRotateDaily', section: 'logging', label: 'New log file daily', keywords: 'rotate midnight log' },
   // Terminal
-  { key: 'termTheme', section: 'terminal', label: 'Theme', keywords: 'terminal colours colors palette scheme' },
   { key: 'reduceMotion', section: 'appearance', label: 'Reduce motion', keywords: 'accessibility animations transitions' },
   { key: 'termSmoothCaret', section: 'terminal', label: 'Smooth caret movement', keywords: 'cursor bar motion' },
-  { key: 'termLigatures', section: 'terminal', label: 'Font ligatures', keywords: 'joined glyphs operators' },
-  { key: 'termFontFamily', section: 'terminal', label: 'Font', keywords: 'typeface monospace family' },
-  { key: 'termFontSize', section: 'terminal', label: 'Size and spacing', keywords: 'font size line height zoom' },
   { key: 'termCursorStyle', section: 'terminal', label: 'Cursor', keywords: 'caret blink block bar underline' },
   { key: 'termRestoreScrollback', section: 'terminal', label: 'Restore history', keywords: 'scrollback saved history reconnect' },
   { key: 'termScrollback', section: 'terminal', label: 'Scrollback', keywords: 'lines buffer history memory' },
@@ -120,9 +116,12 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'notifyDisconnects', section: 'notifications', label: 'Unexpected disconnects', keywords: 'desktop notification alert dropped connection lost' },
   { key: 'notifyFinished', section: 'notifications', label: 'Long runs finished', keywords: 'desktop notification alert assistant answer done fleet run finished complete' },
   // Themes and fonts
-  { key: 'themeLibrary', section: 'themes', label: 'Terminal palettes', keywords: 'browse preset theme dark light colours colors preview' },
+  { key: 'themeLibrary', section: 'themes', label: 'Terminal palettes', keywords: 'terminal theme browse preset dark light colours colors palette scheme preview' },
   { key: 'themeGenerator', section: 'themes', label: 'Theme generator', keywords: 'oklch custom colours colors accent create' },
   { key: 'themeImport', section: 'themes', label: 'Import and export', keywords: 'itermcolors iterm2 json share theme' },
+  { key: 'termFontFamily', section: 'themes', label: 'Font', keywords: 'terminal typeface monospace family' },
+  { key: 'termFontSize', section: 'themes', label: 'Size and spacing', keywords: 'terminal font size line height zoom' },
+  { key: 'termLigatures', section: 'themes', label: 'Font ligatures', keywords: 'joined glyphs operators' },
   { key: 'fontPreview', section: 'themes', label: 'Font preview', keywords: 'ligatures nerd font glyphs powerline' },
   // Keyboard
   { key: 'keymap', section: 'keyboard', label: 'Shortcuts', keywords: 'keybindings keymap hotkeys rebind' },
@@ -161,6 +160,18 @@ export interface SettingsTarget {
 }
 
 /**
+ * Rows that moved to another section, by their old section: links written before the move
+ * (`netaira://settings/terminal/termFontSize`) still land on the row (engineer-native P1-11).
+ */
+const MOVED_FROM: Readonly<Record<string, SettingsSection>> = { termFontFamily: 'terminal', termFontSize: 'terminal', termLigatures: 'terminal' }
+
+/** The definition a `section/key` pair names: in that section, or moved out of it. */
+const defIn = (section: SettingsSection, key: string): SettingDef | undefined => {
+  const def = settingDef(key)
+  return def && (def.section === section || MOVED_FROM[key] === section) ? def : undefined
+}
+
+/**
  * Resolve what `openSettings` was given: a setting key ("keepAliveSec"), a section
  * ("notifications"), a tab ("security"), or "section/key". Unknown targets open Workspace.
  */
@@ -168,8 +179,8 @@ export function resolveTarget(target: string | undefined): SettingsTarget {
   if (!target) return { tab: 'general' }
   const [a, b] = target.split('/')
   if (b !== undefined && a && isSection(a)) {
-    const def = settingDef(b)
-    return def && def.section === a ? { tab: tabOfSection(a), section: a, key: b } : { tab: tabOfSection(a), section: a }
+    const def = defIn(a, b)
+    return def ? { tab: tabOfSection(def.section), section: def.section, key: b } : { tab: tabOfSection(a), section: a }
   }
   const def = settingDef(target)
   if (def) return { tab: tabOfSection(def.section), section: def.section, key: def.key }
@@ -227,6 +238,6 @@ export function parseDeepLink(url: string): DeepLink | null {
   if (!section) return { kind: 'settings' }
   if (!isSection(section)) return null
   if (!key) return { kind: 'settings', section }
-  const def = settingDef(key)
-  return def && def.section === section ? { kind: 'settings', section, key } : { kind: 'settings', section }
+  const def = defIn(section, key)
+  return def ? { kind: 'settings', section: def.section, key } : { kind: 'settings', section }
 }

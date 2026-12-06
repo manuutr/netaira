@@ -227,8 +227,12 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   await showSessions(page)
   await page.getByRole('treeitem', { name: /dist-eos1/ }).first().click({ button: 'right' })
   const tree = page.getByRole('menu')
-  for (const name of ['Connect', 'Connect in split', 'Edit…', 'Duplicate', 'Overrides…', 'Back up config', 'Delete…']) await expect(tree.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  // P2-17: the daily actions on top; the rest one level down under More.
+  for (const name of ['Connect', 'Connect in split', 'Run a show command…', 'Edit…', 'More', 'Delete…']) await expect(tree.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  for (const name of ['Duplicate', 'Overrides…', 'Back up config']) await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(0)
   expect(await tree.locator('[role=menuitem] svg:not(.lucide-chevron-right)').count()).toBe(0)
+  await tree.getByRole('menuitem', { name: 'More', exact: true }).click()
+  for (const name of ['Duplicate', 'Overrides…', 'Back up config', 'Config history…', 'Tags…', 'Color']) await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
 })
 

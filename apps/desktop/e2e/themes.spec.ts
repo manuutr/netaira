@@ -70,15 +70,17 @@ test('theme generator: AA report, save, use for the terminal; import an iTerm2 f
   expect(file.term.background).toBe('#12171f')
 
   // The font preview checks by drawing. The bundled JetBrains Mono joins -> and friends but has
-  // no Nerd glyphs; the preview says the terminal draws ligatures apart.
+  // no Nerd glyphs. The terminal joins them only with Font ligatures on, and the preview says so
+  // once, beside the switch (P1-11: one true statement, font and ligatures in one place).
   const fonts = dlg.locator('[data-font-preview]')
   await expect(fonts.locator('[data-check="ligatures"]')).toHaveText('Ligatures: yes')
   await expect(fonts.locator('[data-check="nerd"]')).toHaveText('Nerd Font glyphs: no')
-  await expect(fonts).toContainText('the terminal draws them as separate characters')
-  // A font without ligatures says no (the generic monospace on this machine).
-  await dlg.getByRole('tab', { name: 'Terminal' }).click()
+  await expect(fonts).toContainText('The terminal draws these apart until Font ligatures is on.')
+  await expect(fonts).not.toContainText('no ligature support')
+  await dlg.getByRole('switch', { name: 'Font ligatures', exact: true }).click()
+  await expect(fonts).not.toContainText('draws these apart')
+  // A font without ligatures says no (the generic monospace on this machine). The font field is here too.
   await dlg.getByLabel('Terminal font').fill('monospace')
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
   await expect(fonts.locator('[data-check="ligatures"]')).toHaveText('Ligatures: no')
   await expect(fonts.locator('[data-check="nerd"]')).toHaveText('Nerd Font glyphs: no')
 })
@@ -102,12 +104,13 @@ test('MobaXterm and Royal TS palettes preview, save and apply to a live terminal
     await draft.getByRole('button', { name: 'Keep' }).click()
     await expect.poll(async () => (await themesOf(page)).find((t) => t.label === name)?.term.background).toBe(color)
   }
-  await dlg.getByRole('tab', { name: 'Terminal' }).click()
-  const themes = dlg.getByLabel('Terminal theme', { exact: true })
-  for (const [id, label] of [['moba-classic', 'MobaXterm style'], ['royal-putty', 'Royal TS style (PuTTY)']]) {
-    await expect(themes.locator(`option[value="${id}"]`)).toHaveText(label!)
-  }
-  await themes.selectOption('custom-hq')
+  // One place to pick the terminal theme: the palette list (P1-11).
+  const choices = dlg.locator('[data-setting-key="themeLibrary"]').getByRole('radiogroup', { name: 'Terminal palettes', exact: true })
+  for (const label of ['MobaXterm style', 'Royal TS style (PuTTY)']) await expect(choices.getByRole('radio', { name: label, exact: true })).toHaveCount(1)
+  await choices.getByRole('radio', { name: 'HQ', exact: true }).check()
+  await expect(dlg.getByRole('tab', { name: 'Terminal', exact: true })).toBeVisible()
+  await dlg.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  await expect(dlg.getByLabel('Terminal theme', { exact: true })).toHaveCount(0)
   await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect.poll(() => termPaint(page)).toBe('#211239')
 })
@@ -122,8 +125,7 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, applied t
   const filter = library.getByRole('radiogroup', { name: 'Filter terminal palettes' })
   const choices = library.getByRole('radiogroup', { name: 'Terminal palettes', exact: true })
   await page.keyboard.press(`${MOD}+Comma`)
-  await dlg.getByRole('tab', { name: 'Terminal', exact: true }).click()
-  await dlg.getByRole('button', { name: 'Browse palettes…' }).click()
+  await dlg.getByRole('tab', { name: 'Themes and fonts', exact: true }).click()
   await expect(choices.getByRole('radio')).toHaveCount(20)
   await filter.getByRole('radio', { name: 'Light', exact: true }).click()
   await expect(choices.getByRole('radio')).toHaveCount(6)
@@ -155,10 +157,8 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, applied t
   await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect.poll(() => termPaint(page)).toBe('#eaf4f8')
   await page.keyboard.press(`${MOD}+Comma`)
-  await dlg.getByRole('tab', { name: 'Terminal', exact: true }).click()
-  const select = dlg.getByLabel('Terminal theme', { exact: true })
-  await expect(select).toHaveValue('glacier')
-  await expect(select.locator('optgroup[label="Light palettes"] option')).toHaveCount(6)
+  await dlg.getByRole('tab', { name: 'Themes and fonts', exact: true }).click()
+  await expect(choices.getByRole('radio', { name: 'Glacier', exact: true })).toBeChecked()
   const search = dlg.getByTestId('settings-search')
   await search.fill('theme generator')
   await search.press('Enter')

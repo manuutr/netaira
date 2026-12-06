@@ -4,7 +4,7 @@ import { writeClipboard } from '../../lib/clipboard'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../../lib/notify'
 import type { AuditExportFormat, AuditRow, AuditVerifyResult } from '@shared/types'
-import { Badge, Button, Dialog, EmptyState, errorText, Input, LoadError, Loading, MenuText, menuContent, menuItem, menuSurface, Tooltip, useLoad } from '../../design'
+import { Badge, Button, Dialog, EmptyState, errorText, Input, LoadError, Loading, MenuText, menuContent, menuItem, menuSurface, useLoad } from '../../design'
 import { useUi } from '../../store'
 import { fmtWhen } from '../../lib/time'
 
@@ -92,7 +92,8 @@ function VerifyLine({ state }: { state: { busy: true } | { busy: false; result: 
     <span className="flex min-w-0 items-start gap-1.5 text-fg-muted">
       <ShieldCheck className="mt-px size-3.5 shrink-0 text-accent" />
       <span className="min-w-0">
-        Chain intact. {r.rows.toLocaleString('en-US')} row{r.rows === 1 ? '' : 's'}, head hash{' '}
+        {/* P1-10: what the chain proves, said where it is checked (not in the subtitle). */}
+        Chain intact. {r.rows.toLocaleString('en-US')} row{r.rows === 1 ? '' : 's'}, each holding the hash of the one before it, so none was changed or removed. Head hash{' '}
         <span className="selectable break-all font-mono text-fg" data-testid="audit-head">
           {r.head}
         </span>
@@ -167,11 +168,9 @@ export function AuditDialog(): React.JSX.Element {
           <span className="mr-auto text-2xs text-fg-subtle">
             {shown.length} of {rows.length} entries
           </span>
-          <Tooltip label="The log is append-only and each row carries the hash of the one before it: a changed or removed row breaks the chain.">
-            <Button variant="secondary" disabled={!rows.length || (verify?.busy ?? false)} onClick={() => void runVerify()}>
-              <ShieldCheck /> Verify integrity
-            </Button>
-          </Tooltip>
+          <Button variant="secondary" disabled={!rows.length || (verify?.busy ?? false)} onClick={() => void runVerify()}>
+            <ShieldCheck /> Verify integrity
+          </Button>
           <DM.Root>
             <DM.Trigger asChild>
               <Button variant="secondary" disabled={!rows.length || exporting}>
