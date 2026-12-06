@@ -143,6 +143,21 @@ describe('agent (review fixes)', () => {
     expect(changeLines.some((s) => s.opts.net)).toBe(false)
   })
 
+  it('an approval does not run when the session entered configuration mode while the card waited', async () => {
+    let p: PromptInfo = at('r1#', 'r1')
+    const { ctl, sent } = control('ios', () => p)
+    const r = run([[{ name: 'propose_config_change', input: { commands: ['hostname r2'], rationale: 'x', rollback: ['hostname r1'], verify: [{ command: 'show version', expect: 'r2' }] } }]], ctl, { aiReadOnly: false }, (e, agent) => {
+      if (e.type === 'proposal') {
+        // The engineer typed "conf t" in the terminal before clicking Approve.
+        p = at('r1(config)#', 'r1', 'config')
+        setTimeout(() => agent.decide(e.proposalId, true), 5)
+      }
+    })
+    await r.done
+    expect(sent).toEqual([])
+    expect(r.provider.results[0]![0]).toMatch(/REFUSED: the session left the exec prompt after the proposal \(it shows config mode\)/)
+  })
+
   it('each tool call uses the platform stored now, not the one the run started with', async () => {
     const { ctl, session } = control('ios', () => at('mx1>', 'mx1'))
     const r = run(

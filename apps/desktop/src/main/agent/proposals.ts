@@ -482,6 +482,15 @@ export class Proposals implements ChangeProposer {
       this.ev({ type: 'step', runId, stepId, command: commands.join(' ⏎ ').slice(0, 200), status: 'refused', kind: 'config', reason })
       return { text: `REFUSED: ${reason}.`, isError: true }
     }
+    // And still at the exec prompt: configuration mode entered by hand while the card waited would
+    // have the safety net's and the wrapper's lines typed in the wrong mode (round-2 UX test, C07).
+    if (now.mode !== 'exec' && now.mode !== 'user' && final.plan.session.enter.length) {
+      const reason = `the session left the exec prompt after the proposal (it shows ${now.mode} mode); leave configuration mode, then ask again. Nothing was applied`
+      for (const [i, c] of commands.entries())
+        this.d.audit.append({ ...base, command: c, kind: kindOf(i), decision: 'refused', reason, approver, durationMs: null, bytes: null, redactions: null })
+      this.ev({ type: 'step', runId, stepId, command: commands.join(' ⏎ ').slice(0, 200), status: 'refused', kind: 'config', reason })
+      return { text: `REFUSED: ${reason}.`, isError: true }
+    }
 
     // M2: bound to the hostname the prompt shows and to names the APPROVED lines set (an unticked
     // `hostname x` line must not widen it). Changes.apply narrows it again once the change is in.
