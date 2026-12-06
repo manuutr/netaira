@@ -447,6 +447,7 @@ export function SessionDialog(): React.JSX.Element {
         )}
         {/* FortiOS API access belongs to the saved session: main reads its host and platform. */}
         {form.id && editing.session?.platform === 'fortios' && form.platform === 'fortios' && <FortiApiSection sessionId={form.id} />}
+        {form.id && editing.session?.platform === 'panos' && form.platform === 'panos' && <FortiApiSection sessionId={form.id} vendor="panos" />}
         <div className="col-span-6 flex items-center justify-between gap-3">
           <span className="text-sm text-fg">Log output to a file</span>
           <Toggle label="Log output to a file" checked={form.logToFile} onChange={(v) => up('logToFile', v)} />
