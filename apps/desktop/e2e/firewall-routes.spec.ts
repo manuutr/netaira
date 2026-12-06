@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { MOD, expect, sizeWindow, test } from './fixtures'
 
 test('investigate a site VPN across FortiOS and PAN-OS and copy the scoped route evidence', async ({ hop }) => {
@@ -59,6 +60,8 @@ test('investigate a site VPN across FortiOS and PAN-OS and copy the scoped route
   await expect(lookup).toHaveAttribute('aria-invalid', 'true')
   await lookup.fill('10.100.0.10')
   await expect(dlg.getByRole('status')).toContainText('3 matching paths · 1 via default route')
+  // The guide's picture of the lookup (docs/guide/getting-started.md).
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'branch-route-lookup.png') })
   const paths = dlg.getByRole('table', { name: 'Parsed table, all devices' })
   const branchFallback = paths.getByRole('row').filter({ hasText: 'fgt-edge1' }).filter({ hasText: '0.0.0.0/0' })
   await expect(branchFallback.getByRole('cell', { name: '10', exact: true })).toBeVisible()

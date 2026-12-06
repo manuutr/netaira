@@ -45,7 +45,10 @@ test('agent access: on with a confirmation, a token copied, an outside agent run
   await confirm.getByRole('button', { name: 'Turn on' }).click()
   await page.getByRole('button', { name: 'Copy Claude Code command' }).click()
   await expect(page.getByText(`listening on 127.0.0.1:${port}`)).toBeVisible()
+  // Guide picture: without the "copied" toast caught mid-fade.
+  await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-sonner-toaster]').forEach((t) => (t.style.visibility = 'hidden')))
   await page.screenshot({ path: test.info().outputPath('agent-access-settings.png') })
+  await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-sonner-toaster]').forEach((t) => (t.style.visibility = '')))
   const line = await app.evaluate(() => (globalThis as { __netairaCopied?: string }).__netairaCopied ?? '')
   expect(line).toMatch(new RegExp(`^claude mcp add --transport http netaira http://127\\.0\\.0\\.1:${port}/mcp --header "Authorization: Bearer [A-Za-z0-9_-]{43}"$`))
   const token = /Bearer ([A-Za-z0-9_-]+)/.exec(line)![1]!
