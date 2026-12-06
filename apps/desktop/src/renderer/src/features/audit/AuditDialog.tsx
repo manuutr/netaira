@@ -221,6 +221,7 @@ export function AuditDialog(): React.JSX.Element {
                       {r.source === 'multi' && <Badge tone="neutral">multi-device</Badge>}
                       {(r.source === 'transfer' || r.source === 'forward') && <Badge tone="neutral">{r.kind}</Badge>}
                       {r.source === 'tftp' && <Badge tone="neutral">TFTP</Badge>}
+                      {r.source === 'outside-tool' && <Badge tone="neutral">outside tool</Badge>}
                       {r.source === 'capture' && <Badge tone="neutral">packet capture</Badge>}
                       {r.source === 'backup' && <Badge tone="neutral">backup</Badge>}
                       {r.source === 'fleet' && <Badge tone="neutral">{r.lane ? `fleet · ${r.lane}` : 'fleet'}</Badge>}

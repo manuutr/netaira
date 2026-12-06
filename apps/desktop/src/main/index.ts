@@ -20,6 +20,9 @@ import { registerTermIpc } from './ipc/term'
 import { registerAgentIpc } from './ipc/agent'
 import { registerMcpIpc } from './ipc/mcp'
 import { McpService } from './mcp/service'
+import { registerMcpClientIpc } from './ipc/mcp-client'
+import { OutsideServerStore } from './mcp-client/store'
+import { OutsideToolsService } from './mcp-client/service'
 import { registerBlocksIpc } from './ipc/blocks'
 import { Agent } from './agent/agent'
 import { WorkspaceChat } from './agent/workspace-chat'
@@ -493,12 +496,14 @@ if (primary) void app.whenReady().then(async () => {
   const egress = new EgressLog(db, vault.key)
   const netbox = new NetBoxStore(repo, vault.key)
   const fortiApi = new FortiApiStore(repo, vault.key)
+  const outsideStore = new OutsideServerStore(repo, vault.key)
   vault.on('ephemeral', () => {
     // Session-only vault: whatever was saved last run is under a key that no longer exists.
     repo.dropEphemeralSecrets()
     settings.dropEphemeralApiKey()
     netbox.dropEphemeralToken()
     fortiApi.dropEphemeralTokens()
+    outsideStore.dropEphemeralSecrets()
     egress.dropAll()
     // Folder sync stays configured but asks for its passphrase again.
     repo.setSetting(SYNC_PASSPHRASE_SETTING, null)
@@ -793,6 +798,9 @@ if (primary) void app.whenReady().then(async () => {
     return { username: c.username, password }
   }
   registerControllerIpc(new ControllerService({ store: controllerStore, credential: controllerCredential }))
+  // Outside tools (G4): MCP servers the engineer saved; connected only from Settings or a run.
+  const outside = new OutsideToolsService({ store: outsideStore, locks: () => policy.locks, settings, version: app.getVersion() })
+  registerMcpClientIpc(outside)
   const agent = new Agent({
     term,
     controllers: { list: () => controllerStore.list(), credential: controllerCredential },
@@ -803,6 +811,7 @@ if (primary) void app.whenReady().then(async () => {
     // G3: a proposal card shows its stanza's running config, read first (agent/proposals.ts readStanzas).
     stanzaReads: true,
     fortiApi,
+    outside: { forRun: () => outside.forRun(), service: outside, egress: () => ({ log: egress, required: policy.locks.egressLogRequired }) },
     emit: (e) => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)
@@ -906,6 +915,7 @@ if (primary) void app.whenReady().then(async () => {
     privacyOnChange?.(s)
     term.refreshPace()
     void mcp.sync()
+    void outside.sync()
   }
   app.on('before-quit', (e) => {
     // Review L8: first save every window's scrollback (the vault and the store must still be up),
@@ -924,6 +934,7 @@ if (primary) void app.whenReady().then(async () => {
     fleet?.cancelAll()
     agent.dispose()
     void mcp.stop()
+    outside.killAll()
     tftp.stop('Netaira quit')
     term.shutdown()
     backups.stop()

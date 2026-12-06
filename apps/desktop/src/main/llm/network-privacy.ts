@@ -119,6 +119,16 @@ export class NetworkPrivacy {
     return /^(?:device|label)-\d+-[a-f0-9]{6}$/i.test(v) ? (this.originals.get(v.toLowerCase()) ?? value) : value
   }
 
+  /**
+   * Every alias this conversation issued, anywhere in the text, back to its real value: an outside
+   * tool's argument ("interfaces of device-2-a1b2c3") names the object by what the model saw, and the
+   * server needs the real name. Text that only looks like an alias stays. Never used for device
+   * commands (those refuse placeholders) or for anything a model reads.
+   */
+  unmaskText(text: string): string {
+    return text.replace(/(?<![\w-])(?:device|label)-\d+-[a-f0-9]{6}(?![\w-])/gi, (token) => this.originals.get(token.toLowerCase()) ?? token)
+  }
+
   /** Network placeholders may be discussed, but must never be written to a device. */
   hasPlaceholder(line: string): boolean {
     return (line.match(/(?:device|label)-\d+-[a-f0-9]{6}\b/gi) ?? []).some((token) => this.issued.has(token.toLowerCase()))

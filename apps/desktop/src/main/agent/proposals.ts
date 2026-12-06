@@ -593,6 +593,16 @@ export class Proposals implements ChangeProposer {
   }
 
   /**
+   * Outside tools (mcp-client/tools.ts): one call shown as a card that waits for Approve, with the
+   * same pending list, timeout, cancel and ownership as every other card. Nothing runs here; the
+   * caller audits the outcome and calls the tool only when approved.
+   */
+  async askOutside(runId: string, tab: TermTab, card: { commands: string[]; rationale: string; notice: string; outside: { server: string; destination: string } }, signal: AbortSignal): Promise<{ approved: boolean; why: DecisionWhy }> {
+    const { approved, why } = await this.awaitDecision(runId, tab, { ...card, exec: true }, signal)
+    return { approved, why }
+  }
+
+  /**
    * A read-only command Netaira will not auto-run for the model (a ping or traceroute to a name:
    * the DNS lookup is a way out of the network). One click runs it; read-only mode refuses it.
    * Every outcome is audited.

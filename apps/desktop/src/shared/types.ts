@@ -1,3 +1,4 @@
+import type { OutsideServerInfo, OutsideServerSave, OutsideToolListing } from './mcp-client'
 import type { SessionEnvironment } from './environment'
 import type { ControllerCert, ControllerCheck, ControllerInfo, ControllerInput } from './controllers'
 import type { FortiApiCert, FortiApiCheck, FortiApiInfo } from './vendor-api'
@@ -501,7 +502,7 @@ export type StepStatus = 'running' | 'ok' | 'blocked' | 'refused' | 'timeout' | 
 export type AgentEventBody =
   | { type: 'thinking'; runId: string; text: string }
   | { type: 'text'; runId: string; text: string }
-  | { type: 'step'; runId: string; stepId: string; command: string; status: StepStatus; kind?: Classification['kind']; reason?: string; durationMs?: number; bytes?: number; preview?: string
+  | { type: 'step'; runId: string; stepId: string; command: string; status: StepStatus; kind?: Classification['kind'] | 'outside-tool'; reason?: string; durationMs?: number; bytes?: number; preview?: string
       /** F5b: the local filter, as a label ("grep /down/ · last 30 lines"). */
       filter?: string
       /** What the filter kept ("showing last 30 of 2,410 lines"), or why it failed. */
@@ -544,6 +545,12 @@ export type AgentEventBody =
       current?: { stanzas: { head: string; command: string; lines: string[] }[] } | { error: string }
       /** A change plan the user wrote (Plan a change), not the assistant's proposal. */
       authored?: boolean
+      /**
+       * An outside tool call waiting for Approve (Settings › Outside tools, "Ask before each call"):
+       * `commands` are the tool and the arguments exactly as they will be sent to `destination`.
+       * Nothing runs on the device; read-only mode does not disarm it.
+       */
+      outside?: { server: string; destination: string }
     }
   /** A pending proposal closed in main (decided, timed out or cancelled); the card must stop offering a decision. */
   | { type: 'proposal-closed'; runId: string; proposalId: string; reason: 'timeout' | 'cancelled' | 'decided' }
@@ -711,7 +718,7 @@ export interface AuditRow {
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
    * `tftp`: the built-in TFTP server (start, stop, transfers, refusals; docs/design/TFTP.md).
    */
-  source: 'agent' | 'plan' | 'mcp' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
+  source: 'agent' | 'plan' | 'mcp' | 'outside-tool' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
   command: string
   kind: string
   decision: 'executed' | 'blocked' | 'refused' | 'rejected' | 'timeout' | 'capped' | 'error' | 'inserted' | 'cancelled' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown'
@@ -1238,6 +1245,17 @@ export interface NetairaApi {
     onEvent(cb: (e: AgentEvent) => void): () => void
   }
   /** Agent access: the local MCP server for outside agents. */
+  /** Outside tools: MCP servers whose approved tools Aira may call (Settings › Assistant). No secret comes back. */
+  mcpClient: {
+    list(): Promise<OutsideServerInfo[]>
+    save(input: OutsideServerSave): Promise<OutsideServerInfo>
+    remove(id: string): Promise<void>
+    setServer(id: string, patch: { enabled?: boolean; ask?: boolean }): Promise<OutsideServerInfo>
+    /** Connect (starting a local program if it is one) and list its tools for review. */
+    connect(id: string): Promise<OutsideToolListing[]>
+    /** Approve (pin the definition just listed) or withdraw one tool. */
+    setTool(id: string, tool: string, on: boolean): Promise<OutsideToolListing[]>
+  }
   mcp: {
     status(): Promise<McpStatus>
     /** Make a new token and copy the client setup line (with it) to the clipboard. The old token stops working. */

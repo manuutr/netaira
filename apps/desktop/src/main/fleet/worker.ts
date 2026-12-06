@@ -133,8 +133,10 @@ export class WorkerTools implements ToolSet {
   }
 
   private onDeviceEvent(e: AgentEventBody): void {
-    if (e.type !== 'step') return
-    const { type: _t, runId: _r, ...step } = e
+    // Fleet workers have device tools only (never outside tools, whose steps say `outside-tool`).
+    if (e.type !== 'step' || e.kind === 'outside-tool') return
+    const { type: _t, runId: _r, kind, ...rest } = e
+    const step = { ...rest, kind }
     // Copied text across devices: a command that contains a long run of another device's output.
     let from = this.copied.get(e.stepId)
     if (from === undefined && e.status === 'running') {

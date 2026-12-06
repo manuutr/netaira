@@ -66,6 +66,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'aiConnection', section: 'assistant', label: 'Connection', keywords: 'test connection assistant' },
   { key: 'assistantPersonas', section: 'assistant', label: 'Persona', keywords: 'aira name avatar personality tone bot character style teacher reviewer terse' },
   { key: 'controllers', section: 'assistant', label: 'Controllers', keywords: 'catalyst center dna center dnac apic aci cisco path trace endpoint fault api controller' },
+  { key: 'mcpClient', section: 'assistant', label: 'Outside tools', keywords: 'mcp client server netbox ip fabric meraki nautobot outside external tools model context protocol stdio' },
   { key: 'mcpServer', section: 'assistant', label: 'Agent access', keywords: 'mcp server claude code codex outside external agent model context protocol token' },
   { key: 'mcpToken', section: 'assistant', label: 'Connect an agent', keywords: 'mcp token claude code command json' },
   { key: 'mcpPort', section: 'assistant', label: 'Agent access port', keywords: 'mcp port localhost' },

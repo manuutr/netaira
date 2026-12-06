@@ -287,7 +287,8 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   const pending = e.state === 'pending'
   // G4: read-only disarms the card. Turning it off arms Approve again only after the usual delay,
   // so a double click on "Allow changes" can't land on Approve.
-  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  // An outside tool call (e.outside) sends nothing to the device: read-only mode does not apply.
+  const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true) && !e.outside
   const armed = useArmed(pending && !readOnly)
   const [unfolded, setUnfolded] = useState(false)
   const confirmed = !d || sameHost(typed, d.confirm)
@@ -377,7 +378,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       ref={card}
       tabIndex={-1}
       role="group"
-      aria-label={`Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}`}
+      aria-label={e.outside ? `Outside tool call to ${e.outside.server}` : `Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}`}
       data-proposal={d ? 'disruptive' : 'config'}
       data-proposal-id={e.id}
       data-state={e.state}
@@ -399,9 +400,9 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         {/* Review P1-4: the long label truncated the hostname away at 900 px. */}
         <span className={cn('flex min-w-0 flex-1 items-baseline gap-1 text-xs font-medium', e.state === 'expired' ? 'text-fg-muted' : 'text-fg')}>
           {/* In a narrow panel the host wins over the prefix (the card's aria-label still says it). */}
-          <span className="hidden shrink-0 @[18rem]:inline">{e.exec ? 'Command' : e.authored ? 'Your plan' : 'Change'} on</span>
-          <span data-testid="proposal-host" className="min-w-0 truncate font-mono" title={sessionName}>
-            {sessionName}
+          <span className="hidden shrink-0 @[18rem]:inline">{e.outside ? 'Outside tool' : e.exec ? 'Command' : e.authored ? 'Your plan' : 'Change'} on</span>
+          <span data-testid="proposal-host" className="min-w-0 truncate font-mono" title={e.outside ? e.outside.destination : sessionName}>
+            {e.outside ? e.outside.server : sessionName}
           </span>
         </span>
         {d ? <RiskLabel tone="danger">Disruptive</RiskLabel> : !e.exec && <RiskLabel tone="warn">Configuration</RiskLabel>}
@@ -434,7 +435,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
 
       <StanzaDiff e={e} ticked={ticked} platform={platform} />
 
-      <Section label={e.exec ? 'Command' : 'Change'} testId="plan-lines">
+      <Section label={e.outside ? 'Call' : e.exec ? 'Command' : 'Change'} testId="plan-lines">
         <div role="list" aria-label="Proposed lines" className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
           {wrapBefore.map((c, i) => (
             <div key={`b${i}`} className="px-2 text-fg-subtle">
@@ -444,7 +445,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           ))}
           {e.commands.map((c, i) => {
             const cp = copiedOf(e, 'commands', i)
-            const danger = e.exec || disruptiveLine(c)
+            const danger = (e.exec && !e.outside) || disruptiveLine(c)
             return (
               <div key={i} role="listitem" data-line={i} data-ticked={!!ticked[i]} data-copied={cp ? 'true' : undefined} className={cn('flex w-max min-w-full items-center gap-2 px-2', cp && 'bg-warn-soft')}>
                 {perLine && pending ? (
@@ -458,7 +459,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
                 ) : null}
                 {/* An unticked line: struck through in fg-subtle (AA), not faded with opacity (review P2). */}
                 {/* Never narrower than its text: a long line scrolls the well sideways rather than running under the flag (review: overlap at 1280x800). */}
-                <span data-line-text className={cn('flex-1 whitespace-pre', !ticked[i] ? 'text-fg-subtle line-through' : danger ? 'text-danger' : 'text-ok')}>
+                <span data-line-text className={cn('flex-1 whitespace-pre', !ticked[i] ? 'text-fg-subtle line-through' : danger ? 'text-danger' : e.outside ? 'text-fg' : 'text-ok')}>
                   {wrapBefore.length || wrapAfter.length ? '+ ' : ''}
                   {c}
                 </span>
