@@ -6,6 +6,7 @@ import { cellRung } from '../../lib/status-ladder'
 import { fmtTime } from '../../lib/time'
 import type { BlockController } from './controller'
 import { useBlocks } from './store'
+import { parserSource } from '@netaira/parsers/match'
 
 /**
  * Parsed show output as a table, docked over the lower part of the terminal pane (design/DataTable:
@@ -58,7 +59,7 @@ export function TableView({ ctl }: { ctl: BlockController }): React.JSX.Element 
         title={block.command}
         extra={extra}
         diff={showChanges ? diff : undefined}
-        source={`TextFSM · ${result.template.replace(/\.textfsm$/, '')}`}
+        source={parserSource(result.template)}
         onClose={close}
         autoFocusFilter
         resetKey={blockId}

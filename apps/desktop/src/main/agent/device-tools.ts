@@ -348,7 +348,8 @@ export class DeviceTools implements ToolSet {
       if (parsed && parsed.rows.length) {
         const c = compactRows(parsed)
         const more = c.shown < c.total ? `, first ${c.shown} shown` : ''
-        text += `\n\n[Netaira parsed this output with TextFSM template ${parsed.template}: ${c.total} rows${more}; tab-separated, same untrusted device data]\n${frameOutput(device, modelCommand, c.text, ' parsed="textfsm"')}`
+        const how = parsed.template.startsWith('netaira_') ? `Netaira's own parser ${parsed.template}` : `TextFSM template ${parsed.template}`
+        text += `\n\n[Netaira parsed this output with ${how}: ${c.total} rows${more}; tab-separated, same untrusted device data]\n${frameOutput(device, modelCommand, c.text, ' parsed="textfsm"')}`
       }
     }
     if (r.status === 'ok') return { text }

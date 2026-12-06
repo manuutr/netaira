@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
 import type { Session } from '@shared/types'
 import { attr } from '../agent/untrusted'
+import { ACI_STOCK } from '../controllers/clients'
 
 type Kind = 'device' | 'label'
 const hostField = /^(?:HOST_?NAME|DEVICE_?ID|SYSTEM_?NAME|NEIGHBOR(?:_NAME)?)$/i
@@ -48,6 +49,23 @@ const lldpSystemHeader = /^\s*Local Interface\s.*\bSystem Name\s*$/i
 // "eth0.acmecorp" are labels.
 const interfaceName = /^(?:(?:(?:hundred|fourhundred|forty|twentyfive|ten|two)?gig(?:abit)?(?:e|ethernet)?|fastethernet|ethernet|eth|gi|te|fa|fo|hu|tw|et|ge|xe|mge|ae|lo|loopback|port-channel|po|vlan|mgmt|mgmteth|management|bundle-ether|be|tunnel|tu|irb|reth|em|fxp|me|serial|se|nve|vl)-?\d{1,4}(?:[/.:](?:\d{1,4}|[a-z]{2,3}\d{1,2}))*|\d{1,4}(?:\/\d{1,4})+)$/i
 const panInterfaceComment = /^\s*set\s+network\s+interface\s+\S+\s+\S+(?:\s+\S+)*?\s+comment\s+(.+?)\s*$/i
+// Cisco ACI (APIC moquery, show endpoints, fault text): policy names sit inside DNs after a
+// relative-name prefix (`uni/tn-Acme/ap-shop/epg-web`, `pathep-[vpc-esx1]`). The plain mask cannot
+// see them (a name right after `-` is part of a longer word), so DN names are learned here and
+// masked by a DN-aware pass that keeps the DN readable (`uni/tn-label-1-…/ap-label-2-…`).
+const ACI_RN = 'tn|ap|epg|BD|ctx|out|brc|instP|esg|lDevVip|cif'
+const aciDnName = new RegExp(`(?<=/)(?:${ACI_RN})-([A-Za-z0-9_.:-]+?)(?=[/\\]\\s'",)]|$)`, 'gm')
+const aciPathEp = /pathep-\[([A-Za-z0-9_.:-]+)\]/g
+// `show endpoints` heads each table with `Tenant : X`, `Application : X`, `AEPg : X`.
+const aciContext = /^\s*(?:Tenant|Application|AEPg)\s+:\s+(\S+)\s*$/
+// moquery block output: `# fabric.Node` (or top.System) objects name a switch or controller.
+const moClass = /^#\s*([a-z]+\.[A-Za-z]\w*)\s*$/
+const moName = /^name\s*:\s+(\S+)\s*$/
+// Free text an operator wrote on any object (`descr : Payroll web tier`).
+const moLabel = /^(?:descr|nameAlias)\s*:\s+(.+?)\s*$/
+// A `show endpoints` row: MAC, IP, source, node(s), interface, encap. A vPC or policy-group
+// interface (`vpc-esx1`) is a name someone chose; `eth1/3` is not.
+const aciEndpointRow = /^\s*(?:[0-9A-F]{2}:){5}[0-9A-F]{2}\s+\S+\s+\S+\s+\d+(?:\s+\d+)?\s+(\S+)\s+\S+\s*$/i
 const fieldValue = (value: string) => value.trim().replace(/;$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -61,6 +79,7 @@ export class NetworkPrivacy {
   /** alias → the value as first seen (case kept): controller queries name an object by its alias. */
   private readonly originals = new Map<string, string>()
   private pattern: RegExp | undefined
+  private dnPattern: RegExp | undefined
   private size = 0
 
   remember(value: string, kind: Kind): string {
@@ -80,6 +99,7 @@ export class NetworkPrivacy {
     if (kind === 'device') this.frameNames.set(attr(key), alias)
     this.size += key.length
     this.pattern = undefined
+    this.dnPattern = undefined
     return alias
   }
 
@@ -149,8 +169,15 @@ export class NetworkPrivacy {
     if (labelField.test(name)) this.remember(value, 'label')
   }
 
+  private rememberAci(name: string): void {
+    if (!ACI_STOCK.test(name) && !/^eth\d/i.test(name)) this.remember(name, 'label')
+  }
+
   /** Learn fields before masking, including a name repeated earlier in a question or output. */
   discover(text: string): void {
+    for (const m of text.matchAll(aciDnName)) this.rememberAci(m[1]!)
+    for (const m of text.matchAll(aciPathEp)) this.rememberAci(m[1]!)
+    let moquery = ''
     for (const m of text.matchAll(dnsName)) {
       // Dotted MAC addresses and validation paths are evidence rather than DNS names.
       if (/^(?:[a-f\d]{4}\.){2}[a-f\d]{4}$/i.test(m[0]) || /^verify\.\d+\.(?:expect|command)$/.test(m[0])) continue
@@ -169,6 +196,17 @@ export class NetworkPrivacy {
     let lldpSystemColumn: number | undefined
     let inVlanStanza = false
     for (const line of text.split(/\r?\n/)) {
+      const aci = aciContext.exec(line)
+      if (aci) this.rememberAci(aci[1]!)
+      const mo = moClass.exec(line)
+      if (mo) moquery = mo[1]!
+      else if (!line.trim()) moquery = ''
+      const moHost = moquery === 'fabric.Node' || moquery === 'top.System' ? moName.exec(line) : null
+      if (moHost) this.rememberHost(moHost[1]!)
+      const moText = moquery ? moLabel.exec(line) : null
+      if (moText) this.remember(moText[1]!, 'label')
+      const ep = aciEndpointRow.exec(line)
+      if (ep) this.rememberAci(ep[1]!)
       if (junosVlansDepth > 0) {
         const named = junosVlansDepth === 1 ? /^\s+([^\s{};]+)\s*\{\s*$/.exec(line) : null
         if (named) this.rememberVlan(named[1]!)
@@ -309,10 +347,12 @@ export class NetworkPrivacy {
   }
 
   private replace(text: string): string {
-    this.pattern ??= new RegExp('(?<![\\p{L}\\p{N}_-])(?:' +
-      [...this.aliases.keys()].sort((a, b) => b.length - a.length).map(esc).join('|') +
-      ')(?![\\p{L}\\p{N}_-])', 'giu')
-    return text.replace(this.pattern, (value) => this.aliases.get(value.toLowerCase()) ?? value)
+    const keys = [...this.aliases.keys()].sort((a, b) => b.length - a.length).map(esc).join('|')
+    this.pattern ??= new RegExp('(?<![\\p{L}\\p{N}_-])(?:' + keys + ')(?![\\p{L}\\p{N}_-])', 'giu')
+    // A name inside an ACI DN, right after its relative-name prefix (`tn-Acme/`, `pathep-[vpc-esx1]`).
+    this.dnPattern ??= new RegExp(`(?<=/(?:${ACI_RN})-)(?:${keys})(?![\\p{L}\\p{N}_.:-])`, 'giu')
+    const lookup = (value: string) => this.aliases.get(value.toLowerCase()) ?? value
+    return text.replace(this.pattern, lookup).replace(this.dnPattern, lookup)
   }
 
   protect(text: string): string {

@@ -106,7 +106,7 @@ Netaira never pushes a configuration back to a device: there is no restore.
 
 Use the bottom-right grip to resize the multi-device results viewer horizontally and vertically. Focus the grip to use the arrow keys, Home for the default size or End for maximum size. The terminal’s docked table has a top-edge grip.
 
-Netaira bundles a TextFSM engine and 358 ntc-templates, covering Cisco IOS and IOS-XE, NX-OS, IOS-XR, ASA, WLC and SG first, then EOS, Junos, PAN-OS, FortiOS, AOS-CX and VRP. The command can be typed in any case and in any abbreviation the device accepts (`sh cdp nei`, `SH INV`). When a command block's output parses, the block toolbar offers **Show as table** (`Mod+Alt+T`):
+Netaira bundles a TextFSM engine and 358 ntc-templates, covering Cisco IOS and IOS-XE, NX-OS, IOS-XR, ASA, WLC and SG first, then EOS, Junos, PAN-OS, FortiOS, AOS-CX and VRP. For Cisco APIC, Netaira has its own parsers for `moquery` (one row per object, in the default block format) and `show endpoints` (preview). The command can be typed in any case and in any abbreviation the device accepts (`sh cdp nei`, `SH INV`). When a command block's output parses, the block toolbar offers **Show as table** (`Mod+Alt+T`):
 
 - sort and filter rows, choose columns, copy as CSV or TSV;
 - status cells take the same colours as output highlighting (up, down, administratively down, BGP states), with the word always shown;

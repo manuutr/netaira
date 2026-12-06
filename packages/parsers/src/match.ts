@@ -93,6 +93,11 @@ export function lookup(platform: string, command: string): IndexEntry | null {
   return null
 }
 
+/** How a parse result names its parser in the UI: `TextFSM · cisco_ios_show_version`, `Netaira parser · cisco_apic_moquery`. */
+export function parserSource(template: string): string {
+  return template.startsWith('netaira_') ? `Netaira parser · ${template.slice('netaira_'.length)}` : `TextFSM · ${template.replace(/\.textfsm$/, '')}`
+}
+
 /** The bundled template that parses `command` on `platform`, or null (no template, not bundled, a pipe). */
 export function findTemplate(platform: string, command: string): string | null {
   const native = nativeParser(platform, command)

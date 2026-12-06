@@ -251,7 +251,8 @@ export function dnWords(dn: string): string {
 
 /** Stock ACI names: evidence, not labels (masking "common" would rewrite the word everywhere). */
 /** Also the words answers are built from: a tenant named "app" must not rewrite every "app". */
-const STOCK = /^(?:common|infra|mgmt|mgmt-vrf|global|default|uni|tenant|app|epg|bd|vrf|l3out|node|nodes|pod|fabric|policy|on|since|encap|learned|ip|mac)$/i
+export const ACI_STOCK = /^(?:common|infra|mgmt|mgmt-vrf|global|default|uni|tenant|app|epg|bd|vrf|l3out|node|nodes|pod|fabric|policy|on|since|encap|learned|ip|mac)$/i
+const STOCK = ACI_STOCK
 const labelsOf = (dn: string) => Object.values(dnNames(dn)).filter((x): x is string => !!x && !STOCK.test(x))
 
 /** Text from APIC (fault descriptions): DN-shaped names split so masking can see them. */
