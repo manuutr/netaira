@@ -208,7 +208,7 @@ Netaira keeps no copy of the answers. It never polls the device or refreshes in 
 
 ### PAN-OS API
 
-**Preview.** This is built from Palo Alto's XML API documentation and tested against a fake firewall, but it hasn't run against a real one yet. If a question fails or an answer looks wrong, the plain CLI still works; please report it.
+**Preview.** The commands are the PAN-OS CLI's own, sent in their XML API form and tested against a fake firewall, but they haven't run against a real one yet. If a question fails or an answer looks wrong, the plain CLI still works; please report it.
 
 On a Palo Alto firewall, Aira can ask operational questions over the XML API next to her show commands. The most useful is **policy match**: the firewall itself says which security rule a flow would hit.
 
@@ -272,7 +272,7 @@ Checked against Cisco's DevNet always-on sandboxes on 2026-12-05: Catalyst Cente
 
 ### Meraki
 
-**Preview.** This is built from Cisco's Meraki Dashboard API reference and tested against a stand-in, but it hasn't run against a live dashboard yet. Please report a question that fails.
+**Preview.** Each request was checked against Cisco's Meraki Dashboard API reference and tested against a stand-in, but it hasn't run against a live dashboard yet. Please report a question that fails.
 
 Meraki devices have no CLI, so the dashboard API is the only way Aira can see them. Each Meraki entry is scoped to **one organization and one network**: Aira asks about a device or client you name, inside that network, and cannot list anything.
 

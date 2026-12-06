@@ -34,6 +34,7 @@
 - **Meraki Dashboard API (preview, 2026-12-05), check before it leaves preview.** The DevNet "demo read-only" key published on developer.cisco.com/meraki answered 401 "Invalid API key" on 2026-12-05, so nothing was checked live. With any read-only key (a reserved DevNet Meraki sandbox works):
   - Run each query once and save the answers as fixtures: `GET /devices/{serial}`, `/organizations/{org}/devices/availabilities?serials[]=`, `/devices/{serial}/lldpCdp`, `/devices/{serial}/switch/ports/statuses`, `/organizations/{org}/appliance/uplink/statuses?serials[]=`, `/devices/{serial}/lossAndLatencyHistory`, `/networks/{id}/clients?mac=` and `?ip=`.
   - Confirm that `api.meraki.com` answers without redirects today, and what an unknown serial returns (404 is assumed).
+  - Paths, parameters and response fields were checked against the API v1 reference pages (v1.77.0) on 2026-12-05. The reference names the array filter `serials`; Netaira sends `serials[]=`, as Meraki's Python SDK does. Confirm the dashboard filters on it (an unfiltered answer would still be matched by serial, but costs more).
   - The Meraki e2e covers no UI: the host is fixed in code, so there is no stand-in. The settings flow (read organizations, pick a network, save) is covered by unit tests only.
   - A TLS-inspecting proxy breaks the CA check by design (Node's bundled trust store, not the OS store). Decide whether to offer the OS store if users hit it.
 - **PAN-OS XML API (preview, 2026-12-05), check on a firewall.** No public sandbox exists. On a PA-VM (trial licence) or a lab unit, with an admin whose role allows only XML API operational requests:
@@ -41,6 +42,7 @@
   - Multi-vsys firewalls: op commands run in the admin's default vsys. A `vsys` parameter may be needed.
   - Whether `delta yes` moves a baseline other admins see.
   - Panorama is not supported (it would need `target=` per firewall).
+  - The oldest PAN-OS release that accepts the key in the `X-PAN-KEY` header (Netaira never falls back to `key=` in the URL).
 
 - **DOMPurify in Monaco (npm audit).** GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, pinned and vendored by `monaco-editor` 0.58.0 (latest and `next`).
   - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm package.
