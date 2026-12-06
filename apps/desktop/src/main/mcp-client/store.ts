@@ -49,6 +49,8 @@ export interface ServerEntry {
   tools: Record<string, ApprovedTool>
   /** stdio: `stdioIdentity` of the program, arguments and environment the engineer confirmed starting (a dialog in main). */
   startOk?: string
+  /** stdio: what was confirmed (env values sealed as saved), to say what changed when asked again. */
+  started?: { command: string; args: string[]; env: Record<string, string> }
 }
 
 /** What a local program is: its command, arguments and (sealed) environment. A start is confirmed for exactly this. */
@@ -149,6 +151,7 @@ export class OutsideServerStore {
         e.env = {}
         e.tools = {}
         delete e.startOk
+        delete e.started
       }
     }
     if (list.length) this.write(list)

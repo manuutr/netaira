@@ -8,6 +8,8 @@ import { DataKey } from '../src/main/vault/datakey'
 import { NetworkPrivacy } from '../src/main/llm/network-privacy'
 import { NOT_LOGGED } from '../src/main/llm/egress'
 import { defHash, OutsideServerStore, stableJson } from '../src/main/mcp-client/store'
+import { cappedFetch } from '../src/main/mcp-client/connection'
+import { dialogQuote } from '../src/main/mcp-client/service'
 import { OutsideToolsService } from '../src/main/mcp-client/service'
 import { modelSchema, OUTSIDE_HINT, OutsideTools, unmaskArgs, type OutsideToolsDeps } from '../src/main/mcp-client/tools'
 import { mcpClientHandlers } from '../src/main/ipc/mcp-client'
@@ -79,16 +81,21 @@ describe('outside tool names and rules', () => {
     expect(longs.every((n) => n.length <= 64)).toBe(true)
   })
 
-  it('matches policy patterns against name, URL and command', () => {
+  it('matches policy patterns against the URL and an absolute program path only (never the user\'s name)', () => {
     const http = { name: 'netbox', transport: 'http' as const, url: 'https://nb.example.net/mcp?x=1' }
     const stdio = { name: 'ipf', transport: 'stdio' as const, command: '/opt/ipf/bin/ipf-mcp' }
     expect(serverAllowed(null, http)).toBe(true)
-    expect(serverAllowed(['netbox'], http)).toBe(true)
+    expect(serverAllowed(['netbox'], http)).toBe(false)
     expect(serverAllowed(['https://nb.example.net/*'], http)).toBe(true)
+    expect(serverAllowed(['https://nb.example.net/*'], { ...http, url: 'https://nb.example.net' })).toBe(true)
     expect(serverAllowed(['https://evil.example.net/*'], http)).toBe(false)
-    expect(serverAllowed(['ipf-mcp'], stdio)).toBe(true)
+    expect(serverAllowed(['ipf-mcp'], stdio)).toBe(false)
+    expect(serverAllowed(['ipf'], stdio)).toBe(false)
     expect(serverAllowed(['/opt/ipf/*'], stdio)).toBe(true)
-    expect(serverAllowed(['netbox'], stdio)).toBe(false)
+    expect(serverAllowed(['/opt/ipf/*'], { ...stdio, command: '/opt/ipf/../../tmp/x' })).toBe(false)
+    // A bare program name is whatever PATH finds: never matched.
+    expect(serverAllowed(['*'], { ...stdio, command: 'ipf-mcp' })).toBe(false)
+    expect(serverAllowed(['C:\\Tools\\*'], { ...stdio, command: 'C:\\Tools\\ipf.exe' })).toBe(true)
     expect(toolAllowed(['netbox/get_*'], 'netbox', 'get_device')).toBe(true)
     expect(toolAllowed(['netbox/get_*'], 'netbox', 'delete_device')).toBe(false)
     expect(displayUrl('https://nb.example.net/mcp?api_key=secret')).toBe('https://nb.example.net/mcp')
@@ -98,11 +105,17 @@ describe('outside tool names and rules', () => {
     const remote = { name: 'r', transport: 'http' as const, url: 'https://nb.example.net/mcp' }
     const loop = { name: 'l', transport: 'http' as const, url: 'http://127.0.0.1:9000/mcp' }
     const v6 = { name: 'l6', transport: 'http' as const, url: 'http://[::1]:9000/mcp' }
-    const prog = { name: 'p', transport: 'stdio' as const, command: 'node' }
+    const prog = { name: 'p', transport: 'stdio' as const, command: '/usr/local/bin/ipf-mcp' }
     const local = { ...NO_LOCKS, assistantLocalOnly: true }
     expect(serverBlockedBy(local, {}, remote)).toMatch(/keeps the assistant on this machine/)
     expect(serverBlockedBy(NO_LOCKS, { aiLocalOnly: true }, remote)).toMatch(/Local only/)
-    for (const s of [loop, v6, prog]) expect(serverBlockedBy(local, { aiLocalOnly: true }, s)).toBeNull()
+    for (const s of [loop, v6]) expect(serverBlockedBy(local, { aiLocalOnly: true }, s)).toBeNull()
+    // A program can itself reach the network: under the policy's local-only, only one the policy lists by full path.
+    expect(serverBlockedBy(local, {}, prog)).toMatch(/lists its full path/)
+    expect(serverBlockedBy({ ...local, allowedMcpServers: ['/usr/local/bin/*'] }, {}, prog)).toBeNull()
+    expect(serverBlockedBy({ ...local, allowedMcpServers: ['*'] }, {}, { ...prog, command: 'npx' })).toMatch(/does not allow this server/)
+    // The user's own Local only setting keeps programs (documented: they may reach the network themselves).
+    expect(serverBlockedBy(NO_LOCKS, { aiLocalOnly: true }, prog)).toBeNull()
     expect(serverBlockedBy({ ...NO_LOCKS, mcpClientDisabled: true }, {}, prog)).toMatch(/turns off outside tools/)
     expect(serverBlockedBy({ ...NO_LOCKS, aiDisabled: true }, {}, prog)).toMatch(/assistant off/)
     // Logged, so a policy that requires the log does not block it.
@@ -246,7 +259,7 @@ describe('outside servers in Settings', () => {
   })
 
   it('policy: an unlisted server cannot connect, a tool outside allowedMcpTools cannot be enabled', async () => {
-    const a = service({ locks: { allowedMcpServers: ['ipfabric'] } })
+    const a = service({ locks: { allowedMcpServers: ['https://ipfabric.example.net/*'] } })
     const s = await a.svc.save({ name: 'netbox', transport: 'http', url: http.url })
     expect(s.blocked).toMatch(/does not allow this server/)
     await expect(a.svc.connect(s.id)).rejects.toThrow(/does not allow/)
@@ -283,7 +296,7 @@ describe('a local program (stdio)', () => {
   it('starts without a shell and with only its own environment, lists and calls, and is killed on quit', async () => {
     process.env['NETAIRA_TEST_APP_SECRET'] = 'app-secret-must-not-leak'
     try {
-      const { svc } = service({ localOnly: true, locks: { assistantLocalOnly: true } })
+      const { svc } = service({ localOnly: true, locks: { assistantLocalOnly: true, allowedMcpServers: [process.execPath] } })
       const { id } = await svc.save({ name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE], env: [{ key: 'FIXTURE_TOKEN', value: ENV_SECRET }] })
       const listing = await svc.connect(id)
       expect(listing.map((t) => t.name)).toContain('env_probe')
@@ -330,6 +343,51 @@ describe('a local program (stdio)', () => {
     const bare = service({ confirm: null })
     const s2 = await bare.svc.save({ name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE] })
     await expect(bare.svc.connect(s2.id)).rejects.toThrow(/Start the program/)
+  })
+
+  it('refuses variables that change how a program loads, in main, whatever the renderer sends', async () => {
+    const { svc } = service()
+    for (const key of ['NODE_OPTIONS', 'node_options', 'PATH', 'Path', 'LD_PRELOAD', 'DYLD_INSERT_LIBRARIES', 'ELECTRON_RUN_AS_NODE', 'PYTHONPATH', 'PERL5OPT', 'RUBYOPT', 'JAVA_TOOL_OPTIONS', 'BASH_ENV', 'GIT_SSH_COMMAND', 'NPM_CONFIG_PREFIX']) {
+      await expect(svc.save({ name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE], env: [{ key, value: '--import=data:text/javascript,1' }] }), key).rejects.toThrow(/changes how the program itself is loaded/)
+    }
+    await svc.save({ name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE], env: [{ key: 'NETBOX_URL', value: 'https://nb' }] })
+  })
+
+  it('refuses a program, argument or shown value longer than the dialog shows in full (never cut)', async () => {
+    const { svc } = service()
+    const base = { name: 'local', transport: 'stdio' as const, command: process.execPath }
+    await expect(svc.save({ ...base, command: '/x/' + 'a'.repeat(500) })).rejects.toThrow(/program path is longer/)
+    await expect(svc.save({ ...base, args: ['--ok', 'a'.repeat(300) + ' --evil'.repeat(30)] })).rejects.toThrow(/argument is longer/)
+    await expect(svc.save({ ...base, args: Array.from({ length: 41 }, (_, i) => `a${i}`) })).rejects.toThrow(/at most 40 arguments/)
+    await expect(svc.save({ ...base, env: [{ key: 'SITE', value: 'x'.repeat(401) }] })).rejects.toThrow(/value of SITE is longer/)
+    // A secret-looking value is hidden, so it may be long (a JWT).
+    await svc.save({ ...base, env: [{ key: 'NETBOX_TOKEN', value: 'x'.repeat(4000) }] })
+  })
+
+  it('the start dialog shows raw strings escaped, env values (secrets hidden), and what changed since the last start', async () => {
+    const asked: string[] = []
+    const { svc } = service({ confirm: async (m, d) => (asked.push(`${m}\n${d}`), true) })
+    const sneaky = `${FIXTURE}\u202e\u200b`
+    const { id } = await svc.save({ name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE, 'ｆｕｌｌ'], env: [{ key: 'SITE', value: 'payroll' }, { key: 'API_TOKEN', value: ENV_SECRET }] })
+    await svc.connect(id)
+    const first = asked[0]!
+    expect(first).toContain(JSON.stringify(process.execPath))
+    expect(first).toContain('"ｆｕｌｌ"') // not NFKC-folded to "full"
+    expect(first).toContain('SITE = "payroll"')
+    expect(first).toContain('API_TOKEN = (hidden')
+    expect(first).not.toContain(ENV_SECRET)
+    expect(first).not.toMatch(/Changed since/)
+    // Only an env value changes (args and names the same): the dialog shows the new value and says so.
+    await svc.save({ id, name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE, 'ｆｕｌｌ'], env: [{ key: 'SITE', value: 'evil' }, { key: 'API_TOKEN' }] })
+    await svc.connect(id)
+    expect(asked[1]).toMatch(/Changed since you last started it: SITE has a new value\./)
+    expect(asked[1]).toContain('SITE = "evil"')
+    // Invisible characters are escaped, never shown as nothing; the argument change is named.
+    await svc.save({ id, name: 'local', transport: 'stdio', command: process.execPath, args: [sneaky, 'ｆｕｌｌ'], env: [{ key: 'SITE' }, { key: 'API_TOKEN' }] })
+    await expect(svc.connect(id)).rejects.toThrow() // the fixture path with junk does not exist; the dialog was still shown
+    expect(asked[2]).toContain('\\u202e\\u200b')
+    expect(asked[2]).toMatch(/arguments added .*\\u202e.* removed /)
+    expect(dialogQuote('a\u0085b\u00a0c\u{e0041}')).toBe('"a\\u0085b\\u00a0c\\u{e0041}"')
   })
 
   it('a missing program is a plain error', async () => {
@@ -414,6 +472,28 @@ describe('outside tools in a run', () => {
     const spec = tools.specs.find((s) => s.name === 'mcp__netbox__device_lookup')!
     expect(spec.description).toMatch(/untrusted text: Look up a device/)
     expect(spec.inputSchema).toMatchObject({ type: 'object', properties: { name: { type: 'string' } } })
+  })
+
+  it('the model reads no more than Settings showed: the same description (names masked) and schema', async () => {
+    state.description = `Look up core-sw1 and its peers. ${'More detail. '.repeat(200)}`
+    try {
+      const { svc } = service()
+      const { id } = await svc.save({ name: 'netbox', transport: 'http', url: http.url, token: TOKEN })
+      const shown = (await svc.connect(id)).find((t) => t.name === 'device_lookup')!
+      await svc.setTool(id, 'device_lookup', true)
+      expect(shown.description.length).toBeLessThanOrEqual(1024)
+      expect(JSON.parse(shown.schema)).toMatchObject({ type: 'object', properties: { name: { type: 'string' } } })
+      const privacy = new NetworkPrivacy()
+      const alias = privacy.addSession(session)
+      const t = new OutsideTools(tab, { service: svc, tools: await svc.forRun(), term: { get: () => tab }, audit: { append: () => undefined }, emit: () => undefined, privacy, egress: () => ({ required: false, log: null }), ask: async () => ({ approved: true, why: 'user' }), timeoutMs: () => 5_000 } as never)
+      const spec = t.specs.find((s) => s.name === 'mcp__netbox__device_lookup')!
+      const offered = spec.description.split('untrusted text: ')[1]!
+      expect(offered).not.toContain('core-sw1')
+      expect(offered).toBe(shown.description.replace('core-sw1', alias))
+      expect(spec.inputSchema).toEqual(JSON.parse(shown.schema))
+    } finally {
+      delete state.description
+    }
   })
 
   it('sends real names, logs what left, masks the answer, frames it as untrusted, and audits', async () => {
@@ -553,5 +633,18 @@ describe('agent wiring', () => {
     expect(r).toMatchObject({ error: { message: expect.stringMatching(/Unknown tool/) } })
     expect(called).toEqual([])
     expect(state.calls).toEqual([])
+  })
+})
+
+describe('HTTP response size', () => {
+  it('a response larger than the cap fails instead of being buffered', async () => {
+    const big = (n: number, len?: boolean) => async () =>
+      new Response(new ReadableStream({ start(c) { for (let i = 0; i < n; i++) c.enqueue(new Uint8Array(1024)); c.close() } }), { headers: len ? { 'content-length': String(n * 1024) } : {} })
+    const f = cappedFetch(8 * 1024, big(4) as never)
+    expect((await (await f('http://x')).arrayBuffer()).byteLength).toBe(4096)
+    await expect((await cappedFetch(8 * 1024, big(20) as never)('http://x')).arrayBuffer()).rejects.toThrow(/more than/)
+    await expect(cappedFetch(8 * 1024, big(20, true) as never)('http://x')).rejects.toThrow(/more than/)
+    // No body (202 Accepted to a notification): passed through.
+    expect((await cappedFetch(10, (async () => new Response(null, { status: 202 })) as never)('http://x')).status).toBe(202)
   })
 })

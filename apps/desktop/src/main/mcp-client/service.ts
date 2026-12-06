@@ -1,7 +1,7 @@
 import { isLoopbackEndpoint, parseEndpoint } from '@shared/ollama'
 import { destinationOf, displayUrl, isLocalServer, serverBlockedBy, toolAllowed, type OutsideServerInfo, type OutsideServerSave, type OutsideToolListing } from '@shared/mcp-client'
 import type { PolicyLocks } from '@shared/policy'
-import { neutralise } from '../agent/untrusted'
+import { modelSchema, offeredDescription } from './tools'
 import type { CallOutcome, ConnectionTarget, ListedTool } from './connection'
 import { defHash, stdioIdentity, type OutsideServerStore, type ServerEntry, type ToolDef } from './store'
 
@@ -15,8 +15,6 @@ import { defHash, stdioIdentity, type OutsideServerStore, type ServerEntry, type
 
 /** Connecting and listing, per server. */
 const CONNECT_TIMEOUT_MS = 15_000
-/** A description as Settings shows it. */
-const DISPLAY_DESCRIPTION = 600
 
 export interface Conn {
   listTools(timeoutMs: number): Promise<ListedTool[]>
@@ -52,16 +50,76 @@ export interface RunTool {
 const NAME = /^[\w][\w .-]{0,39}$/
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
+/**
+ * Variables that change how a program, its interpreter or its loader starts (code injected before
+ * the program's own, another binary found first). The program is confirmed by what it is; these
+ * would make it something else, so they are refused outright. Compared case-insensitively (Windows).
+ */
+const LOADER_ENV =
+  /^(?:PATH|PATHEXT|COMSPEC|NODE_OPTIONS|NODE_PATH|NODE_REPL_EXTERNAL_MODULE|NODE_EXTRA_CA_CERTS|LD_\w*|DYLD_\w*|ELECTRON_\w*|PYTHON\w*|PERL5\w*|PERLLIB|PERL_\w*|RUBYOPT|RUBYLIB|GEM_\w*|BUNDLE_\w*|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|JDK_JAVA_OPTIONS|CLASSPATH|BASH_ENV|ENV|PS4|SHELLOPTS|BASHOPTS|IFS|GIT_\w*|NPM_CONFIG_\w*|DENO_\w*|BUN_\w*|GCONV_PATH|MALLOC_\w*|TCL_LIBRARY|LUA_\w*)$/i
+/** A variable whose value the start dialog hides (it is a secret; it cannot change how the program loads). */
+const SECRET_ENV = /TOKEN|KEY|SECRET|PASSWORD|PASS|PWD|AUTH|CREDENTIAL|COOKIE|SESSION/i
+/** What the start dialog shows in full: longer is refused, never cut. */
+const MAX_PROGRAM = 400
+const MAX_ARG = 400
+const MAX_ARGS = 40
+const MAX_ENV = 30
+const MAX_SHOWN_VALUE = 400
+const MAX_SECRET_VALUE = 16 * 1024
+
+/**
+ * A string as the start dialog shows it: quoted, every control, format (bidi, zero-width), private,
+ * unassigned and unusual space character escaped, so two different strings never look the same.
+ */
+export function dialogQuote(s: string): string {
+  return JSON.stringify(s).replace(/[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Cs}\p{Zl}\p{Zp}]|(?! )\p{Zs}/gu, (c) => {
+    const n = c.codePointAt(0)!
+    return n > 0xffff ? `\\u{${n.toString(16)}}` : `\\u${n.toString(16).padStart(4, '0')}`
+  })
+}
+
+/** Why main refuses this program setup (also re-checked before every start), or null. */
+export function stdioRefusal(command: string, args: readonly string[], env: Readonly<Record<string, string>>, sealed = true): string | null {
+  if (command.length > MAX_PROGRAM) return `The program path is longer than ${MAX_PROGRAM} characters`
+  if (args.length > MAX_ARGS) return `Use at most ${MAX_ARGS} arguments`
+  if (args.some((a) => a.length > MAX_ARG)) return `An argument is longer than ${MAX_ARG} characters`
+  const keys = Object.keys(env)
+  if (keys.length > MAX_ENV) return `Use at most ${MAX_ENV} environment variables`
+  const loader = keys.find((k) => LOADER_ENV.test(k))
+  if (loader) return `${loader} changes how the program itself is loaded, so Netaira does not set it. Put what the server needs in its own variables or arguments`
+  if (!sealed) {
+    for (const [k, v] of Object.entries(env)) {
+      const max = SECRET_ENV.test(k) ? MAX_SECRET_VALUE : MAX_SHOWN_VALUE
+      if (v.length > max) return `The value of ${k} is longer than ${max} characters`
+    }
+  }
+  return null
+}
+
 const toDef = (t: ListedTool): ToolDef => ({ name: t.name, description: t.description ?? '', inputSchema: t.inputSchema ?? { type: 'object' } })
-/** One line of a native dialog: no controls or invisible characters, bounded. */
-const dialogLine = (s: string) =>
-  neutralise(s)
-    .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')
-    .slice(0, 300)
-const display = (s: string) =>
-  neutralise(s)
-    .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '')
-    .slice(0, DISPLAY_DESCRIPTION)
+
+/** What differs from the program setup last confirmed (env values compared as sealed). */
+function startChanges(e: ServerEntry): string[] {
+  const was = e.started
+  if (!was) return []
+  const out: string[] = []
+  if (was.command !== (e.command ?? '')) out.push(`the program (was ${dialogQuote(was.command)})`)
+  const args = e.args ?? []
+  if (JSON.stringify(was.args) !== JSON.stringify(args)) {
+    const added = args.filter((a) => !was.args.includes(a))
+    const removed = was.args.filter((a) => !args.includes(a))
+    out.push(
+      added.length || removed.length
+        ? `arguments${added.length ? ` added ${added.map(dialogQuote).join(', ')}` : ''}${removed.length ? `${added.length ? ',' : ''} removed ${removed.map(dialogQuote).join(', ')}` : ''}`
+        : 'the order of the arguments'
+    )
+  }
+  const env = e.env ?? {}
+  for (const k of Object.keys(env)) if (!(k in was.env)) out.push(`${k} added`)
+  for (const k of Object.keys(was.env)) if (!(k in env)) out.push(`${k} removed`)
+  for (const k of Object.keys(env)) if (k in was.env && was.env[k] !== env[k]) out.push(`${k} has a new value`)
+  return out
+}
 
 export class OutsideToolsService {
   private conns = new Map<string, Promise<Conn>>()
@@ -116,7 +174,7 @@ export class OutsideToolsService {
     if (!NAME.test(name)) throw new Error('Name it with letters, digits, spaces, dots, dashes or underscores (40 at most)')
     if (store.all().some((e) => e.id !== prev?.id && e.name.toLowerCase() === name.toLowerCase())) throw new Error(`A server named ${name} is already saved`)
     const id = prev?.id ?? store.newId()
-    const next: ServerEntry = { id, name, transport: req.transport, enabled: prev?.enabled ?? true, ask: prev?.ask ?? true, tools: prev?.tools ?? {}, ...(prev?.startOk ? { startOk: prev.startOk } : {}) }
+    const next: ServerEntry = { id, name, transport: req.transport, enabled: prev?.enabled ?? true, ask: prev?.ask ?? true, tools: prev?.tools ?? {}, ...(prev?.startOk ? { startOk: prev.startOk } : {}), ...(prev?.started ? { started: prev.started } : {}) }
 
     if (req.transport === 'http') {
       const raw = (req.url ?? '').trim()
@@ -137,10 +195,17 @@ export class OutsideToolsService {
       if (!command) throw new Error('Enter the program to start')
       next.command = command
       next.args = (req.args ?? []).map((a) => a.trim()).filter(Boolean)
-      const env: Record<string, string> = {}
+      const typed: Record<string, string> = {}
       for (const { key, value } of req.env ?? []) {
         const k = key.trim()
         if (!ENV_KEY.test(k)) throw new Error(`${k.slice(0, 40) || 'An empty name'} is not an environment variable name`)
+        typed[k] = value ?? ''
+      }
+      const refused = stdioRefusal(command, next.args, typed, false)
+      if (refused) throw new Error(refused)
+      const env: Record<string, string> = {}
+      for (const { key, value } of req.env ?? []) {
+        const k = key.trim()
         if (value !== undefined) env[k] = await store.seal(id, `env:${k}`, value)
         else if (prev?.env?.[k] !== undefined) env[k] = prev.env[k]!
         else throw new Error(`Enter a value for ${k}`)
@@ -180,18 +245,35 @@ export class OutsideToolsService {
     const id = stdioIdentity(e)
     if (e.startOk === id) return
     if (!ask || !this.d.confirm) throw new Error('Start the program from Settings › Outside tools first (Review tools)')
-    const args = (e.args ?? []).map((a) => `  ${dialogLine(a)}`).join('\n')
-    const env = Object.keys(e.env ?? {})
+    const command = e.command ?? ''
+    const argv = e.args ?? []
+    const env = await this.d.store.env(e)
+    // Everything that makes the program what it is is shown in full, or the start is refused.
+    const refused = stdioRefusal(command, argv, env, false)
+    if (refused) throw new Error(refused)
+    const envLines = Object.entries(env).map(([k, v]) => `  ${k} = ${SECRET_ENV.test(k) ? '(hidden: its name looks secret)' : dialogQuote(v)}`)
+    const changes = startChanges(e)
     const ok = await this.d.confirm(
-      `Start ${dialogLine(e.command ?? '')} for outside tools?`,
-      `Netaira will run this program on this computer, without a shell, so Aira can use its tools:\n\n${dialogLine(e.command ?? '')}\n${args || '  (no arguments)'}${env.length ? `\n\nEnvironment: ${env.join(', ')} (values hidden)` : ''}\n\nIt runs with your user's rights until you turn the server off or quit Netaira. Start it only if you know what it is.`,
+      `Start ${dialogQuote(command)} for outside tools?`,
+      [
+        ...(changes.length ? [`Changed since you last started it: ${changes.join('; ')}.`, ''] : []),
+        'Netaira will run this program on this computer, without a shell, so Aira can use its tools.',
+        '',
+        `Program: ${dialogQuote(command)}`,
+        argv.length ? `Arguments:\n${argv.map((a) => `  ${dialogQuote(a)}`).join('\n')}` : 'Arguments: none',
+        envLines.length ? `Environment:\n${envLines.join('\n')}` : 'Environment: only the minimal system one',
+        '',
+        "It runs with your user's rights until you turn the server off or quit Netaira. Start it only if you know what it is."
+      ].join('\n'),
       'Start program'
     )
     if (!ok) throw new Error('Not started')
     const fresh = this.entry(e.id)
     if (stdioIdentity(fresh) !== id) throw new Error('The server was changed while you were asked; review it again')
     fresh.startOk = id
+    fresh.started = { command: fresh.command ?? '', args: [...(fresh.args ?? [])], env: { ...(fresh.env ?? {}) } }
     e.startOk = id
+    e.started = fresh.started
     this.d.store.put(fresh)
   }
 
@@ -201,6 +283,10 @@ export class OutsideToolsService {
     if (have) return have
     // Not confirmed in main: never spawned (startAllowed runs first in connect(); runs and calls refuse).
     if (e.transport === 'stdio' && e.startOk !== stdioIdentity(e)) return Promise.reject(new Error('Start the program from Settings › Outside tools first (Review tools)'))
+    if (e.transport === 'stdio') {
+      const refused = stdioRefusal(e.command ?? '', e.args ?? [], e.env ?? {})
+      if (refused) return Promise.reject(new Error(refused))
+    }
     // eslint-disable-next-line prefer-const
     let p: Promise<Conn>
     p = (async () => {
@@ -262,8 +348,9 @@ export class OutsideToolsService {
       const hint = t.annotations?.readOnlyHint
       return {
         name: t.name,
-        ...(t.title ? { title: display(t.title).slice(0, 80) } : {}),
-        description: display(t.description ?? ''),
+        ...(t.title ? { title: offeredDescription(t.title).slice(0, 80) } : {}),
+        description: offeredDescription(t.description ?? ''),
+        schema: JSON.stringify(modelSchema(t.inputSchema ?? { type: 'object' }), null, 2),
         readOnlyClaim: typeof hint === 'boolean' ? hint : null,
         approved: !!a && !a.changed,
         changed: !!a?.changed,

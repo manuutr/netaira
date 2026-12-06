@@ -37,6 +37,36 @@ export interface ConnectionTarget {
   env?: Record<string, string>
 }
 
+/** Bytes one HTTP response may carry (a list, a result, or a stream of them). */
+export const MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+
+/**
+ * fetch with every response body cut off, as an error, past `max` bytes: a server cannot make
+ * Netaira buffer an answer of any size (the SDK reads a whole JSON body before parsing it).
+ */
+export function cappedFetch(max: number, base: typeof fetch = fetch): typeof fetch {
+  return async (input, init) => {
+    const r = await base(input, init)
+    if (!r.body || [101, 204, 205, 304].includes(r.status)) return r
+    const declared = Number(r.headers.get('content-length'))
+    if (declared > max) {
+      await r.body.cancel().catch(() => undefined)
+      throw new Error(`The server answered with more than ${Math.round(max / 1024 / 1024)} MB`)
+    }
+    let seen = 0
+    const body = r.body.pipeThrough(
+      new TransformStream<Uint8Array, Uint8Array>({
+        transform(chunk, c) {
+          seen += chunk.byteLength
+          if (seen > max) c.error(new Error(`The server answered with more than ${Math.round(max / 1024 / 1024)} MB`))
+          else c.enqueue(chunk)
+        }
+      })
+    )
+    return new Response(body, { status: r.status, statusText: r.statusText, headers: r.headers })
+  }
+}
+
 /** Tools read from one server (pages of the list). */
 const MAX_TOOLS = 200
 const MAX_PAGES = 10
@@ -53,6 +83,7 @@ export class OutsideConnection {
         ? new StdioTransport({ command: t.command ?? '', args: t.args ?? [], env: t.env ?? {} })
         : new StreamableHTTPClientTransport(new URL(t.url ?? ''), {
             requestInit: t.token ? { headers: { Authorization: `Bearer ${t.token}` } } : undefined,
+            fetch: cappedFetch(MAX_RESPONSE_BYTES),
             reconnectionOptions: { maxRetries: 0, initialReconnectionDelay: 1_000, maxReconnectionDelay: 1_000, reconnectionDelayGrowFactor: 1 }
           })
     const client = new Client({ name: 'Netaira', version }, { capabilities: {} })

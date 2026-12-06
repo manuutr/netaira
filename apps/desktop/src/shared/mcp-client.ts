@@ -43,8 +43,10 @@ export interface OutsideServerInfo {
 export interface OutsideToolListing {
   name: string
   title?: string
-  /** The server's description, cleaned of control and invisible characters and cut for display. */
+  /** The description exactly as Aira is offered it (cleaned and cut; names masked for the model). */
   description: string
+  /** The input schema as Aira is offered it, pretty-printed. */
+  schema: string
   /** The server's own read-only claim (MCP `readOnlyHint`). Shown, never trusted. */
   readOnlyClaim: boolean | null
   approved: boolean
@@ -95,11 +97,19 @@ const glob = (pattern: string): RegExp => new RegExp('^' + pattern.trim().split(
  */
 export function serverAllowed(patterns: readonly string[] | null, s: Pick<OutsideServerInfo, 'name' | 'transport' | 'url' | 'command'>): boolean {
   if (!patterns) return true
-  const subjects = [s.name]
+  // Only what the user cannot rename binds: the URL, or a program named by its absolute path. The
+  // server's name is the user's own label, and a bare program name is whatever PATH finds first.
+  const subjects: string[] = []
   // `https://host/*` covers the bare `https://host` too (displayUrl drops a lone trailing slash).
   if (s.transport === 'http' && s.url) subjects.push(displayUrl(s.url), `${displayUrl(s.url).replace(/\/$/, '')}/`)
-  if (s.transport === 'stdio' && s.command) subjects.push(s.command, s.command.split(/[\\/]/).pop() ?? s.command)
+  if (s.transport === 'stdio' && s.command && isAbsoluteProgram(s.command)) subjects.push(s.command)
   return patterns.some((p) => subjects.some((x) => glob(p).test(x)))
+}
+
+/** `/usr/bin/x`, `C:\\x.exe` or `\\\\server\\x`: a program named by its full path, not looked up on PATH. */
+export function isAbsoluteProgram(command: string): boolean {
+  // A `..` segment would let `/opt/ipf/*` cover `/opt/ipf/../../tmp/x`.
+  return /^(?:\/|[A-Za-z]:[\\/]|\\\\)/.test(command) && !/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(command)
 }
 
 /** The policy's `allowedMcpTools`: `server/tool` patterns, `*` matching anything (`netbox/` then `*`, or `get_*` tools of any server). */
@@ -127,6 +137,10 @@ export function serverBlockedBy(
   const off = outsideToolsBlockedBy(l)
   if (off) return off
   if (!serverAllowed(l.allowedMcpServers, s)) return 'Your team policy does not allow this server.'
+  // A local program can itself send data anywhere (mcp-remote, a cloud server run by npx): under the
+  // policy's local-only, only a program the policy lists by its full path is local enough.
+  if (l.assistantLocalOnly && s.transport === 'stdio' && !l.allowedMcpServers)
+    return 'Your team policy keeps the assistant on this machine: a program can be used only when the policy lists its full path (allowedMcpServers).'
   if (!isLocalServer(s)) {
     if (l.assistantLocalOnly) return 'Your team policy keeps the assistant on this machine: only local servers (a program, or an address on this computer) can be used.'
     if (settings.aiLocalOnly) return 'Local only is on: only local servers (a program, or an address on this computer) can be used.'

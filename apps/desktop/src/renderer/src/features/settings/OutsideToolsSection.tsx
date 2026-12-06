@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { OutsideServerInfo, OutsideToolListing, OutsideTransport } from '@shared/mcp-client'
-import { Badge, Button, cn, dataText, Input, Label, PasswordInput, Segmented, Toggle } from '../../design'
+import { Badge, Button, cn, dataText, Disclosure, Input, Label, PasswordInput, Segmented, Toggle } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { Row } from './parts'
 
@@ -99,6 +99,7 @@ function ServerCard({ s, onChange, onEdit }: { s: OutsideServerInfo; onChange: (
             {busy ? 'Connecting…' : tools ? 'Refresh tools' : 'Review tools'}
           </Button>
           <Toggle inline label="Ask before each call" checked={s.ask} onChange={(v) => void setServer({ ask: v })} />
+          {!s.ask && <span className="text-xs text-fg-muted">Off: Aira sends real names without asking (each call is logged).</span>}
           <span className="flex-1" />
           <Button size="sm" variant="ghost" onClick={onEdit}>
             Edit
@@ -131,7 +132,13 @@ function ServerCard({ s, onChange, onEdit }: { s: OutsideServerInfo; onChange: (
                   {t.changed && <Badge tone="warn">changed, review</Badge>}
                   {t.blocked && <Badge>not allowed by policy</Badge>}
                 </div>
-                {t.description && <p className="mt-0.5 line-clamp-3 text-xs text-fg-muted">{t.description}</p>}
+                {t.description && <p className="mt-0.5 line-clamp-2 text-xs text-fg-muted">{t.description}</p>}
+                <Disclosure summary="What Aira reads" className="mt-0.5" summaryClassName="text-xs text-fg-muted">
+                  <div data-outside-tool-offer className="space-y-1.5 pb-1 text-xs">
+                    <p className="selectable whitespace-pre-wrap break-words text-fg">{t.description || 'No description.'}</p>
+                    <pre className={cn('selectable max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-md bg-surface p-2 text-xs text-fg-muted', dataText)}>{t.schema}</pre>
+                  </div>
+                </Disclosure>
               </div>
               <Toggle label={`Let Aira call ${t.name}`} checked={t.approved} disabled={t.blocked} onChange={(v) => void setTool(t.name, v)} />
             </li>

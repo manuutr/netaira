@@ -37,7 +37,7 @@ A file at the admin location always wins. Otherwise the `NETAIRA_POLICY` environ
 | `disableTftpServer`, `disableTftpReceive` | Turn the built-in [TFTP server](connections.md#tftp-server) off, or let it serve but never receive. Read-only mode does not cover it |
 | `disableMcpServer` | Keep [agent access](ai-assistant.md#agent-access-mcp) (outside agents through the local MCP server) off. Policies with `assistantLocalOnly`, `allowedProviders` or `requireEgressLog` keep it off too |
 | `disableMcpClient` | Turn [outside tools](ai-assistant.md#outside-tools-mcp) off: Aira calls no MCP server and no local MCP program is started |
-| `allowedMcpServers`, `allowedMcpTools` | Limit outside tools to these servers (name, URL or program patterns) and these `server/tool` patterns. `*` matches anything. With `assistantLocalOnly`, only local programs and loopback servers can be used |
+| `allowedMcpServers`, `allowedMcpTools` | Limit outside tools to these servers (URL or full program path patterns; names never match) and these `server/tool` patterns (the server part is the user's name for it, so it binds only together with `allowedMcpServers`). `*` matches anything. With `assistantLocalOnly`, only loopback servers and programs listed by full path in `allowedMcpServers` can be used |
 
 A policy whose `allowedProviders` is `["ollama"]` and whose `allowedOllamaEndpoints` are all loopback addresses is local only too, without the key. Users can choose the same restriction for themselves: Settings › Assistant › **Keep the assistant on this machine**. Details in [POLICY.md › Local only](../POLICY.md#local-only).
 
