@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Check, X } from 'lucide-react'
 import { Dialog as D } from 'radix-ui'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { restoreFocus } from '../../design/Dialog'
+import { useEarlyEscape } from '../../design/early-escape'
 import { useUi } from '../../store'
 import { Button, cn } from '../../design'
 import { endTour, tourStep, tourStops, useTour } from './tour'
@@ -28,6 +29,8 @@ function placement(rect: Bounds, width: number, height: number) {
 function TourCard({ step, open }: { step: number; open: boolean }) {
   const stop = tourStops[step]!
   const card = useRef<HTMLDivElement>(null)
+  // Escape from the moment the card opens (design/early-escape.ts).
+  const escape = useEarlyEscape(open, endTour)
   // `glide`: false for the first placement (no slide in from the fallback corner), true after it,
   // so the spotlight and card move between steps instead of jumping.
   const [position, setPosition] = useState<{ rect: Bounds; left: number; top: number; glide: boolean } | null>(null)
@@ -76,6 +79,7 @@ function TourCard({ step, open }: { step: number; open: boolean }) {
       } else restoreFocus(e, useTour.getState().opener)
       if (useTour.getState().step === null) useTour.setState({ opener: null })
     }} onOpenAutoFocus={e => { e.preventDefault(); card.current?.focus() }}
+      onEscapeKeyDown={escape.onEscapeKeyDown} onKeyDown={escape.onKeyDown}
       // Positioned with `translate` (not `transform`), so it glides between steps while the
       // dialog keyframes scale it in and out; the edge is the shadow ring.
       className={cn('fixed left-0 top-0 z-[var(--z-dialog)] w-[min(330px,90vw)] rounded-lg bg-overlay p-4 shadow-dialog animate-dialog-in focus:outline-none data-[state=closed]:animate-dialog-out',
