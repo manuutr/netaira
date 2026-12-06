@@ -1,4 +1,4 @@
-import { MERAKI_HOSTS, type ControllerCert, type ControllerCheck, type ControllerInfo, type ControllerInput, type MerakiChoice, type MerakiRegion } from '@shared/controllers'
+import { merakiHost, type ControllerCert, type ControllerCheck, type ControllerInfo, type ControllerInput, type MerakiChoice, type MerakiRegion } from '@shared/controllers'
 import { apicLogin, catalystLogin, type Send } from './clients'
 import { pinnedRequest, probeCert, type GetOptions, type GetResult, type PeerCert, type Target } from './pinned-https'
 import { caGet, type CaRequest, type CaResult } from './ca-https'
@@ -70,7 +70,7 @@ export class ControllerService {
   }
 
   private async merakiSend(region: MerakiRegion, credentialId: string): Promise<MerakiSend> {
-    const host = MERAKI_HOSTS[region]
+    const host = merakiHost(region)
     if (!host) throw new Error('Choose a Meraki region')
     const key = (await this.d.credential(credentialId)).password
     return async (path) => {
@@ -82,7 +82,7 @@ export class ControllerService {
   private async saveMeraki(input: ControllerInput, name: string): Promise<{ info: ControllerInfo; check: ControllerCheck }> {
     const m = input.meraki
     if (!m) throw new Error('Choose the Meraki organization and network')
-    const host = MERAKI_HOSTS[m.region]
+    const host = merakiHost(m.region)
     if (!host) throw new Error('Choose a Meraki region')
     const networkName = await merakiCheckScope(await this.merakiSend(m.region, input.credentialId), m)
     const info = this.d.store.save({ id: input.id, kind: 'meraki', name, host, port: 443, credentialId: input.credentialId, pin: '', meraki: { ...m, networkName } })

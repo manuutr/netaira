@@ -13,9 +13,10 @@ import { ControllerError, type Shaped } from './clients'
  * - Answers are shaped from named fields; device, client and neighbour names are reported for
  *   masking; street address, coordinates and notes are never passed on.
  *
- * Preview: paths and fields are from Cisco's API v1 reference. The DevNet sandbox's published demo
- * key answered 401 "Invalid API key" on 2026-12-05, so nothing here has been checked against a live
- * dashboard yet (docs/BACKLOG.md).
+ * Preview: paths, parameters and fields were checked against Cisco's API v1 reference pages
+ * (v1.77.0) on 2026-12-05, not against a live dashboard: the published DevNet demo key answered
+ * 401 "Invalid API key" that day (docs/BACKLOG.md). Array filters are sent as `serials[]=`, the
+ * form Meraki's own Python SDK uses; the reference names the parameter `serials`.
  */
 
 export interface MerakiAnswer {
@@ -48,7 +49,7 @@ export const MerakiParams = {
   neighbors: z.strictObject({ serial: Serial }),
   switch_ports: z.strictObject({ serial: Serial, port: z.union([PortId, z.number().int().min(1).max(999).transform(String)]).optional() }),
   appliance_uplinks: z.strictObject({ serial: Serial }),
-  loss_latency: z.strictObject({ serial: Serial, ip: IPv4.default('8.8.8.8'), uplink: z.enum(['wan1', 'wan2', 'cellular']).optional() }),
+  loss_latency: z.strictObject({ serial: Serial, ip: IPv4.default('8.8.8.8'), uplink: z.enum(['wan1', 'wan2', 'wan3', 'wan4', 'cellular']).optional() }),
   client: z.union([z.strictObject({ mac: MAC }), z.strictObject({ ip: IPv4 })])
 } as const
 export type MerakiQuery = keyof typeof MerakiParams
@@ -120,7 +121,7 @@ export async function merakiQuery(send: MerakiSend, scope: MerakiScope, q: Merak
     const hosts: string[] = []
     const labels: string[] = []
     const out = rows.slice(0, MAX_CLIENTS).map((c) => {
-      for (const h of [c.recentDeviceName, c.description, c.mdnsName, c.dhcpHostname]) if (str(h)) hosts.push(str(h)!)
+      for (const h of [c.recentDeviceName, c.description]) if (str(h)) hosts.push(str(h)!)
       for (const l of [c.user, c.ssid, c.namedVlan]) if (str(l)) labels.push(str(l)!)
       return lines([
         ['MAC', c.mac], ['IP', c.ip], ['IPv6', c.ip6], ['description', c.description], ['user', c.user], ['status', c.status],
@@ -144,8 +145,8 @@ export async function merakiQuery(send: MerakiSend, scope: MerakiScope, q: Merak
     const tags = arr(d.tags).map((t) => str(t)).filter((x): x is string => !!x)
     return {
       text: lines([
-        ['name', d.name], ['serial', d.serial], ['model', d.model], ['type', d.productType], ['status', st.status], ['MAC', d.mac], ['LAN IP', d.lanIp],
-        ['WAN 1 IP', d.wan1Ip], ['WAN 2 IP', d.wan2Ip], ['firmware', d.firmware], ['tags', tags]
+        ['name', d.name], ['serial', d.serial], ['model', d.model], ['type', st.productType], ['status', st.status], ['MAC', d.mac], ['LAN IP', d.lanIp],
+        ['firmware', d.firmware], ['tags', tags]
       ]),
       hosts,
       labels: tags,
@@ -226,7 +227,7 @@ export async function merakiQuery(send: MerakiSend, scope: MerakiScope, q: Merak
   const avg = (v: number[]) => (v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : undefined)
   const out = [
     lines([['device', name ?? serial], ['target', p.ip], ['uplink', p.uplink ?? 'default'], ['samples', s.length], ['loss % avg', avg(loss)], ['loss % max', loss.length ? Math.max(...loss) : undefined], ['latency ms avg', avg(lat)], ['latency ms max', lat.length ? Math.max(...lat) : undefined]]),
-    ...s.slice(-10).map((x) => `${str(x.startTs) ?? '?'}: loss ${str(x.lossPercent) ?? '?'}% latency ${str(x.latencyMs) ?? '?'} ms${str(x.jitter) ? ` jitter ${str(x.jitter)} ms` : ''}`)
+    ...s.slice(-10).map((x) => `${str(x.startTime) ?? '?'}: loss ${str(x.lossPercent) ?? '?'}% latency ${str(x.latencyMs) ?? '?'} ms${str(x.jitter) ? ` jitter ${str(x.jitter)} ms` : ''}`)
   ]
   return { text: out.join('\n'), hosts, labels: [], note: `${s.length} samples` }
 }

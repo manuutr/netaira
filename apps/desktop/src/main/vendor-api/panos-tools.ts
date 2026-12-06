@@ -128,6 +128,8 @@ export class PanosApiTools implements ToolSet {
       if (typeof v === 'string' && privacy?.hasPlaceholder(v)) {
         if (!PANOS_REVEALABLE.has(k)) return this.refuse(ctx, tab, `panos_api ${query}`, 'a private network placeholder cannot be used for an address; use the visible value')
         revealed[k] = privacy.reveal(v)
+        // Only a whole alias is revealed; anything still holding one is not sent.
+        if (privacy.hasPlaceholder(String(revealed[k]))) return this.refuse(ctx, tab, `panos_api ${query}`, 'use the placeholder alone, exactly as shown, for a zone, router, gateway or tunnel name')
       } else revealed[k] = v
     }
 
@@ -182,10 +184,13 @@ export class PanosApiTools implements ToolSet {
     // Redact the whole body first, then shape it: a secret in an element can never be selected around.
     const red = untrustedText(r.body)
     const shaped = shapePanos(r.status, red.text, query as PanosQuery)
-    this.d.audit.append({ ...auditBase(tab), command, kind: 'read', decision: shaped.ok ? 'executed' : 'error', reason: shaped.ok ? `read-only API; ${shaped.note}` : shaped.note, approver: null, durationMs: r.durationMs, bytes: r.bytes, redactions: red.count })
+    this.d.audit.append({ ...auditBase(tab), command, kind: 'read', decision: shaped.ok ? 'executed' : 'error', reason: shaped.ok ? `read-only API; ${shaped.note}` : `${shaped.note}${shaped.detail ? `: ${shaped.detail}` : ''}`, approver: null, durationMs: r.durationMs, bytes: r.bytes, redactions: red.count })
     try {
       for (const l of shaped.labels) privacy?.discoverField('DESCRIPTION', l)
-      for (const line of shaped.text.split('\n')) if (privacy && line.startsWith('{')) discoverJson(privacy, line, { label: PANOS_LABEL_KEYS, host: PANOS_HOST_KEYS })
+      for (const line of shaped.text.split('\n')) {
+        const at = line.indexOf('{')
+        if (privacy && at >= 0) discoverJson(privacy, line.slice(at), { label: PANOS_LABEL_KEYS, host: PANOS_HOST_KEYS })
+      }
       privacy?.discover(shaped.text)
     } catch (e) {
       const msg = (e as Error).message
@@ -193,7 +198,7 @@ export class PanosApiTools implements ToolSet {
       return { text: `ERROR: ${msg}`, isError: true }
     }
     const preview = shaped.text.length > 4000 ? shaped.text.slice(0, 4000) + '\n…' : shaped.text
-    this.d.emit({ type: 'step', runId: ctx.runId, stepId, command, status: shaped.ok ? 'ok' : 'error', kind: 'read', durationMs: r.durationMs, bytes: r.bytes, preview, filterNote: shaped.note, ...(shaped.ok ? {} : { reason: shaped.note }) })
+    this.d.emit({ type: 'step', runId: ctx.runId, stepId, command, status: shaped.ok ? 'ok' : 'error', kind: 'read', durationMs: r.durationMs, bytes: r.bytes, preview, filterNote: shaped.note, ...(shaped.ok ? {} : { reason: `${shaped.note}${shaped.detail ? `: ${shaped.detail}` : ''}` }) })
 
     const device = privacy?.mask(tab.session.name) ?? tab.session.name
     let body = privacy?.mask(shaped.text) ?? shaped.text

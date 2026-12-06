@@ -10,8 +10,8 @@ import { parseXml, xmlEscape, child, XmlError, type XmlNode } from './xml'
  * one `type=op` command from fixed element names, every value validated and XML-escaped. The key
  * goes in the `X-PAN-KEY` header, never in the URL.
  *
- * Preview: element names follow Palo Alto's XML API documentation and the CLI's `debug cli on`
- * mapping; none has been checked against a firewall yet (docs/BACKLOG.md lists what to check).
+ * Preview: each command is the CLI command's XML form (what `debug cli on` prints), written from
+ * the CLI, not read from a firewall or checked against one (docs/BACKLOG.md lists what to check).
  */
 
 const ipv4 = z.string().trim().regex(/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/, 'must be an IPv4 address')
@@ -194,23 +194,38 @@ export function toJs(n: XmlNode): Js {
   return o
 }
 
-/** The first list of <entry> elements, breadth first. */
-function entries(n: XmlNode): XmlNode[] | null {
+/** Every element that holds <entry> children (not looking inside entries), breadth first. */
+function lists(n: XmlNode): XmlNode[] {
+  const out: XmlNode[] = []
   const queue = [n]
   while (queue.length) {
     const x = queue.shift()!
-    const e = x.children.filter((c) => c.name === 'entry')
-    if (e.length) return e
-    queue.push(...x.children)
+    if (x.children.some((c) => c.name === 'entry')) out.push(x)
+    queue.push(...x.children.filter((c) => c.name !== 'entry'))
   }
-  return null
+  return out
+}
+
+/** The result without its entries: the facts around the lists (a legend, totals), or null when empty. */
+function rest(n: XmlNode): Js | null {
+  const strip = (x: XmlNode): XmlNode | null => {
+    const children = x.children.filter((c) => c.name !== 'entry').map(strip).filter((c): c is XmlNode => !!c)
+    if (!children.length && !x.text.trim() && !Object.keys(x.attrs).length) return null
+    return { ...x, children }
+  }
+  const r = strip(n)
+  return r ? toJs(r) : null
 }
 
 export interface PanosShaped {
   ok: boolean
+  /** For the model, framed as untrusted. Device text (an error message) goes only here. */
   text: string
+  /** Netaira's own words: shown outside the frame, so never device text. */
   note: string
-  /** Rule names (policy_match, sessions): labels to mask. */
+  /** The device's error message, for the audit and the step (not the model's note). */
+  detail?: string
+  /** Rule names (policy_match): labels to mask. */
   labels: string[]
   rows?: number
 }
@@ -218,36 +233,42 @@ export interface PanosShaped {
 /**
  * The PAN-OS envelope reduced to what helps. `<response status="error">` comes with HTTP 200, so the
  * status attribute decides, not the HTTP code. Never throws: a body that is not safe XML is an error.
+ * Every list of entries is kept (one JSON object per line, named by its parent when there are
+ * several), plus one line with whatever else the result holds.
  */
 export function shapePanos(status: number, body: string, query?: PanosQuery): PanosShaped {
   let doc: XmlNode
   try {
     doc = parseXml(body)
   } catch (e) {
-    return { ok: false, text: '', note: `HTTP ${status}; ${e instanceof XmlError ? e.message : 'the answer is not XML'}`, labels: [] }
+    return { ok: false, text: '', note: `HTTP ${status}; the answer is not well-formed XML, or declares a DTD or entities`, detail: e instanceof XmlError ? e.message : undefined, labels: [] }
   }
   if (doc.name !== 'response') return { ok: false, text: '', note: `HTTP ${status}; not a PAN-OS API answer`, labels: [] }
   const st = doc.attrs.status
   if (st !== 'success' || status < 200 || status >= 300) {
     const msg = collectText(child(doc, 'msg') ?? child(doc, 'result') ?? doc).slice(0, 500)
-    return { ok: false, text: msg, note: `HTTP ${status}; PAN-OS ${st ?? 'answered'}${doc.attrs.code ? ` code ${doc.attrs.code}` : ''}${msg ? `: ${msg}` : ''}`, labels: [] }
+    const code = /^\d{1,5}$/.test(doc.attrs.code ?? '') ? ` code ${doc.attrs.code}` : ''
+    return { ok: false, text: msg, note: `HTTP ${status}; PAN-OS ${st === 'error' ? 'error' : 'answer not successful'}${code}`, detail: msg, labels: [] }
   }
   const result = child(doc, 'result')
-  if (!result) {
-    const msg = collectText(doc)
-    return { ok: true, text: msg, note: `HTTP ${status}`, labels: [] }
+  if (!result) return { ok: true, text: collectText(doc), note: `HTTP ${status}`, labels: [] }
+  const found = lists(result)
+  if (!found.length) {
+    const js = toJs(result)
+    return { ok: true, text: typeof js === 'string' ? js : JSON.stringify(js), note: `HTTP ${status}`, labels: [] }
   }
-  const list = entries(result)
   const labels: string[] = []
-  if (query === 'policy_match' && list) for (const e of list) if (e.attrs.name) labels.push(e.attrs.name)
-  if (list) {
-    const total = list.length
-    const shown = list.slice(0, PANOS_MAX_ROWS)
-    const note = total > PANOS_MAX_ROWS ? `HTTP ${status}, first ${PANOS_MAX_ROWS} of ${total} entries: narrow the question` : `HTTP ${status}, ${total} entries`
-    return { ok: true, text: shown.map((e) => JSON.stringify(toJs(e))).join('\n'), note, labels, rows: total }
-  }
-  const js = toJs(result)
-  return { ok: true, text: typeof js === 'string' ? js : JSON.stringify(js), note: `HTTP ${status}`, labels }
+  const rows: string[] = []
+  for (const l of found)
+    for (const e of l.children.filter((c) => c.name === 'entry')) {
+      if (query === 'policy_match' && e.attrs.name) labels.push(e.attrs.name)
+      rows.push(`${found.length > 1 ? `${l.name}: ` : ''}${JSON.stringify(toJs(e))}`)
+    }
+  const other = rest(result)
+  const head = other && typeof other !== 'string' && Object.keys(other).length ? [JSON.stringify(other)] : []
+  const total = rows.length
+  const note = total > PANOS_MAX_ROWS ? `HTTP ${status}, first ${PANOS_MAX_ROWS} of ${total} entries: narrow the question` : `HTTP ${status}, ${total} entries`
+  return { ok: true, text: [...head, ...rows.slice(0, PANOS_MAX_ROWS)].join('\n'), note, labels, rows: total }
 }
 
 function collectText(n: XmlNode): string {
