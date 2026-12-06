@@ -15,6 +15,10 @@ Netaira puts the evidence for a network incident beside the model that helps inv
 
 Left out of 1.5 on purpose: ZMODEM (large, and starting on device bytes is an attack surface), syslog forwarding of the audit log (a new egress path), signed policy files (needs a trust anchor with a different writer than the policy), OpenSSH user certificates and FIDO keys (ssh2 1.17 cannot parse them, even through an agent), and HashiCorp Vault or Delinea secret stores. The TFTP server, connect actions and the per-provider model picker are in progress for 1.6.
 
+## Engineer-native terminal (decided 2026-12-06)
+
+The terminal should read like the device: its mode in its own words, one status colour ladder, and guard rails an engineer would want on a change window (a paste for another device, a stop at the first rejected line, **unsaved** until the device confirms a save). All of it is per session and live; none of it is collected across devices. Netaira informs and asks; it never saves, filters or retypes on its own. Decisions and what was left out: [ENGINEER-NATIVE.md](design/ENGINEER-NATIVE.md#decisions).
+
 ## Vendor APIs (decided 2026-12-05)
 
 Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research: [vendor-apis.md](research/vendor-apis.md) and the December competitor update [competitors-2026-12.md](research/competitors-2026-12.md).
