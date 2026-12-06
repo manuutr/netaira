@@ -41,6 +41,9 @@ test('menu bar: inline at 1440 px, the ≡ button when narrow, roles for assisti
   await page.getByRole('menuitem', { name: 'Find a command…' }).click()
   await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeFocused()
   await page.keyboard.press('Escape')
+  // An open palette is modal: it hides the bar from the accessibility tree, and the File check
+  // below would fail as "not found" (the flake CommandSurface's Escape fix closed).
+  await expect(page.getByRole('combobox', { name: 'Command palette' })).toBeHidden()
   await sizeWindow(app, page, 1440, 900)
   await expect(bar(page).getByRole('menuitem', { name: 'File', exact: true })).toBeVisible()
 })

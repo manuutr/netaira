@@ -105,6 +105,10 @@ function useWide(px: number): boolean {
   useEffect(() => {
     const m = matchMedia(q)
     const on = () => setWide(m.matches)
+    // Read it again here: a resize between the first render and this effect (after paint) fires a
+    // change event nobody hears, and the bar would stay compact at full width (e2e: the hidden
+    // window is sized to 1440 at ready-to-show, right in that gap).
+    on()
     m.addEventListener('change', on)
     return () => m.removeEventListener('change', on)
   }, [q])
