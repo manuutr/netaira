@@ -1,6 +1,7 @@
 import { Dialog as D } from 'radix-ui'
 import { useRef, type ReactNode } from 'react'
 import { restoreFocus } from './Dialog'
+import { useEarlyEscape } from './early-escape'
 import { reducedMotion } from './theme'
 import { cn } from './cn'
 import { Kbd } from './Kbd'
@@ -32,6 +33,7 @@ export function CommandSurface({
 }): React.JSX.Element {
   // Focus goes back where it was (or to the terminal) when the surface closes, like every dialog.
   const opener = useRef<HTMLElement | null>(null)
+  const escape = useEarlyEscape(open, () => onOpenChange(false))
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
@@ -43,16 +45,9 @@ export function CommandSurface({
             opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
           }}
           onCloseAutoFocus={onCloseAutoFocus ?? ((e) => restoreFocus(e, opener.current))}
-          // Radix only takes Escape once it knows this is the top layer: after its effects and a
-          // re-render. The input has focus before that (autoFocus, at commit), so an Escape right
-          // after opening was lost and the surface stayed open (menu.spec flake under load). React's
-          // handler is live from commit; Radix marks the key handled (preventDefault) when it closes
-          // the surface itself or a layer inside it, so this only covers that first moment.
-          onKeyDown={(e) => {
-            if (e.key !== 'Escape' || e.defaultPrevented || e.nativeEvent.isComposing) return
-            e.preventDefault()
-            onOpenChange(false)
-          }}
+          // Escape from the moment it opens (design/early-escape.ts; the palette flake in #147).
+          onEscapeKeyDown={escape.onEscapeKeyDown}
+          onKeyDown={escape.onKeyDown}
           aria-describedby={rest['aria-describedby']}
           className={cn(
             'fixed left-1/2 top-[var(--overlay-top)] z-[var(--z-dialog)] flex max-h-[72vh] w-[min(620px,92vw)] -translate-x-1/2 flex-col overflow-hidden hop-fade rounded-xl bg-overlay shadow-e4',
