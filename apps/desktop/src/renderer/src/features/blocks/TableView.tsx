@@ -2,6 +2,7 @@ import { ViewerGrip } from '../../design/ViewerGrip'
 import { useMemo, useState } from 'react'
 import { cn, DataTable } from '../../design'
 import { diffTables } from '../../lib/table'
+import { cellRung } from '../../lib/status-ladder'
 import { fmtTime } from '../../lib/time'
 import type { BlockController } from './controller'
 import { useBlocks } from './store'
@@ -44,11 +45,7 @@ export function TableView({ ctl }: { ctl: BlockController }): React.JSX.Element 
         <span className="hidden @[480px]/table:inline"> since {since}</span>
       </span>
     </button>
-  ) : (
-    <span className="hidden min-w-0 truncate whitespace-nowrap text-2xs text-fg-subtle @[400px]/table:inline">
-      First run<span className="hidden @[560px]/table:inline"> · changes show from the next one</span>
-    </span>
-  )
+  ) : undefined
 
   return (
     <div data-table-drawer className="table-drawer absolute inset-x-0 bottom-0 z-20 flex min-h-0 flex-col border-t border-line-strong bg-surface shadow-overlay animate-pop-in">
@@ -65,6 +62,7 @@ export function TableView({ ctl }: { ctl: BlockController }): React.JSX.Element 
         onClose={close}
         autoFocusFilter
         resetKey={blockId}
+        tone={cellRung}
         className="flex-1"
       />
     </div>
