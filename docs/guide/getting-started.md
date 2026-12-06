@@ -61,7 +61,7 @@ With no tab open, the launcher guides you through four steps. The session tree s
    - assistant requests, only if you set up a model provider, each one recorded in *What left this machine*;
    - crash reports (off unless you turn them on).
 
-   Nothing is checked or sent before you answer it. The line next to Continue says what you agree to, for example "Update checks: on · Crash reports: off". **Skip setup** does not skip this step: it comes back as its own dialog. See [Privacy](privacy.md).
+   Nothing is checked or sent before you answer it, and the switches show what Continue agrees to. **Skip setup** does not skip this step: it comes back as its own dialog. See [Privacy](privacy.md).
 2. **Bring your sessions** (optional): import from SecureCRT, MobaXterm, a CSV, NetBox or an ssh_config. See [Sessions › Import](sessions.md#import-from-other-tools).
 3. **Add a host** (optional): a name, an address and how to sign in. SSH, Telnet or a serial port.
 4. **Connect** to a saved host. If you skipped the earlier steps, choose **Add host…** and enter your device details.
@@ -72,7 +72,9 @@ The first connection made by any route ends the setup steps.
 
 Release builds hide the default simulator bookmarks and their unused login from older installations. Customized sessions and folders containing your own bookmarks remain visible.
 
-A short **Getting started** checklist sits at the foot of the session sidebar: connect to a device, try the command palette, ask the assistant, run on many devices. It ticks itself as you do each one. Close it with ×; it comes back from the palette (**Show getting started**) or Settings › Workspace › Getting started.
+After the first connection, a short **Getting started** checklist sits at the foot of the session sidebar as one line; click it to open it: connect to a device, try the command palette, ask the assistant, run on many devices. It ticks itself as you do each one. **Skip setup** skips it too. Close it with ×; it comes back from the palette (**Show getting started**) or Settings › Workspace › Getting started.
+
+The launcher is one search field: it lists your five most recent sessions, and typing searches every saved session or connects to a typed `user@host:port`. The session tree beside it holds the full list.
 
 ## Investigate the branch VPN
 

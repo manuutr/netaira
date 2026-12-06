@@ -54,8 +54,10 @@ test('first run: connect to the lab without a host-key prompt, meet Aira beside 
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
   await expect(list).toContainText('1 of 4')
-  // One flow (F13): the first run hands off to the checklist, which arrives open, tour included.
-  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'true')
+  // One flow (F13): the first run hands off to the checklist, which arrives as one collapsed line (P1-7).
+  const toggle = list.getByRole('button', { name: /Getting started/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
   await expect(list.locator('[data-item=connect][data-done]')).toHaveCount(1)
   await expect(list.getByRole('button', { name: 'Take the workspace tour' })).toBeVisible()
   // The palette ticks its item.
@@ -120,9 +122,17 @@ test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip set
     await steps.getByRole('button', { name: 'Skip setup' }).click()
     await expect(launcher.getByRole('button', { name: 'Ask Aira', exact: true })).toHaveCount(1)
     await expect(steps).toHaveCount(0)
+    // P1-7: skipping setup skips the getting-started checklist too.
+    await expect(page.locator('[data-checklist]')).toHaveCount(0)
     await page.reload()
     await page.waitForSelector('text=Lab (simulator)')
     await expect(page.locator('[data-first-run]')).toHaveCount(0)
+    await expect(page.locator('[data-checklist]')).toHaveCount(0)
+    // The palette still brings it back.
+    await page.keyboard.press(`${MOD}+K`)
+    await page.keyboard.type('Show getting started')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-checklist]')).toContainText('Getting started')
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })

@@ -9,8 +9,10 @@ interface OnboardingStore {
   /** The checklist is drawn open (it starts as one line). Per window, not stored. */
   expanded: boolean
   load: () => Promise<void>
-  /** First-run steps finished or skipped: they never come back by themselves. */
+  /** First-run steps finished: they never come back by themselves. */
   finishSteps: () => void
+  /** "Skip setup": the steps end and the checklist stays away (palette: Show getting started). */
+  skipSetup: () => void
   /** A checklist item was done (idempotent). */
   mark: (item: ChecklistItem) => void
   dismiss: () => void
@@ -43,8 +45,16 @@ export const useOnboarding = create<OnboardingStore>((set, get) => ({
   finishSteps: () => {
     if (get().state.stepsDone) return
     const state = { ...get().state, stepsDone: true }
-    // One flow (F13): the first-run steps hand off to the checklist, which arrives open.
-    set({ state, expanded: !state.checklistDismissed })
+    // One flow (F13): the first-run steps hand off to the checklist, which arrives as its one
+    // collapsed line (engineer-native P1-7): 250 px of list beside a fresh terminal was too much.
+    set({ state, expanded: false })
+    persist(state)
+  },
+  skipSetup: () => {
+    // P1-7: someone who skips setup does not want the checklist either. "Show getting started"
+    // in the palette, or Settings › Getting started, brings it back.
+    const state = { ...get().state, stepsDone: true, checklistDismissed: true }
+    set({ state, expanded: false })
     persist(state)
   },
   mark: (item) => {
