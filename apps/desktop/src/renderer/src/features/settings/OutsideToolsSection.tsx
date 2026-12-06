@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { OutsideServerInfo, OutsideToolListing, OutsideTransport } from '@shared/mcp-client'
-import { Badge, Button, Input, Label, PasswordInput, Segmented, Toggle } from '../../design'
+import { Badge, Button, cn, dataText, Input, Label, PasswordInput, Segmented, Toggle } from '../../design'
 import { askConfirm } from '../../lib/confirm'
 import { notifyError } from '../../lib/connect'
 import { Row } from './parts'
@@ -90,7 +90,7 @@ function ServerCard({ s, onChange, onEdit }: { s: OutsideServerInfo; onChange: (
             {s.local && <Badge>local</Badge>}
             {changed > 0 && <Badge tone="warn">changed, review</Badge>}
           </div>
-          <div className="truncate font-mono text-xs text-fg-muted" title={where}>
+          <div className={cn('truncate text-xs text-fg-muted', dataText)} title={where}>
             {where}
           </div>
           <div className="text-xs text-fg-muted">{blocked ? s.blocked : s.tools.length ? `${on} tool${on === 1 ? '' : 's'} on${s.ask ? ' · asks before each call' : ''}` : 'No tools on yet'}</div>
@@ -129,7 +129,7 @@ function ServerCard({ s, onChange, onEdit }: { s: OutsideServerInfo; onChange: (
             <li key={t.name} data-outside-tool={t.name} className="flex items-start justify-between gap-3 px-2.5 py-1.5">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-mono text-xs text-fg">{t.name}</span>
+                  <span className={cn('text-xs text-fg', dataText)}>{t.name}</span>
                   {t.readOnlyClaim === true && <Badge title="The server says this tool only reads. Netaira cannot check it.">says read-only</Badge>}
                   {t.readOnlyClaim === false && <Badge tone="warn">may change data</Badge>}
                   {t.changed && <Badge tone="warn">changed, review</Badge>}
@@ -224,7 +224,7 @@ function ServerForm({ server, onDone }: { server?: OutsideServerInfo; onDone: (s
             <Label htmlFor="mcpc-cmd" className="mb-1 block">
               Program
             </Label>
-            <Input id="mcpc-cmd" className="font-mono" value={command} onChange={(e) => setCommand(e.target.value)} placeholder="/usr/local/bin/netbox-mcp" />
+            <Input id="mcpc-cmd" className={dataText} value={command} onChange={(e) => setCommand(e.target.value)} placeholder="/usr/local/bin/netbox-mcp" />
           </div>
           <div className="col-span-6">
             <Label htmlFor="mcpc-args" className="mb-1 block">
@@ -236,7 +236,7 @@ function ServerForm({ server, onDone }: { server?: OutsideServerInfo; onDone: (s
               rows={3}
               spellCheck={false}
               onChange={(e) => setArgs(e.target.value)}
-              className="block w-full resize-y rounded-md border border-line-input bg-surface px-2.5 py-1.5 font-mono text-xs leading-relaxed text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
+              className={cn('block w-full resize-y rounded-md border border-line-input bg-surface px-2.5 py-1.5 text-xs leading-relaxed text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none', dataText)}
             />
             <p className="mt-1 text-xs text-fg-muted">Started without a shell: each line is one argument, as written.</p>
           </div>
@@ -244,7 +244,7 @@ function ServerForm({ server, onDone }: { server?: OutsideServerInfo; onDone: (s
             <Label className="block">Environment</Label>
             {env.map((r, i) => (
               <div key={i} className="flex gap-2">
-                <Input aria-label="Variable name" className="w-40 font-mono" value={r.key} disabled={r.saved} onChange={(e) => setEnv(env.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} placeholder="NETBOX_TOKEN" />
+                <Input aria-label="Variable name" className={cn('w-40', dataText)} value={r.key} disabled={r.saved} onChange={(e) => setEnv(env.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} placeholder="NETBOX_TOKEN" />
                 <PasswordInput aria-label={`Value of ${r.key || 'the variable'}`} value={r.value} onChange={(e) => setEnv(env.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} placeholder={r.saved ? 'Saved; type to replace' : 'Value'} autoComplete="off" />
                 <Button size="sm" variant="ghost" onClick={() => setEnv(env.filter((_, j) => j !== i))}>
                   Remove
