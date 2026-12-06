@@ -140,5 +140,8 @@ export const CONFIG_SESSIONS: Readonly<Record<PlatformId, ConfigSession>> = {
   // One-line `config …` commands from the exec prompt; there is no configuration mode to enter.
   aireos: { enter: [], linesFrom: 'exec', commit: [], exit: [], abort: [], candidate: false },
   // FTD's restricted CLI: one-line `configure …` commands from the `>` prompt.
-  ftd: { enter: [], linesFrom: 'exec', commit: [], exit: [], abort: [], candidate: false }
+  ftd: { enter: [], linesFrom: 'exec', commit: [], exit: [], abort: [], candidate: false },
+  // APIC is read-only in Netaira: there is no configuration mode to enter, and the guard blocks
+  // every line that is not a modelled read, so a proposal never gets this far.
+  apic: { enter: [], linesFrom: 'exec', commit: [], exit: [], abort: [], candidate: false }
 }

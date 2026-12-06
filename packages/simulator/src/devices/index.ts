@@ -13,6 +13,7 @@ import { makeC9800Device } from './c9800.ts'
 import { makeAoscxDevice } from './aoscx.ts'
 import { makeVrpDevice } from './vrp.ts'
 import { makeRouterosDevice } from './routeros.ts'
+import { makeApicDevice } from './apic.ts'
 
 export type { SimPlatform }
 
@@ -31,7 +32,8 @@ for (const [p, f] of [
   ['c9800', makeC9800Device],
   ['aoscx', makeAoscxDevice],
   ['vrp', makeVrpDevice],
-  ['routeros', makeRouterosDevice]
+  ['routeros', makeRouterosDevice],
+  ['apic', makeApicDevice]
 ] as const)
   if (f) factories[p] = f
 

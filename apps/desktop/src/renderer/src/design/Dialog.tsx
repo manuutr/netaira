@@ -2,6 +2,7 @@ import { Dialog as D } from 'radix-ui'
 import { X } from 'lucide-react'
 import { useRef, type ReactNode } from 'react'
 import { cn } from './cn'
+import { useEarlyEscape } from './early-escape'
 import { useToastObstacle } from '../lib/toast-avoid'
 
 /** The first field a dialog should open on: an explicit [autofocus]/[data-autofocus], else the first form control. */
@@ -98,6 +99,8 @@ export function Dialog({
     ;(onOpenAutoFocus ?? defaultAutoFocus)(e)
   }
   const closeAutoFocus = onCloseAutoFocus ?? ((e: Event) => restoreFocus(e, opener.current))
+  // Escape works from the moment it opens (design/early-escape.ts).
+  const escape = useEarlyEscape(open, () => onOpenChange(false), onEscapeKeyDown)
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
@@ -106,7 +109,8 @@ export function Dialog({
           ref={contentRef}
           onOpenAutoFocus={autoFocus}
           onCloseAutoFocus={closeAutoFocus}
-          onEscapeKeyDown={onEscapeKeyDown}
+          onEscapeKeyDown={escape.onEscapeKeyDown}
+          onKeyDown={escape.onKeyDown}
           className={cn(
             // Grows from its centre (scale 0.97 + fade); the edge is the shadow ring.
             'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden hop-fade rounded-xl bg-overlay shadow-e4 animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',

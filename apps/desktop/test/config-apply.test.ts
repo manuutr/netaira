@@ -18,6 +18,7 @@ const PROMPTS: Record<PlatformId, { exec: string; config?: string }> = {
   aireos: { exec: '(wlc1) >' },
   ciscosb: { exec: 'sw1#', config: 'sw1(config)#' },
   ftd: { exec: '> ' },
+  apic: { exec: 'apic1#', config: 'apic1(config)#' },
   eos: { exec: 'dist-eos1#', config: 'dist-eos1(config)#' },
   junos: { exec: 'admin@mx1> ', config: '\n[edit]\nadmin@mx1# ' },
   panos: { exec: 'admin@PA-VM> ', config: '\n[edit]\nadmin@PA-VM# ' },

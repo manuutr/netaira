@@ -100,7 +100,7 @@ const KNOWN_GAPS: Record<string, Record<string, string>> = {
 }
 
 /** Minimum commands per platform that must parse from simulator output (pinned coverage). */
-const MIN_PARSED: Record<string, number> = { ios: 33, c9800: 25, eos: 18, nxos: 28, junos: 5, panos: 13, fortios: 6, iosxr: 10, asa: 7, aireos: 5, aoscx: 3, vrp: 2, routeros: 3 }
+const MIN_PARSED: Record<string, number> = { ios: 33, c9800: 25, eos: 18, nxos: 28, junos: 5, panos: 13, fortios: 6, iosxr: 10, asa: 7, aireos: 5, aoscx: 3, vrp: 2, routeros: 3, apic: 2 }
 
 describe('bundled templates against simulator output', () => {
   for (const p of platforms()) {
@@ -112,7 +112,8 @@ describe('bundled templates against simulator output', () => {
       for (const t of listTemplates(p)) {
         if (seen.has(t.template)) continue
         seen.add(t.template)
-        const cmd = commandOf(t.template, t.ntcPlatform)
+        // Netaira's own parsers (native.ts) list an example command instead of an ntc file name.
+        const cmd = t.template.startsWith('netaira_') ? t.command : commandOf(t.template, t.ntcPlatform)
         const out = await run(p, cmd)
         if (!out.trim() || isError(p, out)) continue
         const r = parseOutput(p, cmd, out)

@@ -14,6 +14,7 @@ import { c9800Factory } from './c9800/index.ts'
 import { aoscxFactory } from './aoscx/index.ts'
 import { vrpFactory } from './vrp/index.ts'
 import { routerosFactory } from './routeros/index.ts'
+import { apicFactory } from './apic/index.ts'
 import { extraShow } from '../scenarios/extra.ts'
 
 const registry: Partial<Record<SimPlatform, PersonalityFactory>> = {}
@@ -30,7 +31,8 @@ for (const [p, f] of [
   ['c9800', c9800Factory],
   ['aoscx', aoscxFactory],
   ['vrp', vrpFactory],
-  ['routeros', routerosFactory]
+  ['routeros', routerosFactory],
+  ['apic', apicFactory]
 ] as const)
   if (f) registry[p] = f
 

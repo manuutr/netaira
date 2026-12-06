@@ -65,7 +65,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'ollamaEndpoint', section: 'assistant', label: 'Ollama server', keywords: 'endpoint url local air-gapped' },
   { key: 'aiConnection', section: 'assistant', label: 'Connection', keywords: 'test connection assistant' },
   { key: 'assistantPersonas', section: 'assistant', label: 'Persona', keywords: 'aira name avatar personality tone bot character style teacher reviewer terse' },
-  { key: 'controllers', section: 'assistant', label: 'Controllers', keywords: 'catalyst center dna center dnac apic aci cisco path trace endpoint fault api controller' },
+  { key: 'controllers', section: 'assistant', label: 'Controllers', keywords: 'catalyst center dna center dnac apic aci meraki dashboard cisco path trace endpoint fault api controller' },
   { key: 'mcpClient', section: 'assistant', label: 'Outside tools', keywords: 'mcp client server netbox ip fabric meraki nautobot outside external tools model context protocol stdio' },
   { key: 'documents', section: 'assistant', label: 'Documents', keywords: 'runbook standard design guide vendor manual knowledge library search cite citation markdown reference' },
   { key: 'mcpServer', section: 'assistant', label: 'Agent access', keywords: 'mcp server claude code codex outside external agent model context protocol token' },

@@ -1,0 +1,20 @@
+apic1# moquery -c fvTenant -f 'fv.Tenant.name=="Acme"'
+Total Objects shown: 1
+
+# fv.Tenant
+name        : Acme
+annotation  :
+childAction :
+descr       : Acme production
+dn          : uni/tn-Acme
+monPolDn    : uni/tn-common/monepg-default
+ownerKey    :
+ownerTag    :
+extMngdBy   :
+lcOwn       : local
+modTs       : 2026-11-20T09:14:02.118+00:00
+nameAlias   :
+rn          : tn-Acme
+status      :
+uid         : 15374
+apic1# 

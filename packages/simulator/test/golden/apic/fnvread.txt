@@ -1,0 +1,9 @@
+apic1# acidiag fnvread
+      ID   Pod ID                 Name    Serial Number         IP Address    Role        State   LastUpdMsgId
+--------------------------------------------------------------------------------------------------------------
+     101        1              leaf101      FDO21120AAA      10.0.72.64/32     leaf       active   0
+     102        1              leaf102      FDO21120AAB      10.0.72.65/32     leaf       active   0
+     201        1             spine201      FDO21130AAA      10.0.72.66/32    spine       active   0
+
+Total 3 nodes
+apic1# 

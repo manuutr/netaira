@@ -134,5 +134,17 @@ describe('fingerprint: tier 2', () => {
     expect(fp.version).toBe('8.180')
   })
   it('Huawei user-view prompt and SSH string', () => expect(fingerprint({ prompt: '<HUAWEI>', sshServerVersion: 'SSH-2.0-HUAWEI-1.5' }).platform).toBe('vrp'))
+  it('APIC show version (fabric table with controller rows)', () => {
+    const fp = fingerprint({
+      showVersion: [' Role        Pod         Node        Name                      Version', ' ----------  ----------  ----------  ------------------------  --------------------', ' controller  1           1           apic1                     6.0(2h)', ' leaf        1           101         leaf101                   n9000-16.0(2h)'].join('\n')
+    })
+    expect(fp.platform).toBe('apic')
+    expect(fp.version).toBe('6.0(2h)')
+  })
+  it('the APIC prompt alone decides nothing (it has the IOS shape)', () => {
+    const fp = fingerprint({ prompt: 'apic1#' })
+    expect(fp.platform).toBe('unknown')
+    expect(fp.candidates.some((c) => c.platform === 'apic')).toBe(false)
+  })
   it('AOS-CX version text', () => expect(fingerprint({ showVersion: '-----------------------------------------------------------------------------\nArubaOS-CX\n(c) Copyright 2017-2024 Hewlett Packard Enterprise Development LP\n-----------------------------------------------------------------------------\nVersion      : FL.10.13.1000' }).platform).toBe('aoscx'))
 })

@@ -10,7 +10,9 @@ Common fields: **Name**, **Folder**, **Host**, **Port**, **Platform**, **Credent
 
 **Platform** defaults to **Auto-detect**. On first connect Netaira reads the SSH server identification, the login banner and the prompt. Only if those are not decisive does it run the platform's version command once (twice at most), as an audited read marked "auto-detect", and only at an idle prompt. The result is saved with the version ("Detected Cisco IOS-XE 17.9.4a · Change"). A device that stays unidentified shows **Platform unknown — AI commands blocked · Set platform** in the status bar, the assistant panel and the tab, and every command Netaira would send for you is refused until you set the platform.
 
-Supported platforms: Cisco IOS, IOS-XE, NX-OS, IOS-XR, ASA, FTD, Catalyst 9800, AireOS and Small Business; Arista EOS; Juniper Junos; Palo Alto PAN-OS; Fortinet FortiOS; Aruba AOS-CX; Huawei VRP.
+Supported platforms: Cisco IOS, IOS-XE, NX-OS, IOS-XR, ASA, FTD, Catalyst 9800, AireOS, Small Business and APIC (preview, read-only); Arista EOS; Juniper Junos; Palo Alto PAN-OS; Fortinet FortiOS; Aruba AOS-CX; Huawei VRP.
+
+**Cisco APIC (preview).** An SSH session to an ACI controller is read-only for Aira: it can run `show` commands such as `show endpoints` and `show fabric membership`, `moquery` and `acidiag fnvread`/`avread`, and nothing else. The `apic1#` prompt is a Linux shell, so Netaira refuses shell syntax (`;`, `&&`, `$( )`, redirects), pipes to anything but `grep`, `egrep`, `head`, `tail` and `wc`, abbreviations (`sh` is a different program there), and every command it does not know, including `configure` and `icurl`. Put a moquery filter or a DN with brackets in single quotes: `moquery -c fvCEp -f 'fv.CEp.ip=="10.1.1.10"'`. This support is built from Cisco's documentation and has not been checked on a real APIC yet.
 
 ## SSH
 

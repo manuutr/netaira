@@ -10,7 +10,7 @@ const sub = (id: ModeDef['id'], match: RegExp, description: string): ModeDef => 
 
 const withoutLineClear = ({ lineClear: _, ...keys }: PlatformProfile['keys']): PlatformProfile['keys'] => keys
 
-export function ciscoProfiles(base: PlatformProfile): Pick<Record<string, PlatformProfile>, 'iosxr' | 'asa' | 'c9800' | 'aireos' | 'ciscosb' | 'ftd'> {
+export function ciscoProfiles(base: PlatformProfile): Pick<Record<string, PlatformProfile>, 'iosxr' | 'asa' | 'c9800' | 'aireos' | 'ciscosb' | 'ftd' | 'apic'> {
   const iosxr: PlatformProfile = {
     ...base,
     id: 'iosxr',
@@ -183,5 +183,59 @@ export function ciscoProfiles(base: PlatformProfile): Pick<Record<string, Platfo
     live: {}
   }
 
-  return { iosxr, asa, c9800, aireos, ciscosb, ftd }
+  // Cisco APIC (ACI controller), docs/research/cli-cisco-apic.md. The `apic1#` CLI is bash with
+  // the NX-OS style commands (`show`, `moquery`, `acidiag`) installed as programs, so the line is
+  // shell syntax: `;`, `&&`, `$( )`, redirects and pipes to any program are interpreted. Netaira
+  // treats it as a read-only shell (`shell`): exact words, a short list of reads, every other
+  // line blocked. Configuration (`configure`, the REST API, `icurl`) is out of scope.
+  const apic: PlatformProfile = {
+    ...base,
+    id: 'apic',
+    label: 'Cisco APIC',
+    promptStyle: 'apic',
+    fingerprint: FP_CISCO.apic,
+    probe: 'show version',
+    depth: 'read-only',
+    shell: true,
+    modes: [
+      { id: 'exec', level: 'exec', description: 'APIC shell (apic1#)' },
+      { id: 'config', level: 'config', description: 'APIC configuration mode: not supported, every line is refused' }
+    ],
+    promptRegex: /^[\w.\-]+(?:\(config[\w.\-]*\))?# ?$/,
+    // The NX-OS style show commands page through `less`/`more` on some releases [unverified]; the
+    // executor answers --More-- and never sends a pager command of its own.
+    pager: { pattern: /--More--\s*$/, text: '--More--', disable: [], keys: { line: '\r', page: ' ', quit: 'q' } },
+    errors: {
+      invalid: /^(?:-?bash: \S+: command not found|Error: Invalid command)/m,
+      ambiguous: /^Error: Ambiguous command/m,
+      incomplete: /^Error: Incomplete command/m,
+      other: [/^(?:-?bash: |moquery: error: |usage: moquery)/m, /^Error: /m],
+      caret: 'none',
+      samples: {
+        invalid: 'apic1# shwo version\nbash: shwo: command not found',
+        ambiguous: 'apic1# show fa\nError: Ambiguous command',
+        incomplete: 'apic1# show\nError: Incomplete command'
+      }
+    },
+    confirmPatterns: [/\(y\/n\)\s*$/i, /\[y\/N\]\s*$/i],
+    // Pipe stages are programs; only filters that take no file argument are modelled.
+    pipes: { filters: ['grep', 'egrep', 'head', 'tail', 'wc'], quoteAware: true, unknown: 'shell' },
+    abbreviation: { prefixes: false, objectNames: 'full' },
+    execFromConfig: null,
+    configInheritsExec: false,
+    quotes: true,
+    // Bash on top of the shared set (; & < > ` $( ${ ?): any `$` (variables, $'..'), `\\`, and,
+    // outside single quotes, double quotes (inside them bash still expands `!`, and a `'` there is
+    // literal, so the single-quote reading would be wrong), history (!), globs (* [ ]), braces,
+    // subshell parentheses, ~ and #. A moquery filter or a DN with brackets goes in single quotes,
+    // where bash expands nothing.
+    forbidden: /[$\\]|^(?:[^'"!*[\]{}()~#]|'[^']*')*["!*[\]{}()~#]/,
+    // Ctrl-U erasing the line is unverified on an APIC: the executor checks the echo only.
+    keys: { ctrlZ: 'none', ctrlC: 'clear-line', ctrlR: 'search' },
+    completion: { tab: 'list-on-ambiguous', space: false, helpFormat: 'cisco' },
+    interfaces: { types: [], numbering: /^$/, spaceBetween: false, opaque: true },
+    live: {}
+  }
+
+  return { iosxr, asa, c9800, aireos, ciscosb, ftd, apic }
 }

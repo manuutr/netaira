@@ -73,8 +73,9 @@ import { DocumentLibrary } from './documents/library'
 import { registerDocumentsIpc } from './ipc/documents'
 import { DOCUMENT_EXTENSIONS } from '@shared/documents'
 import { registerVendorApiIpc } from './ipc/vendor-api'
-import { FortiApiStore } from './vendor-api/store'
+import { FortiApiStore, PANOS_NS } from './vendor-api/store'
 import { FortiApiService } from './vendor-api/service'
+import { PanosApiService } from './vendor-api/panos-service'
 import { UxStore } from './ux'
 import { registerUxIpc } from './ipc/ux'
 import { Notifier, type DesktopNote } from './notify'
@@ -500,6 +501,7 @@ if (primary) void app.whenReady().then(async () => {
   const netbox = new NetBoxStore(repo, vault.key)
   const fortiApi = new FortiApiStore(repo, vault.key)
   const outsideStore = new OutsideServerStore(repo, vault.key)
+  const panosApi = new FortiApiStore(repo, vault.key, PANOS_NS)
   vault.on('ephemeral', () => {
     // Session-only vault: whatever was saved last run is under a key that no longer exists.
     repo.dropEphemeralSecrets()
@@ -507,6 +509,7 @@ if (primary) void app.whenReady().then(async () => {
     netbox.dropEphemeralToken()
     fortiApi.dropEphemeralTokens()
     outsideStore.dropEphemeralSecrets()
+    panosApi.dropEphemeralTokens()
     egress.dropAll()
     // Folder sync stays configured but asks for its passphrase again.
     repo.setSetting(SYNC_PASSPHRASE_SETTING, null)
@@ -831,6 +834,7 @@ if (primary) void app.whenReady().then(async () => {
     fortiApi,
     outside: { forRun: () => outside.forRun(), service: outside, egress: () => ({ log: egress, required: policy.locks.egressLogRequired }) },
     documents: { library: documents, enabled: documentsEnabled },
+    panosApi,
     emit: (e) => {
       // Only the window that owns the tab hears about its agent run (P8 I6).
       const wc = term.windowOf(e.tabId)
@@ -861,7 +865,8 @@ if (primary) void app.whenReady().then(async () => {
   registerMcpIpc(mcp)
   void mcp.sync()
   fortiApi.prune((id) => !!repo.getSession(id))
-  registerVendorApiIpc(new FortiApiService(fortiApi, repo))
+  panosApi.prune((id) => !!repo.getSession(id))
+  registerVendorApiIpc(new FortiApiService(fortiApi, repo), new PanosApiService(panosApi, repo))
   registerAll(workspaceChatHandlers((wc) => new WorkspaceChat(
     devices.inventory,
     () => ai.provider(),

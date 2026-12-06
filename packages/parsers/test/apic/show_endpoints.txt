@@ -1,0 +1,34 @@
+Legends:
+(P):Primary VLAN
+(S):Secondary VLAN
+
+
+Dynamic Endpoints:
+Tenant      : Acme
+Application : shop
+AEPg        : web
+
+ End Point MAC      IP Address                              Source        Node        Interface   Encap
+ -----------------  --------------------------------------  ------------  ----------  ----------  ---------------
+ 00:50:56:A1:10:01  10.1.10.11                              learned       101         eth1/3      vlan-110
+ 00:50:56:A1:10:02  10.1.10.12                              learned       101 102     vpc-esx1    vlan-110
+                    10.1.10.13
+
+Tenant      : Acme
+Application : shop
+AEPg        : db
+
+ End Point MAC      IP Address                              Source        Node        Interface   Encap
+ -----------------  --------------------------------------  ------------  ----------  ----------  ---------------
+ 00:50:56:A1:20:01  10.1.20.21                              learned       102         eth1/7      vlan-120
+
+Tenant      : Lab
+Application : tools
+AEPg        : jump
+
+ End Point MAC      IP Address                              Source        Node        Interface   Encap
+ -----------------  --------------------------------------  ------------  ----------  ----------  ---------------
+ 00:50:56:A3:00:05  10.3.0.5                                learned       101         eth1/12     vlan-300
+
+Total Dynamic Endpoints: 4
+Total Static Endpoints: 0

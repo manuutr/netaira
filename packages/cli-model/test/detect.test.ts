@@ -69,11 +69,21 @@ describe('detectMode: tier 2', () => {
     ['vrp', '[HUAWEI]', 'config', 'HUAWEI'],
     ['vrp', '[~HUAWEI]', 'config', 'HUAWEI'],
     ['vrp', '[HUAWEI-GigabitEthernet0/0/1]', 'config-if', 'HUAWEI'],
-    ['vrp', '[HUAWEI-bgp]', 'config-router', 'HUAWEI']
+    ['vrp', '[HUAWEI-bgp]', 'config-router', 'HUAWEI'],
+    ['apic', 'apic1# ', 'exec', 'apic1'],
+    ['apic', 'apic1(config)# ', 'config', 'apic1'],
+    ['apic', 'apic1(config-tenant)# ', 'config', 'apic1']
   ] as const)('%s: %s -> %s', (p, prompt, mode, host) => {
     const d = detectMode(p as PlatformId, `output\r\n${prompt}`)
     expect(d?.mode).toBe(mode)
     expect(d?.hostname).toBe(host)
+  })
+})
+
+describe('detectMode: APIC', () => {
+  it('a raw bash prompt (after `bash`) is not a prompt the executor types into', () => {
+    expect(detectMode('apic', 'x\r\nadmin@apic1:~> ')).toBeNull()
+    expect(detectMode('apic', 'x\r\napic1> ')).toBeNull()
   })
 })
 

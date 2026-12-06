@@ -71,7 +71,8 @@ export const PROMPTS: Record<SimPlatform, RegExp> = {
   c9800: /^([A-Za-z][\w.-]*(?:\([\w-]+\))?[#>])(.*)$/,
   aoscx: /^([A-Za-z][\w.-]*(?:\([\w-]+\))?[#>] ?)(.*)$/,
   vrp: /^([<\[][~*]?[\w.~-]+(?:-[\w\-/.]+)?[>\]])(.*)$/,
-  routeros: /^(\[[\w.-]+@[\w.-]+\] (?:\/[\w\s/-]*)?> ?)(.*)$/
+  routeros: /^(\[[\w.-]+@[\w.-]+\] (?:\/[\w\s/-]*)?> ?)(.*)$/,
+  apic: /^([A-Za-z][\w.-]*# )(.*)$/
 }
 
 /** Pull the Nth fenced block that follows a heading. */
