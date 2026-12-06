@@ -111,6 +111,10 @@ test('scrollback: history comes back (encrypted) when the session is reopened', 
   await hop.connect('core-sw1')
   const text = await hop.termText()
   expect(text).toMatch(/Cisco IOS[\s\S]*restored history from[\s\S]*core-sw1#\s*$/)
+  // P2-9: a second connection to the same session starts clean: that history is the first one's.
+  await hop.connectAnother('core-sw1')
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  expect(await hop.termText()).not.toMatch(/restored history/)
 })
 
 test('find in all tabs jumps to the matching line', async ({ hop }) => {

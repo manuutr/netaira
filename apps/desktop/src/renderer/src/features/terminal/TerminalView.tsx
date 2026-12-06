@@ -578,7 +578,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // Show this session's previous history (encrypted at rest) above the new connection.
       // The tab may close during any of these awaits: then never open the connection, or it would
       // stay alive with no terminal to show it.
-      if (useUi.getState().settings?.termRestoreScrollback) {
+      // P2-9: a second connection to a session already open starts clean: the saved history is the
+      // other connection's (both save under the session), and showing it here would read as this one's.
+      const sibling = useUi.getState().tabs.some((t) => t.tabId !== tab.tabId && t.sessionId === tab.sessionId)
+      if (useUi.getState().settings?.termRestoreScrollback && !sibling) {
         const saved = await window.netaira.scrollback.load(tab.sessionId).catch(() => null)
         if (disposed) return
         if (saved?.data) {

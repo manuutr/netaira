@@ -49,7 +49,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   onPointerDown: (event: React.PointerEvent, ws: Workspace) => void
 }): React.JSX.Element {
   const sc = useShortcutMap()
-  const { title, glyph, focused, activity } = useWorkspaceSummary(ws)
+  const { title, glyph, focused, activity, tabs } = useWorkspaceSummary(ws)
   const aira = airaMarkWins(activity, glyph) ? activity : null
   const session = useUi((x) => sessionById(x, focused?.sessionId))
   const quick = useUi((x) => (focused ? x.quick.some((q) => q.id === focused.sessionId) : false))
@@ -65,7 +65,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), paneCount > 1 && `${paneCount} panes`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), paneCount > 1 && `${paneCount} panes: ${tabs.map((t) => t.title).join(', ') || 'empty'}`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -135,7 +135,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
           <Maximize2 aria-hidden className="size-3 shrink-0 text-fg-subtle" />
         </Tooltip>
       )}
-      {paneCount > 1 && <span aria-hidden className="flex shrink-0 items-center gap-0.5 text-2xs text-fg-subtle"><Columns2 className="size-3" />{paneCount}</span>}
+      {/* P2-9: a split says what it is ("2 panes"); the members are in the row's tooltip, one per line. */}
+      {paneCount > 1 && <span aria-hidden data-pane-count={paneCount} className="flex shrink-0 items-center gap-1 whitespace-nowrap text-2xs text-fg-subtle"><Columns2 className="size-3" />{paneCount} panes</span>}
       <span className="relative flex size-5 shrink-0 items-center justify-center">
         {showIndex && digit && <span aria-hidden className="text-xs tabular-nums text-fg-muted group-hover:invisible">{digit}</span>}
         {/* Delete and the context menu provide the keyboard equivalent of this pointer target. */}
