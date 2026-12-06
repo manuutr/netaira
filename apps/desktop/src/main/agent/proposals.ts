@@ -402,7 +402,7 @@ export class Proposals implements ChangeProposer {
       {
         commands,
         rationale,
-        wrapper: { before: [...netBefore, ...(checked.plan.precheck ? [checked.plan.precheck] : []), ...checked.plan.before], after: checked.plan.after, abort: checked.plan.abort },
+        wrapper: { before: [...netBefore, ...(checked.plan.precheck ? [checked.plan.precheck] : []), ...checked.plan.before], after: checked.plan.after, abort: checked.plan.abort, candidate: checked.plan.session.candidate },
         disruptive,
         rollback,
         verify,

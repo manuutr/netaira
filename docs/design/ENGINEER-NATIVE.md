@@ -1,0 +1,82 @@
+# Engineer-native UX round (2026-12-06)
+
+Goal from the owner: make Netaira feel like a Cisco-grade application that network engineers want to use.
+
+**What "Cisco feel" means here.** It means instantly familiar to engineers who live in IOS, IOS-XE and NX-OS, with dense, data-first, professional screens. It does not mean Cisco branding: no Cisco name, logo, CiscoSans font, device art or "Cisco blue" chrome, and nothing that implies Cisco made or endorses Netaira. The research concluded that the feel comes from three things:
+- **Correct CLI meaning:** modes, abbreviations, admin-down versus down.
+- **Keyboard fidelity:** `?`, Tab, Esc, Ctrl-Shift-6 and Ctrl-Z reach the device untouched.
+- **Dense tables:** status shown on a clear ladder.
+
+Colour is not part of it.
+
+Inputs:
+- Research covering Cisco's public design guidance (Magnetic, product status tokens), community pain points with SecureCRT, MobaXterm, Royal TS and Termius, and IOS CLI ergonomics.
+- A hands-on test: a senior engineer's day against the simulator, 100 screenshots at 1440×900, dark and light.
+
+## Findings (hands-on test)
+
+Paths are relative to `apps/desktop/src/renderer/src/`.
+
+### P0
+1. **Esc that closes a Netaira overlay (block selection, block table) also reaches the device.** IOS treats Esc as a prefix and swallows the next key, so `show version` arrives as `how version`. The cause is in `features/blocks/BlockLayer.tsx`, which clears the selection only as a side effect of `term.onData`, and `features/terminal/TerminalView.tsx` (the custom key handler). Netaira should swallow Esc only while one of its own layers owns it. With nothing open, Esc must still reach the device byte-exact.
+2. **The approval card clips the exact lines being approved.** Change lines, rollback lines and the before/after diff scroll sideways, the "copied from output" badge covers the rest of the line, and Approve sits below the fold. See `features/ai/ProposalCard.tsx` and `StanzaDiff.tsx`.
+3. **With a side panel open, the terminal can be scrolled sideways away from the prompt** ("129 columns · Wrap"). Engineers read the left edge and the prompt first. See `features/terminal/ConnectionStrip.tsx` and `TerminalView.tsx`.
+
+### P1
+1. **"Read-only" in the status bar is green, even in `(config)#`.** It is the app-wide read-only mode (Aira, snippets, Run on many devices, plans), not the session's mode. Use neutral colour and name the scope. See `features/layout/StatusBar.tsx`.
+2. **Config mode shows as `CFG`.** It never shows the sub-mode (`config-if`), and the sidebar shows Aira's mascot instead of it. Show the device's own mode next to the session name, and config mode must win in the row. See `StatusGlyph.tsx`, `OpenConnections.tsx` and `ConnectionStrip.tsx`.
+3. **Autocomplete offers words the device's `?` doesn't list,** and its popup covers the `?` output. See `lib/autocomplete.ts`.
+4. **Aira's show commands run in the live terminal.** This is intended, so the engineer sees everything sent; it is recorded as a decision below.
+5. **The approval card's safety copy is generic** ("end discards what was typed"), and the card shows two rollback ideas. Derive the copy from what the apply path actually does per platform.
+6. **The same session list shows in five places.** The launcher repeats the tree beside it.
+7. **"Skip setup" leaves the 250 px getting-started checklist in the sidebar.**
+8. **Searching the palette for "bgp" returns subsequence noise.** See `features/palette/rank.ts`.
+9. **Two right panels sit side by side and squeeze the terminal to about 430 px.**
+10. **The audit log is titled "AI audit log" but shows non-AI rows,** and its columns clip.
+11. **Settings contradicts itself on ligatures,** and the terminal theme and font are set in two places.
+
+### P2
+1. **Highlighting gets negation and normal config wrong.** It colours `no` in `no switchport` red, `connected` in "not directly connected" green, and every `disabled` red.
+2. **The pane strip shows "Authenticated as admin" forever.**
+3. **The Session popover is missing what engineers need:** host:port, platform and version, uptime and the log path.
+4. **Session tree rows:** 15 identical idle rings and no address on hover.
+5. **The tags dialog is a bare text field,** and `#prod` in tree search finds nothing.
+6. **Quick connect has no validation** (`admin@10.1.1.` is accepted) and no matching saved sessions.
+7. **The block toolbar is unclear:** a bare "13", unlabeled icons.
+8. **The table view drops status colours,** and it explains "First run · changes show from the next one".
+9. **A second connection to the same device restores the other connection's scrollback,** and its split label is cryptic.
+10. **The first-run privacy step says each fact twice.**
+11. **Aira setup has two privacy paragraphs, and the empty panel adds a third.**
+12. **The title bar says "Assistant"; everywhere else says "Aira".**
+13. **The files panel over-explains** and its footer is cut off.
+14. **The log file name pattern has no preview.**
+15. **Light theme contrast is low** for descriptions and the CFG chip.
+16. **When a session is disconnected,** its strip overflows and the approval card for that device stays live.
+17. **The session context menu has 17 items.**
+18. **Mascot size and placement.** The owner chose the mascots and they stay; the change is that safety state (config mode) wins over the mascot in session rows.
+
+Works well, keep:
+- interface highlighting;
+- the `% Invalid input` caret with the Explain · Fix chip;
+- the TextFSM table with its parser name;
+- the neighbors diagram with Connect;
+- the amber "Changes allowed" pill;
+- collapsed Aira step rows.
+
+## Research: engineer-native additions (ranked)
+1. **Key fidelity.** `?`, Tab, Esc, Ctrl-Shift-6, Ctrl-Z and Break reach the device byte-exact, proven by an e2e test.
+2. **Hostname-aware paste guard.** Warn when pasted config contains `hostname X`, or an `X#` prompt, that is not this session's device.
+3. **Paced config paste with progress,** stopping at the first `% Invalid input` or `% Ambiguous`.
+4. **Config sub-mode breadcrumb,** for example `config › interface Gi1/0/3`.
+5. **"Running ≠ startup" indicator,** cleared by `write memory` or `copy run start`, with a prompt on close.
+6. **A status ladder:** ok, warn, severe, danger, plus a neutral state for unknown or admin-down, each with a text label.
+7. **Interface-name intelligence:** hover to expand abbreviations, and click to show that interface.
+8. **A network highlighting preset:** `err-disabled`, `%LINK-3-UPDOWN`, and the BGP states.
+9. **Ctrl-Shift-6 hint** on long pings and traceroutes.
+10. **"Copy as config"**, which strips prompts and pager artifacts.
+
+## Decisions
+- **No Cisco marks.** The feel comes from semantics and keyboard fidelity.
+- **Aira runs its reads in the visible terminal (P1-4).** This is kept on purpose so nothing happens behind the engineer's back; see the BACKLOG entry "Change check commands scroll".
+- **The mascots stay** (the owner chose them). In session rows, config mode wins.
+- **The session lists and right panels** came out of owner-approved rounds. The launcher stops repeating the saved list beside the tree. A single right rail is not adopted without the owner.

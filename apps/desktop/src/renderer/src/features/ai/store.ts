@@ -22,7 +22,7 @@ export type Entry =
       id: string
       commands: string[]
       rationale: string
-      wrapper?: { before: string[]; after: string[]; abort?: string[] }
+      wrapper?: { before: string[]; after: string[]; abort?: string[]; candidate?: boolean }
       disruptive?: { reasons: string[]; confirm: string }
       exec?: boolean
       /** Proposals v2 (ProposalCard.tsx). */

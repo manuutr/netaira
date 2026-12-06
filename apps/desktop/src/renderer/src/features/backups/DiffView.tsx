@@ -20,8 +20,8 @@ export interface DiffSide {
 }
 
 /** Monaco's diff editor over two config texts: read-only, stanza folding and sticky headers. */
-export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: DiffSide; sideBySide: boolean; collapseUnchanged: boolean; onChanges: (c: LineChange[]) => void; /** Accessible names of the two sides (Monaco's read-only text areas). */ labels?: readonly [string, string] }>(function DiffView(
-  { original, modified, sideBySide, collapseUnchanged, onChanges, labels = ['Before', 'After'] },
+export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: DiffSide; sideBySide: boolean; collapseUnchanged: boolean; onChanges: (c: LineChange[]) => void; /** Accessible names of the two sides (Monaco's read-only text areas). */ labels?: readonly [string, string]; /** Wrap long lines instead of scrolling sideways (the approval card: every approved character in view). */ wrap?: boolean; /** The content's height in px, as it changes (a container that grows to fit). */ onHeight?: (px: number) => void }>(function DiffView(
+  { original, modified, sideBySide, collapseUnchanged, onChanges, labels = ['Before', 'After'], wrap = false, onHeight },
   ref
 ) {
   const host = useRef<HTMLDivElement>(null)
@@ -31,6 +31,8 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
   const [error, setError] = useState<string | null>(null)
   const onChangesRef = useRef(onChanges)
   onChangesRef.current = onChanges
+  const onHeightRef = useRef(onHeight)
+  onHeightRef.current = onHeight
 
   useImperativeHandle(ref, () => ({
     go: (dir) => editor.current?.goToDiff(dir),
@@ -73,6 +75,8 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
           hideUnchangedRegions: { enabled: collapseUnchanged, contextLineCount: 3, minimumLineCount: 6, revealLineCount: 20 },
           diffAlgorithm: 'advanced',
           contextmenu: false,
+          wordWrap: wrap ? 'on' : 'off',
+          diffWordWrap: wrap ? 'on' : 'off',
           scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 }
         })
         editor.current = d
@@ -84,10 +88,13 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
         name()
         d.onDidUpdateDiff(name)
         const sub = d.onDidUpdateDiff(() => onChangesRef.current((d.getLineChanges() ?? []) as LineChange[]))
+        const shown = d.getModifiedEditor()
+        const height = shown.onDidContentSizeChange(() => onHeightRef.current?.(shown.getContentHeight()))
         const onTheme = () => m.monaco.editor.setTheme(theme())
         window.addEventListener('netaira:theme', onTheme)
         off = () => {
           sub.dispose()
+          height.dispose()
           window.removeEventListener('netaira:theme', onTheme)
         }
         setReady(true)

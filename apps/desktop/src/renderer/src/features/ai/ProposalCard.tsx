@@ -119,16 +119,12 @@ function Section({ label, children, testId }: { label: string; children: React.R
 
 const copiedOf = (e: ProposalEntry, section: 'commands' | 'rollback' | 'verify', i: number) => e.copied?.find((c) => c.section === section && c.index === i)
 
-/**
- * `pinned`: inside a sideways-scrolling well the flag sticks to its right edge, over an opaque copy
- * of the row's tint, so a long line can neither run under it nor scroll it out of view.
- */
-function CopiedFlag({ from, pinned }: { from: string; pinned?: boolean }): React.JSX.Element {
+function CopiedFlag({ from }: { from: string }): React.JSX.Element {
   return (
     <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for Aira to relay: check it is what you want.`}>
       <span
         data-testid="copied-flag"
-        className={cn('shrink-0', pinned && 'sticky right-0 -mr-2 py-px pl-2 pr-2 [background:linear-gradient(var(--color-warn-soft),var(--color-warn-soft)),var(--color-term)]')}
+        className="shrink-0"
       >
         <RiskLabel tone="warn">copied from output</RiskLabel>
       </span>
@@ -387,7 +383,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         // UX audit F07: one 1 px edge in the card's risk colour, no second frame. Focus (the card
         // takes it on arrival) thickens that same edge by a flush 1 px ring, never an offset one.
         // A card: radius lg (8), the card step of the radius scale.
-        'relative overflow-hidden rounded-lg border bg-raised outline-none focus-visible:ring-1',
+        'relative overflow-clip rounded-lg border bg-raised outline-none focus-visible:ring-1',
         arrives && 'arrive-rise',
         !pending && !e.change ? 'border-line-strong focus-visible:ring-ring' : d ? 'border-danger/60 focus-visible:ring-danger/60' : 'border-warn/60 focus-visible:ring-warn/60'
       )}
@@ -436,7 +432,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       <StanzaDiff e={e} ticked={ticked} platform={platform} />
 
       <Section label={e.outside ? 'Call' : e.exec ? 'Command' : 'Change'} testId="plan-lines">
-        <div role="list" aria-label="Proposed lines" className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
+        <div role="list" aria-label="Proposed lines" className="selectable rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
           {wrapBefore.map((c, i) => (
             <div key={`b${i}`} className="px-2 text-fg-subtle">
               {'  '}
@@ -447,7 +443,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
             const cp = copiedOf(e, 'commands', i)
             const danger = (e.exec && !e.outside) || disruptiveLine(c)
             return (
-              <div key={i} role="listitem" data-line={i} data-ticked={!!ticked[i]} data-copied={cp ? 'true' : undefined} className={cn('flex w-max min-w-full items-center gap-2 px-2', cp && 'bg-warn-soft')}>
+              <div key={i} role="listitem" data-line={i} data-ticked={!!ticked[i]} data-copied={cp ? 'true' : undefined} className={cn('flex flex-wrap items-start gap-x-2 px-2', cp && 'bg-warn-soft')}>
                 {perLine && pending ? (
                   // A 24 px target (WCAG 2.5.8) around a 14 px box: the native input fills the target, invisible, over the drawn box.
                   <label className="relative flex size-6 shrink-0 cursor-pointer items-center justify-center">
@@ -458,14 +454,15 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
                   </label>
                 ) : null}
                 {/* An unticked line: struck through in fg-subtle (AA), not faded with opacity (review P2). */}
-                {/* Never narrower than its text: a long line scrolls the well sideways rather than running under the flag (review: overlap at 1280x800). */}
-                <span data-line-text className={cn('flex-1 whitespace-pre', !ticked[i] ? 'text-fg-subtle line-through' : danger ? 'text-danger' : e.outside ? 'text-fg' : 'text-ok')}>
+                {/* Every character in view (P0, 2026-12-06: "+ interface Gigabi" was cut at the edge): a long line wraps
+                    with a hanging indent, and the copied-from-output flag takes its own line below, never covering text. */}
+                <span data-line-text className={cn('min-w-0 flex-1 whitespace-pre-wrap py-0.5 pl-[2ch] -indent-[2ch] [overflow-wrap:anywhere]', !ticked[i] ? 'text-fg-subtle line-through' : danger ? 'text-danger' : e.outside ? 'text-fg' : 'text-ok')}>
                   {wrapBefore.length || wrapAfter.length ? '+ ' : ''}
                   {c}
                 </span>
-                {cp && <CopiedFlag from={cp.from} pinned />}
+                {cp && <span className="basis-full pb-1 pl-[2ch]"><CopiedFlag from={cp.from} /></span>}
                 {e.unknown?.includes(i) && (
-                  <span data-testid="unknown-line" className="shrink-0 text-2xs text-warn">
+                  <span data-testid="unknown-line" className="basis-full pb-1 pl-[2ch] text-2xs text-warn">
                     Netaira doesn't recognise this command
                   </span>
                 )}
@@ -479,27 +476,33 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
             </div>
           ))}
         </div>
+        {/* What a failed line leaves behind, as this platform really behaves (P1, 2026-12-06: IOS
+            lines take effect as typed, so "end discards what was typed" was untrue there). */}
         {!e.exec && !!e.wrapper?.abort?.length && (
           <div className="pt-1 text-2xs text-fg-subtle">
-            If a line fails: <code className="font-mono text-fg-muted">{e.wrapper.abort.join(' ⏎ ')}</code> discards what was typed.
+            {e.wrapper.candidate ? (
+              <>If a line fails: <code className="font-mono text-fg-muted">{e.wrapper.abort.join(' ⏎ ')}</code> discards what was typed.</>
+            ) : (
+              <>Each line takes effect as it is typed. If one fails, Netaira stops there; the lines before it stay until you roll back.</>
+            )}
           </div>
         )}
       </Section>
 
       {!!e.rollback?.length && (
-        <Section label="Rollback plan" testId="rollback-plan">
-          <div className="selectable overflow-x-auto rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
+        // One rollback in view: where a safety net rolls back, these lines are only the undo by hand.
+        <Section label={net && net.kind !== 'rollback-lines' ? 'Undo by hand' : 'Rollback plan'} testId="rollback-plan">
+          <div className="selectable rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
             {e.rollback.map((c, i) => {
               const cp = copiedOf(e, 'rollback', i)
               return (
-                <div key={i} data-copied={cp ? 'true' : undefined} className={cn('flex w-max min-w-full items-center gap-2 px-2', cp && 'bg-warn-soft')}>
-                  <span data-line-text className="flex-1 whitespace-pre text-fg-muted">{c}</span>
-                  {cp && <CopiedFlag from={cp.from} pinned />}
+                <div key={i} data-copied={cp ? 'true' : undefined} className={cn('flex flex-wrap items-start gap-x-2 px-2', cp && 'bg-warn-soft')}>
+                  <span data-line-text className="min-w-0 flex-1 whitespace-pre-wrap py-0.5 pl-[2ch] -indent-[2ch] text-fg-muted [overflow-wrap:anywhere]">{c}</span>
+                  {cp && <span className="basis-full pb-1 pl-[2ch]"><CopiedFlag from={cp.from} /></span>}
                 </div>
               )
             })}
           </div>
-          {net && net.kind !== 'rollback-lines' && <div className="pt-1 text-2xs text-fg-subtle">For review only: the safety net below is what rolls back.</div>}
           {net?.kind === 'rollback-lines' && perLine && picked.length < e.commands.length && <div className="pt-1 text-2xs text-warn">These lines were written for every proposed line; check them before rolling back a partial approval.</div>}
         </Section>
       )}
@@ -536,7 +539,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       )}
       {pending ? (
         // Review P1-5: the hint wrapped one word per line beside the buttons; it has its own line.
-        <div data-testid="proposal-actions" className="mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
+        <div data-testid="proposal-actions" className="sticky bottom-0 z-10 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
           {readOnly && <ReadOnlyNotice />}
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
             {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}

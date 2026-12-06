@@ -219,3 +219,18 @@ test('a key typed right after a prompt keeps the block that just closed (block d
   })
   await expect.poll(async () => (await blocks(page)).map((b) => b.command)).toEqual(['show clock', 'show version', 'show clock', 'show users'])
 })
+
+test('Esc that clears a selected block stays in Netaira; with nothing open it reaches the device', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show clock\r')
+  await expect.poll(async () => (await blocks(page)).map((b) => b.command)).toContain('show clock')
+  await page.keyboard.press(`${MOD}+ArrowUp`)
+  await expect(page.getByTestId('block-toolbar')).toBeVisible()
+  // IOS takes a stray Esc as a prefix and swallows the next key: "show version" would arrive as "how version".
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('block-rail')).toBeHidden()
+  await page.keyboard.type('show version | include uptime\r')
+  await expect.poll(hop.termText).toMatch(/core-sw1#show version \| include uptime[\s\S]*uptime is[\s\S]*core-sw1#\s*$/)
+  expect(await hop.termText()).not.toMatch(/Invalid input/)
+})

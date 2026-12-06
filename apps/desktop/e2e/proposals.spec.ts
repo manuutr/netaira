@@ -180,20 +180,17 @@ test('proposal: a line copied from recent device output is flagged', async ({ ho
   await flag.first().hover()
   await expect(page.getByRole('tooltip')).toContainText(/show interfaces description/)
   await page.mouse.move(0, 0)
-  // At 1280x800 the panel is narrow. The flag stays inside the well's visible area, pinned to its
-  // right edge over an opaque background; scrolled to the end, the whole line sits left of it.
+  // At 1280x800 the panel is narrow. Every character of the line stays in view: the line wraps
+  // inside the well (no sideways scroll), and the flag sits on its own line below it, never over it.
   await sizeWindow(hop.app, page, 1280, 800)
   for (const row of await card.locator('[data-copied]').all()) {
     const well = row.locator('xpath=..')
+    expect(await well.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     const flag = row.getByTestId('copied-flag')
-    const [w, b] = await Promise.all([well.boundingBox(), flag.boundingBox()])
-    expect(b!.x).toBeGreaterThanOrEqual(w!.x - 1)
-    expect(b!.x + b!.width).toBeLessThanOrEqual(w!.x + w!.width + 1)
-    expect(await flag.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('gradient')
-    await well.evaluate((el) => (el.scrollLeft = el.scrollWidth))
-    const [text, badge] = await Promise.all([row.locator('[data-line-text]').boundingBox(), flag.boundingBox()])
-    expect(text!.x + text!.width).toBeLessThanOrEqual(badge!.x + 1)
-    await well.evaluate((el) => (el.scrollLeft = 0))
+    const [w, text, badge] = await Promise.all([well.boundingBox(), row.locator('[data-line-text]').boundingBox(), flag.boundingBox()])
+    expect(text!.x + text!.width).toBeLessThanOrEqual(w!.x + w!.width + 1)
+    expect(badge!.y).toBeGreaterThanOrEqual(text!.y + text!.height - 1)
+    expect(badge!.x + badge!.width).toBeLessThanOrEqual(w!.x + w!.width + 1)
   }
   await shot(page, 'proposal-v2-copied')
   await card.getByRole('button', { name: 'Reject' }).click()
