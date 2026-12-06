@@ -3,6 +3,7 @@ import { cn, Kbd, Tooltip } from '../../design'
 import { useShortcut } from '../../lib/actions'
 import { clock, elapsed } from '../../lib/time'
 import { airaActivityText, airaVerb, type AiraActivity } from '../ai/aira-state'
+import { isProbeCommand } from '../../lib/engineer-text'
 import { DONE_HOLD_MS, TIMER_AFTER_MS, useLive } from './store'
 
 /** `--dur-fast` in ms, so the JS removal matches the CSS fade (and still happens with motion off). */
@@ -16,7 +17,14 @@ function durFast(): number {
  * once a command has gone 2 s without a prompt, then `done 0:41` for 4 s, then a fade. `now` is the
  * strip's own 1 s clock. Not a live region: a ticking number would be announced every second.
  */
-export function RunTimer({ tabId, now }: { tabId: string; now: number }): React.JSX.Element | null {
+/** How long a ping or traceroute runs before the strip says how to stop it. */
+const BREAK_HINT_MS = 5000
+
+/**
+ * `breakHint`: the device stops a ping or traceroute with Ctrl+Shift+6 (IOS, IOS-XE), not Ctrl+C:
+ * after 5 s the timer says so, quietly. The key already goes to the device as 0x1E.
+ */
+export function RunTimer({ tabId, now, breakHint }: { tabId: string; now: number; breakHint?: boolean }): React.JSX.Element | null {
   const run = useLive((s) => s[tabId]?.run)
   const done = useLive((s) => s[tabId]?.done)
   const [phase, setPhase] = useState<'hold' | 'fade' | 'gone'>('gone')
@@ -40,6 +48,7 @@ export function RunTimer({ tabId, now }: { tabId: string; now: number }): React.
         <span data-run-timer="running" className="inline-flex min-w-0 items-center gap-1 tabular-nums text-fg-muted">
           <span className="min-w-0 max-w-[24ch] truncate font-mono">{run.command}</span>
           <span className="shrink-0">· {clock(ms)}</span>
+          {breakHint && ms >= BREAK_HINT_MS && isProbeCommand(run.command) && <span data-break-hint className="shrink-0 text-fg-subtle">· <Kbd keys="Ctrl+Shift+6" /> to stop</span>}
         </span>
       </Tooltip>
     )

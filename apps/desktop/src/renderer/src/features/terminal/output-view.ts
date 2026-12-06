@@ -1,6 +1,7 @@
 import type { ILink, Terminal } from '@xterm/xterm'
 import { networkTargets, type NetworkTarget } from '../../lib/highlight'
 import { isLinkClick } from '../../lib/links'
+import { expandInterface } from '../../lib/engineer-text'
 import { MAX_TABLE_COLS } from './wide'
 
 /** Inspect rendered rows only. Rejoin soft wraps before measuring aligned, fixed-width columns. */
@@ -36,7 +37,32 @@ export function tableWidth(term: Terminal, start: number, end: number, known = 0
   return width
 }
 
+/**
+ * The full name of an abbreviated interface under the pointer (`Gi1/0/3` → GigabitEthernet1/0/3),
+ * as a small label above it: one DOM node per terminal, display only.
+ */
+function interfaceTip(term: Terminal): { show: (e: MouseEvent, text: string) => void; hide: () => void } {
+  let el: HTMLDivElement | null = null
+  return {
+    show(e, text) {
+      const full = expandInterface(text)
+      const host = term.element
+      if (!full || !host) return
+      el ??= Object.assign(document.createElement('div'), { className: 'hop-link-tip' })
+      el.setAttribute('role', 'tooltip')
+      el.textContent = full
+      if (!el.isConnected) host.append(el)
+      const box = host.getBoundingClientRect()
+      Object.assign(el.style, { display: 'block', left: `${e.clientX - box.left + 8}px`, top: `${e.clientY - box.top - 28}px` })
+    },
+    hide() {
+      if (el) el.style.display = 'none'
+    }
+  }
+}
+
 export function installTargetLinks(term: Terminal, pick: (target: NetworkTarget) => void): void {
+  const tip = interfaceTip(term)
   term.registerLinkProvider({
     provideLinks(y, done) {
       const row = term.buffer.active.getLine(y - 1)
@@ -54,7 +80,8 @@ export function installTargetLinks(term: Terminal, pick: (target: NetworkTarget)
         text: t.text,
         range: { start: { x: column[t.start]!, y }, end: { x: column[t.start + t.text.length - 1]!, y } },
         decorations: { underline: true, pointerCursor: true },
-        activate: (event) => { if (isLinkClick(event)) pick(t) }
+        activate: (event) => { if (isLinkClick(event)) pick(t) },
+        ...(t.kind === 'interface' ? { hover: (event: MouseEvent, text: string) => tip.show(event, text), leave: () => tip.hide() } : {})
       })))
     }
   })

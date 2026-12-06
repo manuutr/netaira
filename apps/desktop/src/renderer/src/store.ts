@@ -42,6 +42,11 @@ export interface Tab {
   configMode?: boolean
   /** The device's own name for that mode, from the prompt (`config-if`, `edit interfaces`): lib/layout promptModeText. */
   cliMode?: string
+  /**
+   * Configuration was entered on an IOS-family device and not yet saved (`write memory`, `copy
+   * running-config startup-config`): running differs from startup. Netaira never saves by itself.
+   */
+  unsaved?: boolean
   /** BEL received while the pane was not focused. */
   bell?: boolean
   /** Output arrived while the pane was not visible. */

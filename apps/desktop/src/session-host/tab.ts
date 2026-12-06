@@ -136,7 +136,8 @@ export class HostTab implements ExecTarget {
     },
     progress: (p) => {
       this.port?.postMessage({ t: 'paste', ...p })
-      if (p.cancelled && !this.disposed && this.connected) this.notice(`Paste stopped: ${p.sent} of ${p.total} lines sent.`)
+      if (p.failed && !this.disposed && this.connected) this.notice(`Paste stopped at line ${p.failed.line} (${p.failed.text}): ${p.failed.error} ${p.sent} of ${p.total} lines sent.`)
+      else if (p.cancelled && !this.disposed && this.connected) this.notice(`Paste stopped: ${p.sent} of ${p.total} lines sent.`)
       if (p.done) this.releaseHeld()
     }
   })
