@@ -74,6 +74,9 @@ test('a line of a fenced code block that is in the terminal links back to it', a
   await axeCheck(page, 'assistant answer with a cited code block line')
   // Dragging across the link to copy part of it selects text; it does not follow the link.
   const link = block.locator('[data-cite]')
+  // Start from no terminal selection, so what is checked below can only come from this drag (a slow
+  // Windows runner left one from the click into the terminal: "·\nGig", not a whole cited row).
+  await page.evaluate(() => (window as unknown as { __netairaTest: { raw(): { clearSelection(): void } | null } }).__netairaTest.raw()?.clearSelection())
   const box = (await link.boundingBox())!
   await page.mouse.move(box.x + 4, box.y + box.height / 2)
   await page.mouse.down()
