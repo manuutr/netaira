@@ -48,6 +48,11 @@ describe('ladderSpans', () => {
     expect(rowRung('down', 'Protocol', ['Gi1/0/2', 'unassigned', 'YES', 'unset', 'administratively down', 'down'], h)).toBe('neutral')
     expect(rowRung('down', 'Protocol', ['Gi1/0/4', 'unassigned', 'YES', 'unset', 'down', 'down'], h)).toBe('danger')
     expect(rowRung('up', 'Protocol', ['Gi1/0/1', 'unassigned', 'YES', 'unset', 'up', 'up'], h)).toBe('ok')
+    // The TextFSM field names the table uses.
+    const t = ['INTERFACE', 'IP_ADDRESS', 'STATUS', 'PROTO']
+    expect(rowRung('down', 'PROTO', ['Gi1/0/2', 'unassigned', 'administratively down', 'down'], t)).toBe('neutral')
+    expect(rowRung('down', 'PROTOCOL_STATUS', ['Et1', 'disabled', 'down'], ['INTERFACE', 'LINK_STATUS', 'PROTOCOL_STATUS'])).toBe('neutral')
+    expect(rowRung('down', 'PROTO', ['Gi1/0/4', 'unassigned', 'down', 'down'], t)).toBe('danger')
     expect(rowRung('administratively down', 'Status', ['Gi1/0/2', 'unassigned', 'YES', 'unset', 'administratively down', 'down'], h)).toBe('neutral')
   })
 })

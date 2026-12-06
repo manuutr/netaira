@@ -132,12 +132,10 @@ export const airaMarkWins = (activity: AiraActivity | null, glyph: Glyph | undef
  */
 /** Running ≠ startup on a connected session: one marker, the same in Open connections and the tree. */
 export const UNSAVED_LABEL = 'Unsaved: running config differs from startup'
-export function UnsavedMark({ className }: { className?: string }): React.JSX.Element {
-  return (
-    <Tooltip label={UNSAVED_LABEL}>
-      <span role="img" aria-label={UNSAVED_LABEL} data-unsaved className={cn('size-1.5 shrink-0 rounded-full ring-1 ring-warn', className)} />
-    </Tooltip>
-  )
+export function UnsavedMark({ className, tip = true }: { className?: string; tip?: boolean }): React.JSX.Element {
+  const mark = <span role="img" aria-label={UNSAVED_LABEL} data-unsaved className={cn('size-1.5 shrink-0 rounded-full ring-1 ring-warn', className)} />
+  // Where the row has its own tooltip (Open connections), the fact is said there, once.
+  return tip ? <Tooltip label={UNSAVED_LABEL}>{mark}</Tooltip> : mark
 }
 
 /** SessionStatus plus the unsaved marker when one of its tabs has configuration not saved (tree rows). */

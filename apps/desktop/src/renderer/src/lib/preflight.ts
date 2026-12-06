@@ -1,4 +1,4 @@
-import type { ModeId } from '@netaira/cli-model'
+import { resolve, type ModeId, type PlatformId } from '@netaira/cli-model'
 import { classify, isPlatform, type Platform } from '@netaira/guard'
 
 /**
@@ -24,12 +24,26 @@ export interface Preflight {
   lines: PreflightLine[]
   counts: Record<PreflightKind, number>
   /**
-   * A configuration line comes while the walk is still at exec (no `configure terminal` first): the
-   * device would reject it there. Only from a known exec prompt.
+   * A line that only global configuration takes (`hostname`, `interface …`) comes while the walk is
+   * still at exec (no `configure terminal` first): the device would reject it there. Only from a
+   * known exec prompt, on platforms that enter configuration with `configure terminal`.
    */
   needsConfigure: boolean
   /** The riskiest line, or null when nothing was classified. */
   worst: Exclude<PreflightKind, 'comment'> | null
+}
+
+/** Platforms whose configuration starts with `configure terminal` from exec. */
+const CONF_T = new Set(['ios', 'iosxe', 'nxos', 'eos', 'asa'])
+/** A line the device rejects at exec but takes in global config (`hostname`, `interface`, `router bgp`). */
+function configOnly(platform: string, text: string): boolean {
+  if (!CONF_T.has(platform)) return false
+  try {
+    const p = platform as PlatformId
+    return resolve(p, 'exec', text).status === 'invalid' && ['ok', 'incomplete'].includes(resolve(p, 'config', text).status)
+  } catch {
+    return false
+  }
 }
 
 const ORDER: Exclude<PreflightKind, 'comment'>[] = ['read', 'config', 'disruptive', 'blocked']
@@ -54,7 +68,7 @@ export function preflight(platform: string, lines: readonly string[], start: Mod
     out.push({ text, kind: c.kind, reason: c.reason })
     counts[c.kind]++
     if (!worst || ORDER.indexOf(c.kind) > ORDER.indexOf(worst)) worst = c.kind
-    if (start === 'exec' && mode === 'exec' && (c.kind === 'config' || c.kind === 'disruptive') && c.nextMode !== 'config' && !c.leavesConfig) needsConfigure = true
+    if (start === 'exec' && mode === 'exec' && !needsConfigure && c.kind !== 'read' && c.nextMode !== 'config' && !c.leavesConfig && configOnly(platform, text)) needsConfigure = true
     // The mode the next line is typed in.
     if (c.leavesConfig) {
       const word = (c.expanded || text).trim().toLowerCase()

@@ -190,7 +190,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     termRef.current = term
     let tableCols = 0
     let historyCols = 0
-    let paneCols = 0
+    let widestCols = 0
     const fitGrid = () => {
       if (!term.element || !host.current?.offsetWidth) return
       const dims = fit.proposeDimensions()
@@ -202,16 +202,14 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (term.buffer.active.type === 'normal' && term.buffer.active.length >= 25_000 && dims.cols < term.cols) historyCols = Math.max(historyCols, term.cols)
       const preserved = preservedCols(tableCols, historyCols, cellWidth, window.devicePixelRatio)
       const overflow = term.buffer.active.type === 'normal' && preserved > dims.cols
-      // Round 3 (ENGINEER-NATIVE "Wide output beside a panel"): kept columns that stop fitting
-      // because the pane got narrower (a panel opened, a split) wrap, so the prompt and the left
-      // edge stay in view; Fit columns is one click away in the strip. Output that arrives wider
-      // than the pane keeps its columns (the engineer just asked for that table). Deep scrollback
+      // Round 3 (ENGINEER-NATIVE "Wide output beside a panel"): kept columns that would fit the
+      // widest this pane has been, but not its width now (a panel or split narrowed it), wrap, so the
+      // prompt and the left edge stay in view; Fit columns is one click away in the strip. Output
+      // wider than the pane has ever been keeps its columns (that table needs them). Deep scrollback
       // (kept to avoid a long reflow) and the engineer's own choice are left alone.
-      // It fitted before this resize and does not now.
-      const narrowed = paneCols > 0 && dims.cols < paneCols && preserved <= paneCols
-      paneCols = dims.cols
+      widestCols = Math.max(widestCols, dims.cols)
       if (!wrapChosen.current) {
-        if (overflow && narrowed && !wrap.current && historyCols < preserved) {
+        if (overflow && !wrap.current && historyCols < preserved && preserved <= widestCols) {
           wrap.current = autoWrap.current = true
           setWrapped(true)
         } else if (!overflow && autoWrap.current) {

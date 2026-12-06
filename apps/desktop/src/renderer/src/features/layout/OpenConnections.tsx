@@ -131,7 +131,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>
       <span className="sr-only">{title}</span>
       {/* Running ≠ startup on one of its sessions: a quiet warn ring, named in the row's tooltip. */}
-      {unsaved && <UnsavedMark />}
+      {unsaved && <UnsavedMark tip={false} />}
       {accent && <span aria-hidden className={cn('h-0.5 w-2.5 shrink-0 rounded-full', accent.bar)} />}
       {ws.zoomedPaneId && (
         <Tooltip label="Pane zoomed" shortcut={sc('pane.zoom')}>

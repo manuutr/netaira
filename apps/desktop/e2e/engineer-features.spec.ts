@@ -65,6 +65,8 @@ test('running ≠ startup: unsaved after config, cleared by a confirmed write; c
   await page.keyboard.type('end\r', { delay: 15 })
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await expect(page.locator('[role=tab] [data-unsaved]').first()).toBeVisible()
+  // The same marker, with the same words, in Open connections and the session tree (round 3).
+  for (const where of ['[data-open-connections]', '#session-tree']) await expect(page.locator(`${where} [data-unsaved]`).first()).toHaveAttribute('aria-label', 'Unsaved: running config differs from startup')
   // Closing asks, with Save first: it keeps the tab and types the save for you to send.
   await page.keyboard.press(`${MOD}+W`)
   const ask = page.getByRole('dialog', { name: 'Close core-sw1?' })

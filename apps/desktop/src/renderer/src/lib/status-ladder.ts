@@ -55,8 +55,8 @@ export function cellRung(cell: string, header = ''): Rung | undefined {
  */
 export function rowRung(cell: string, header: string, row: readonly string[], headers: readonly string[]): Rung | undefined {
   const own = cellRung(cell, header)
-  if (own && own !== 'neutral' && /^proto(?:col)?$/i.test(header.trim().replace(/[_\s]+/g, ''))) {
-    const s = headers.findIndex((h) => /^(?:status|link_?status|admin)$/i.test(h.trim()))
+  if (own && own !== 'neutral' && /^(?:proto|protocol|protocolstatus)$/i.test(header.replace(/[_\s-]+/g, ''))) {
+    const s = headers.findIndex((h) => /^(?:status|linkstatus|adminstatus|admin)$/i.test(h.replace(/[_\s-]+/g, '')))
     if (s >= 0 && cellRung(row[s] ?? '', headers[s]!) === 'neutral') return 'neutral'
   }
   return own
