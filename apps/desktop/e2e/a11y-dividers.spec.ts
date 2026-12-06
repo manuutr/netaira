@@ -89,7 +89,7 @@ test('sidebar and assistant dividers: arrows, Shift+arrows, Home/End, Enter, rem
   await page.keyboard.press('Enter')
   await page.keyboard.press('Enter')
   await expect.poll(() => width(ai)).toBeGreaterThan(290)
-  await expect(page.getByRole('button', { name: 'Toggle assistant' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Toggle Aira' })).toHaveAttribute('aria-pressed', 'true')
   await expect.poll(() => width(ai)).toBeGreaterThan(aiKept - 2)
 
   // Remembered: a reload brings back both widths (once both are stored; lib/panel-sizes.ts).

@@ -1,6 +1,6 @@
 # Packet capture
 
-Open the **Assistant**, drop a saved PCAP or PCAPNG onto the chat, or use the **Attach packet capture** paperclip to choose a file. Netaira includes its Wireshark decoder and analyzes the file locally. This works without a terminal session, workstation capture drivers or a separate Wireshark installation.
+Open **Aira**, drop a saved PCAP or PCAPNG onto the chat, or use the **Attach packet capture** paperclip to choose a file. Netaira includes its Wireshark decoder and analyzes the file locally. This works without a terminal session, workstation capture drivers or a separate Wireshark installation.
 
 The chat shows the frame count and observed signals as soon as the file opens. Choose **Analyze capture** or enter a question, such as “Which frame shows why DNS failed?” You can ask follow-up questions about the same attachment or choose **Inspect frames** to verify the answer. AI replies use the provider configured in Netaira. You can inspect the frames without connecting a provider. Dropping a new file starts a new capture conversation.
 

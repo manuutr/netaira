@@ -248,6 +248,11 @@ test('SCP device: copy a file to flash: by path, then the verify command', async
   await ask.getByRole('button', { name: 'Replace' }).click()
   const queue = panel.getByRole('region', { name: 'Transfers' })
   await expect(queue.getByRole('listitem', { name: 'Upload c2900.bin: Done' })).toBeVisible()
+  // P2-13: the panel says it once and short; that SCP can't resume is on the transfer row.
+  await expect(panel).toContainText('Browse the device, or enter a full path.')
+  await expect(panel.locator('p').filter({ hasText: 'a retry starts over' })).toHaveCount(0)
+  await queue.getByRole('listitem', { name: 'Upload c2900.bin: Done' }).locator('[data-scp-note]').hover()
+  await expect(page.getByRole('tooltip')).toHaveText("SCP can't resume: a retry starts over")
   await expect(queue.getByText(`verify /md5 flash:c2900.bin ${md5(body)}`)).toBeVisible()
   const fs = deviceFs(iosDev)
   expect(fs.files.get(resolvePath(fs, 'flash:c2900.bin'))?.data.equals(body)).toBe(true)

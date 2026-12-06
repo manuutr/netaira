@@ -501,9 +501,6 @@ test('capture: AI onboarding (F2) and local output filters (F5b)', async ({ hop 
     await setup.getByRole('button', { name: 'Connect' }).click()
     await expect(page.getByText(/Gi1\/0\/2, the uplink to isp-r2, is administratively down/)).toBeVisible()
     await snap(page, '32-ai-connected-question-answered')
-    await page.getByRole('button', { name: 'New conversation' }).click()
-    await expect(page.getByTestId('ai-intro')).toBeVisible()
-    await snap(page, '32b-ai-first-run-card')
   })
 
   await step(page, 'settings-assistant', async () => {

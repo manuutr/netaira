@@ -285,7 +285,7 @@ test('axe: connection details, endpoint history and completed assistant code', a
   await expect(page.getByRole('textbox', { name: 'Quick connect' })).toBeFocused()
   await axeCheck(page, 'quick connect with history')
   await page.keyboard.press('Escape')
-  if (await page.getByRole('button', { name: 'Toggle assistant', exact: true }).getAttribute('aria-pressed') !== 'true') await page.keyboard.press(MOD + '+I')
+  if (await page.getByRole('button', { name: 'Toggle Aira', exact: true }).getAttribute('aria-pressed') !== 'true') await page.keyboard.press(MOD + '+I')
   const input = page.getByPlaceholder(/Ask about core-sw1/)
   await input.fill('Give me a CLI example')
   await input.press('Enter')

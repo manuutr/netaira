@@ -85,11 +85,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |
-| **Theme** | Colors for terminal output. | Netaira (follows the app theme) | `termTheme`<br>`netaira://settings/terminal/termTheme` |
 | **Smooth caret movement** | Ease the blinking bar cursor between cells. | — | `termSmoothCaret`<br>`netaira://settings/terminal/termSmoothCaret` |
-| **Font ligatures** | Join operator pairs such as arrows in the terminal font. | — | `termLigatures`<br>`netaira://settings/terminal/termLigatures` |
-| **Font** | Any installed monospace font. Empty uses the bundled JetBrains Mono. | Bundled JetBrains Mono | `termFontFamily`<br>`netaira://settings/terminal/termFontFamily` |
-| **Size and spacing** | Font size and line height of the terminal. | 13 px, line height 1.2 | `termFontSize`<br>`netaira://settings/terminal/termFontSize` |
 | **Cursor** | Block, bar or underline, and whether it blinks. Reduced motion stops the blink. | Bar, blinking | `termCursorStyle`<br>`netaira://settings/terminal/termCursorStyle` |
 | **Restore history** | Keep each session's last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security. | On | `termRestoreScrollback`<br>`netaira://settings/terminal/termRestoreScrollback` |
 | **Scrollback** | Lines kept per tab. More lines use more memory (about 1 MB per 10,000 lines). | 20,000 lines | `termScrollback`<br>`netaira://settings/terminal/termScrollback` |
@@ -113,7 +109,10 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Terminal palettes** | Browse built-in and saved terminal palettes, filter by dark or light, and preview device output before saving. | — | `themeLibrary`<br>`netaira://settings/themes/themeLibrary` |
 | **Theme generator** | Build a terminal theme from a base and an accent colour (OKLCH). Lightness is tuned until every colour passes WCAG AA. | — | `themeGenerator`<br>`netaira://settings/themes/themeGenerator` |
 | **Import and export** | Preview a Netaira, iTerm2, MobaXterm (.ini) or Royal TS (.rtcp or .termcolors) palette. | — | `themeImport`<br>`netaira://settings/themes/themeImport` |
-| **Font preview** | Choose the font in Terminal. This preview checks its glyphs. | — | `fontPreview`<br>`netaira://settings/themes/fontPreview` |
+| **Font** | Any installed monospace font. Empty uses the bundled JetBrains Mono. | Bundled JetBrains Mono | `termFontFamily`<br>`netaira://settings/themes/termFontFamily` |
+| **Size and spacing** | Font size and line height of the terminal. | 13 px, line height 1.2 | `termFontSize`<br>`netaira://settings/themes/termFontSize` |
+| **Font ligatures** | Join operator pairs such as arrows in the terminal font. | — | `termLigatures`<br>`netaira://settings/themes/termLigatures` |
+| **Font preview** | A sample in the terminal font that checks, by drawing them, whether it has ligatures and Nerd Font glyphs. | — | `fontPreview`<br>`netaira://settings/themes/fontPreview` |
 
 ### Keyboard
 
@@ -160,6 +159,6 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Sessions from other tools** | SecureCRT, MobaXterm, PuTTY, ssh_config or a CSV. You review every session first; passwords are never imported. | — | `importSessions`<br>`netaira://settings/data/importSessions` |
 | **NetBox / Nautobot** | Pull devices from NetBox or Nautobot, then re-sync whenever it changes. The token is kept in the vault. | — | `netbox`<br>`netaira://settings/data/netbox` |
 
-75 settings in 14 sections.
+74 settings in 14 sections.
 
 <!-- /generated:settings -->

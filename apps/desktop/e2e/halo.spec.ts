@@ -18,7 +18,7 @@ test('the light circles the composer while Aira works, and laps the Assistant bu
   await composer.fill('what version?')
   await composer.press('Enter')
   await expect(page.getByTestId('ai-status').locator('[data-halo=run]')).toHaveCount(1)
-  const toggle = page.getByRole('button', { name: 'Toggle assistant' })
+  const toggle = page.getByRole('button', { name: 'Toggle Aira' })
   await toggle.click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await expect(toggle.locator('[data-halo=once]')).toHaveCount(0)

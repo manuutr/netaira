@@ -694,9 +694,9 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
     )
   return (
     <div className="h-full overflow-auto px-4 py-3">
+      {/* P2-13: one short line; that SCP can't resume is said on the transfer row, where it matters. */}
       <p className="max-w-[68ch] text-sm text-fg-muted">
-        {supportsScpDirectory(platform) ? 'Browse the directory with a read-only SSH command, or enter a file path to use SCP.' : 'Use a full file path to preview or copy a file over SCP.'}{' '}
-        <span className="text-fg-subtle">SCP transfers can’t resume; a retry starts over.</span>
+        {supportsScpDirectory(platform) ? 'Browse the device, or enter a full path.' : 'Enter a full path on the device.'}
       </p>
       {supportsScpDirectory(platform) && <ScpDirectory tabId={tabId} roots={info.roots} pick={(path) => { setFrom(path); setPreview(path) }} />}
       <div className="mt-3 grid max-w-3xl gap-3 @[640px]/files:grid-cols-2">
@@ -747,7 +747,7 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
         </form>
       </div>
       {preview && <FilePreviewDialog key={preview} tabId={tabId} path={preview} close={() => setPreview(null)} />}
-      {platform === 'auto' && <p className="mt-3 text-xs text-fg-subtle">Set the platform to get filesystem suggestions and the verify command after an upload.</p>}
+      {platform === 'auto' && <p className="mt-3 text-xs text-fg-subtle">Set the platform for filesystem suggestions and an upload check.</p>}
     </div>
   )
 }

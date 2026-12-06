@@ -252,7 +252,7 @@ test('double-click on empty title bar space maximises the window (Linux; Windows
   await page.mouse.dblclick(box!.x + box!.width - 20, box!.y + 10)
   await expect.poll(calls).toEqual(['maximize'])
   // A double-click on a control is that control's, not the bar's.
-  await page.getByRole('button', { name: 'Toggle assistant' }).dblclick()
+  await page.getByRole('button', { name: 'Toggle Aira' }).dblclick()
   await expect.poll(calls).toEqual(['maximize'])
 })
 

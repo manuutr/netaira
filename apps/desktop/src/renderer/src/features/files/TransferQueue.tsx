@@ -44,7 +44,13 @@ function Row({ it }: { it: TransferItem }): React.JSX.Element {
       className={cn('group border-b border-line px-3 py-2', it.draggable && 'cursor-grab')}
     >
       <div className="flex items-center gap-2">
-        <Dir aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+        {it.protocol === 'scp' ? (
+          <Tooltip label="SCP can't resume: a retry starts over" side="left">
+            <span data-scp-note className="flex shrink-0"><Dir aria-hidden className="size-3.5 text-fg-subtle" /><span className="sr-only">SCP can't resume: a retry starts over</span></span>
+          </Tooltip>
+        ) : (
+          <Dir aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+        )}
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm text-fg" title={it.localName}>
             {it.localName}
@@ -227,9 +233,15 @@ export function TransferQueue({ open, compact }: { open: boolean; compact: boole
       )}
       {!compact && (
         <div className="mt-auto flex h-8 shrink-0 items-center gap-1 border-t border-line pl-3 pr-1 text-2xs text-fg-subtle">
-          <span className="min-w-0 flex-1 truncate" title={dir ?? undefined}>
-            {dir ? `Downloads go to ${dir}` : 'You pick a download folder on the first download'}
-          </span>
+          {/* P2-13: short enough to fit the 20rem column; a long folder keeps its end (the folder name) in view. */}
+          {dir ? (
+            <>
+              <span className="shrink-0">Saves to</span>
+              <span data-download-dir className="min-w-0 flex-1 truncate text-left font-mono [direction:rtl]" title={dir}><bdi>{dir}</bdi></span>
+            </>
+          ) : (
+            <span className="min-w-0 flex-1 truncate">No download folder yet</span>
+          )}
           <Button variant="ghost" size="sm" onClick={chooseDir}>
             {dir ? 'Change' : 'Choose'}
           </Button>

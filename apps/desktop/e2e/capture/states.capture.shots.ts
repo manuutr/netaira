@@ -37,8 +37,8 @@ test('platform unknown: AI commands blocked, in the status bar, the tab and the 
     await pw.press('Enter')
     await expect.poll(hop.termText).toMatch(/\] >\s*$/)
     await expect(page.getByRole('button', { name: /Platform unknown — Aira can’t run commands · Set platform/ })).toBeVisible({ timeout: 20_000 })
-    await page.getByRole('button', { name: 'Toggle assistant' }).click()
-    await expect(page.getByRole('button', { name: 'Toggle assistant' })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('button', { name: 'Toggle Aira' }).click()
+    await expect(page.getByRole('button', { name: 'Toggle Aira' })).toHaveAttribute('aria-pressed', 'true')
     await page.locator('.xterm:visible').first().click()
     await snap(page, '44-platform-unknown')
   } finally {

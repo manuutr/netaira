@@ -96,6 +96,7 @@ const DESCRIPTIONS: Record<string, string> = {
   aiAccount: 'Sign in with your ChatGPT or GitHub Copilot subscription through its official CLI, or disconnect it.',
   aiRunTokenBudget: 'Tokens one question may use, all model turns together (output counts 5×). The run is told to finish at the limit. A team policy can set a lower maximum.',
   termFontSize: 'Font size and line height of the terminal.',
+  fontPreview: 'A sample in the terminal font that checks, by drawing them, whether it has ligatures and Nerd Font glyphs.',
   termCursorStyle: 'Block, bar or underline, and whether it blinks. Reduced motion stops the blink.',
   termScreenReader: 'Reads new output of the active tab through your screen reader, at most once a second, and summarises long output. Mod+Alt+B opens the scrollback as plain text.',
   theme: 'Dark or light app theme. The terminal follows it unless you pick a terminal theme.',

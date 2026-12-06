@@ -77,18 +77,19 @@ export function TitleBar(): React.JSX.Element {
           </>
         )}
         <NewMenuButton className={iconBtn} />
-        <Tooltip label={aiOpen ? 'Hide assistant' : 'Show assistant'} shortcut={sc('ai.toggle')}>
+        <Tooltip label={aiOpen ? 'Hide Aira' : 'Show Aira'} shortcut={sc('ai.toggle')}>
           <Button
             variant="ghost"
             size="sm"
-            aria-label="Toggle assistant"
+            aria-label="Toggle Aira"
             aria-controls="ai"
             aria-pressed={aiOpen}
             className={cn('relative h-7 gap-1.5 rounded-md px-2 [-webkit-app-region:no-drag]', aiOpen && 'bg-active text-fg')}
             onClick={() => useUi.getState().set({ aiOpen: !aiOpen })}
           >
             {lap > 0 && !aiOpen && <Halo key={lap} mode="once" />}
-            <PanelRight /> Assistant
+            {/* P2-12: one name for her everywhere (menu, panel, palette). */}
+            <PanelRight /> Aira
           </Button>
         </Tooltip>
       </div>

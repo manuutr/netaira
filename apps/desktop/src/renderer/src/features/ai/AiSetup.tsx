@@ -117,9 +117,12 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
           Keep the assistant on this machine is on: only Ollama at a localhost address can be used. Turn it off in Settings › Assistant.
         </p>
       )}
-      <p className="text-2xs leading-snug text-fg-muted">
-        Netaira masks recognized secrets, device names and interface descriptions. Network addresses and free-form notes can still reach the model.
-      </p>
+      {/* P2-11: one privacy line. A cloud key says where requests go in its own line below. */}
+      {!cloud && (
+        <p className="text-2xs leading-snug text-fg-muted">
+          Netaira masks recognized secrets, device names and interface descriptions. Network addresses and free-form notes can still reach the model.
+        </p>
+      )}
 
       {isAccount(provider) ? <AccountSignIn key={provider} provider={provider} onUse={() => void connect()} /> : cloud ? (
         <div className="space-y-2">
@@ -141,8 +144,8 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
             : <label className="block space-y-1 text-2xs text-fg-muted">{cloud.label} model ID
                 <Input value={model} onChange={(e) => setModel(e.target.value)} className="font-mono" />
               </label>}
-          <p className="text-2xs leading-snug text-fg-subtle">
-            Netaira sends requests to {cloud.host} using your {cloud.label} API account. The key is encrypted in your vault.
+          <p className="text-2xs leading-snug text-fg-muted">
+            Requests go to {cloud.host} with recognized secrets, device names and interface descriptions masked; network addresses and free-form notes can still reach the model. The key is encrypted in your vault.
           </p>
           {vault?.mode === 'session' && <p className="text-2xs text-warn">Session-only vault: the key is forgotten when Netaira quits.</p>}
         </div>

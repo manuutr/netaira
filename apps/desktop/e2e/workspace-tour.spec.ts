@@ -33,7 +33,7 @@ test('tour visits the workspace, restores the layout, and can be skipped and rep
   await tour.getByRole('button', { name: 'Finish' }).click()
   await expect(tour).toBeHidden()
   await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'false')
-  await expect(page.getByRole('button', { name: 'Toggle assistant' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Toggle Aira' })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('.xterm')).toHaveCount(0)
   await page.keyboard.press(MOD + '+K')
   const palette = page.getByRole('combobox', { name: 'Command palette' })
