@@ -122,7 +122,9 @@ export const PolicySchema = z.strictObject({
   /** Outside MCP servers allowed: name, URL or command patterns (`*` matches anything); others are refused. */
   allowedMcpServers: z.array(z.string().trim().min(1).max(300)).max(100).optional(),
   /** Outside tools allowed: `server/tool` patterns (`*` matches anything); others cannot be enabled. */
-  allowedMcpTools: z.array(z.string().trim().min(1).max(200)).max(200).optional()
+  allowedMcpTools: z.array(z.string().trim().min(1).max(200)).max(200).optional(),
+  /** `true`: no local documents; the assistant never searches them. */
+  disableDocuments: z.boolean().optional()
 })
 
 export type Policy = z.infer<typeof PolicySchema>
@@ -148,6 +150,7 @@ export function locksOf(p: Policy): PolicyLocks {
     mcpClientDisabled: !!p.disableMcpClient,
     allowedMcpServers: p.allowedMcpServers ?? null,
     allowedMcpTools: p.allowedMcpTools ?? null,
+    documentsDisabled: !!p.disableDocuments,
     blockedCommands: blocked,
     fleetMaxConcurrency: p.fleet?.maxConcurrency ?? null,
     fleetMaxTokenBudget: p.fleet?.maxTokenBudget ?? null,
@@ -184,6 +187,8 @@ export const FAIL_CLOSED: PolicyLocks = {
   mcpServerDisabled: true,
   // No outside tool is called, and no local program is started for one.
   mcpClientDisabled: true,
+  // No document passages either: the broken file may have meant to keep them on the machine.
+  documentsDisabled: true,
   // AI is off anyway; set explicitly so no image is accepted if that ever changes.
   assistantImagesDisabled: true,
   builtinPersonasOnly: true

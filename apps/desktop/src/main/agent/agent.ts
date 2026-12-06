@@ -25,6 +25,7 @@ import { FORTIOS_API_HINT, FortiApiTools } from '../vendor-api/tools'
 import type { FortiApiStore } from '../vendor-api/store'
 import { OUTSIDE_HINT, OutsideTools, type OutsideToolsDeps } from '../mcp-client/tools'
 import type { RunTool } from '../mcp-client/service'
+import { DOCUMENTS_HINT, DocumentTools, type DocumentToolsDeps } from '../documents/tools'
 
 /**
  * The per-tab chat assistant: one persistent conversation per tab, at most one run per tab, and
@@ -51,6 +52,8 @@ export interface AgentDeps {
   fortiApi?: Pick<FortiApiStore, 'info' | 'token'>
   /** Outside MCP tools the engineer approved (mcp-client/): offered in a tab's own runs only, never to agent access, suggestions, plans or fleet. */
   outside?: { forRun: () => Promise<RunTool[]> } & Pick<OutsideToolsDeps, 'service' | 'egress'>
+  /** The engineer's local documents (documents/library.ts): `search_documents` is offered when one is indexed and the policy allows it. */
+  documents?: Pick<DocumentToolsDeps, 'library' | 'enabled'>
 }
 
 export class Agent {
@@ -66,6 +69,8 @@ export class Agent {
   /** Recent redacted device output per tab, for the copied-line flag on proposal cards. */
   private recent = new Map<string, RecentOutput>()
   private readonly suggestions = new SuggestionStore()
+  /** Document citation ids handed out per tab ("D1", "D2" …), so an id names one passage in the conversation. */
+  private cites = new Map<string, number>()
   /** The tools' view of `d`, read at call time (so a replaced `d.settings` or `d.emit` applies at once). */
   private readonly tools: DeviceToolsDeps
 
@@ -132,6 +137,7 @@ export class Agent {
     this.conversations.delete(tabId)
     this.recent.delete(tabId)
     this.suggestions.dropTab(tabId)
+    this.cites.delete(tabId)
   }
 
   /** The user's confirm or rollback of an applied change (the card); the model never calls this. */
@@ -310,7 +316,13 @@ export class Agent {
     const outside = o && outsideList.length
       ? new OutsideTools(tab, { service: o.service, egress: o.egress, tools: outsideList, term: this.d.term, audit: this.d.audit, emit: (e) => this.ev(e), privacy, ask: (...a) => this.proposals.askOutside(...a), timeoutMs: () => this.d.settings.get().commandTimeoutMs })
       : null
-    const device = combineTools(combineTools(combineTools(cli, controllers), api), outside)
+    const lib = this.d.documents
+    const docs =
+      // Not in a summon run: its inline card has no place for the source list.
+      lib && !req.summon && DocumentTools.available(lib.library, lib.enabled())
+        ? new DocumentTools({ ...lib, audit: this.d.audit, emit: (e) => this.ev(e), privacy, cite: () => `D${this.cites.set(tab.tabId, (this.cites.get(tab.tabId) ?? 0) + 1).get(tab.tabId)}` })
+        : null
+    const device = combineTools(combineTools(combineTools(combineTools(cli, controllers), api), docs), outside)
     // Per-run token budget (Trust UX): fleet/budget.ts's meter with one account that holds it all.
     const settings = this.d.settings.get()
     const budget = clampRunBudget(settings.aiRunTokenBudget)
@@ -352,7 +364,7 @@ export class Agent {
         const session = (this.d.term.get(tab.tabId) ?? tab).session
         privacy.addSession(session)
         // The persona goes last, after every fixed rule (suggest and summon rules included).
-        return withPersona(systemPrompt(session, { iosxeRevertTimer: !!this.d.settings.get().iosxeRevertTimer }) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (api && !suggest ? `\n${FORTIOS_API_HINT}` : '') + (outside && !suggest ? `\n${OUTSIDE_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
+        return withPersona(systemPrompt(session, { iosxeRevertTimer: !!this.d.settings.get().iosxeRevertTimer }) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (api && !suggest ? `\n${FORTIOS_API_HINT}` : '') + (docs && !suggest ? `\n${DOCUMENTS_HINT}` : '') + (outside && !suggest ? `\n${OUTSIDE_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
       },
       tools,
       emit: (e) => this.ev(e.type === 'done' && e.error && /token budget/.test(e.error) ? { ...e, error: `${e.error} Raise it in Settings › Assistant (run budget: ${budget.toLocaleString('en-US')} tokens).` } : e),

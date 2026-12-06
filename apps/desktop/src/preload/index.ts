@@ -99,6 +99,13 @@ const api: NetairaApi = {
     save: (input) => inv('controllers:save', input),
     remove: (id) => inv('controllers:remove', id)
   },
+  documents: {
+    list: () => inv('documents:list'),
+    add: () => inv('documents:add'),
+    remove: (id) => inv('documents:remove', id),
+    reindex: (id) => inv('documents:reindex', id),
+    reveal: (id) => inv('documents:reveal', id)
+  },
   fortiApi: {
     info: (sessionId) => inv('fortiApi:info', { sessionId }),
     probe: (sessionId, port) => inv('fortiApi:probe', { sessionId, port }),

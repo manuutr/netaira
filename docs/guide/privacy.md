@@ -26,6 +26,8 @@ This applies to the question, selected lines, system context, tool output, and c
 
 With ChatGPT or GitHub Copilot, the local official client receives a masked prompt and sends its own network request. Netaira records that handoff when logging is enabled. The client runs in a private temporary profile. Netaira seals saved account files in the vault and removes the temporary profile after each run. [Sign-in and disconnect](ai-assistant.md#using-an-existing-subscription)
 
+**Your documents.** Runbooks and standards you add under Settings › Assistant › **Documents** are read and indexed on this machine; there is no embedding or search service. When Aira searches them, only the passages found (at most five per search, 12,000 characters in all) go to your model provider, in the same request as any tool result: secrets redacted, names masked as above, and recorded in **What left this machine**. The audit log records each search's words and the files that matched, not the passages. [Your documents](ai-assistant.md#your-documents)
+
 **Images are not masked.** An image you attach (a screenshot of a device GUI, a topology diagram, a photo of a rack or a console) is sent to the provider as it is: text inside it, such as hostnames, IP addresses or configuration, can't be redacted or replaced with aliases, because masking works on text only. The composer says so under every attached image. Netaira decodes, scales (at most 1,568 px on the long side) and re-encodes each image before it is sent, which drops EXIF and location metadata, and main checks its type, size and dimensions again. Only models that read images get them; any other model is refused before anything is sent. The **What left this machine** log stores a placeholder for each image (type, size in pixels and bytes, SHA-256), never its bytes. A team policy can turn image attachments off (`assistantImages: false`), and **Keep the assistant on this machine** keeps images on this machine too.
 
 **What can still identify a network?** IP addresses other than recognized management hosts, route prefixes, MAC addresses, interface identifiers, VLAN and VRF values, timestamps, and free-form text can remain visible. A partial selection or an unfamiliar format can lose the context needed to recognize a sensitive label. Automatic masking supports a troubleshooting conversation. For data that must stay local, choose an on-device Ollama endpoint.
@@ -60,6 +62,7 @@ Netaira keeps its data in your user profile:
 
 - the database: sessions, folders, credential profiles (secrets encrypted), settings, known hosts, the audit log, config backups and the egress log (both encrypted);
 - encrypted scrollback for **Restore history**;
+- the text and search index of [documents](ai-assistant.md#your-documents) you added (owner-only files in `documents/`, not encrypted: they are copies of files that sit unencrypted beside them already; **Remove** deletes the copy);
 - session logs, only where you turned logging on, in the log folder you chose (plain text, as the device printed it).
 
 Every secret is encrypted with one data key, protected by the OS keychain, a master password or nothing at all (session only). See [Sessions › The vault](sessions.md#the-vault). Uninstalling Netaira does not delete your profile.
