@@ -1,6 +1,6 @@
 # AI assistant
 
-Open **Assistant** to ask a networking question before connecting to a device. Try “Which device should I check first for users losing connectivity?” The workspace chat has no terminal of its own: it never logs in or runs a command. In **Workspace**, Netaira can suggest matching saved devices, explain why each is relevant, and preview the question it will take to that device. Choose **Connect and ask** to open the session or **Ask** to use an existing connection.
+Open **Aira** in the title bar to ask a networking question before connecting to a device. Try “Which device should I check first for users losing connectivity?” The workspace chat has no terminal of its own: it never logs in or runs a command. In **Workspace**, Netaira can suggest matching saved devices, explain why each is relevant, and preview the question it will take to that device. Choose **Connect and ask** to open the session or **Ask** to use an existing connection.
 
 The device conversation can collect read-only command output and explain what it found. You review the exact lines of any proposed configuration change. Each command it tries appears in the audit log. [Safety and audit](safety-and-audit.md)
 

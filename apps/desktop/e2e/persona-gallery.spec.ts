@@ -28,7 +28,7 @@ async function fromPalette(page: Page) {
 }
 
 async function openPanel(page: Page) {
-  if ((await page.getByRole('button', { name: 'Toggle assistant', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press(MOD + '+I')
+  if ((await page.getByRole('button', { name: 'Toggle Aira', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press(MOD + '+I')
   await expect(page.locator('aside[aria-label=Assistant]')).toBeVisible()
 }
 

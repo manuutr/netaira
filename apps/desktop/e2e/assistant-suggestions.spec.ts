@@ -19,7 +19,7 @@ test('CLI excerpts honor read-only and stage only the reviewed line', async ({ h
   await page.reload()
   await hop.connect('core-sw1')
   const composer = page.getByPlaceholder(/Ask about core-sw1/)
-  if (await page.getByRole('button', { name: 'Toggle assistant', exact: true }).getAttribute('aria-pressed') !== 'true') await page.keyboard.press(MOD + '+I')
+  if (await page.getByRole('button', { name: 'Toggle Aira', exact: true }).getAttribute('aria-pressed') !== 'true') await page.keyboard.press(MOD + '+I')
   await composer.fill('Give me a CLI example')
   await composer.press('Enter')
   const send = page.getByRole('button', { name: /^Send to terminal/ })

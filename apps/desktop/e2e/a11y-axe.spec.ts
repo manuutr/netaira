@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import type { OllamaChatBody, OllamaTurn } from '../test/fake-llm'
 import { axeCheck } from './support/axe'
-import { treeRow, MOD, expect, launchNetaira, showSessions, test, type Netaira } from './fixtures'
+import { treeRow, MOD, expect, launchNetaira, showSessions, test, type Netaira, sessionMenuItem } from './fixtures'
 
 /**
  * axe-core on the main surfaces in dark, light and high contrast (docs/ACCESSIBILITY.md).
@@ -64,7 +64,7 @@ test('axe: empty state, palette, settings, session dialog, known hosts, audit lo
   await closeDialog(page)
 
   await run(page, 'Open audit log')
-  await expect(page.getByRole('dialog', { name: 'AI audit log' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Audit log' })).toBeVisible()
   await axeCheck(page, 'audit log')
   await closeDialog(page)
 })
@@ -251,8 +251,9 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
   }
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')
-  // The first connection hands off from the first run to the checklist, already open (F13).
-  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'true')
+  // The first connection hands off from the first run to the checklist as one line (P1-7); open it.
+  await expect(list.getByRole('button', { name: /Getting started/ })).toHaveAttribute('aria-expanded', 'false')
+  await list.getByRole('button', { name: /Getting started/ }).click()
   await expect(list.locator('[data-item=connect]')).toBeVisible()
   await axeCheck(page, 'getting started checklist')
 
@@ -264,9 +265,17 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
   await axeCheck(page, 'overrides: folder')
   await closeDialog(page)
   await treeRow(page, 'core-sw1').first().click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Overrides…' }).click()
+  await (await sessionMenuItem(page, 'Overrides…')).click()
   await expect(page.getByRole('dialog', { name: 'Overrides for core-sw1' })).toBeVisible()
   await axeCheck(page, 'overrides: session')
+  await closeDialog(page)
+  // The tag editor is a custom combobox: chips, a remove button each, the tags-in-use listbox.
+  await treeRow(page, 'core-sw1').first().click({ button: 'right' })
+  await (await sessionMenuItem(page, 'Tags…')).click()
+  const tags = page.getByRole('combobox', { name: 'Tags' })
+  await tags.pressSequentially('core,lab,')
+  await expect(page.locator('[data-tag-chip]')).toHaveCount(2)
+  await axeCheck(page, 'tags dialog')
   await closeDialog(page)
 })
 
@@ -284,7 +293,7 @@ test('axe: connection details, endpoint history and completed assistant code', a
   await expect(page.getByRole('textbox', { name: 'Quick connect' })).toBeFocused()
   await axeCheck(page, 'quick connect with history')
   await page.keyboard.press('Escape')
-  if (await page.getByRole('button', { name: 'Toggle assistant', exact: true }).getAttribute('aria-pressed') !== 'true') await page.keyboard.press(MOD + '+I')
+  if (await page.getByRole('button', { name: 'Toggle Aira', exact: true }).getAttribute('aria-pressed') !== 'true') await page.keyboard.press(MOD + '+I')
   const input = page.getByPlaceholder(/Ask about core-sw1/)
   await input.fill('Give me a CLI example')
   await input.press('Enter')

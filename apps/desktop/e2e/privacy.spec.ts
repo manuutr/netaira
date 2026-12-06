@@ -44,12 +44,14 @@ test.describe('first-run privacy screen', () => {
       await expect(dlg).not.toContainText('nothing else')
       await expect(dlg.getByText('AI requests', { exact: true })).toBeVisible()
       await expect(dlg.getByText('Crash reports', { exact: true })).toBeVisible()
-      // This build has no crash-report server: the switch is off and cannot be turned on.
+      // This build has no crash-report server: the switch is off and cannot be turned on; the reason
+      // is on the switch, not a sentence for everyone (P2-10). No summary line repeats the switches.
       await expect(dlg.getByRole('switch', { name: 'Send crash reports' })).toBeDisabled()
-      // What Continue agrees to, in one line (review P2).
-      await expect(dlg.getByTestId('privacy-summary')).toHaveText('Update checks: on · Crash reports: off.')
+      await expect(dlg).not.toContainText('crash-report server')
+      await expect(dlg.getByTestId('privacy-summary')).toHaveCount(0)
+      await dlg.getByTestId('crash-no-server').hover()
+      await expect(page.getByRole('tooltip')).toContainText('No crash-report server is set')
       await dlg.getByRole('switch', { name: 'Check for updates' }).click()
-      await expect(dlg.getByTestId('privacy-summary')).toHaveText('Update checks: off · Crash reports: off.')
       await dlg.getByTestId('privacy-continue').click()
       // Answered: the connect step is current, the privacy step is ticked.
       await expect(steps).toContainText('Step 2 of 3')

@@ -53,10 +53,19 @@ function fuzzyIndices(text: string, word: string): number[] {
   return indices
 }
 
-/** Every term must appear in the name, host, a tag or the platform (id or label). */
+/** Search words without a leading `#`, for highlighting (a `#tag` term marks the tag it matched). */
+export const plainTerms = (words: string[]): string[] => words.map((w) => w.replace(/^#/, '')).filter(Boolean)
+
+/**
+ * Every term must appear in the name, host, a tag or the platform (id or label). A `#term`
+ * matches tags only, by prefix (`#prod` finds the prod tag, P2-5).
+ */
 export function matchesSession(s: Session, words: string[], tags: ReadonlySet<string> = new Set()): boolean {
   for (const t of tags) if (!s.tags.includes(t)) return false
   if (!words.length) return true
+  const tagWords = words.filter((w) => w.startsWith('#'))
+  for (const w of tagWords) if (w.length > 1 && !s.tags.some((t) => t.toLowerCase().startsWith(w.slice(1)))) return false
+  words = words.filter((w) => !w.startsWith('#'))
   const hay = [s.name, s.host, s.platform, PLATFORM_LABELS[s.platform] ?? '', ...s.tags].map((field) => field.toLowerCase())
   return words.every((w) => hay.some((field) => field.includes(w) || (!Object.hasOwn(PLATFORM_LABELS, w) && fuzzyIndices(field, w).length > 0)))
 }

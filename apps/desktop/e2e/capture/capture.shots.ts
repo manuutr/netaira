@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { makeEosDevice, makeIosDevice, startSim } from '../../../../packages/simulator/src/index.ts'
-import { expect, showSessions, sizeWindow, stubDialogs, test, treeRow, type Netaira } from '../fixtures'
+import { expect, showSessions, sizeWindow, stubDialogs, test, treeRow, type Netaira, sessionMenuItem } from '../fixtures'
 
 const OUT = process.env['NETAIRA_SHOTS_OUT'] ?? join(__dirname, '../../../../docs/design/screens')
 mkdirSync(OUT, { recursive: true })
@@ -501,9 +501,6 @@ test('capture: AI onboarding (F2) and local output filters (F5b)', async ({ hop 
     await setup.getByRole('button', { name: 'Connect' }).click()
     await expect(page.getByText(/Gi1\/0\/2, the uplink to isp-r2, is administratively down/)).toBeVisible()
     await snap(page, '32-ai-connected-question-answered')
-    await page.getByRole('button', { name: 'New conversation' }).click()
-    await expect(page.getByTestId('ai-intro')).toBeVisible()
-    await snap(page, '32b-ai-first-run-card')
   })
 
   await step(page, 'settings-assistant', async () => {
@@ -833,7 +830,7 @@ test('capture: config backups (history, diff, schedules)', async ({ hop }) => {
   const backUp = async () => {
     await showSessions(page)
     await row.click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Back up config' }).click()
+    await (await sessionMenuItem(page, 'Back up config')).click()
     await page.waitForTimeout(1500)
   }
   await step(page, 'backups-diff', async () => {
@@ -847,7 +844,7 @@ test('capture: config backups (history, diff, schedules)', async ({ hop }) => {
     await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
     await backUp()
     await row.click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Config history…' }).click()
+    await (await sessionMenuItem(page, 'Config history…')).click()
     const dialog = page.getByRole('dialog', { name: 'Config backups' })
     await dialog.getByRole('option').first().click()
     await expect(dialog.locator('.monaco-diff-editor')).toBeVisible()
@@ -865,7 +862,7 @@ test('capture: config backups (history, diff, schedules)', async ({ hop }) => {
       await h.backups.saveSchedule({ kind: 'folder', target: lab.id, cadence: 'daily', weekday: 1, time: '02:30', enabled: true })
     })
     await row.click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Config history…' }).click()
+    await (await sessionMenuItem(page, 'Config history…')).click()
     const dialog = page.getByRole('dialog', { name: 'Config backups' })
     await dialog.getByRole('tab', { name: /Schedules/ }).click()
     await page.waitForTimeout(400)

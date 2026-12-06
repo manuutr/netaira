@@ -35,9 +35,10 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(searchSettings('keep')[0]!.def.key).toBe('aiLocalOnly')
     // A keyword finds it (SecureCRT calls it anti-idle).
     expect(searchSettings('anti-idle').map((h) => h.def.key)).toContain('keepAliveSec')
-    // "theme" hits both themes; the label matches outrank keyword-only ones.
+    // "theme" hits the app theme and the theme generator first, then the terminal palettes (keyword).
     const theme = searchSettings('theme').map((h) => h.def.key)
-    expect(theme.slice(0, 2).sort()).toEqual(['termTheme', 'theme'])
+    expect(theme.slice(0, 2).sort()).toEqual(['theme', 'themeGenerator'])
+    expect(theme).toContain('themeLibrary')
     expect(searchSettings('log folder')[0]!.def.key).toBe('logDir')
     expect(searchSettings('notification').map((h) => h.def.key).sort()).toEqual(['notifyApprovals', 'notifyDisconnects', 'notifyFinished'])
     expect(searchSettings('itermcolors')[0]!.def.key).toBe('themeImport')
@@ -63,7 +64,13 @@ describe('settings registry: search, openSettings and deep links read one list',
   it('deep links: only netaira://settings[/section[/key]] with registry names; anything else is refused', () => {
     expect(parseDeepLink('netaira://settings')).toEqual({ kind: 'settings' })
     expect(parseDeepLink('netaira://settings/')).toEqual({ kind: 'settings' })
-    expect(parseDeepLink('netaira://settings/terminal/termFontSize')).toEqual({ kind: 'settings', section: 'terminal', key: 'termFontSize' })
+    expect(parseDeepLink('netaira://settings/terminal/termScrollback')).toEqual({ kind: 'settings', section: 'terminal', key: 'termScrollback' })
+    // A row that moved (P1-11: the font now lives in Themes and fonts): an old link still lands on it.
+    expect(parseDeepLink('netaira://settings/terminal/termFontSize')).toEqual({ kind: 'settings', section: 'themes', key: 'termFontSize' })
+    expect(resolveTarget('terminal/termLigatures')).toEqual({ tab: 'themes', section: 'themes', key: 'fontPreview' })
+    // The Terminal tab's theme dropdown became the palette list.
+    expect(parseDeepLink('netaira://settings/terminal/termTheme')).toEqual({ kind: 'settings', section: 'themes', key: 'themeLibrary' })
+    expect(resolveTarget('termTheme')).toEqual({ tab: 'themes', section: 'themes', key: 'themeLibrary' })
     expect(parseDeepLink('netaira://settings/notifications')).toEqual({ kind: 'settings', section: 'notifications' })
     // Unknown key: the section only. Unknown section: refused.
     expect(parseDeepLink('netaira://settings/terminal/apiKey')).toEqual({ kind: 'settings', section: 'terminal' })

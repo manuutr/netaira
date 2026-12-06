@@ -116,7 +116,7 @@ test('focus walk in dialogs: settings, session dialog; focus is kept inside and 
   await page.keyboard.press(`${mod}+K`)
   await page.getByRole('combobox', { name: 'Command palette' }).fill('>Open audit log')
   await page.keyboard.press('Enter')
-  const audit = page.getByRole('dialog', { name: 'AI audit log' })
+  const audit = page.getByRole('dialog', { name: 'Audit log' })
   await expect(audit).toBeVisible()
   await walk(page, 8, audit)
   await page.keyboard.press('Escape')

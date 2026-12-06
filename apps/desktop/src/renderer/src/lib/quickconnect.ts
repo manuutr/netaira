@@ -173,6 +173,8 @@ export function parseQuickConnect(input: string): QuickParse | null {
     if (c >= 0 && portRaw === '') return fail('Missing port after ":"')
   }
   if (!host) return fail('Missing host')
+  // "10.1.1." or "10.1.1.300" pass as host names (digits are valid labels); they are broken IPv4 (P2-6).
+  if (/^\d+(?:\.\d*)+$/.test(host) && !IPV4.test(host)) return fail(`Invalid IPv4 address "${host}"`)
   if (!isIpv6(host) && !IPV4.test(host) && !HOSTNAME.test(host)) {
     // Something like "show ip int" never gets here (spaces); "foo/bar" or "a,b" are just not hosts.
     return explicitScheme || username || portRaw !== undefined ? fail(`Invalid host "${host}"`) : null
@@ -194,4 +196,23 @@ export function parseQuickConnect(input: string): QuickParse | null {
 /** The unsaved session main registers for a quick connect. */
 export function quickSessionInput(t: QuickTarget): QuickSessionInput {
   return { name: t.label, host: t.host, port: t.port, protocol: t.protocol, platform: t.platform, username: t.username, options: t.serial ? { serial: t.serial } : {} }
+}
+
+/** What a saved session needs for quick-connect matching. */
+export interface QuickMatchable { name: string; host: string; username: string; port: number }
+
+/**
+ * Quick connect suggestions (P2-6): saved sessions whose name, host or user@host starts with the
+ * text, and recent endpoints that start with it (scheme ignored). At most four of each; nothing
+ * typed shows recents only.
+ */
+export function quickMatches<S extends QuickMatchable>(text: string, sessions: readonly S[], recents: readonly string[]): { sessions: S[]; recents: string[] } {
+  const t = text.trim().toLowerCase()
+  const recent = recents.filter((r) => {
+    const v = r.toLowerCase()
+    return v !== t && (!t || v.startsWith(t) || v.replace(/^[a-z]+:\/\//, '').startsWith(t) || v.replace(/^[a-z]+:\/\/(?:[^@/]*@)?/, '').startsWith(t))
+  })
+  if (!t) return { sessions: [], recents: recent.slice(0, 4) }
+  const saved = sessions.filter((s) => [s.name, s.host, s.username ? `${s.username}@${s.host}` : ''].some((f) => f && f.toLowerCase().startsWith(t)))
+  return { sessions: saved.slice(0, 4), recents: recent.slice(0, 4) }
 }

@@ -13,6 +13,10 @@ import { showOverview } from '../workspace/store'
 import { useShortcutMap } from '../../lib/actions'
 import { FirstRun, usePrivacyFirst } from '../onboarding/FirstRun'
 import { useOnboarding } from '../onboarding/store'
+import { recentSessions, useRecent } from '../menu/recent'
+
+/** At rest the launcher lists this many recent sessions; the tree beside it has the rest (P1-6). */
+const LAUNCHER_RECENTS = 5
 
 function endpoint(s: Session): string {
   if (s.protocol === 'serial') return s.host
@@ -21,8 +25,10 @@ function endpoint(s: Session): string {
 }
 
 /**
- * "Connect to…": the searchable session list shown in an empty split pane and when no tab is
- * open. Choosing a session calls `onPick`; Esc calls `onDismiss` (closes an empty pane).
+ * "Connect to…": one quick-connect input, shown in an empty split pane and when no tab is open.
+ * At rest it lists up to five recent sessions, not the saved list the tree beside it already
+ * shows (engineer-native P1-6); typing searches every saved session. Choosing a session calls
+ * `onPick`; Esc calls `onDismiss` (closes an empty pane).
  */
 export function Launcher({
   onPick,
@@ -40,6 +46,7 @@ export function Launcher({
   const loaded = useUi((s) => s.loaded)
   const loadError = useUi((s) => s.loadError)
   const folders = useUi((s) => s.folders)
+  const clearedAt = useRecent((s) => s.clearedAt)
   const [q, setQ] = useState('')
   const input = useRef<HTMLInputElement>(null)
 
@@ -57,6 +64,9 @@ export function Launcher({
   const parsed = parseQuickConnect(q)
   // A clear target (not a bare word that is probably a search): connect now, or save it first.
   const quick = parsed?.ok && !parsed.target.bare ? parsed.target : null
+  // Typing searches every saved session; at rest only the recent ones show (none behind the
+  // first-run steps, P2-10).
+  const listed = q.trim() ? sessions : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
   // Drawn like the terminal it stands in for: top-left, on the terminal's own background, no card.
   return (
     <div className="@container/launcher flex h-full w-full overflow-auto bg-term" data-launcher="">
@@ -112,9 +122,9 @@ export function Launcher({
             <Command.Empty className="px-2 py-2 text-sm text-fg-subtle">
               {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a host" shortcut="session.new" />}
             </Command.Empty>
-            {sessions.length > 0 && (
-              <Command.Group heading="Saved sessions" className={commandGroup}>
-                {sessions.map((s) => {
+            {listed.length > 0 && (
+              <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
+                {listed.map((s) => {
                   const path = folderPath(folders, s.folderId)
                   const address = endpoint(s)
                   return (

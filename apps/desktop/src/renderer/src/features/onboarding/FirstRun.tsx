@@ -54,7 +54,7 @@ export function usePrivacyFirst(): boolean {
  * (MeetAiraCard).
  */
 export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.Element | null {
-  const { state, loaded, finishSteps } = useOnboarding()
+  const { state, loaded, finishSteps, skipSetup } = useOnboarding()
   const sessions = useUi((s) => s.sessions)
   // Sessions arrive with the first settings load: before that, an empty list is not a baseline.
   const ready = useUi((s) => s.settings !== null)
@@ -151,7 +151,7 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
         {/* One progress mark: the numbered steps below already show where you are (no pips too). */}
         <span className="ml-2 text-2xs text-fg-subtle">Step {step + 1} of {STEPS.length}</span>
         {reviewed && <Button size="sm" variant="ghost" className="ml-auto mr-2" onClick={startTour}>Take a tour</Button>}
-        <button type="button" className={cn(!reviewed && 'ml-auto', 'text-2xs text-fg-subtle hover:text-fg')} onClick={finishSteps}>
+        <button type="button" className={cn(!reviewed && 'ml-auto', 'text-2xs text-fg-subtle hover:text-fg')} onClick={skipSetup}>
           Skip setup
         </button>
       </div>

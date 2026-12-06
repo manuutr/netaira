@@ -1,5 +1,5 @@
 import { isProduction } from '@shared/environment'
-import { CircleAlert, Clock, FileUp, ShieldCheck, SquarePen, Terminal, X } from 'lucide-react'
+import { CircleAlert, Clock, FileUp, SquarePen, Terminal } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { missingOllamaModel } from '@shared/ollama'
 import { silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
@@ -48,28 +48,6 @@ function waitingVerb(verb: string, provider: string | undefined, run: readonly E
 
 /** Main's "nothing connected" error (a race with the renderer's queue): a neutral row, not a danger card. */
 const isNoProvider = (text: string) => /No AI provider is connected/.test(text)
-
-/**
- * Optional first-run note (F2): the one thing the panel does not show elsewhere, how it is kept
- * safe. One line under a hairline; dismissed once, never shown again (UX audit: no repeats of the
- * read-only switch, the masking note or the suggestion chips).
- */
-function IntroCard(): React.JSX.Element {
-  const dismiss = async () => useUi.getState().setSettings(await window.netaira.settings.update({ aiIntroDismissed: true }))
-  return (
-    // A tip, as TipKit draws one: an icon, a short title, one line of detail, and a close button.
-    <div data-testid="ai-intro" className="flex items-start gap-2.5 rounded-lg bg-hover/60 py-2.5 pl-3 pr-1.5 text-xs leading-snug animate-evidence-in">
-      <ShieldCheck aria-hidden className="mt-px size-4 shrink-0 text-accent" />
-      <p className="flex-1">
-        <span className="block font-medium text-fg">Every command is checked before it runs.</span>
-        <span className="text-fg-muted">A change runs only after you approve its exact lines.</span>
-      </p>
-      <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => void dismiss()}>
-        <X />
-      </Button>
-    </div>
-  )
-}
 
 export function AiPanel(): React.JSX.Element {
   const tab = useUi(activeTab)
@@ -216,7 +194,6 @@ export function AiPanel(): React.JSX.Element {
             {entries.length === 0 && (
               <div className="space-y-3 pt-1 animate-fade-in">
                 {aiOpen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
-                {settings?.aiConfigured && !settings.aiIntroDismissed && <IntroCard />}
               </div>
             )}
 

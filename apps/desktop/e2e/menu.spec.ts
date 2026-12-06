@@ -227,8 +227,12 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   await showSessions(page)
   await page.getByRole('treeitem', { name: /dist-eos1/ }).first().click({ button: 'right' })
   const tree = page.getByRole('menu')
-  for (const name of ['Connect', 'Connect in split', 'Edit…', 'Duplicate', 'Overrides…', 'Back up config', 'Delete…']) await expect(tree.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  // P2-17: the daily actions on top; the rest one level down under More.
+  for (const name of ['Connect', 'Connect in split', 'Run a show command…', 'Edit…', 'More', 'Delete…']) await expect(tree.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  for (const name of ['Duplicate', 'Overrides…', 'Back up config']) await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(0)
   expect(await tree.locator('[role=menuitem] svg:not(.lucide-chevron-right)').count()).toBe(0)
+  await tree.getByRole('menuitem', { name: 'More', exact: true }).click()
+  for (const name of ['Duplicate', 'Overrides…', 'Back up config', 'Config history…', 'Tags…', 'Color']) await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
 })
 
@@ -248,7 +252,7 @@ test('double-click on empty title bar space maximises the window (Linux; Windows
   await page.mouse.dblclick(box!.x + box!.width - 20, box!.y + 10)
   await expect.poll(calls).toEqual(['maximize'])
   // A double-click on a control is that control's, not the bar's.
-  await page.getByRole('button', { name: 'Toggle assistant' }).dblclick()
+  await page.getByRole('button', { name: 'Toggle Aira' }).dblclick()
   await expect.poll(calls).toEqual(['maximize'])
 })
 

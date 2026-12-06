@@ -103,6 +103,8 @@ The refusal is enforced in main for every caller, and again by the session host:
 - the reason, the approver (your OS user name), duration, bytes and the number of secrets redacted;
 - for fleet runs, the run id and the lane.
 
+In the dialog, the approver, duration and redaction count share one **Details** column, shown only when a row has one of them. A long reason is cut to two lines; hover over it for the whole text.
+
 ![The audit log](img/audit-log.png)
 
 ![The audit log in the light theme](img/audit-log-light.png)

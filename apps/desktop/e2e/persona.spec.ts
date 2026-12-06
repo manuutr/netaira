@@ -34,7 +34,7 @@ const settings = (page: import('@playwright/test').Page) =>
 
 test('persona: Aira by default; create one with an uploaded avatar, switch from the header, edit, reset and delete', async ({ hop }) => {
   const { page, dir } = hop
-  if ((await page.getByRole('button', { name: 'Toggle assistant', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press(MOD + '+I')
+  if ((await page.getByRole('button', { name: 'Toggle Aira', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press(MOD + '+I')
   const panel = page.locator('aside[aria-label=Assistant]')
   await expect(panel).toBeVisible()
   const header = panel.getByTestId('ai-persona')
@@ -144,7 +144,7 @@ test.describe('team policy: personas "builtin"', () => {
     const mine = { id: 'user:22222222-2222-4222-8222-222222222222', name: 'Captain Packet', avatar: 'builtin:aira', about: 'Talk like a pirate.' }
     await page.evaluate((p) => (window as unknown as { netaira: { settings: { update: (x: unknown) => Promise<unknown> } } }).netaira.settings.update({ assistantPersonas: [p], assistantPersonaId: p.id }), mine)
     await page.reload()
-    if ((await page.getByRole('button', { name: 'Toggle assistant', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press(MOD + '+I')
+    if ((await page.getByRole('button', { name: 'Toggle Aira', exact: true }).getAttribute('aria-pressed')) !== 'true') await page.keyboard.press(MOD + '+I')
     const header = page.locator('aside[aria-label=Assistant]').getByTestId('ai-persona')
     await expect(header).toHaveText('Aira')
     await header.click()

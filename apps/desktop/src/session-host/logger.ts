@@ -1,6 +1,7 @@
 import { closeSync, createWriteStream, mkdirSync, openSync, readSync, statSync, type WriteStream } from 'node:fs'
 import { dirname, isAbsolute, join, normalize, sep } from 'node:path'
 import { eraseBackspaces } from '@shared/cli'
+import { DEFAULT_LOG_TEMPLATE, expandTemplate, logFileName, type LogContext } from '@shared/log-template'
 
 // CSI, OSC and other escape sequences, so log files read like a transcript.
 const ANSI = /\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]|\x1b[=>78DEHMNOZc]/g
@@ -19,51 +20,16 @@ export interface LogOptions {
   rotateDaily: boolean
 }
 
-export interface LogContext {
-  session: string
-  host: string
-  port: number
-  user: string
-}
-
-export const DEFAULT_LOG_TEMPLATE = '%S_%Y-%M-%D_%h-%m-%s.log'
+export { DEFAULT_LOG_TEMPLATE, expandTemplate, logFileName, type LogContext } from '@shared/log-template'
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0')
 /** Header fields come from user data: one line, no control characters. */
 const oneLine = (s: string) => s.replace(/[\x00-\x1f\x7f]+/g, ' ').slice(0, 200)
-const safe = (s: string) => s.replace(/[^\w.@-]+/g, '_').slice(0, 60) || 'session'
-
-/** Expand a log-name template. Pure, exported for tests. */
-export function expandTemplate(template: string, ctx: LogContext, d: Date): string {
-  const map: Record<string, string> = {
-    S: safe(ctx.session),
-    H: safe(ctx.host),
-    P: String(ctx.port),
-    U: safe(ctx.user),
-    Y: String(d.getFullYear()),
-    M: pad(d.getMonth() + 1),
-    D: pad(d.getDate()),
-    h: pad(d.getHours()),
-    m: pad(d.getMinutes()),
-    s: pad(d.getSeconds()),
-    t: String(d.getTime()),
-    '%': '%'
-  }
-  return template.replace(/%(.)/g, (whole, k: string) => map[k] ?? whole)
-}
 
 /** Resolve the log path for a template, refusing anything outside `dir`. */
 export function resolveLogPath(dir: string, template: string, ctx: LogContext, d: Date): string {
-  let name = expandTemplate(template || DEFAULT_LOG_TEMPLATE, ctx, d).replace(/\\/g, '/')
-  name = name
-    .split('/')
-    .filter((p) => p && p !== '.' && p !== '..')
-    // No hidden files or folders (".bashrc", ".ssh/…"): logs are plain, visible files.
-    .map((p) => p.replace(/[<>:"|?*\x00-\x1f]/g, '_').replace(/^\.+/, '_'))
-    .join(sep)
-  if (!name || isAbsolute(name)) name = expandTemplate(DEFAULT_LOG_TEMPLATE, ctx, d)
-  // Always a .log file, so a template can never name a script, key or config file.
-  if (!/\.log$/i.test(name)) name += '.log'
+  let name = logFileName(template, ctx, d).split('/').join(sep)
+  if (isAbsolute(name)) name = expandTemplate(DEFAULT_LOG_TEMPLATE, ctx, d)
   const full = normalize(join(dir, name))
   if (!full.startsWith(normalize(dir + sep))) return normalize(join(dir, expandTemplate(DEFAULT_LOG_TEMPLATE, ctx, d)))
   return full

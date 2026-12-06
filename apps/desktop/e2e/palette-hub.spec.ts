@@ -40,7 +40,7 @@ test('palette: open devices listed once and focused, one ranked list, Ask Aira d
   expect(await page.evaluate(() => document.querySelectorAll('[data-pane-id]').length)).toBe(tabsBefore)
 
   // An exact command title: the command is first and Ask Aira last, so Enter runs the command.
-  const toggle = page.getByRole('button', { name: 'Toggle assistant' })
+  const toggle = page.getByRole('button', { name: 'Toggle Aira' })
   const shown = await toggle.getAttribute('aria-pressed')
   // The toggle says what it will do: Hide Aira while her panel is open, Show Aira otherwise.
   const title = shown === 'true' ? 'Hide Aira' : 'Show Aira'

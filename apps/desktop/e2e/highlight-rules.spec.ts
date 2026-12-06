@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { MOD, expect, showSessions, stubDialogs, test, treeRow } from './fixtures'
+import { MOD, expect, showSessions, stubDialogs, test, treeRow, sessionMenuItem } from './fixtures'
 
 /** Palette colours of the cells of the last buffer line containing `text`, from the first match on. */
 const cellsOf = (page: Page, text: string) =>
@@ -92,7 +92,7 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   // Per host: an override with no sets turns the rules off for this session only.
   await showSessions(page)
   await treeRow(page, 'core-sw1').first().click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Overrides…' }).click()
+  await (await sessionMenuItem(page, 'Overrides…')).click()
   const od = page.getByRole('dialog', { name: 'Overrides for core-sw1' })
   const row = od.locator('[data-override="termHighlightSets"]')
   await expect(row).toContainText('My rules, Network examples · Settings')

@@ -1,5 +1,5 @@
 import type { ElectronApplication, Page } from '@playwright/test'
-import { treeRow, MOD, expect, showSessions, test, keyLabel } from './fixtures'
+import { treeRow, MOD, expect, showSessions, test, keyLabel, sessionMenuItem } from './fixtures'
 
 const termOptions = (page: Page) =>
   page.evaluate(() => (window as unknown as { __netairaTest: { options: () => { fontSize: number; cursorStyle: string; background?: string } | null } }).__netairaTest.options())
@@ -75,7 +75,7 @@ test('per-host overrides: a folder font size and a session theme apply to the op
 
   // The session sees the folder value as inherited, and sets its own cursor.
   await treeRow(page, 'core-sw1').first().click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Overrides…' }).click()
+  await (await sessionMenuItem(page, 'Overrides…')).click()
   const sdlg = page.getByRole('dialog', { name: 'Overrides for core-sw1' })
   await expect(sdlg.locator('[data-override="termFontSize"] [data-inherited]')).toContainText('17 px · from Lab (simulator)')
   // A session's own logging switch is in the session dialog, not here.
@@ -188,7 +188,7 @@ test('a failed read says so (with a retry) instead of showing an empty list', as
   await page.keyboard.press('Escape')
   await expect(kh).toBeHidden()
   await palette('open audit log')
-  const audit = page.getByRole('dialog', { name: 'AI audit log' })
+  const audit = page.getByRole('dialog', { name: 'Audit log' })
   await expect(audit.getByRole('alert')).toContainText('Could not read the audit log: database is locked')
   await expect(audit.getByText('Nothing yet')).toHaveCount(0)
 })

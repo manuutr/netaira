@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Button, Dialog, Toggle } from '../../design'
+import { Button, Dialog, Toggle, Tooltip } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
 import { Managed } from '../trust/Managed'
@@ -60,13 +60,19 @@ export function PrivacyChoices({ value, onChange }: { value: PrivacyChoice; onCh
         control={
           locks.crashReportsDisabled ? (
             <Managed what="Crash reports" />
+          ) : noServer ? (
+            // P2-10: why it is off is said where it matters, on the switch, not as a line for everyone.
+            <Tooltip label="No crash-report server is set. Add one in Settings › Updates & privacy." side="left">
+              <span tabIndex={0} data-testid="crash-no-server">
+                <Toggle label="Send crash reports" checked={false} disabled onChange={() => {}} />
+              </span>
+            </Tooltip>
           ) : (
-            <Toggle label="Send crash reports" checked={value.crashReports && !noServer} disabled={noServer} onChange={(v) => onChange({ ...value, crashReports: v })} />
+            <Toggle label="Send crash reports" checked={value.crashReports} onChange={(v) => onChange({ ...value, crashReports: v })} />
           )
         }
       >
         Off unless you turn them on. Host names, addresses, usernames, terminal output, commands and file paths are removed first.
-        {noServer && <span className="block text-fg-subtle">This build has no crash-report server. You can set one in Settings.</span>}
       </ChoiceRow>
     </div>
   )
@@ -96,7 +102,6 @@ export function PrivacyStep({ onDone, submitLabel = 'Continue', value: controlle
   const setValue = onChange ?? setOwn
   const [busy, setBusy] = useState(false)
   const locks = useLocks()
-  const crashServer = usePrivacy((s) => !s.crash || !!s.crash.target)
   useEffect(() => void usePrivacy.getState().refreshCrash().catch(() => {}), [])
   const save = async () => {
     setBusy(true)
@@ -114,13 +119,8 @@ export function PrivacyStep({ onDone, submitLabel = 'Continue', value: controlle
       <p className="text-sm text-fg-muted">Netaira has no account and no analytics. Three things can leave this machine:</p>
       <PrivacyChoices value={value} onChange={setValue} />
       <div className="flex items-center gap-3">
-        {/* What Continue agrees to, in one line: "Continue" without reading is still an informed choice (review P2). */}
-        <span className="mr-auto text-2xs text-fg-subtle">
-          <span data-testid="privacy-summary" className="text-fg-muted">
-            Update checks: {locks.updatesDisabled ? 'off (team policy)' : value.updateAutoCheck ? 'on' : 'off'} · Crash reports: {locks.crashReportsDisabled ? 'off (team policy)' : value.crashReports && crashServer ? 'on' : 'off'}.
-          </span>{' '}
-          Change this any time in Settings › Updates &amp; privacy.
-        </span>
+        {/* P2-10: the switches above say what Continue agrees to; no summary line repeating them. */}
+        <span className="mr-auto text-2xs text-fg-subtle">Change these any time in Settings › Updates &amp; privacy.</span>
         <Button variant="primary" disabled={busy} onClick={() => void save()} data-testid="privacy-continue">
           {submitLabel}
         </Button>

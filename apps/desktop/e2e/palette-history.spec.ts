@@ -29,3 +29,35 @@ test('Quick Connect history can be selected with the arrow keys', async ({ hop }
   await expect(input).toBeFocused()
   await expect(input).toHaveValue('telnet://lab-switch:23')
 })
+
+test('Quick Connect validates the address and lists saved sessions that start with the text (P2-6)', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(MOD + '+O')
+  const input = page.getByRole('textbox', { name: 'Quick connect' })
+  await input.fill('admin@10.1.1.')
+  await expect(page.locator('#quick-connect-hint')).toContainText('Invalid IPv4 address "10.1.1."')
+  await input.fill('core')
+  const saved = page.getByRole('group', { name: 'Saved sessions' })
+  await expect(saved.getByRole('button', { name: /^core-sw1 admin@/ })).toBeVisible()
+  await expect(saved.getByRole('button', { name: /dist-eos1/ })).toHaveCount(0)
+  await saved.getByRole('button', { name: /^core-sw1 admin@/ }).first().click()
+  await expect(input).toBeHidden()
+  // The saved session opens (its stored credential or a password prompt), not a typed copy.
+  const pw = page.locator('[role=dialog] input[type=password]')
+  await expect.poll(async () => (await pw.isVisible()) || /core-sw1#\s*$/.test(await hop.termText())).toBe(true)
+})
+
+test('palette: "bgp" lists only commands that name it, and a bare word offers no quick connect (P1-8)', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(`${MOD}+K`)
+  const search = page.getByRole('combobox', { name: 'Command palette' })
+  await search.fill('>bgp')
+  const options = page.getByRole('dialog', { name: 'Command palette' }).getByRole('option')
+  await expect(options.filter({ hasText: 'Investigate across devices' })).toHaveCount(1)
+  for (const noise of ['Focus the next area', 'Take a workspace tour', 'Show getting started', 'Config backups and diff']) await expect(options.filter({ hasText: noise })).toHaveCount(0)
+  await search.fill('bgp')
+  await expect(page.getByText('Quick connect', { exact: true })).toHaveCount(0)
+  await expect(options.filter({ hasText: /^Connect to/ })).toHaveCount(0)
+  await search.fill('10.0.0.1')
+  await expect(options.filter({ hasText: /^Connect to/ }).first()).toBeVisible()
+})

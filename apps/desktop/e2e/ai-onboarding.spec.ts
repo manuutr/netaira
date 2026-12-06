@@ -17,6 +17,9 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   await expect(setup.getByText('Your question is sent once connected')).toBeVisible()
   // Typing kept going to the device: the panel does not steal focus from the terminal.
   await expect(page.getByRole('textbox', { name: 'Terminal input' })).toBeFocused()
+  // P2-11: one privacy line, naming where requests go and what is masked.
+  await expect(setup.getByText(/masked|masks/)).toHaveCount(1)
+  await expect(setup.getByText(/^Requests go to api\.anthropic\.com with recognized secrets/)).toBeVisible()
 
   // A wrong key: a specific error, nothing saved.
   await setup.getByLabel('API key').fill('sk-ant-e2e-bad-key-0000')
@@ -54,12 +57,9 @@ test('@ai with no provider: connect in the panel (bad key → specific error), t
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   await expect(answer).toBeVisible()
 
-  // First-run card: dismissible, and stays dismissed.
+  // P2-11: the empty panel adds no trust card repeating what setup and the approval card say.
   await page.getByRole('button', { name: 'New conversation' }).click()
-  await expect(page.getByTestId('ai-intro')).toBeVisible()
-  await page.getByTestId('ai-intro').getByRole('button', { name: 'Dismiss' }).click()
   await expect(page.getByTestId('ai-intro')).toHaveCount(0)
-  expect((await page.evaluate(() => window.netaira.settings.get())).aiIntroDismissed).toBe(true)
 
   // Settings → Assistant shows the saved key by its last 4 and tests the stored key.
   // The provider chip opens the model picker; its last button opens Settings.

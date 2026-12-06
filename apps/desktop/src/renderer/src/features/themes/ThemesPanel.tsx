@@ -8,7 +8,7 @@ import { Badge, Button, cn, Input, Segmented } from '../../design'
 import { askConfirm } from '../../lib/confirm'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
-import { Row, Section } from '../settings/parts'
+import { Row, Section, Toggle } from '../settings/parts'
 import { ThemePreview } from './TerminalPreview'
 import { PaletteBrowser } from './PaletteBrowser'
 import { BUNDLED_FONT } from '../terminal/theme'
@@ -16,7 +16,10 @@ import { canvasRenderer, ligaturesIn, nerdGlyphsIn, LIGATURE_SEQUENCES, NERD_GLY
 import { useThemes } from './store'
 
 type Up = <K extends keyof Settings>(k: K, v: Settings[K]) => void
-type FontSettings = Pick<Settings, 'termFontFamily' | 'termFontSize' | 'termLineHeight' | 'termCursorStyle'>
+type FontSettings = Pick<Settings, 'termFontFamily' | 'termFontSize' | 'termLineHeight' | 'termCursorStyle' | 'termLigatures'>
+
+/** Fonts offered in the font field (any installed family can be typed). */
+export const MONO_FONTS = ['JetBrains Mono', 'Cascadia Code', 'Fira Code', 'SF Mono', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Ubuntu Mono', 'IBM Plex Mono']
 
 const HEX = /^#[0-9a-f]{6}$/i
 
@@ -141,7 +144,10 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
         <span data-check="ligatures">Ligatures: {word(res ? res.lig.length > 0 : undefined)}</span>
         <span data-check="nerd">Nerd Font glyphs: {word(res ? res.nerd.length === NERD_GLYPHS.length : undefined)}</span>
       </div>
-      {res && res.lig.length > 0 && <p className="text-2xs text-fg-subtle">Ligatures show here, but the terminal draws them as separate characters (it has no ligature support), so command output stays exact.</p>}
+      {/* P1-11: checked by typing -> => != at a prompt in a ligature font with the old switch on:
+          the terminal (WebGL renderer) still draws each character apart. That is the one true
+          statement, so the switch that claimed otherwise is gone. */}
+      {res && res.lig.length > 0 && <p className="text-2xs text-fg-subtle">The terminal draws these as separate characters, so output stays exact.</p>}
       {res && res.nerd.length > 0 && res.nerd.length < NERD_GLYPHS.length && <p className="text-2xs text-fg-subtle">Some Nerd Font glyphs are missing: a patched font has all of them.</p>}
     </div>
   )
@@ -319,8 +325,24 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
           </Row>
         </details>
       </Section>
+      {/* P1-11: the terminal font has one home, here beside its preview. */}
       <Section title="Fonts">
-        <Row k="fontPreview" label="Font preview" hint="Choose the font in Terminal. This preview checks its glyphs.">
+        <Row k="termFontFamily" label="Font" hint="Empty uses the bundled JetBrains Mono.">
+          <Input list="mono-fonts" value={form.termFontFamily} onChange={(e) => up('termFontFamily', e.target.value)} placeholder="JetBrains Mono (bundled)" aria-label="Terminal font" />
+          <datalist id="mono-fonts">
+            {MONO_FONTS.map((f) => (
+              <option key={f} value={f} />
+            ))}
+          </datalist>
+        </Row>
+        <Row k="termFontSize" label="Size and spacing">
+          <div className="flex items-center gap-2">
+            <Input type="number" min={8} max={32} step={0.5} value={form.termFontSize} onChange={(e) => up('termFontSize', Math.min(32, Math.max(8, Number(e.target.value))))} className="w-20" aria-label="Font size" />
+            <span className="text-xs text-fg-subtle">px, line height</span>
+            <Input type="number" min={1} max={2} step={0.05} value={form.termLineHeight} onChange={(e) => up('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height" />
+          </div>
+        </Row>
+        <Row k="fontPreview" label="Font preview">
           <FontPreview form={form} />
         </Row>
       </Section>

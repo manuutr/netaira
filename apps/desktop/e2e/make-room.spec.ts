@@ -31,7 +31,7 @@ test("a narrow window: opening Aira's panel beside a split hides the sidebar too
   const { app, page } = hop
   await sizeWindow(app, page, 1100, 800)
   await hop.connect('core-sw1')
-  const assistant = page.getByRole('button', { name: 'Toggle assistant' })
+  const assistant = page.getByRole('button', { name: 'Toggle Aira' })
   if ((await assistant.getAttribute('aria-pressed')) === 'true') await assistant.click()
   await expect(assistant).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.press(`${MOD}+D`)
@@ -52,7 +52,7 @@ test("a narrow window with Aira open: the device panel also gives way to its min
   const { app, page } = hop
   await sizeWindow(app, page, 1100, 800)
   await hop.connect('core-sw1')
-  const assistant = page.getByRole('button', { name: 'Toggle assistant' })
+  const assistant = page.getByRole('button', { name: 'Toggle Aira' })
   if ((await assistant.getAttribute('aria-pressed')) !== 'true') await assistant.click()
   await expect(assistant).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press(`${MOD}+D`)
@@ -75,7 +75,7 @@ test('a narrow window with one terminal keeps the sidebar when Aira opens', asyn
   const { app, page } = hop
   await sizeWindow(app, page, 1100, 800)
   await hop.connect('core-sw1')
-  const assistant = page.getByRole('button', { name: 'Toggle assistant' })
+  const assistant = page.getByRole('button', { name: 'Toggle Aira' })
   if ((await assistant.getAttribute('aria-pressed')) === 'true') await assistant.click()
   await assistant.click()
   await expect(assistant).toHaveAttribute('aria-pressed', 'true')

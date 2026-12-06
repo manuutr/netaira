@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseQuickConnect, quickSessionInput, type QuickTarget } from '../src/renderer/src/lib/quickconnect'
+import { parseQuickConnect, quickMatches, quickSessionInput, type QuickTarget } from '../src/renderer/src/lib/quickconnect'
 
 const ok = (s: string): QuickTarget => {
   const r = parseQuickConnect(s)
@@ -99,6 +99,28 @@ describe('parseQuickConnect', () => {
   it('reports a bad % escape instead of throwing (#11, reviewer inputs)', () => {
     for (const s of ['100%@host', 'host?platform=%', 'a%zz@h', 'h?%=1']) expect(err(s), s).toMatch(/Invalid "%" escape/)
     expect(ok('ssh://a%40corp@h').username).toBe('a@corp')
+  })
+
+  it('rejects a half-typed or out-of-range IPv4 address (P2-6)', () => {
+    for (const s of ['admin@10.1.1.', '10.1.1.', '10.1.1', '10.1.1.300', 'admin@10.1.1.1.1:22']) expect(err(s), s).toMatch(/Invalid IPv4 address/)
+    expect(ok('admin@10.1.1.1').host).toBe('10.1.1.1')
+    // A fully qualified name with the root dot is still a host.
+    expect(ok('core-sw1.example.com.').host).toBe('core-sw1.example.com.')
+  })
+
+  it('lists saved sessions and recent endpoints that start with the text (P2-6)', () => {
+    const sessions = [
+      { id: '1', name: 'core-sw1', host: '10.0.0.1', username: 'admin', port: 22 },
+      { id: '2', name: 'dist-eos1', host: '10.0.0.2', username: '', port: 22 },
+      { id: '3', name: 'edge-core', host: 'edge.lab', username: 'netops', port: 2222 }
+    ]
+    const recents = ['ssh://admin@10.0.0.9:22', 'telnet://ts1:2003']
+    expect(quickMatches('core', sessions, recents)).toEqual({ sessions: [sessions[0]], recents: [] })
+    expect(quickMatches('10.0.0', sessions, recents)).toEqual({ sessions: [sessions[0], sessions[1]], recents: ['ssh://admin@10.0.0.9:22'] })
+    expect(quickMatches('netops@', sessions, recents).sessions).toEqual([sessions[2]])
+    expect(quickMatches('ts', sessions, recents).recents).toEqual(['telnet://ts1:2003'])
+    // Empty text: recents only, the saved list lives in the tree.
+    expect(quickMatches('', sessions, recents)).toEqual({ sessions: [], recents })
   })
 
   it('builds the unsaved session for main', () => {

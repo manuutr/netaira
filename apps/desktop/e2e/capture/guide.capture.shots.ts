@@ -21,7 +21,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { makeEosDevice, startSim } from '../../../../packages/simulator/src/index.ts'
 import type { OllamaChatBody, OllamaTurn } from '../../test/fake-llm'
-import { treeRow, MOD, expect, launchNetaira, showSessions, stubDialogs, test, type Netaira } from '../fixtures'
+import { treeRow, MOD, expect, launchNetaira, showSessions, stubDialogs, test, type Netaira, sessionMenuItem } from '../fixtures'
 import { sizeTo } from './narrow'
 import { neutralUser } from './operator'
 
@@ -312,7 +312,7 @@ test('guide: blocks, autocomplete, buffer view, backups', async ({ hop }) => {
     const backUp = async () => {
       await showSessions(page)
       await row.click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Back up config' }).click()
+      await (await sessionMenuItem(page, 'Back up config')).click()
       await page.waitForTimeout(1500)
     }
     await backUp()
@@ -324,7 +324,7 @@ test('guide: blocks, autocomplete, buffer view, backups', async ({ hop }) => {
     await backUp()
     await showSessions(page)
     await row.click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Config history…' }).click()
+    await (await sessionMenuItem(page, 'Config history…')).click()
     const dialog = page.getByRole('dialog', { name: 'Config backups' })
     await dialog.getByRole('option').first().click()
     await expect(dialog.locator('.monaco-diff-editor')).toBeVisible()
@@ -378,7 +378,7 @@ test('guide: settings, keyboard, themes, overrides, import', async ({ hop }) => 
     await fdlg.getByRole('button', { name: 'Save' }).click()
     await showSessions(page)
     await treeRow(page, 'core-sw1').first().click({ button: 'right' })
-    await page.getByRole('menuitem', { name: 'Overrides…' }).click()
+    await (await sessionMenuItem(page, 'Overrides…')).click()
     const d = page.getByRole('dialog', { name: 'Overrides for core-sw1' })
     await d.locator('[data-override="termCursorStyle"]').getByRole('switch').click()
     await shot(page, 'overrides-dialog')
@@ -622,7 +622,7 @@ test('guide: assistant, proposal, safety net, audit and egress logs', async ({ h
     await page.keyboard.press(`${MOD}+K`)
     await page.keyboard.type('audit')
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('dialog', { name: 'AI audit log' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Audit log' })).toBeVisible()
     await page.waitForTimeout(400)
     await shot(page, 'audit-log', { light: true })
   })

@@ -16,7 +16,7 @@ import { describeTarget } from './QuickConnect'
 import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
-import { ASK, askScore, closedSessions } from './rank'
+import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 
 function Item({ onSelect, icon, children, shortcut, value, keywords, enter }: { onSelect: () => void; icon: ReactNode; children: ReactNode; shortcut?: string; value: string; keywords?: string[]; enter?: number }): React.JSX.Element {
   // On open only, the first rows rise in one after another: 15 ms apart, 105 ms at most.
@@ -39,22 +39,25 @@ function Item({ onSelect, icon, children, shortcut, value, keywords, enter }: { 
 const group = commandGroup
 
 const QUICK = '__quick-connect__'
+const SETTING = 'setting '
 
 /**
- * The quick-connect row always survives filtering. A clear target (user@, :port, a scheme, an IP or
- * a dotted name) ranks first so Enter connects; a bare word ranks below matching saved sessions.
- * A prefix (`>`, `@`, …) is not part of the query.
+ * The quick-connect row always survives filtering and ranks first so Enter connects; it is only
+ * offered for a clear target (looksLikeTarget). Commands and settings match on word prefixes or
+ * keywords, never a scattered subsequence (wordScore). A prefix (`>`, `@`, …) is not part of the query.
  */
-const filter = (bare: boolean) => (value: string, search: string, keywords?: string[]) => {
-  if (value === QUICK) return bare ? 0.05 : 2
+const filter = (value: string, search: string, keywords?: string[]) => {
+  if (value === QUICK) return 2
   // Ask Aira always stays, last: Enter picks it only when nothing else matches.
   if (value.startsWith(ASK)) return askScore(parsePalette(search).query)
   if (value.startsWith('__help')) return 1
   const q = parsePalette(search).query
   if (!q) return 1
-  const score = defaultFilter(value, q, keywords)
-  // Keep shortcuts to existing actions ahead of incidental matches in settings keywords.
-  return value.startsWith('setting ') ? score * .45 : score
+  const id = value.slice(value.lastIndexOf(' ') + 1)
+  if (value.startsWith(ACTION)) return wordScore(rowTitle(value), q, [...(keywords ?? []), id])
+  // Keep shortcuts to existing actions ahead of matches in settings keywords.
+  if (value.startsWith(SETTING)) return wordScore(rowTitle(value, SETTING), q, keywords) * .45
+  return defaultFilter(value, q, keywords)
 }
 
 /**
@@ -137,12 +140,14 @@ export function CommandPalette(): React.JSX.Element | null {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [paletteOpen, picked])
   const { mode } = parsePalette(search)
-  const quick = mode === 'all' || mode === 'sessions' ? parseQuickConnect(mode === 'sessions' ? search.slice(1).trim() : search) : null
-  // Errors only once it clearly is a target; a bare word is offered, never forced.
-  const bare = !!quick?.ok && quick.target.bare
+  const typed = mode === 'sessions' ? search.slice(1).trim() : search
+  // P1-8: only text with '.', '@' or ':' is offered as a target; a bare word is a search.
+  const parsedTarget = (mode === 'all' || mode === 'sessions') && looksLikeTarget(typed) ? parseQuickConnect(typed) : null
+  // "10.20" typed to find a session is a search until it is a whole address: no red row here (Mod+O says it).
+  const quick = parsedTarget && !parsedTarget.ok && parsedTarget.error.startsWith('Invalid IPv4') ? null : parsedTarget
   // Typed targets connect as typed (no stored credential); say so when a saved session is the same device.
   const saved =
-    quick?.ok && !bare
+    quick?.ok
       ? sessions.find((s) => s.host.toLowerCase() === quick.target.host.toLowerCase() && s.port === quick.target.port && (!quick.target.username || s.username === quick.target.username))
       : undefined
   const close = () => {
@@ -198,7 +203,7 @@ export function CommandPalette(): React.JSX.Element | null {
       const Icon = a.icon ?? CircleHelp
       const t = titleOf(a)
       return (
-        <Item key={a.id} value={`${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => a.run())}>
+        <Item key={a.id} value={`${ACTION}${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => a.run())}>
           {t}
         </Item>
       )
@@ -220,7 +225,7 @@ export function CommandPalette(): React.JSX.Element | null {
   if (!paletteOpen && commandChosen) return null
   return (
     <CommandSurface open={paletteOpen} onOpenChange={(o) => set({ paletteOpen: o })} title="Command palette" description="Search sessions and actions">
-      <Command loop filter={filter(bare)} className="flex min-h-0 flex-col">
+      <Command loop filter={filter} className="flex min-h-0 flex-col">
         <CommandInputRow icon={picked ? (picked.kind === 'tag' ? <Hash /> : <FolderIcon />) : <ChevronRight />}>
           {picked && (
             <button
@@ -285,8 +290,8 @@ export function CommandPalette(): React.JSX.Element | null {
                   <Item value="browse all commands" enter={enter()} icon={<ChevronRight />} onSelect={() => setSearch('>')}>Browse all commands</Item>
                 </Command.Group>
               )}
-              {/* A clear target goes first; a bare word (maybe a search) goes last, under real matches. */}
-              {show.quick && quick && !bare && (
+              {/* A typed target goes first, so Enter connects. */}
+              {show.quick && quick && (
                 <Command.Group heading="Quick connect" className={group}>
                   {quick.ok ? (
                     <Item value={QUICK} icon={<Zap />} onSelect={run(() => void quickConnect(quick.target))}>
@@ -363,17 +368,10 @@ export function CommandPalette(): React.JSX.Element | null {
                 </Command.Group>
               )}
               {mode === 'all' && !!search.trim() && <Command.Group heading="Settings" className={group}>
-                {settingRows.map((def) => <Item key={def.key} value={`setting ${def.label} ${def.key}`} keywords={def.keywords?.split(' ')} icon={<Keyboard />} onSelect={run(() => openSettings(def.key))}>
+                {settingRows.map((def) => <Item key={def.key} value={`${SETTING}${def.label} ${def.key}`} keywords={def.keywords?.split(' ')} icon={<Keyboard />} onSelect={run(() => openSettings(def.key))}>
                   {def.label} <span className="ml-2 text-xs text-fg-subtle">{SETTINGS_SECTIONS[def.section].title}</span>
                 </Item>)}
               </Command.Group>}
-              {show.quick && quick?.ok && bare && (
-                <Command.Group heading="Quick connect" className={group}>
-                  <Item value={QUICK} icon={<Zap />} onSelect={run(() => void quickConnect(quick.target))}>
-                    Connect to <span className="ml-1 font-mono text-xs text-fg-subtle">{describeTarget(quick.target)}</span>
-                  </Item>
-                </Command.Group>
-              )}
               {searching && query.length > 1 && (
                 <Command.Group heading="Aira" className={group}>
                   <Item value={`${ASK} ${query}`} icon={<MessageSquare />} onSelect={run(ask)}>
