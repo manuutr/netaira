@@ -21,19 +21,129 @@ export interface Suggestion {
   partial: string
   /** What could come next, with help (keywords, parameters, learned values). */
   candidates: Candidate[]
+  /**
+   * Where the keywords come from (ENGINEER-NATIVE P1-3): `device` when this device answered `?` at
+   * this point of the line in this session (its words win), `model` for Netaira's command model,
+   * which the hint list marks as suggestions.
+   */
+  source: 'device' | 'model'
 }
 
-const NONE: Suggestion = { ghost: '', partial: '', candidates: [] }
+const NONE: Suggestion = { ghost: '', partial: '', candidates: [], source: 'model' }
 /** Longer than any CLI line worth completing; beyond it, suggesting costs more than it helps. */
 const MAX_LINE = 240
 
-export function suggest(platform: PlatformId, mode: ModeId, line: string, live: LiveValues = {}): Suggestion {
+export function suggest(platform: PlatformId, mode: ModeId, line: string, live: LiveValues = {}, device?: DeviceHelp): Suggestion {
   if (line.length > MAX_LINE || !line.trim()) return NONE
   try {
     const c = complete(platform, mode, line, live)
-    return { ghost: c.ghost, partial: c.partial, candidates: c.candidates.slice(0, 24) }
+    const model: Suggestion = { ghost: c.ghost, partial: c.partial, candidates: c.candidates.slice(0, 24), source: 'model' }
+    const said = device?.lookup(mode, line)
+    return said ? preferDevice(model, said) : model
   } catch {
     return NONE
+  }
+}
+
+/**
+ * The device's own `?` list wins over the model: keywords it did not list are dropped (so is a
+ * ghost that would complete to one), keywords only it listed are added with its help, and a single
+ * device keyword matching the typed part becomes the ghost. Parameters and learned values stay.
+ */
+function preferDevice(model: Suggestion, said: { partial: string; words: ReadonlyMap<string, string> }): Suggestion {
+  const partial = model.partial.toLowerCase()
+  const listed = [...said.words].filter(([w]) => w.toLowerCase().startsWith(partial))
+  const names = new Set(listed.map(([w]) => w.toLowerCase()))
+  const kept = model.candidates.filter((c) => c.kind !== 'keyword' || names.has(c.text.toLowerCase()))
+  const known = new Set(kept.filter((c) => c.kind === 'keyword').map((c) => c.text.toLowerCase()))
+  const added: Candidate[] = listed.filter(([w]) => !known.has(w.toLowerCase())).map(([w, help]) => ({ text: w, kind: 'keyword', help }))
+  const candidates = [...kept.filter((c) => c.kind === 'keyword'), ...added, ...kept.filter((c) => c.kind !== 'keyword')].slice(0, 24)
+  const word = (model.partial + model.ghost).toLowerCase()
+  let ghost = model.ghost && !model.ghost.includes(' ') && !names.has(word) ? '' : model.ghost
+  if (!ghost && listed.length === 1 && candidates.every((c) => c.kind === 'keyword' || c.kind === 'cr')) ghost = listed[0]![0].slice(model.partial.length)
+  return { ghost, partial: model.partial, candidates, source: 'device' }
+}
+
+// -----------------------------------------------------------------------------------------------
+// The device's own `?` help
+
+/** A keyword the device listed: typed back into the device if accepted, so a strict whitelist. */
+const HELP_WORD = /^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,47}$/
+/** Placeholders in help (`WORD`, `A.B.C.D`, `<1-4094>`, `<cr>`, `LINE`): not keywords to type. */
+const PLACEHOLDER = /^(?:<.*>|[A-Z][A-Z0-9_.:-]*|A\.B\.C\.D(?:\/nn)?|X:X:X:X::X(?:\/<0-128>)?)$/
+const MAX_HELP_KEYS = 200
+const MAX_HELP_CAPTURE = 64 * 1024
+
+/** Where in a line a `?` asks: the words before the one being typed, and the typed part of it. */
+export function helpPoint(line: string): { context: string; partial: string } {
+  const words = line.trimStart().split(/\s+/)
+  const partial = /\s$/.test(line) || !line.trim() ? '' : words.pop() ?? ''
+  return { context: words.filter(Boolean).join(' ').toLowerCase(), partial }
+}
+
+/** The keywords and their help from a `?` listing (as the device printed it, prompt lines removed). */
+export function parseHelp(body: string): Map<string, string> {
+  const out = new Map<string, string>()
+  for (const raw of cleanTerminalText(body).split('\n')) {
+    const line = raw.replace(/\s+$/, '')
+    if (!line.trim() || /^%|^\s*(?:Possible completions|Exec commands|Global configuration):?/i.test(line)) continue
+    // "  arp           IP ARP table" (one keyword and its help) or "interfaces  inventory  ip" (partial `sh i?`).
+    const pair = /^\s+(\S+)\s{2,}(\S.*)$/.exec(line)
+    const words = pair ? [[pair[1]!, pair[2]!.trim()] as const] : line.trim().split(/\s{2,}|\s+/).map((w) => [w, ''] as const)
+    for (const [w, help] of words) {
+      if (PLACEHOLDER.test(w) || !HELP_WORD.test(w)) continue
+      out.set(w, help.slice(0, 80))
+    }
+  }
+  return out
+}
+
+/**
+ * The words this device listed for `?`, per mode and point in the line, learned passively from
+ * the user's own `?` (Netaira never sends one). Fed with the line the `?` followed and the output
+ * until the device redraws its prompt.
+ */
+export class DeviceHelp {
+  private said = new Map<string, { partial: string; words: Map<string, string> }>()
+  private capture: { key: string; partial: string; text: string } | null = null
+
+  constructor(private readonly platform: () => PlatformId | null) {}
+
+  /** The user pressed `?` after `line` (the line before the `?`) at a prompt in `mode`. */
+  asked(line: string, mode: ModeId | null): void {
+    this.capture = null
+    if (!mode || line.length > MAX_LINE) return
+    const { context, partial } = helpPoint(line)
+    this.capture = { key: mode + '\u0000' + context, partial: partial.toLowerCase(), text: '' }
+  }
+
+  /** Device output (raw). The listing ends at the redrawn prompt. */
+  output(data: string): void {
+    const c = this.capture
+    if (!c) return
+    c.text += data
+    if (c.text.length > MAX_HELP_CAPTURE) return void (this.capture = null)
+    const p = this.platform()
+    if (!p) return
+    const tail = c.text.slice(-512)
+    const st = promptState(tail, p)
+    if (st.mode === 'unknown') return
+    // Drop the echoed `?` line and the redrawn prompt: what is left is the listing.
+    const at = c.text.lastIndexOf(st.prompt)
+    const full = at >= 0 ? c.text.slice(0, at) : c.text
+    const nl = full.indexOf('\n')
+    const words = parseHelp(nl >= 0 ? full.slice(nl + 1) : '')
+    this.capture = null
+    if (!words.size) return
+    if (this.said.size >= MAX_HELP_KEYS && !this.said.has(c.key)) this.said.delete(this.said.keys().next().value!)
+    this.said.set(c.key, { partial: c.partial, words })
+  }
+
+  /** What the device listed at this point of `line`, if it answered `?` there (with a covering partial). */
+  lookup(mode: ModeId, line: string): { partial: string; words: ReadonlyMap<string, string> } | undefined {
+    const { context, partial } = helpPoint(line)
+    const hit = this.said.get(mode + '\u0000' + context)
+    return hit && partial.toLowerCase().startsWith(hit.partial) ? hit : undefined
   }
 }
 

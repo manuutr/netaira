@@ -109,6 +109,7 @@ export interface SimFaults {
  * - `tcpip` { destIP, destPort } (jump-host forwarding)
  * - `tcpip-forward` { bindAddr, bindPort } (remote forward listening)
  * - `exec` { command } / `sftp` () (file transfer channels)
+ * - `input` (data: string): the exact bytes a shell session received
  */
 export interface RunningSim {
   port: number
@@ -324,7 +325,12 @@ export function startSim(opts: SimOptions): Promise<RunningSim> {
             }
           }
           shell = new Shell(device, io, rows, { user: username, password, from: info?.ip?.replace(/^::ffff:/, ''), extra: [...(opts.extra ?? []), ...(opts.bench ? [benchCommand] : [])] })
-          stream.on('data', (buf: Buffer) => shell!.input(buf.toString('latin1')))
+          stream.on('data', (buf: Buffer) => {
+            const data = buf.toString('latin1')
+            // Tests: the exact bytes the client sent (key fidelity: `?`, Tab, Esc reach the device as typed).
+            events.emit('input', data)
+            shell!.input(data)
+          })
           stream.on('close', () => shell?.detach())
           shell.start()
         })

@@ -1,7 +1,7 @@
 import { PLATFORM_IDS, type PlatformId } from '@netaira/cli-model'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { liveValues, makeDevice, startSim, type RunningSim, type SimPlatform } from '../../../packages/simulator/src/index.ts'
-import { HARVESTED, LiveHarvest, liveSourcesFor, parseLive, safeValue, screenMode, suggest } from '../src/renderer/src/lib/autocomplete'
+import { HARVESTED, LiveHarvest, liveSourcesFor, parseLive, safeValue, screenMode, suggest, DeviceHelp, helpPoint, parseHelp } from '../src/renderer/src/lib/autocomplete'
 import { execute } from '../src/session-host/executor'
 import { fakeTab } from './helpers'
 
@@ -127,5 +127,42 @@ describe('screenMode', () => {
     expect(screenMode('iosxe', 'x\r\ncore-sw1(config-if)#')?.mode).toBe('config-if')
     expect(screenMode('junos', '\r\n[edit]\r\nadmin@mx1# ')?.mode).toBe('config')
     expect(screenMode('iosxe', ' --More-- ')).toBeNull()
+  })
+})
+
+describe('the device’s own ? answer wins (ENGINEER-NATIVE P1-3)', () => {
+  const listing = 'core-sw1#show ip ?\r\n  access-lists  List IP access lists\r\n  arp           IP ARP table\r\n  bgp           BGP information\r\n  interface     IP interface status and configuration\r\n  route         IP routing table\r\n  WORD          Placeholder\r\n  <cr>\r\n\r\ncore-sw1#show ip '
+  const learned = () => {
+    const h = new DeviceHelp(() => 'iosxe')
+    h.asked('show ip ', 'exec')
+    h.output(listing)
+    return h
+  }
+
+  it('reads keywords and their help, never placeholders', () => {
+    const words = parseHelp(listing.slice(listing.indexOf('\n') + 1, listing.lastIndexOf('core-sw1#')))
+    expect([...words.keys()]).toEqual(['access-lists', 'arp', 'bgp', 'interface', 'route'])
+    expect(words.get('arp')).toBe('IP ARP table')
+    expect([...parseHelp('interfaces  inventory  ip\r\n').keys()]).toEqual(['interfaces', 'inventory', 'ip'])
+    expect([...parseHelp('  ;reload  x\r\n  a|b  y\r\n').keys()]).toEqual([])
+  })
+
+  it('knows the point in the line a ? asked about', () => {
+    expect(helpPoint('show ip ')).toEqual({ context: 'show ip', partial: '' })
+    expect(helpPoint('show ip in')).toEqual({ context: 'show ip', partial: 'in' })
+  })
+
+  it('keeps only keywords the device listed, and says so', () => {
+    const model = suggest('iosxe', 'exec', 'show ip ')
+    expect(model.source).toBe('model')
+    const s = suggest('iosxe', 'exec', 'show ip ', {}, learned())
+    expect(s.source).toBe('device')
+    const keywords = s.candidates.filter((c) => c.kind === 'keyword').map((c) => c.text)
+    expect(keywords.every((k) => ['access-lists', 'arp', 'bgp', 'interface', 'route'].includes(k))).toBe(true)
+    expect(keywords).toContain('arp')
+    // A ghost the device would not complete to is dropped; a single device word becomes the ghost.
+    expect(suggest('iosxe', 'exec', 'show ip ro', {}, learned()).ghost).toBe('ute')
+    expect(suggest('iosxe', 'exec', 'show ip ospf ', {}, learned()).source).toBe('model')
+    expect(suggest('iosxe', 'config', 'show ip ', {}, learned()).source).toBe('model')
   })
 })
