@@ -7,7 +7,7 @@ Short notes behind `packages/cli-model/src/trees/apic.ts`, the `apic` profile in
 ## The shell
 
 - An SSH login to an APIC lands at `apic1#`. That prompt is **bash**: the NX-OS style commands (`show …`, `moquery`, `acidiag`, `icurl`) are programs on the controller's Linux system, and the line is parsed by the shell before any of them runs. Community transcripts pipe APIC output through `grep`, `egrep`, `sed`, `awk`, `sort` and `uniq` at that prompt, and run `cd /data/techsupport` there. The `moquery` man page shows the same tools at an `admin@apic1:~>` prompt (after `bash`). `[unverified on gear]`
-- So `;`, `&&`, `||`, `>`, `<`, backticks, `$( )`, `$VAR`, globs and pipes to any program are interpreted. **Netaira assumes the worst case**: the guard refuses `;`, `&`, `<`, `>`, backticks, `$(`, `${` and `?` everywhere (the shared set), and on APIC also any `$` or `\`, and, outside single quotes, `! * [ ] { } ( ) ~ #`. A moquery filter or a DN with brackets must be in single quotes, where bash expands nothing.
+- So `;`, `&&`, `||`, `>`, `<`, backticks, `$( )`, `$VAR`, globs and pipes to any program are interpreted. **Netaira assumes the worst case**: the guard refuses `;`, `&`, `<`, `>`, backticks, `$(`, `${` and `?` everywhere (the shared set), and on APIC also any `$` or `\`, and, outside single quotes, double quotes and `! * [ ] { } ( ) ~ #`. Double quotes are refused because bash still expands `!` inside them, and a `'` inside them is literal. A moquery filter or a DN with brackets must be in single quotes, where bash expands nothing.
 - Words are program names, so they are matched exactly: `sh version` is the Bourne shell reading a file called `version`, not `show version`. Netaira never abbreviates on APIC (`show ver` is refused too, even if the `show` program would accept it).
 - Unbalanced quotes are refused (bash would wait for the rest of the line, and the next thing typed would become part of the command).
 - `configure` enters the APIC configuration mode (`apic1(config)#`). Out of scope: every line there is refused.
@@ -133,7 +133,7 @@ apic1#
 ```
 
 ## Read-only daily commands
-`show version`, `show controller`, `show fabric membership`, `show switch`, `show tenant [NAME]`, `show bridge-domain`, `show epg`, `show vrf`, `show faults …`, `show endpoints [ip A | mac M]`, `show running-config …`, `show health …`, `show events …`, `show audits …`, `show interface …`, `show vlan-domain`, `show external-l3 …`, `show firmware …`, `show cluster-health`, `moquery …`, `acidiag fnvread`, `acidiag avread`, `acidiag rvread`, `acidiag version`, `acidiag verifyapic`.
+`show version`, `show controller`, `show fabric membership`, `show switch`, `show tenant [NAME]`, `show bridge-domain`, `show epg`, `show vrf`, `show faults …`, `show endpoints [ip A | mac M]`, `show running-config …`, `moquery …`, `acidiag fnvread`, `acidiag avread`, `acidiag rvread`, `acidiag version`, `acidiag verifyapic`.
 
 ```
 apic1# show fabric membership
@@ -156,6 +156,8 @@ apic1# acidiag fnvread
 Total 3 nodes
 apic1# 
 ```
+
+Other `show` families (`health`, `events`, `audits`, `interface` …) are left out until their layout is known, so that names in them can be masked.
 
 ## Dangerous commands (guard)
 - Blocked by name: shells and interpreters (`bash`, `sh`, `python`, `awk`, `sed`, `env`, `xargs`, `sudo` …), `icurl` (the local REST client: it can POST and DELETE), `curl`, `wget`, remote access and copies (`ssh`, `scp`, `sftp`, `telnet`, `ftp`, `tftp`, `rsync`, `nc`), file changes (`rm`, `mv`, `cp`, `dd`, `touch`, `tee` …), file readers and interactive tools (`cat`, `ls`, `less`, `more`, `vi` …), power and services (`reboot`, `shutdown`, `systemctl`, `kill` …), `configure`, `setup`, `eraseconfig`, `firmware`, `trigger`, `fabric <nodes> …` (runs commands on switches; not modelled yet), `attach`.

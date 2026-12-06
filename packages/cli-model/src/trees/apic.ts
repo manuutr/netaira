@@ -105,29 +105,7 @@ const showRule: ArgRule = (args) => {
 }
 
 /** Read-only show families of the APIC NX-OS style CLI. Each takes options the device validates. */
-const SHOWS = [
-  'version',
-  'controller',
-  'fabric',
-  'switch',
-  'tenant',
-  'bridge-domain',
-  'epg',
-  'vrf',
-  'faults',
-  'endpoints',
-  'running-config',
-  'health',
-  'events',
-  'audits',
-  'interface',
-  'vlan-domain',
-  'external-l3',
-  'firmware',
-  'cluster-health',
-  'clock',
-  'users'
-]
+const SHOWS = ['version', 'controller', 'fabric', 'switch', 'tenant', 'bridge-domain', 'epg', 'vrf', 'faults', 'endpoints', 'running-config']
 
 /** acidiag subcommands that only print (fnvread: fabric node vector, avread: appliance vector, rvread: replica vector). */
 const ACIDIAG_READS = ['fnvread', 'avread', 'rvread', 'version', 'verifyapic']

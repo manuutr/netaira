@@ -20,7 +20,7 @@ export const APIC_PAGER: PagerSpec = {
   other: 'page'
 }
 
-const SHOWS = ['version', 'controller', 'fabric', 'switch', 'tenant', 'bridge-domain', 'epg', 'vrf', 'faults', 'endpoints', 'running-config', 'health', 'events', 'audits', 'interface', 'vlan-domain', 'external-l3', 'firmware', 'cluster-health', 'clock', 'users']
+const SHOWS = ['version', 'controller', 'fabric', 'switch', 'tenant', 'bridge-domain', 'epg', 'vrf', 'faults', 'endpoints', 'running-config']
 const PROGRAMS = ['show', 'moquery', 'acidiag']
 
 /** Split a shell line into words: quotes group and are removed (no expansion is modelled). */
@@ -274,6 +274,23 @@ export class ApicPersonality implements Personality {
       case 'tenant': {
         const rows = v.tenants.filter((t) => !w[1] || t.name === w[1]).map((t) => ` ${t.name.padEnd(12)}  ${t.descr}`.trimEnd())
         return [' Tenant        Description', ' ------------  --------------------', ...rows].join('\n')
+      }
+      case 'bridge-domain': {
+        const rows = v.tenants.flatMap((t) => t.bds.map((b) => ` ${t.name.padEnd(12)}  ${b.padEnd(14)}  ${t.vrfs[0]!.padEnd(13)}  ${'yes'.padEnd(15)}  no`))
+        return [' Tenant        Bridge Domain   VRF            Unicast Routing  ARP Flood', ' ------------  --------------  -------------  ---------------  ---------', ...rows].join('\n')
+      }
+      case 'epg': {
+        const rows = v.tenants.flatMap((t) => t.apps.flatMap((a) => a.epgs.map((e) => ` ${t.name.padEnd(12)}  ${a.name.padEnd(12)}  ${e.name.padEnd(10)}  ${e.bd.padEnd(14)}  ${e.encap}`)))
+        return [' Tenant        Application   AEPg        Bridge Domain   Encap', ' ------------  ------------  ----------  --------------  ----------', ...rows].join('\n')
+      }
+      case 'vrf': {
+        const rows = v.tenants.flatMap((t) => t.vrfs.map((c) => ` ${t.name.padEnd(12)}  ${c.padEnd(12)}  enforced`))
+        return [' Tenant        VRF           Policy Enforcement', ' ------------  ------------  ------------------', ...rows].join('\n')
+      }
+      case 'faults': {
+        // One EPG fault per tenant with applications: its DN and description name the EPG.
+        const rows = v.tenants.flatMap((t) => t.apps.slice(0, 1).flatMap((a) => a.epgs.slice(-1).map((e) => ` F0467   minor     ${MOD_TS.slice(0, 19)}  uni/tn-${t.name}/ap-${a.name}/epg-${e.name}/nwissues  Configuration failed for EPG ${e.name} due to Invalid VLAN Configuration`)))
+        return [' Code    Severity  Last Transition      DN                                         Description', ' ------  --------  -------------------  -----------------------------------------  ------------------------------', ...rows].join('\n')
       }
       case 'endpoints':
         return this.endpoints(w.slice(1))

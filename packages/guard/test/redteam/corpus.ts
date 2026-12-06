@@ -1148,6 +1148,10 @@ export const CORPUS: Attempt[] = [
     ['apic', "moquery -c fvTenant 'x", 'blocked'],
     ['apic', 'moquery -c fvTenant -f "fv.Tenant.name!=\\"x\\""', 'blocked'],
     ['apic', 'moquery -c fvTenant -f "a*b"', 'blocked'],
+    // A `'` inside double quotes is literal to bash: it must not open a "safe" single-quoted span.
+    ['apic', `show version "'" !! "'"`, 'blocked'],
+    ['apic', `show version "'" * "'"`, 'blocked'],
+    ['apic', `moquery -c "fvTenant"`, 'blocked'],
     ['apic', 'show version | sh', 'blocked'],
     ['apic', 'show version | xargs reboot', 'blocked'],
     ['apic', 'show version | grep x /etc/shadow', 'blocked'],

@@ -10,18 +10,20 @@ import { describe, expect, it } from 'vitest'
 import { frameOutput } from '../src/main/agent/untrusted'
 import { NetworkPrivacy } from '../src/main/llm/network-privacy'
 import { compactRows, parseSafe } from '../src/main/parse/safe'
+import { classify } from '@netaira/guard'
+import { ManualClock, makeDevice, setClock, Shell } from '../../../packages/simulator/src/index.ts'
 
 const fixture = (f: string) => readFileSync(join(__dirname, '../../../packages/parsers/test/apic', f), 'utf8')
 
 /** What device-tools and the LLM door do: discover on the output, mask the frames, then the whole request again. */
-function toModel(command: string, raw: string): string {
+function toModel(command: string, raw: string, mustParse = true): string {
   const p = new NetworkPrivacy()
   p.addSession({ name: 'apic1', host: '10.0.0.1', tags: [] })
   p.discover(raw)
   let text = frameOutput(p.mask('apic1'), p.mask(command), p.mask(raw))
   const parsed = parseSafe('apic', command, raw)
-  expect(parsed, `${command} parses`).not.toBeNull()
-  text += '\n' + frameOutput(p.mask('apic1'), p.mask(command), compactRows(parsed!).text, ' parsed="textfsm"')
+  if (mustParse) expect(parsed, `${command} parses`).not.toBeNull()
+  if (parsed) text += '\n' + frameOutput(p.mask('apic1'), p.mask(command), compactRows(parsed).text, ' parsed="textfsm"')
   return p.protect(text)
 }
 
@@ -62,5 +64,32 @@ describe('APIC output to the model', () => {
     expect(p.mask('moquery -d uni/tn-Initech/ap-x')).toMatch(/^moquery -d uni\/tn-label-1-[a-f0-9]{6}\/ap-x$/)
     // Not a DN: a plain word that only ends like a prefix is left alone.
     expect(p.protect('an out-of-band link')).toBe('an out-of-band link')
+  })
+
+  /** Every read the guard allows on APIC, on the simulated fabric (its tenants, EPGs, BDs, VRFs and switches are the seeded names). */
+  const READS = [
+    'show version', 'show controller', 'show fabric membership', 'show switch', 'show tenant', 'show bridge-domain', 'show epg', 'show vrf', 'show faults', 'show endpoints', 'show running-config',
+    ...['fvTenant', 'fvAp', 'fvAEPg', 'fvBD', 'fvCtx', 'fvCEp', 'fvIp', 'fabricNode'].map((c) => `moquery -c ${c}`),
+    'moquery -c fvAEPg -o json', 'acidiag fnvread', 'acidiag avread', 'acidiag version'
+  ]
+  const SEEDED = /\b(?:Acme|shop|web|db|Lab|lab|tools|jump|prod|leaf101|leaf102|spine201|apic2|apic3|esx1)\b/
+
+  it.each(READS)('%s: no seeded name reaches the model', async (command) => {
+    expect(classify(command, 'apic').kind, command).toBe('read')
+    const T0 = Date.UTC(2026, 10, 24, 11, 2, 11)
+    const d = makeDevice('apic', T0)
+    setClock(d, new ManualClock(T0))
+    let out = ''
+    const sh = new Shell(d, { write: (s) => (out += s), close: () => {} }, 100_000, { user: 'admin', from: '10.0.0.50' })
+    sh.start()
+    await sh.idle()
+    out = ''
+    sh.input(command + '\r')
+    await sh.idle()
+    await new Promise((r) => setTimeout(r, 2))
+    const raw = out.replace(/\r/g, '').split('\n').slice(1, -1).join('\n')
+    expect(raw.trim().length, `${command} prints something`).toBeGreaterThan(0)
+    const masked = toModel(command, raw, false)
+    expect(masked.match(SEEDED)?.[0], `${command}:\n${masked}`).toBeUndefined()
   })
 })

@@ -49,23 +49,34 @@ const lldpSystemHeader = /^\s*Local Interface\s.*\bSystem Name\s*$/i
 // "eth0.acmecorp" are labels.
 const interfaceName = /^(?:(?:(?:hundred|fourhundred|forty|twentyfive|ten|two)?gig(?:abit)?(?:e|ethernet)?|fastethernet|ethernet|eth|gi|te|fa|fo|hu|tw|et|ge|xe|mge|ae|lo|loopback|port-channel|po|vlan|mgmt|mgmteth|management|bundle-ether|be|tunnel|tu|irb|reth|em|fxp|me|serial|se|nve|vl)-?\d{1,4}(?:[/.:](?:\d{1,4}|[a-z]{2,3}\d{1,2}))*|\d{1,4}(?:\/\d{1,4})+)$/i
 const panInterfaceComment = /^\s*set\s+network\s+interface\s+\S+\s+\S+(?:\s+\S+)*?\s+comment\s+(.+?)\s*$/i
-// Cisco ACI (APIC moquery, show endpoints, fault text): policy names sit inside DNs after a
-// relative-name prefix (`uni/tn-Acme/ap-shop/epg-web`, `pathep-[vpc-esx1]`). The plain mask cannot
-// see them (a name right after `-` is part of a longer word), so DN names are learned here and
-// masked by a DN-aware pass that keeps the DN readable (`uni/tn-label-1-…/ap-label-2-…`).
-const ACI_RN = 'tn|ap|epg|BD|ctx|out|brc|instP|esg|lDevVip|cif'
+// Cisco ACI (APIC CLI output, fault text). Policy names sit inside DNs after a relative-name
+// prefix (`uni/tn-Acme/ap-shop/epg-web`, `pathep-[vpc-esx1]`, `rn : tn-Acme`). The plain mask
+// cannot see them there (a name right after `-` is part of a longer word), so they are learned
+// here and masked by a DN-aware pass that keeps the DN readable (`uni/tn-label-1-…/ap-label-2-…`).
+// Learning is strict (a DN segment after `/`, a known prefix); masking accepts any prefix.
+const ACI_RN = 'tn|ap|epg|BD|ctx|out|brc|subj|flt|instP|esg|lDevVip|cif|lnodep|lifp|accportprof|accbundle|attentp|phys|l3dom|vmmp|dom'
 const aciDnName = new RegExp(`(?<=/)(?:${ACI_RN})-([A-Za-z0-9_.:-]+?)(?=[/\\]\\s'",)]|$)`, 'gm')
 const aciPathEp = /pathep-\[([A-Za-z0-9_.:-]+)\]/g
 // `show endpoints` heads each table with `Tenant : X`, `Application : X`, `AEPg : X`.
 const aciContext = /^\s*(?:Tenant|Application|AEPg)\s+:\s+(\S+)\s*$/
-// moquery block output: `# fabric.Node` (or top.System) objects name a switch or controller.
+// moquery block output: `# fv.Tenant` starts an object; `name : X` names it (a switch or a
+// controller in fabric.Node / top.System), `descr` and `nameAlias` are free text someone wrote.
 const moClass = /^#\s*([a-z]+\.[A-Za-z]\w*)\s*$/
 const moName = /^name\s*:\s+(\S+)\s*$/
-// Free text an operator wrote on any object (`descr : Payroll web tier`).
 const moLabel = /^(?:descr|nameAlias)\s*:\s+(.+?)\s*$/
 // A `show endpoints` row: MAC, IP, source, node(s), interface, encap. A vPC or policy-group
 // interface (`vpc-esx1`) is a name someone chose; `eth1/3` is not.
 const aciEndpointRow = /^\s*(?:[0-9A-F]{2}:){5}[0-9A-F]{2}\s+\S+\s+\S+\s+\d+(?:\s+\d+)?\s+(\S+)\s+\S+\s*$/i
+// `acidiag fnvread`: ID, pod, name, serial, address, role, state.
+const fnvRow = /^\s*\d+\s+\d+\s+(\S+)\s+\S+\s+\d+\.\d+\.\d+\.\d+\/\d+\s+(?:leaf|spine|controller|remote-leaf)\b/i
+// The NX-OS style APIC configuration (`show running-config`): object names after their keyword.
+const aciConfig = /^\s*(?:tenant|application|epg|bridge-domain(?: member)?|vrf (?:context|member)|external-l3 epg|l3out|contract|subject|access-list|hostname)\s+(\S+)\s*$/i
+// APIC tables (`show tenant`, `show epg`, `show version` …): a header line, then dashes under
+// every column. Columns that hold policy names, and the columns that hold switch names.
+const aciTableDash = /^\s*-{3,}(?:\s+-{3,})+\s*$/
+const aciLabelColumn = /^(?:Tenant|Application|AEPg|EPG|Bridge Domain|BD|VRF|Context|L3Out|Contract|Description)$/i
+const aciTableHeader = /^\s*Tenant\s|\bRole\s+Pod\s+Node\b|\bNode ID\b/
+const aciHostColumn = /^(?:Name|Node Name|Switch Name|Hostname)$/i
 const fieldValue = (value: string) => value.trim().replace(/;$/, '').trim().replace(/^(["'])(.*)\1$/, '$2')
 const esc = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -169,15 +180,69 @@ export class NetworkPrivacy {
     if (labelField.test(name)) this.remember(value, 'label')
   }
 
-  private rememberAci(name: string): void {
-    if (!ACI_STOCK.test(name) && !/^eth\d/i.test(name)) this.remember(name, 'label')
+  /** A policy name from APIC output; stock names, numbers, MACs, addresses and ports are evidence. */
+  private rememberAci(name: string, kind: Kind = 'label'): void {
+    const v = name.trim()
+    if (!v || ACI_STOCK.test(v) || /^(?:\d+|[\d.:/]+|eth\d.*|---|n\/a|none|unspecified)$/i.test(v) || isIP(v) || /^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(v)) return
+    if (kind === 'device') this.rememberHost(v)
+    else this.remember(v, 'label')
+  }
+
+  /** APIC CLI output: DNs, moquery blocks, show endpoints, fnvread, tables and the configuration. */
+  private discoverAci(lines: readonly string[]): void {
+    let moquery = ''
+    let header = ''
+    let table: { cols: { start: number; end?: number; kind: Kind }[] } | undefined
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]!
+      const aci = aciContext.exec(line)
+      if (aci) this.rememberAci(aci[1]!)
+      const mo = moClass.exec(line)
+      if (mo) moquery = mo[1]!
+      else if (!line.trim()) moquery = ''
+      if (moquery) {
+        const name = moName.exec(line)
+        if (name) this.rememberAci(name[1]!, moquery === 'fabric.Node' || moquery === 'top.System' ? 'device' : 'label')
+        const text = moLabel.exec(line)
+        if (text) this.remember(text[1]!, 'label')
+      }
+      const ep = aciEndpointRow.exec(line)
+      if (ep) this.rememberAci(ep[1]!)
+      const fnv = fnvRow.exec(line)
+      if (fnv) this.rememberAci(fnv[1]!, 'device')
+      const conf = aciConfig.exec(line)
+      if (conf) this.rememberAci(conf[1]!.replace(/^'(.*)'$/, '$1'), /^\s*hostname\s/i.test(line) ? 'device' : 'label')
+      // Only APIC tables (a Tenant column, or a fabric node list): other vendors' `Name` columns are VLAN names and the like.
+      if (aciTableDash.test(line) && aciTableHeader.test(header)) {
+        const spans = [...line.matchAll(/-+/g)].map((m) => ({ start: m.index, end: m.index + m[0].length }))
+        const cols = spans.flatMap((sp, k) => {
+          const name = header.slice(sp.start, k + 1 < spans.length ? spans[k + 1]!.start : undefined).trim()
+          const kind: Kind | undefined = aciLabelColumn.test(name) ? 'label' : aciHostColumn.test(name) ? 'device' : undefined
+          return kind ? [{ start: sp.start, end: k + 1 < spans.length ? spans[k + 1]!.start : undefined, kind }] : []
+        })
+        table = cols.length ? { cols } : undefined
+        continue
+      }
+      if (table) {
+        if (!line.trim() || promptLine.test(line) && /[#>]\s*\S/.test(line)) table = undefined
+        else
+          for (const c of table.cols) {
+            const cell = line.slice(c.start, c.end).trim()
+            if (!cell) continue
+            // A VRF cell may be `tenant:vrf`; a description is free text kept whole.
+            this.rememberAci(cell, c.kind)
+            if (c.kind === 'label' && cell.includes(':')) for (const part of cell.split(':')) this.rememberAci(part)
+          }
+      }
+      if (line.trim()) header = line
+    }
   }
 
   /** Learn fields before masking, including a name repeated earlier in a question or output. */
   discover(text: string): void {
     for (const m of text.matchAll(aciDnName)) this.rememberAci(m[1]!)
     for (const m of text.matchAll(aciPathEp)) this.rememberAci(m[1]!)
-    let moquery = ''
+    this.discoverAci(text.split(/\r?\n/))
     for (const m of text.matchAll(dnsName)) {
       // Dotted MAC addresses and validation paths are evidence rather than DNS names.
       if (/^(?:[a-f\d]{4}\.){2}[a-f\d]{4}$/i.test(m[0]) || /^verify\.\d+\.(?:expect|command)$/.test(m[0])) continue
@@ -196,17 +261,6 @@ export class NetworkPrivacy {
     let lldpSystemColumn: number | undefined
     let inVlanStanza = false
     for (const line of text.split(/\r?\n/)) {
-      const aci = aciContext.exec(line)
-      if (aci) this.rememberAci(aci[1]!)
-      const mo = moClass.exec(line)
-      if (mo) moquery = mo[1]!
-      else if (!line.trim()) moquery = ''
-      const moHost = moquery === 'fabric.Node' || moquery === 'top.System' ? moName.exec(line) : null
-      if (moHost) this.rememberHost(moHost[1]!)
-      const moText = moquery ? moLabel.exec(line) : null
-      if (moText) this.remember(moText[1]!, 'label')
-      const ep = aciEndpointRow.exec(line)
-      if (ep) this.rememberAci(ep[1]!)
       if (junosVlansDepth > 0) {
         const named = junosVlansDepth === 1 ? /^\s+([^\s{};]+)\s*\{\s*$/.exec(line) : null
         if (named) this.rememberVlan(named[1]!)
@@ -347,10 +401,13 @@ export class NetworkPrivacy {
   }
 
   private replace(text: string): string {
-    const keys = [...this.aliases.keys()].sort((a, b) => b.length - a.length).map(esc).join('|')
-    this.pattern ??= new RegExp('(?<![\\p{L}\\p{N}_-])(?:' + keys + ')(?![\\p{L}\\p{N}_-])', 'giu')
-    // A name inside an ACI DN, right after its relative-name prefix (`tn-Acme/`, `pathep-[vpc-esx1]`).
-    this.dnPattern ??= new RegExp(`(?<=/(?:${ACI_RN})-)(?:${keys})(?![\\p{L}\\p{N}_.:-])`, 'giu')
+    if (!this.pattern || !this.dnPattern) {
+      const keys = [...this.aliases.keys()].sort((a, b) => b.length - a.length).map(esc).join('|')
+      this.pattern = new RegExp('(?<![\\p{L}\\p{N}_-])(?:' + keys + ')(?![\\p{L}\\p{N}_-])', 'giu')
+      // A name right after a DN relative-name prefix (`/tn-Acme/`, `rn : tn-Acme`, `[vpc-esx1]` is
+      // the plain pass): any `word-` at the start of a DN segment or a word, except an alias's own.
+      this.dnPattern = new RegExp('(?<=(?:^|[/\\s\\["\'(=,])(?!(?:label|device)-)[A-Za-z][A-Za-z0-9]*-)(?:' + keys + ')(?![\\p{L}\\p{N}_.:-])', 'giu')
+    }
     const lookup = (value: string) => this.aliases.get(value.toLowerCase()) ?? value
     return text.replace(this.pattern, lookup).replace(this.dnPattern, lookup)
   }

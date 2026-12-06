@@ -225,10 +225,13 @@ export function ciscoProfiles(base: PlatformProfile): Pick<Record<string, Platfo
     configInheritsExec: false,
     quotes: true,
     // Bash on top of the shared set (; & < > ` $( ${ ?): any `$` (variables, $'..'), `\\`, and,
-    // outside single quotes, history (!), globs (* [ ]), braces, subshell parentheses, ~ and #.
-    // A moquery filter or a DN with brackets goes in single quotes, where bash expands nothing.
-    forbidden: /[$\\]|^(?:[^'!*[\]{}()~#]|'[^']*')*[!*[\]{}()~#]/,
-    keys: { ctrlZ: 'none', ctrlC: 'clear-line', ctrlR: 'search', lineClear: '\x05\x15' },
+    // outside single quotes, double quotes (inside them bash still expands `!`, and a `'` there is
+    // literal, so the single-quote reading would be wrong), history (!), globs (* [ ]), braces,
+    // subshell parentheses, ~ and #. A moquery filter or a DN with brackets goes in single quotes,
+    // where bash expands nothing.
+    forbidden: /[$\\]|^(?:[^'"!*[\]{}()~#]|'[^']*')*["!*[\]{}()~#]/,
+    // Ctrl-U erasing the line is unverified on an APIC: the executor checks the echo only.
+    keys: { ctrlZ: 'none', ctrlC: 'clear-line', ctrlR: 'search' },
     completion: { tab: 'list-on-ambiguous', space: false, helpFormat: 'cisco' },
     interfaces: { types: [], numbering: /^$/, spaceBetween: false, opaque: true },
     live: {}
