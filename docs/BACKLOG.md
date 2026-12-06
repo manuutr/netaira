@@ -39,6 +39,17 @@
   - There is no team policy key for API access yet. A `vendorApi: false` lock would hide the section and the tool.
   - The packet-capture guide still says the FortiOS Diagnostics API is not used for captures. That is a separate feature (sniffer start and download).
 
+- **Meraki Dashboard API (preview, 2026-12-05), check before it leaves preview.** The DevNet "demo read-only" key published on developer.cisco.com/meraki answered 401 "Invalid API key" on 2026-12-05, so nothing was checked live. With any read-only key (a reserved DevNet Meraki sandbox works):
+  - Run each query once and save the answers as fixtures: `GET /devices/{serial}`, `/organizations/{org}/devices/availabilities?serials[]=`, `/devices/{serial}/lldpCdp`, `/devices/{serial}/switch/ports/statuses`, `/organizations/{org}/appliance/uplink/statuses?serials[]=`, `/devices/{serial}/lossAndLatencyHistory`, `/networks/{id}/clients?mac=` and `?ip=`.
+  - Confirm that `api.meraki.com` answers without redirects today, and what an unknown serial returns (404 is assumed).
+  - The Meraki e2e covers no UI: the host is fixed in code, so there is no stand-in. The settings flow (read organizations, pick a network, save) is covered by unit tests only.
+  - A TLS-inspecting proxy breaks the CA check by design (Node's bundled trust store, not the OS store). Decide whether to offer the OS store if users hit it.
+- **PAN-OS XML API (preview, 2026-12-05), check on a firewall.** No public sandbox exists. On a PA-VM (trial licence) or a lab unit, with an admin whose role allows only XML API operational requests:
+  - Confirm each op command's element names and save the answers as fixtures: `test security-policy-match` (`from`, `to`, `source`, `destination`, `protocol`, `destination-port`, `application`), `test routing fib-lookup` (`virtual-router`, `ip`; with the advanced routing engine it may be `logical-router`), `show routing route` (`destination`, `virtual-router`), `show interface`, `show session all filter`, `show high-availability state`, `show vpn ike-sa gateway` / `ipsec-sa tunnel`, `show counter global filter delta yes severity drop`, `show system info`.
+  - Multi-vsys firewalls: op commands run in the admin's default vsys. A `vsys` parameter may be needed.
+  - Whether `delta yes` moves a baseline other admins see.
+  - Panorama is not supported (it would need `target=` per firewall).
+
 - **DOMPurify in Monaco (npm audit).** GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (`SAFE_FOR_TEMPLATES` bypass) affect DOMPurify 3.4.17, pinned and vendored by `monaco-editor` 0.58.0 (latest and `next`).
   - Not exploitable here: nothing in Monaco or the app sets `SAFE_FOR_TEMPLATES`, and the app never imports the npm package.
   - The security workflow now runs `scripts/ci/audit.mjs`: `npm audit` at moderate and above, with dated, reviewed exceptions in `scripts/ci/audit-allow.json` (these two, until 2027-01-31). An `overrides` pin does not re-resolve the locked exact version without regenerating the whole lock.
