@@ -253,12 +253,15 @@ export class TftpService<W = unknown> {
     return join(this.d.home, 'Netaira TFTP')
   }
 
-  async folder(): Promise<TftpFolderView> {
+  /** The folder, checked and (unless `list` is false) listed. On Windows the listing asks PowerShell, which can be slow. */
+  async folder(list = true): Promise<TftpFolderView> {
     const path = this.folderPath ?? this.defaultFolder()
     const checked = await checkFolder(path, this.d)
     if ('refusal' in checked) return { path, files: [], skipped: 0, refusal: this.folderPath ? checked.refusal : 'Choose a folder to serve.' }
+    if (!list) return { path: checked.spec.path, files: [], skipped: 0, refusal: null, reading: true }
     try {
       const l = await listFolder(checked.spec.path, { platform: this.d.platform })
+      if (l.unknownHidden) return { path: checked.spec.path, files: [], skipped: 0, refusal: "Windows didn't say in time which files are hidden, so nothing is served yet.", retry: true }
       const files = [...l.entries].map(([name, e]) => ({ name, size: Number(e.size) })).sort((a, b) => a.name.localeCompare(b.name))
       return { path: checked.spec.path, files, skipped: l.skipped, refusal: null }
     } catch {
@@ -272,7 +275,8 @@ export class TftpService<W = unknown> {
     const picked = await this.d.pickFolder(wc, this.folderPath ?? def)
     if (picked) this.folderPath = picked
     else if (!this.folderPath) this.folderPath = def
-    return this.folder()
+    // The path shows at once; the renderer asks folder() for the files (slow on Windows).
+    return this.folder(false)
   }
 
   status(): TftpStatus {
