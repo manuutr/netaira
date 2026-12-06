@@ -26,6 +26,7 @@
   - Every call is in the audit log, capped per run and masked like command output.
   - Nothing is stored or refreshed. [FortiOS API](docs/guide/ai-assistant.md#fortios-api)
 - **The launcher, palette, session tree and dialogs show less and match better.** The launcher is one quick-connect field with your five most recent sessions (the tree has the rest), and quick connect rejects a half-typed address such as `admin@10.1.1.` and lists saved sessions that start with what you type. The command palette matches commands on whole-word prefixes, so `bgp` no longer lists unrelated commands. Tags are edited as chips with the tags you already use offered, and tree search takes `#tag`. The session menu keeps Connect, Connect in split, Run a show command, Edit and Delete on top, with the rest under **More**. The **Audit log** fits the window without sideways scrolling. Terminal theme and font live in **Settings › Themes and fonts**, the log file name shows an example, and **Skip setup** skips the getting-started checklist too.
+- **Two right panels never squeeze the terminal.** When Aira's panel and the device panel would together leave the terminal under about 64 columns, the one you opened earlier closes; at 1600 px and wider both stay. When the sessions step aside to make room, a **Sessions hidden · Show** chip beside the sidebar button says so instead of a toast over the terminal, and goes by itself.
 
 ## 1.8.5 · 2026-12-05
 

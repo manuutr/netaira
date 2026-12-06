@@ -8,11 +8,13 @@ import { useShortcutMap } from '../../lib/actions'
 import { useUi } from '../../store'
 import { INLINE_MENUS_MIN_WIDTH, MenuBar } from '../menu/MenuBar'
 import { NewMenuButton } from './NewMenu'
+import { useMakeRoomNotice } from './make-room'
 
 export function TitleBar(): React.JSX.Element {
   const sc = useShortcutMap()
   const hasWs = useUi((s) => s.workspaces.length > 0)
   const sidebarOpen = useUi((x) => x.sidebarOpen)
+  const roomNotice = useMakeRoomNotice((x) => x.shown)
   const aiOpen = useUi((x) => x.aiOpen)
   // Aira finishes on this tab while her panel is closed: one lap of light on the button that opens it.
   const activeTabId = useUi((u) => u.activeTabId)
@@ -59,6 +61,16 @@ export function TitleBar(): React.JSX.Element {
             <PanelLeft />
           </Button>
         </Tooltip>
+        {/* Opening a panel hid the sessions to make room (make-room.ts): said here, beside the
+            toggle that brings them back, never over the terminal. Gone after 6 s or once they are back. */}
+        {roomNotice && !sidebarOpen && (
+          <span role="status" data-make-room-chip className="ml-1 flex h-6 items-center gap-1.5 rounded-md bg-raised pl-2 pr-0.5 text-xs text-fg-muted ring-1 ring-inset ring-line animate-fade-in [-webkit-app-region:no-drag]">
+            Sessions hidden
+            <button type="button" className="h-5 rounded-sm px-1.5 font-medium text-accent hover:bg-hover" onClick={() => useUi.getState().set({ sidebarOpen: true })}>
+              Show
+            </button>
+          </span>
+        )}
       </div>
       <div data-titlebar-drag className="min-w-0 flex-1" />
       <div className="relative flex shrink-0 items-center gap-0.5 px-1.5">
