@@ -36,6 +36,12 @@ export function clampPace(v: unknown): PaceConfig {
 export const paceOf = (s: { pasteLineDelayMs?: number; pasteCharDelayMs?: number; pasteWaitPrompt?: boolean }): PaceConfig =>
   clampPace({ lineMs: s.pasteLineDelayMs, charMs: s.pasteCharDelayMs, waitPrompt: s.pasteWaitPrompt })
 
+/**
+ * A device reply that means a pasted line did not take (IOS-family, EOS, NX-OS wording): a paced
+ * paste stops here instead of typing the rest of the configuration around the hole.
+ */
+export const PASTE_ERROR = /^\s*% ?(?:Invalid input|Ambiguous command|Incomplete command)[^\r\n]*/m
+
 export const isPaced = (p: PaceConfig): boolean => p.lineMs > 0 || p.charMs > 0 || p.waitPrompt
 
 /**

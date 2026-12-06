@@ -27,6 +27,7 @@ export const BLOCK_ACTIONS: readonly BlockAction[] = [
   { id: 'blocks.next', title: 'Jump to next prompt', keywords: 'block navigate next prompt command down', keys: 'Mod+ArrowDown', needsBlock: false, run: (c) => c.navigate(1) },
   { id: 'blocks.copyOutput', title: 'Copy block output', keywords: 'block copy output last command', keys: 'Mod+Alt+C', needsBlock: true, run: withBlock((c, b) => void c.copyOutput(b)) },
   { id: 'blocks.copyCommand', title: 'Copy block command', keywords: 'block copy command', needsBlock: true, run: withBlock((c, b) => void c.copyCommand(b)) },
+  { id: 'blocks.copyConfig', title: 'Copy block as config', keywords: 'block copy config configuration strip prompt more paste', needsBlock: true, run: withBlock((c, b) => void c.copyAsConfig(b)) },
   { id: 'blocks.copyReport', title: 'Copy block for ticket', keywords: 'incident handoff evidence report markdown redacted', needsBlock: true, run: withBlock((c, b) => void c.copyForTicket(b)) },
   { id: 'blocks.rerun', title: 'Re-run block command', keywords: 'block rerun repeat again command', needsBlock: true, run: withBlock((c, b) => void c.rerun(b)) },
   { id: 'blocks.ask', title: 'Ask Aira about this block', keywords: 'block ai explain assistant output', needsBlock: true, run: withBlock((c, b) => c.ask(b)) },

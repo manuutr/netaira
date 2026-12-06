@@ -488,6 +488,24 @@ test('guide: neighbors and change check', async ({ hop }) => {
     await shot(page, 'paste-preflight')
     await page.keyboard.press('Escape')
   })
+  await step(page, 'paste-foreign', async () => {
+    // Config written for another device: a red line names both, Cancel has focus (ENGINEER-NATIVE).
+    await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set('hostname dist-sw2\ninterface GigabitEthernet1/0/4\n description to core-sw1\n no shutdown\n'))
+    await page.locator('.xterm:visible').first().click()
+    await page.keyboard.press('Control+Shift+V')
+    await expect(page.getByTestId('confirm-alert')).toBeVisible()
+    await shot(page, 'paste-foreign')
+    await page.keyboard.press('Escape')
+  })
+  await step(page, 'unsaved-close', async () => {
+    // The change check above configured core-sw1: unsaved until a save, and closing asks.
+    await expect(page.locator('[data-connection-strip] [data-unsaved]')).toBeVisible()
+    await page.locator('.xterm:visible').first().click()
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+W' : 'Control+Shift+W')
+    await expect(page.getByRole('dialog', { name: 'Close core-sw1?' })).toBeVisible()
+    await shot(page, 'unsaved-close', { light: true })
+    await page.keyboard.press('Escape')
+  })
 })
 
 test('guide: files and port forwards', async ({ hop }) => {

@@ -11,6 +11,7 @@ import { hasTemplate, parseInWorker } from '../../lib/parse-client'
 import { parseHistory, ParseHistory } from '../../lib/table'
 import { sessionById, useUi } from '../../store'
 import { useBlocks } from './store'
+import { asConfig, isSaveCommand, saveSucceeded, SAVE_PLATFORMS } from '../../lib/engineer-text'
 
 /** Under the IPC limit (200k): main redacts the whole text first, then keeps the first line and the tail for the model. */
 const ASK_MAX_CHARS = 190_000
@@ -76,6 +77,7 @@ export class BlockController {
 
   private closed(b: Block): void {
     this.emit()
+    this.trackSave(b)
     const platform = b.platform
     // Index lookup first: the end of a show tech costs nothing when no template knows the command.
     if (platform === 'auto' || !hasTemplate(platform, b.command)) return
@@ -86,6 +88,26 @@ export class BlockController {
       const prev = parseHistory.push(key, result)
       useBlocks.getState().setParsed(this.tabId, b.id, { result, at: Date.now(), prev })
     })
+  }
+
+  /**
+   * Running ≠ startup (ENGINEER-NATIVE): a configuration command on a platform that needs saving
+   * marks the tab unsaved; a save the device confirms ([OK], Copy complete) clears it. Read only:
+   * nothing is ever sent.
+   */
+  private trackSave(b: Block): void {
+    if (!SAVE_PLATFORMS.has(b.platform)) return
+    const command = b.command.trim()
+    const tab = useUi.getState().tabs.find((t) => t.tabId === this.tabId)
+    if (!tab) return
+    if (isSaveCommand(command)) {
+      if (tab.unsaved && saveSucceeded(this.output(b))) useUi.getState().updateTab({ tabId: this.tabId, unsaved: false })
+      return
+    }
+    if (b.mode !== 'config' || !command || tab.unsaved) return
+    // Moving around configuration mode changes nothing; a `do` runs an exec command.
+    if (/^(?:end|exit|do\s|\^Z)/i.test(command)) return
+    useUi.getState().updateTab({ tabId: this.tabId, unsaved: true })
   }
 
   get blocks(): readonly Block[] {
@@ -133,6 +155,17 @@ export class BlockController {
   async copyOutput(b: Block): Promise<void> {
     await writeClipboard(this.output(b))
     toast('Output copied', { description: b.command })
+  }
+
+  /**
+   * The block as configuration to paste elsewhere: prompts, pager residue and banners stripped
+   * (lib/engineer-text asConfig). A command typed in configuration mode is configuration too.
+   */
+  async copyAsConfig(b: Block): Promise<void> {
+    const text = asConfig((b.mode === 'config' ? b.command + '\n' : '') + this.output(b))
+    if (!text) return void toast('Nothing to copy as config', { description: b.command })
+    await writeClipboard(text)
+    toast('Copied as config', { description: `${text.split('\n').length} lines` })
   }
 
   async copyCommand(b: Block): Promise<void> {

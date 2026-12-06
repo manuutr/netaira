@@ -1,4 +1,4 @@
-import { PROMPT_WAIT_MS, splitPaste, type PaceConfig } from '@shared/paste-pace'
+import { PASTE_ERROR, PROMPT_WAIT_MS, splitPaste, type PaceConfig } from '@shared/paste-pace'
 import type { PasteProgress } from '@shared/types'
 
 export type { PasteProgress }
@@ -26,6 +26,8 @@ export class PastePacer {
   private cfg: PaceConfig | null = null
   private timers: ReturnType<typeof setTimeout>[] = []
   private stopAfterLine = false
+  /** What the device said since the last line ended (for PASTE_ERROR), capped. */
+  private reply = ''
   /** Between lines: what the next line still waits for. */
   private wait: { delay: boolean; prompt: boolean; sawBreak: boolean } | null = null
 
@@ -68,6 +70,15 @@ export class PastePacer {
 
   /** Device output (after the tab updated its current line): a line break, then a prompt, releases the wait. */
   output(text: string): void {
+    if (this.cfg && this.sent > 0) {
+      this.reply = (this.reply + text).slice(-4096)
+      // ANSI and CRs aside, the reply to the last finished line says it was rejected: stop there.
+      const err = PASTE_ERROR.exec(this.reply.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '').replace(/\r/g, ''))
+      if (err) {
+        const line = this.sent
+        return this.finish(true, { line, text: (this.lines[line - 1] ?? '').replace(/[\r\n]+$/, '').slice(0, 200), error: err[0].trim().slice(0, 200) })
+      }
+    }
     const w = this.wait
     if (!w || w.prompt) return
     if (!w.sawBreak && /[\r\n]/.test(text)) w.sawBreak = true
@@ -110,6 +121,7 @@ export class PastePacer {
   }
 
   private lineDone(): void {
+    this.reply = ''
     this.char = 0
     this.sent++
     this.deps.progress({ sent: this.sent, total: this.lines.length })
@@ -138,10 +150,11 @@ export class PastePacer {
     this.typeLine()
   }
 
-  private finish(cancelled: boolean): void {
+  private finish(cancelled: boolean, failed?: PasteProgress['failed']): void {
     if (!this.cfg) return
     this.clearTimers()
-    const p: PasteProgress = { sent: this.sent, total: this.lines.length, done: true, ...(cancelled ? { cancelled: true } : {}) }
+    this.reply = ''
+    const p: PasteProgress = { sent: this.sent, total: this.lines.length, done: true, ...(cancelled ? { cancelled: true } : {}), ...(failed ? { failed } : {}) }
     this.cfg = null
     this.wait = null
     this.lines = []

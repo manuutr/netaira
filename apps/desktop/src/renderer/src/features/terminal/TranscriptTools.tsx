@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { expandInterface } from '../../lib/engineer-text'
 import type { Terminal } from '@xterm/xterm'
 import { Button, Dialog, EmptyState, Tooltip } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
@@ -11,10 +12,13 @@ import { useBlocks } from '../blocks/store'
 
 export function TargetDialog({ target, term, close, ask }: { target: NetworkTarget; term: Terminal; close(): void; ask(text: string): void }) {
   const command = target.kind === 'address' ? 'ping ' + target.text.split('/')[0] : 'show running-config interface ' + target.text
-  return <Dialog open title={target.text} onOpenChange={(open) => { if (!open) close() }}>
+  // An abbreviated interface (Gi1/0/3) also offers its full name (GigabitEthernet1/0/3).
+  const full = target.kind === 'interface' ? expandInterface(target.text) : null
+  return <Dialog open title={target.text} description={full ?? undefined} onOpenChange={(open) => { if (!open) close() }}>
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => { term.paste(command); close() }}>Insert {command}</Button>
       <Button variant="secondary" onClick={() => { void writeClipboard(target.text); close() }}>Copy</Button>
+      {full && <Button variant="secondary" onClick={() => { void writeClipboard(full); close() }}>Copy full name</Button>}
       <Button variant="secondary" onClick={() => { ask(target.text); close() }}>Ask Aira</Button>
     </div>
   </Dialog>
