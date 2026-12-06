@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { AgentEventBody } from '@shared/types'
-import { CONTROLLER_LABEL, type ControllerInfo, type ControllerKind } from '@shared/controllers'
+import { CONTROLLER_LABEL, merakiHost, type ControllerInfo, type ControllerKind } from '@shared/controllers'
 import type { AuditLog } from '../db/audit'
 import type { NetworkPrivacy } from '../llm/network-privacy'
 import type { ToolSpec } from '../llm/types'
@@ -89,7 +89,7 @@ function spec(kind: ControllerKind, names: string[]): ToolSpec {
       name: 'meraki',
       description:
         'Ask the Meraki dashboard a read-only question about one device or client in the network the user chose (Meraki devices have no CLI). ' +
-        'device: model, status, addresses and firmware of one serial. ' +
+        'device: model, status, MAC, LAN IP and firmware of one serial. ' +
         'neighbors: LLDP/CDP neighbours per port of one serial. ' +
         'switch_ports: port status, speed, errors, PoE clients and neighbours of one switch (optionally one port). ' +
         'appliance_uplinks: WAN uplink state and addresses of one MX/Z appliance. ' +
@@ -107,7 +107,7 @@ function spec(kind: ControllerKind, names: string[]): ToolSpec {
               serial: { type: 'string', description: 'device, neighbors, switch_ports, appliance_uplinks, loss_latency: the device serial' },
               port: { type: 'string', description: 'switch_ports: one port id, e.g. "12"; omit for all' },
               ip: { type: 'string', description: 'loss_latency: the target IPv4 (default 8.8.8.8); client: the client IPv4 (or give mac)' },
-              uplink: { type: 'string', enum: ['wan1', 'wan2', 'cellular'], description: 'loss_latency: optional' },
+              uplink: { type: 'string', enum: ['wan1', 'wan2', 'wan3', 'wan4', 'cellular'], description: 'loss_latency: optional (default wan1)' },
               mac: { type: 'string', description: 'client: the client MAC (or give ip)' }
             },
             additionalProperties: false
@@ -236,7 +236,7 @@ export class ControllerTools implements ToolSet {
       // The controller's own error text (it may echo a filter with a real tenant name) and its
       // address go through the same redaction and masking as an answer.
       const red = untrustedText(splitNames(msg)).text
-      if (!/^[\d.:]+$/.test(c.host)) this.d.privacy?.discoverField('HOSTNAME', c.host)
+      if (kind !== 'meraki' && !/^[\d.:]+$/.test(c.host)) this.d.privacy?.discoverField('HOSTNAME', c.host)
       return { text: `ERROR: ${this.d.privacy?.mask(red) ?? red}`, isError: true }
     }
 
@@ -268,12 +268,15 @@ export class ControllerTools implements ToolSet {
    * shared with the customer's other integrations, so Netaira backs off instead of pressing on.
    */
   private merakiSender(c: ControllerInfo, key: string, ctx: ToolCallContext): MerakiSend {
+    // The host comes from the region in code at every request, never from the stored row.
+    const host = merakiHost(c.meraki?.region)
     return async (path, label) => {
+      if (!host) throw new ControllerError('This Meraki entry has no known dashboard region: add it again in Settings')
       const command = `API GET ${path.split('?')[0]} (${label})`
       for (let attempt = 0; ; attempt++) {
         let r: CaResult
         try {
-          r = await (this.d.caGet ?? caGet)({ host: c.host, path, headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, maxBytes: MAX_BYTES, timeoutMs: Math.max(10_000, this.d.timeoutMs()), signal: ctx.signal })
+          r = await (this.d.caGet ?? caGet)({ host, path, headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, maxBytes: MAX_BYTES, timeoutMs: Math.max(10_000, this.d.timeoutMs()), signal: ctx.signal })
         } catch (e) {
           this.d.audit.append({ ...this.base(c), command, kind: 'read', decision: 'error', reason: (e as Error).message, approver: null, durationMs: null, bytes: null, redactions: null })
           throw e

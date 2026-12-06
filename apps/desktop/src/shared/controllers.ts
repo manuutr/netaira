@@ -16,6 +16,9 @@ export const MERAKI_HOSTS = {
   fedramp: 'api.gov-meraki.com'
 } as const
 export type MerakiRegion = keyof typeof MERAKI_HOSTS
+/** The host for a region, or undefined for anything that is not one (a tampered settings row). */
+export const merakiHost = (region: unknown): string | undefined =>
+  typeof region === 'string' && Object.prototype.hasOwnProperty.call(MERAKI_HOSTS, region) ? MERAKI_HOSTS[region as MerakiRegion] : undefined
 export const MERAKI_REGION_LABEL: Record<MerakiRegion, string> = { global: 'Global (api.meraki.com)', canada: 'Canada', china: 'China', india: 'India', fedramp: 'US FedRAMP' }
 
 /** The one organization and network a saved Meraki entry is scoped to (chosen in Settings). */
