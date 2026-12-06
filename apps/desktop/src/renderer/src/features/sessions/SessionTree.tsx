@@ -34,6 +34,7 @@ import {
   stepFocus,
   tagHue,
   terms,
+  plainTerms,
   toggleSelect,
   visibleRows,
   zoneAt,
@@ -44,6 +45,7 @@ import {
 } from './tree'
 import { useShortcutMap } from '../../lib/actions'
 import { Checklist } from '../onboarding/Checklist'
+import { askTags } from './TagsDialog'
 import { openOverrides } from '../overrides/OverridesDialog'
 import { ago, fmtWhen } from '../../lib/time'
 
@@ -185,7 +187,8 @@ export function SessionTree(): React.JSX.Element {
   const drag = useRef<{ row: Row; x0: number; y0: number; items: EntityKey[]; started: boolean } | null>(null)
   const suppressClick = useRef(false)
 
-  const words = useMemo(() => terms(q), [q])
+  // Highlighting and hints use the words without `#`; the row filter (visibleRows) reads `#tag` itself.
+  const words = useMemo(() => plainTerms(terms(q)), [q])
   const rowsRef = useRef<Row[]>([])
   // Sessions with an open connection, as one stable string so a state change in a tab re-renders nothing here.
   const openKey = useUi((s) => [...new Set(s.tabs.map((t) => t.sessionId))].sort().join(' '))
@@ -201,7 +204,7 @@ export function SessionTree(): React.JSX.Element {
   const order = useMemo(() => entityOrder(rows), [rows])
   const tagList = useMemo(() => allTags(sessions), [sessions])
   const selSet = useMemo(() => new Set(selected), [selected])
-  const filtering = words.length > 0 || tagFilter.size > 0
+  const filtering = terms(q).length > 0 || tagFilter.size > 0
   const matchCount = filtering ? new Set(rows.filter((r) => r.kind === 'session').map((r) => r.session!.id)).size : 0
 
   // Drop selections that vanished (deleted, filtered out).
@@ -340,16 +343,12 @@ export function SessionTree(): React.JSX.Element {
   }
 
   const editTags = async (list: Session[]) => {
-    const current = list.length === 1 ? list[0]!.tags.join(', ') : ''
-    const raw = await askText(list.length === 1 ? `Tags for ${list[0]!.name}` : `Add tags to ${list.length} sessions`, current, {
-      description: 'Comma or space separated, e.g. core, prod, dc1'
-    })
-    if (raw === null) return
-    const tags = raw.split(/[\s,]+/).map((t) => t.trim().toLowerCase()).filter(Boolean)
-    if (list.length === 1) {
-      const s = list[0]!
-      await bulk([`s:${s.id}`], { addTags: tags, removeTags: s.tags.filter((t) => !tags.includes(t)) })
-    } else await bulk(list.map((s) => `s:${s.id}` as EntityKey), { addTags: tags }, `Tagged ${list.length} sessions`)
+    const one = list.length === 1 ? list[0]! : null
+    // P2-5: chips, with the tags already in use offered as you type.
+    const tags = await askTags(one ? `Tags for ${one.name}` : `Add tags to ${list.length} sessions`, one ? one.tags : [], allTags(sessions).map((t) => t.tag))
+    if (tags === null) return
+    if (one) await bulk([`s:${one.id}`], { addTags: tags, removeTags: one.tags.filter((t) => !tags.includes(t)) })
+    else await bulk(list.map((s) => `s:${s.id}` as EntityKey), { addTags: tags }, `Tagged ${list.length} sessions`)
   }
 
   const commitRename = async (r: Row, value: string) => {
@@ -627,50 +626,62 @@ export function SessionTree(): React.JSX.Element {
         <CM.Item className={menuItem} onSelect={() => useMulti.getState().show('run', { sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
           {many ? `Run on ${keys.length} selected…` : 'Run a show command…'}
         </CM.Item>
-        <CM.Item className={menuItem} onSelect={() => useMulti.getState().show('send', { sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
-          {many ? `Send to ${keys.length} selected…` : 'Send commands…'}
-        </CM.Item>
-        <CM.Item className={menuItem} onSelect={() => useFleet.getState().show({ sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
-          Investigate across devices…
-        </CM.Item>
-        <CM.Separator className={sep} />
-        <CM.Item className={menuItem} disabled={!list.length} onSelect={() => void backupNow(list.map((x) => x.id))}>
-          {many ? `Back up ${list.length} configs` : 'Back up config'}
-        </CM.Item>
-        {!many && (
-          <CM.Item className={menuItem} onSelect={() => openBackups(s.id)}>
-            Config history…
-          </CM.Item>
-        )}
         <CM.Separator className={sep} />
         {many ? (
           <CM.Item className={menuItem} disabled={!list.length} onSelect={() => useUi.getState().set({ bulkEdit: list.map((x) => x.id) })}>
             Edit {list.length} sessions…
           </CM.Item>
         ) : (
-          <>
-            <CM.Item className={menuItem} onSelect={() => edit(s)}>
-              Edit…
-            </CM.Item>
-            <CM.Item className={menuItem} onSelect={() => setRenaming(r.key)}>
-              <span className="flex-1">Rename</span>
-              <MenuShortcut keys="F2" />
-            </CM.Item>
-          </>
-        )}
-        {!many && (
-          <CM.Item className={menuItem} onSelect={() => openOverrides('session', s.id)}>
-            Overrides…
+          <CM.Item className={menuItem} onSelect={() => edit(s)}>
+            Edit…
           </CM.Item>
         )}
-        <CM.Item className={menuItem} disabled={!list.length} onSelect={() => void duplicate(list)}>
-          {many ? `Duplicate ${list.length}` : 'Duplicate'}
-        </CM.Item>
-        <MenuCheckboxItem as={CM.CheckboxItem} label="Favorite" checked={allFav} onCheckedChange={(on) => void bulk(keys, { favorite: on })} />
-        <CM.Item className={menuItem} onSelect={() => void editTags(list)}>
-          {many ? 'Add tags…' : 'Tags…'}
-        </CM.Item>
-        <ColorMenu keys={keys} current={many ? undefined : (s.color ?? null)} />
+        {/* P2-17: the daily actions stay on top; the rest wait one level down. */}
+        <CM.Sub>
+          <CM.SubTrigger className={menuItem}>
+            <span className="flex-1">More</span>
+            <MenuChevron />
+          </CM.SubTrigger>
+          <CM.Portal>
+            <CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
+              <CM.Item className={menuItem} onSelect={() => useMulti.getState().show('send', { sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
+                {many ? `Send to ${keys.length} selected…` : 'Send commands…'}
+              </CM.Item>
+              <CM.Item className={menuItem} onSelect={() => useFleet.getState().show({ sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
+                Investigate across devices…
+              </CM.Item>
+              <CM.Separator className={sep} />
+              <CM.Item className={menuItem} disabled={!list.length} onSelect={() => void backupNow(list.map((x) => x.id))}>
+                {many ? `Back up ${list.length} configs` : 'Back up config'}
+              </CM.Item>
+              {!many && (
+                <CM.Item className={menuItem} onSelect={() => openBackups(s.id)}>
+                  Config history…
+                </CM.Item>
+              )}
+              <CM.Separator className={sep} />
+              {!many && (
+                <CM.Item className={menuItem} onSelect={() => setRenaming(r.key)}>
+                  <span className="flex-1">Rename</span>
+                  <MenuShortcut keys="F2" />
+                </CM.Item>
+              )}
+              {!many && (
+                <CM.Item className={menuItem} onSelect={() => openOverrides('session', s.id)}>
+                  Overrides…
+                </CM.Item>
+              )}
+              <CM.Item className={menuItem} disabled={!list.length} onSelect={() => void duplicate(list)}>
+                {many ? `Duplicate ${list.length}` : 'Duplicate'}
+              </CM.Item>
+              <MenuCheckboxItem as={CM.CheckboxItem} label="Favorite" checked={allFav} onCheckedChange={(on) => void bulk(keys, { favorite: on })} />
+              <CM.Item className={menuItem} onSelect={() => void editTags(list)}>
+                {many ? 'Add tags…' : 'Tags…'}
+              </CM.Item>
+              <ColorMenu keys={keys} current={many ? undefined : (s.color ?? null)} />
+            </CM.SubContent>
+          </CM.Portal>
+        </CM.Sub>
         <CM.Separator className={sep} />
         <CM.Item className={cn(menuItem, menuDanger)} onSelect={() => void removeItems(keys)}>
           <span className="flex-1">{many ? `Delete ${keys.length} items…` : 'Delete…'}</span>
@@ -922,7 +933,8 @@ export function SessionTree(): React.JSX.Element {
                   )}
                   {/* Review F29: an open session shows no age (its dot says it is live); under a minute is "just now". */}
                   {r.section === 'recent' && !!s.lastConnectedAt && !live.length && <time dateTime={new Date(s.lastConnectedAt).toISOString()} className="hidden shrink-0 text-xs tabular-nums text-fg-subtle @[220px]/tree:block">{ago(s.lastConnectedAt)}</time>}
-                  <SessionStatus tabs={live} />
+                  {/* P2-4: a dot only while connected; an idle row draws nothing (no hollow ring on every row). */}
+                  {live.length > 0 && <SessionStatus tabs={live} />}
                   {/* Review F22: below 220 px the platform badge gives way first (unless a search matched it). */}
                   {/* Production is a policy state (Aira only reads), so it carries colour; Staging and Lab are labels. */}
                   {environmentOf(s) && (

@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { Session } from '../src/shared/types'
-import { treeRow, MOD, expect, test, type Netaira } from './fixtures'
+import { treeRow, MOD, expect, test, type Netaira, sessionMenuItem } from './fixtures'
 
 const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
@@ -126,12 +126,22 @@ test('drag a session into a folder, then two at once, with a drop indicator', as
 test('tags: set from the context menu, colored chips, filter by tag', async ({ hop }) => {
   const { page } = hop
   await item(page, 'core-sw1').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Tags…' }).click()
-  const box = page.getByRole('dialog', { name: /Tags for core-sw1/ }).getByRole('textbox')
+  await (await sessionMenuItem(page, 'Tags…')).click()
+  const box = page.getByRole('dialog', { name: /Tags for core-sw1/ }).getByRole('combobox', { name: 'Tags' })
+  // A comma or space turns the text into a chip; Enter keeps what is still typed and saves.
   await box.fill('core, prod')
+  await expect(page.locator('[data-tag-chip="core"]')).toBeVisible()
   await box.press('Enter')
-  const eos = await byName(page, 'dist-eos1')
-  await page.evaluate((id) => (window as unknown as Api).netaira.sessions.bulkUpdate([id], { addTags: ['prod'] }), eos.id)
+  // P2-5: tags already in use are offered as you type.
+  await item(page, 'dist-eos1').click({ button: 'right' })
+  await (await sessionMenuItem(page, 'Tags…')).click()
+  const eosBox = page.getByRole('dialog', { name: /Tags for dist-eos1/ }).getByRole('combobox', { name: 'Tags' })
+  await eosBox.pressSequentially('pr')
+  await expect(page.getByRole('listbox', { name: 'Tags in use' }).getByRole('option')).toHaveText(['#prod'])
+  await eosBox.press('Tab')
+  await expect(page.locator('[data-tag-chip="prod"]')).toBeVisible()
+  await eosBox.press('Enter')
+  await expect.poll(async () => (await byName(page, 'dist-eos1')).tags).toEqual(['prod'])
   await page.reload()
 
   await expect(item(page, 'core-sw1')).toHaveAccessibleName(/^core-sw1 .*XE$/)
@@ -157,12 +167,29 @@ test('tags: set from the context menu, colored chips, filter by tag', async ({ h
   await page.locator('#session-search').fill('iosxe')
   await expect(item(page, 'core-sw1').locator('mark')).toHaveText(['Cisco IOS-XE'])
   await expect(item(page, 'dist-eos1')).toHaveCount(0)
+  // P2-5: `#tag` searches tags only.
+  await page.locator('#session-search').fill('#prod')
+  await expect(item(page, 'core-sw1')).toBeVisible()
+  await expect(item(page, 'dist-eos1')).toBeVisible()
+  await expect(item(page, 'core-sw1 (telnet)')).toHaveCount(0)
+  await page.locator('#session-search').fill('#core')
+  await expect(item(page, 'core-sw1')).toBeVisible()
+  await expect(item(page, 'dist-eos1')).toHaveCount(0)
+})
+
+test('idle rows draw no status mark; the row tooltip names user@host:port (P2-4)', async ({ hop }) => {
+  const { page } = hop
+  await expect(item(page, 'core-sw1')).toBeVisible()
+  await expect(tree(page).locator('[data-row-key^="tree:"] [data-glyph]')).toHaveCount(0)
+  const s = await byName(page, 'core-sw1')
+  await item(page, 'core-sw1').hover()
+  await expect(page.getByRole('tooltip')).toContainText(`${s.username}@${s.host}:${s.port}`)
 })
 
 test('favorites pin to the top and survive a reload; color shows on the tab', async ({ hop }) => {
   const { page } = hop
   await item(page, 'dist-eos1').click({ button: 'right' })
-  await page.getByRole('menuitemcheckbox', { name: 'Favorite' }).click()
+  await (await sessionMenuItem(page, 'Favorite', 'menuitemcheckbox')).click()
   const fav = tree(page).getByRole('treeitem', { name: 'Favorites' })
   await expect(fav).toBeVisible()
   await expect(fav).toHaveAttribute('aria-level', '1')
@@ -172,6 +199,8 @@ test('favorites pin to the top and survive a reload; color shows on the tab', as
   await item(page, 'dist-eos1').click({ button: 'right' })
   // Keyboard into the submenu: a pointer path from Color to Purple can cross the parent menu and
   // close the submenu under it (macOS runner).
+  await page.getByRole('menuitem', { name: 'More', exact: true }).focus()
+  await page.keyboard.press('ArrowRight')
   await page.getByRole('menuitem', { name: 'Color' }).focus()
   await page.keyboard.press('ArrowRight')
   await page.getByRole('menuitem', { name: 'Purple' }).press('Enter')
@@ -277,7 +306,7 @@ test('keyboard: arrows, Shift+arrow, Space, collapse/expand, F2 rename, Enter co
 test('duplicate opens an inline rename; delete asks first', async ({ hop }) => {
   const { page } = hop
   await item(page, 'dist-eos1').click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  await (await sessionMenuItem(page, 'Duplicate')).click()
   const rename = page.getByRole('textbox', { name: 'Rename dist-eos1 copy' })
   await expect(rename).toBeFocused()
   await rename.fill('dist-eos2')
@@ -303,6 +332,8 @@ test('keys in a context menu stay in the menu: Enter picks the item, nothing con
   const { page } = hop
   await item(page, 'dist-eos1').click()
   await item(page, 'dist-eos1').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'More', exact: true }).focus()
+  await page.keyboard.press('ArrowRight')
   const fav = page.getByRole('menuitemcheckbox', { name: 'Favorite' })
   await fav.focus()
   await page.keyboard.press('Enter')

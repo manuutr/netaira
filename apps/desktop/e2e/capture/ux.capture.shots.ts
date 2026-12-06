@@ -6,7 +6,7 @@
 import type { ElectronApplication, Page } from '@playwright/test'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { treeRow, expect, launchNetaira, showSessions, test } from '../fixtures'
+import { treeRow, expect, launchNetaira, showSessions, test, sessionMenuItem } from '../fixtures'
 import { sizeTo, snapNarrow } from './narrow'
 
 const SIZES = [
@@ -95,7 +95,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
     async () => {
       await showSessions(page)
       await treeRow(page, 'core-sw1').first().click({ button: 'right' })
-      await page.getByRole('menuitem', { name: 'Overrides…' }).click()
+      await (await sessionMenuItem(page, 'Overrides…')).click()
       const d = page.getByRole('dialog', { name: 'Overrides for core-sw1' })
       await d.locator('[data-override="termCursorStyle"]').getByRole('switch').click()
       await expect(d).toBeVisible()

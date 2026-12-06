@@ -38,9 +38,9 @@ test('Quick Connect validates the address and lists saved sessions that start wi
   await expect(page.locator('#quick-connect-hint')).toContainText('Invalid IPv4 address "10.1.1."')
   await input.fill('core')
   const saved = page.getByRole('group', { name: 'Saved sessions' })
-  await expect(saved.getByRole('button', { name: /^core-sw1 / })).toBeVisible()
+  await expect(saved.getByRole('button', { name: /^core-sw1 admin@/ })).toBeVisible()
   await expect(saved.getByRole('button', { name: /dist-eos1/ })).toHaveCount(0)
-  await saved.getByRole('button', { name: /^core-sw1 / }).first().click()
+  await saved.getByRole('button', { name: /^core-sw1 admin@/ }).first().click()
   await expect(input).toBeHidden()
   // The saved session opens (its stored credential or a password prompt), not a typed copy.
   const pw = page.locator('[role=dialog] input[type=password]')

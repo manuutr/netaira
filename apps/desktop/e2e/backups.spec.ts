@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { treeRow, expect, showSessions, stubDialogs, test } from './fixtures'
+import { treeRow, expect, showSessions, stubDialogs, test, sessionMenuItem } from './fixtures'
 
 test('config backups: back up, change, back up again, diff in Monaco, export redacted', async ({ hop }) => {
   const { page } = hop
@@ -11,12 +11,12 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
 
   // First backup from the session menu.
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Back up config' }).click()
+  await (await sessionMenuItem(page, 'Back up config')).click()
   await expect(page.getByText('Backed up core-sw1')).toBeVisible()
 
   // Nothing changed: no new version.
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Back up config' }).click()
+  await (await sessionMenuItem(page, 'Back up config')).click()
   await expect(page.getByText('core-sw1: no changes')).toBeVisible()
 
   // Change the device, then back up again. (Not the hostname: a tab whose prompt shows another
@@ -28,12 +28,12 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   await page.keyboard.type('end\r')
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Back up config' }).click()
+  await (await sessionMenuItem(page, 'Back up config')).click()
   await expect(page.getByText('Backed up core-sw1').last()).toBeVisible()
 
   // History with the diff viewer.
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Config history…' }).click()
+  await (await sessionMenuItem(page, 'Config history…')).click()
   const dialog = page.getByRole('dialog', { name: 'Config backups' })
   await expect(dialog.getByRole('option')).toHaveCount(2)
   // The newest version against the one before it.
@@ -97,12 +97,12 @@ test('R2: a session without a tab is backed up over a background connection; fol
   const tabs = page.getByRole('tab')
   const before = await tabs.count()
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Back up config' }).click()
+  await (await sessionMenuItem(page, 'Back up config')).click()
   await expect(page.getByText('Backed up dist-eos1')).toBeVisible({ timeout: 30_000 })
   // No tab was opened for it: the background connection is invisible and closed.
   expect(await tabs.count()).toBe(before)
   await row.click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Config history…' }).click()
+  await (await sessionMenuItem(page, 'Config history…')).click()
   const dialog = page.getByRole('dialog', { name: 'Config backups' })
   await expect(dialog.getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Escape')

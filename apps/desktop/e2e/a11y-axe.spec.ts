@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import type { OllamaChatBody, OllamaTurn } from '../test/fake-llm'
 import { axeCheck } from './support/axe'
-import { treeRow, MOD, expect, launchNetaira, showSessions, test, type Netaira } from './fixtures'
+import { treeRow, MOD, expect, launchNetaira, showSessions, test, type Netaira, sessionMenuItem } from './fixtures'
 
 /**
  * axe-core on the main surfaces in dark, light and high contrast (docs/ACCESSIBILITY.md).
@@ -264,7 +264,7 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
   await axeCheck(page, 'overrides: folder')
   await closeDialog(page)
   await treeRow(page, 'core-sw1').first().click({ button: 'right' })
-  await page.getByRole('menuitem', { name: 'Overrides…' }).click()
+  await (await sessionMenuItem(page, 'Overrides…')).click()
   await expect(page.getByRole('dialog', { name: 'Overrides for core-sw1' })).toBeVisible()
   await axeCheck(page, 'overrides: session')
   await closeDialog(page)

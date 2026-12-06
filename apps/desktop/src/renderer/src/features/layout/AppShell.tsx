@@ -20,6 +20,7 @@ import { ForwardsDialog } from '../forwards/ForwardsDialog'
 import { TftpDialog } from '../tftp/TftpDialog'
 import { TerminalArea } from '../terminal/TerminalArea'
 import { PromptHost } from '../../lib/prompt'
+import { TagsDialogHost } from '../sessions/TagsDialog'
 import { ConfirmHost } from '../../lib/confirm'
 import { dispatchKey, useKeymap } from '../../lib/actions'
 import { useUi } from '../../store'
@@ -288,6 +289,7 @@ export function AppShell(): React.JSX.Element {
       <FleetView />
       <BufferView />
       <PromptHost />
+      <TagsDialogHost />
       <OverridesDialog />
       <PersonaGallery />
       <PersonaDialog />

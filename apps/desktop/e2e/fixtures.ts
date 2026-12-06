@@ -120,6 +120,17 @@ export async function stubDialogs(app: ElectronApplication, paths: { open?: stri
  * Show the session sidebar before using the tree, including after a manual collapse.
  * Clicks the title bar's toggle, like a user would; a no-op when the tree is already visible.
  */
+/**
+ * An item of a session row's context menu: the daily actions are on top, the rest under More
+ * (engineer-native P2-17). Opens More when the item is not on the first level.
+ */
+export async function sessionMenuItem(page: Page, name: string | RegExp, role: 'menuitem' | 'menuitemcheckbox' = 'menuitem') {
+  await expect(page.getByRole('menu').first()).toBeVisible()
+  const item = page.getByRole(role, { name })
+  if (!(await item.first().isVisible())) await page.getByRole('menuitem', { name: 'More', exact: true }).click()
+  return item
+}
+
 export async function showSessions(page: Page): Promise<void> {
   // The toggle's pressed state is the store's, so this never closes a sidebar that is opening.
   const toggle = page.getByRole('button', { name: 'Toggle session sidebar' })
