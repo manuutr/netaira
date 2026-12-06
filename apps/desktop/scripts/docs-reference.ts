@@ -130,7 +130,7 @@ const DESCRIPTIONS: Record<string, string> = {
   termRestoreScrollback: 'Keep each session\'s last 5,000 lines, encrypted on disk, and show them when you reconnect. Needs the OS keychain or a master password, set under Security.',
   termScrollback: 'Lines kept per tab. More lines use more memory (about 1 MB per 10,000 lines).',
   termHighlight: 'Colors interfaces, IPs, MACs, up/down states, errors and syslog severity. Display only: logs and copy stay plain.',
-  termAutocomplete: 'Ghost text and command help at the device prompt, from the platform\'s command model. Tab, → or End accepts; with no suggestion showing, Tab goes to the device. Never sends a command of its own.',
+  termAutocomplete: 'Ghost text and command help at the device prompt, from the platform\'s command model. → or End accepts; Tab always goes to the device. Never sends a command of its own.',
   pasteLineDelayMs: 'Wait after each line of a multi-line paste, for devices that drop characters when text arrives too fast. 0 sends at full speed. A session or folder can override it.',
   pasteCharDelayMs: 'Wait between characters of a multi-line paste. Single keystrokes are never delayed.',
   pasteWaitPrompt: 'Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway.',
