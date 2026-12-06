@@ -10,7 +10,7 @@ import type { ToolCallContext, ToolResult, ToolSet } from '../agent/loop'
 import { splitNames, apicLogin, apicQuery, ApicParams, catalystLogin, catalystQuery, CatalystParams, ControllerError, type ApicQuery, type CatalystQuery, type Send, type Shaped } from './clients'
 import { pinnedRequest, type GetOptions, type GetResult } from './pinned-https'
 import { caGet, type CaRequest, type CaResult } from './ca-https'
-import { merakiQuery, MerakiParams, type MerakiQuery, type MerakiSend } from './meraki'
+import { merakiKey, MerakiError, merakiQuery, MerakiParams, type MerakiQuery, type MerakiSend } from './meraki'
 
 /**
  * `catalyst_center` and `apic`: read-only questions to the controllers the user saved, from a
@@ -214,7 +214,8 @@ export class ControllerTools implements ToolSet {
     try {
       if (kind === 'meraki') {
         if (!c.meraki) throw new ControllerError('This Meraki entry has no organization and network: add it again in Settings')
-        const key = (await this.d.credential(c.credentialId)).password
+        if (merakiHost(c.meraki.region) !== c.host) throw new ControllerError('This Meraki entry\'s address is not its region\'s dashboard; nothing was sent. Add it again in Settings')
+        const key = merakiKey((await this.d.credential(c.credentialId)).password)
         shaped = await merakiQuery(this.merakiSender(c, key, ctx), c.meraki, query as MerakiQuery, p.data as Record<string, unknown>)
       } else {
       const send = this.sender(c, ctx)
@@ -237,7 +238,13 @@ export class ControllerTools implements ToolSet {
       // address go through the same redaction and masking as an answer.
       const red = untrustedText(splitNames(msg)).text
       if (kind !== 'meraki' && !/^[\d.:]+$/.test(c.host)) this.d.privacy?.discoverField('HOSTNAME', c.host)
-      return { text: `ERROR: ${this.d.privacy?.mask(red) ?? red}`, isError: true }
+      const err = `ERROR: ${this.d.privacy?.mask(red) ?? red}`
+      // Meraki's own error text is controller data: framed as untrusted, never part of Netaira's line.
+      if (e instanceof MerakiError && e.detail) {
+        const d = untrustedText(e.detail).text
+        return { text: `${err}\n${frameOutput(this.d.privacy?.mask(c.name) ?? c.name, `${name} ${query}`, this.d.privacy?.mask(d) ?? d, ' source="controller"')}`, isError: true }
+      }
+      return { text: err, isError: true }
     }
 
     const red = untrustedText(shaped.text)

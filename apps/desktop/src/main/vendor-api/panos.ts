@@ -145,7 +145,7 @@ export const PANOS_QUERIES = {
     cmd: (p: Record<string, unknown>) => el('show', [['vpn', [p.sa === 'ike' ? ['ike-sa', opt([['gateway', p.gateway]])] : ['ipsec-sa', opt([['tunnel', p.tunnel]])]]]])
   },
   drop_counters: {
-    summary: 'Global counters of severity drop that changed since the last delta read (show counter global filter delta yes severity drop).',
+    summary: 'Global counters of severity drop that changed since the last delta read (show counter global filter delta yes severity drop). Reading a delta moves the firewall\'s delta baseline, as it does in the CLI.',
     params: z.strictObject({}),
     cmd: () => el('show', [['counter', [['global', [['filter', [['delta', 'yes'], ['severity', 'drop']]]]]]]])
   }
@@ -181,7 +181,8 @@ type Js = string | { [k: string]: Js | Js[] }
 export function toJs(n: XmlNode): Js {
   const text = n.text.trim()
   if (!n.children.length && !Object.keys(n.attrs).length) return text
-  const o: { [k: string]: Js | Js[] } = {}
+  // No prototype: an element named like an Object.prototype key stays plain data (xml.ts refuses them too).
+  const o: { [k: string]: Js | Js[] } = Object.create(null) as { [k: string]: Js | Js[] }
   for (const [k, v] of Object.entries(n.attrs)) o[`@${k}`] = v
   for (const c of n.children) {
     const v = toJs(c)

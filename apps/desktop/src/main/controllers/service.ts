@@ -2,7 +2,7 @@ import { merakiHost, type ControllerCert, type ControllerCheck, type ControllerI
 import { apicLogin, catalystLogin, type Send } from './clients'
 import { pinnedRequest, probeCert, type GetOptions, type GetResult, type PeerCert, type Target } from './pinned-https'
 import { caGet, type CaRequest, type CaResult } from './ca-https'
-import { merakiCheckScope, merakiNetworks, merakiOrganizations, type MerakiSend } from './meraki'
+import { merakiCheckScope, merakiKey, merakiNetworks, merakiOrganizations, type MerakiSend } from './meraki'
 import type { ControllerStore } from './store'
 
 /**
@@ -72,7 +72,7 @@ export class ControllerService {
   private async merakiSend(region: MerakiRegion, credentialId: string): Promise<MerakiSend> {
     const host = merakiHost(region)
     if (!host) throw new Error('Choose a Meraki region')
-    const key = (await this.d.credential(credentialId)).password
+    const key = merakiKey((await this.d.credential(credentialId)).password)
     return async (path) => {
       const r = await (this.net.caGet ?? caGet)({ host, path, headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, maxBytes: 2 * 1024 * 1024, timeoutMs: TIMEOUT_MS })
       return { status: r.status, body: r.body }

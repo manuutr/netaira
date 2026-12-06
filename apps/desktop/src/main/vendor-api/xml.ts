@@ -21,6 +21,9 @@ export class XmlError extends Error {}
 const MAX_DEPTH = 64
 const MAX_NODES = 200_000
 const NAME = /^[A-Za-z_][\w.:-]*$/
+/** Names that would reach Object.prototype when an answer becomes plain data. */
+const RESERVED = new Set(['__proto__', 'constructor', 'prototype'])
+const okName = (n: string) => NAME.test(n) && !RESERVED.has(n)
 
 const ENT: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" }
 
@@ -32,7 +35,7 @@ function decode(s: string): string {
       if (!(cp > 0 && cp <= 0x10ffff)) throw new XmlError(`Bad character reference ${m}`)
       return String.fromCodePoint(cp)
     }
-    const v = ENT[e]
+    const v = Object.hasOwn(ENT, e) ? ENT[e] : undefined
     if (v === undefined) throw new XmlError(`Unknown entity ${m}: the answer is refused`)
     return v
   })
@@ -94,7 +97,7 @@ export function parseXml(src: string): XmlNode {
     const selfClosing = raw.endsWith('/')
     const body = selfClosing ? raw.slice(0, -1) : raw
     const m = /^([^\s/>]+)/.exec(body)
-    if (!m || !NAME.test(m[1]!)) throw new XmlError('Bad element name')
+    if (!m || !okName(m[1]!)) throw new XmlError('Bad element name')
     const el: XmlNode = { name: m[1]!, attrs: parseAttrs(body.slice(m[1]!.length)), children: [], text: '' }
     if (++nodes > MAX_NODES) throw new XmlError('The answer has too many elements')
     if (stack.length === 1 && root.children.length) throw new XmlError('More than one root element')
@@ -133,7 +136,7 @@ function parseAttrs(s: string): Record<string, string> {
     if (!rest) return out
     re.lastIndex = 0
     const m = re.exec(rest)
-    if (!m || !NAME.test(m[1]!)) throw new XmlError('Bad attribute')
+    if (!m || !okName(m[1]!)) throw new XmlError('Bad attribute')
     out[m[1]!] = decode(m[3] ?? m[4] ?? '')
     rest = rest.slice(m[0].length)
   }
