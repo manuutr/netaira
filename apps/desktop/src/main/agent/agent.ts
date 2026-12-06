@@ -305,7 +305,8 @@ export class Agent {
         : null
     // Outside MCP tools: listed again now, so a definition changed since its approval is not offered.
     const o = this.d.outside
-    const outsideList = o ? await o.forRun().catch(() => []) : []
+    // Not in a summon run (its inline card has no place for an outside tool's ask card).
+    const outsideList = o && !req.summon ? await o.forRun().catch(() => []) : []
     const outside = o && outsideList.length
       ? new OutsideTools(tab, { service: o.service, egress: o.egress, tools: outsideList, term: this.d.term, audit: this.d.audit, emit: (e) => this.ev(e), privacy, ask: (...a) => this.proposals.askOutside(...a), timeoutMs: () => this.d.settings.get().commandTimeoutMs })
       : null

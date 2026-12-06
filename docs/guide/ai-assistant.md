@@ -256,7 +256,7 @@ Aira can call tools on MCP servers you add, such as a NetBox, IP Fabric or Merak
 
 Tokens and environment values are encrypted in the vault and never shown again.
 
-**Turn tools on:** press **Review tools**. Netaira connects (for a program, it asks before starting it) and lists the server's tools with their descriptions, every one off. Turn on the ones Aira may call. A server can say a tool **only reads**; Netaira shows that claim but cannot check it, so give the server an account with read-only rights.
+**Turn tools on:** press **Review tools**. Netaira connects (for a program, a system dialog shows the exact program and arguments and asks before starting it; it asks again after any change to them) and lists the server's tools with their descriptions, every one off. Turn on the ones Aira may call. A server can say a tool **only reads**; Netaira shows that claim but cannot check it, so give the server an account with read-only rights.
 
 **When a server changes a tool:** turning a tool on pins its name, description and input schema. Each time Netaira connects (from Settings, or when you ask Aira something) it compares the server's list with the pins. If a tool's definition changed or it is gone, Netaira stops offering it and marks it **changed, review** until you turn it on again. Changing a server's address, program, arguments or environment turns all its tools off. A new address on a different host also needs the token again.
 

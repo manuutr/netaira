@@ -11,6 +11,12 @@ export interface ToolSpec {
   description: string
   /** JSON Schema for the tool input (object, additionalProperties: false). */
   inputSchema: Record<string, unknown>
+  /**
+   * false: the schema is someone else's (an outside MCP server) and may not meet strict tool use's
+   * subset (`additionalProperties: false` everywhere, no numeric or length limits); providers that
+   * validate strictly send it without that. Default: strict where the provider supports it.
+   */
+  strict?: false
 }
 
 export type Part =

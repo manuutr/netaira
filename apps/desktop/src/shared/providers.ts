@@ -109,6 +109,7 @@ export function keyInfo(p: CloudProvider, s?: Settings | null) {
 export function providerName(id: string): string {
   if (isAccount(id)) return ACCOUNTS[id].label
   if (id === 'ollama') return 'Ollama'
+  if (id === 'mcp') return 'Outside tool (MCP)'
   const cloud = CLOUD_PROVIDERS.find(p => p === id)
   return cloud ? CLOUD[cloud].label : id
 }

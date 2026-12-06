@@ -47,6 +47,13 @@ export interface ServerEntry {
   enabled: boolean
   ask: boolean
   tools: Record<string, ApprovedTool>
+  /** stdio: `stdioIdentity` of the program, arguments and environment the engineer confirmed starting (a dialog in main). */
+  startOk?: string
+}
+
+/** What a local program is: its command, arguments and (sealed) environment. A start is confirmed for exactly this. */
+export function stdioIdentity(e: Pick<ServerEntry, 'command' | 'args' | 'env'>): string {
+  return createHash('sha256').update(stableJson([e.command ?? '', e.args ?? [], e.env ?? {}]), 'utf8').digest('hex')
 }
 
 interface SettingsRepo {
@@ -137,7 +144,12 @@ export class OutsideServerStore {
     const list = this.all()
     for (const e of list) {
       delete e.token
-      if (e.env) e.env = {}
+      // The program would start with another environment than the one approved: approvals and the start confirmation go.
+      if (e.env && Object.keys(e.env).length) {
+        e.env = {}
+        e.tools = {}
+        delete e.startOk
+      }
     }
     if (list.length) this.write(list)
   }

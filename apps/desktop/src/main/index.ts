@@ -799,7 +799,7 @@ if (primary) void app.whenReady().then(async () => {
   }
   registerControllerIpc(new ControllerService({ store: controllerStore, credential: controllerCredential }))
   // Outside tools (G4): MCP servers the engineer saved; connected only from Settings or a run.
-  const outside = new OutsideToolsService({ store: outsideStore, locks: () => policy.locks, settings, version: app.getVersion() })
+  const outside = new OutsideToolsService({ store: outsideStore, locks: () => policy.locks, settings, version: app.getVersion(), confirm: pickers.confirm })
   registerMcpClientIpc(outside)
   const agent = new Agent({
     term,

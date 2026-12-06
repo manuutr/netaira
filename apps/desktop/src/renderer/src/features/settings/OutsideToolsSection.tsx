@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { OutsideServerInfo, OutsideToolListing, OutsideTransport } from '@shared/mcp-client'
 import { Badge, Button, cn, dataText, Input, Label, PasswordInput, Segmented, Toggle } from '../../design'
-import { askConfirm } from '../../lib/confirm'
 import { notifyError } from '../../lib/connect'
 import { Row } from './parts'
 
@@ -55,11 +54,8 @@ function ServerCard({ s, onChange, onEdit }: { s: OutsideServerInfo; onChange: (
       return undefined
     }
   }
+  // A local program is confirmed by main's own dialog (the exact program and arguments), not here.
   const connect = async () => {
-    if (s.transport === 'stdio') {
-      const ok = await askConfirm('Start this program?', `Netaira starts ${s.command} on this computer, without a shell, with only the environment you set. It runs until you turn the server off or quit Netaira.`, 'Start and connect')
-      if (!ok) return
-    }
     setBusy(true)
     const r = await act('Could not connect', () => window.netaira.mcpClient.connect(s.id))
     setBusy(false)

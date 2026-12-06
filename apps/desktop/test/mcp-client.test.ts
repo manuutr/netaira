@@ -19,6 +19,9 @@ import type { TabControl } from '../src/main/host/client'
 import type { LlmProvider, TurnRequest, TurnResult } from '../src/main/llm/types'
 import type { SettingsService } from '../src/main/settings'
 import { serveHttp, type FixtureState } from './fixtures/outside-mcp/server'
+import { AnthropicProvider } from '../src/main/llm/anthropic'
+import { geminiSchema } from '../src/main/llm/gemini'
+import { fakeAnthropic } from './fake-llm'
 
 const FIXTURE = join(__dirname, 'fixtures/outside-mcp/stdio.mjs')
 const TOKEN = 'mcp-token-canary-' + randomBytes(6).toString('hex')
@@ -44,9 +47,10 @@ function stores() {
 }
 
 const services: OutsideToolsService[] = []
-function service(o: { locks?: Partial<PolicyLocks>; localOnly?: boolean } = {}) {
+function service(o: { locks?: Partial<PolicyLocks>; localOnly?: boolean; confirm?: ((m: string, d: string, ok: string) => Promise<boolean>) | null } = {}) {
   const { rows, store } = stores()
-  const svc = new OutsideToolsService({ store, locks: () => ({ ...NO_LOCKS, ...o.locks }), settings: { get: () => ({ aiLocalOnly: !!o.localOnly }) }, version: 'test' })
+  const confirm = o.confirm === null ? undefined : (o.confirm ?? (async () => true))
+  const svc = new OutsideToolsService({ store, locks: () => ({ ...NO_LOCKS, ...o.locks }), settings: { get: () => ({ aiLocalOnly: !!o.localOnly }) }, version: 'test', confirm })
   services.push(svc)
   return { rows, store, svc }
 }
@@ -129,6 +133,42 @@ describe('outside tool names and rules', () => {
     expect(d).not.toContain('‮')
     expect(modelSchema({ type: 'array' })).toEqual({ type: 'object', additionalProperties: true })
     expect(modelSchema({ type: 'object', properties: Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`p${i}`, { type: 'string', description: 'y'.repeat(300) }])) })).toEqual({ type: 'object', additionalProperties: true })
+  })
+
+  // What pydantic-based servers (NetBox's among them) emit: $defs/$ref, anyOf with null, title, default, limits.
+  const PYDANTIC = {
+    type: 'object',
+    title: 'lookupArguments',
+    $defs: { Site: { type: 'object', title: 'Site', properties: { slug: { type: 'string', minLength: 1 } }, required: ['slug'] }, Node: { type: 'object', properties: { next: { $ref: '#/$defs/Node' } } } },
+    properties: {
+      name: { type: 'string', title: 'Name', maxLength: 64 },
+      site: { anyOf: [{ $ref: '#/$defs/Site' }, { type: 'null' }], default: null },
+      limit: { type: 'integer', minimum: 1, maximum: 1000, default: 50 },
+      tags: { type: ['array', 'null'], items: { type: 'string' } }
+    },
+    required: ['name']
+  }
+
+  it('a pydantic-shaped schema: local references inlined, a recursive one falls back to a plain object', () => {
+    const s = modelSchema(PYDANTIC)
+    expect(JSON.stringify(s)).not.toMatch(/\$ref|\$defs/)
+    expect((s.properties as Record<string, { anyOf?: unknown[] }>).site!.anyOf![0]).toMatchObject({ type: 'object', properties: { slug: { type: 'string' } } })
+    expect(modelSchema({ ...PYDANTIC, properties: { n: { $ref: '#/$defs/Node' } } })).toEqual({ type: 'object', additionalProperties: true })
+    // Gemini's converter takes it (no references, nullable types folded).
+    expect(JSON.stringify(geminiSchema(s))).not.toMatch(/\$ref|additionalProperties/)
+  })
+
+  it('outside tools go to Anthropic without strict tool use (the server\'s schema is not in the strict subset)', async () => {
+    const api = await fakeAnthropic({ answer: 'ok' })
+    try {
+      const tools = new OutsideTools({ tabId: 't1' } as never, { tools: [{ server: 'netbox', serverId: 's', ask: false, destination: 'x', def: { name: 'lookup', description: 'd', inputSchema: PYDANTIC } }] } as never).specs
+      await new AnthropicProvider('sk-ant-good-0000', 'claude-opus-5-5', { baseURL: api.url }).turn({ system: 's', messages: [{ role: 'user', parts: [{ type: 'text', text: 'hi' }] }], tools: [...tools, { name: 'own', description: 'd', inputSchema: { type: 'object', properties: {}, additionalProperties: false } }], signal: new AbortController().signal, onText: () => {}, onThinking: () => {} })
+      const sent = (api.requests.at(-1)!.body as { tools: { name: string; strict: boolean }[] }).tools
+      expect(sent.find((t) => t.name === 'mcp__netbox__lookup')!.strict).toBe(false)
+      expect(sent.find((t) => t.name === 'own')!.strict).toBe(true)
+    } finally {
+      await api.close()
+    }
   })
 
   it('turns aliases anywhere in string values (never keys) back into real names', () => {
@@ -256,6 +296,40 @@ describe('a local program (stdio)', () => {
     } finally {
       delete process.env['NETAIRA_TEST_APP_SECRET']
     }
+  })
+
+  it('a program saved over IPC starts only after main\'s own dialog, for exactly that command', async () => {
+    const asked: string[] = []
+    let answer = false
+    const { svc, store } = service({ confirm: async (m, d) => (asked.push(`${m}\n${d}`), answer) })
+    const map = mcpClientHandlers(svc)
+    const call = async (ch: string, arg?: unknown) => map[ch]!.fn(map[ch]!.schema.parse(arg) as never, {} as never)
+    const { id } = (await call('mcpClient:save', { name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE, '--flag'] })) as { id: string }
+    // Even with an approval planted in the store, a run never starts an unconfirmed program, and never asks.
+    const e = store.get(id)!
+    e.tools = { env_probe: { hash: 'x', def: { name: 'env_probe', description: '', inputSchema: { type: 'object' } } } }
+    store.put(e)
+    expect(await svc.forRun()).toEqual([])
+    await expect(svc.call(id, 'env_probe', {}, { timeoutMs: 1_000 })).rejects.toThrow(/Start the program from Settings/)
+    expect(asked).toEqual([])
+    // Declined in main: nothing runs.
+    await expect(call('mcpClient:connect', id)).rejects.toThrow(/Not started/)
+    expect(asked[0]).toContain(process.execPath)
+    expect(asked[0]).toContain('--flag')
+    answer = true
+    await call('mcpClient:connect', id)
+    expect(asked).toHaveLength(2)
+    await call('mcpClient:connect', id)
+    expect(asked).toHaveLength(2)
+    // A changed argument is a different program to start: asked again.
+    await call('mcpClient:save', { id, name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE, '--other'] })
+    answer = false
+    await expect(call('mcpClient:connect', id)).rejects.toThrow(/Not started/)
+    expect(asked).toHaveLength(3)
+    // Without a main dialog at all, a program is never started.
+    const bare = service({ confirm: null })
+    const s2 = await bare.svc.save({ name: 'local', transport: 'stdio', command: process.execPath, args: [FIXTURE] })
+    await expect(bare.svc.connect(s2.id)).rejects.toThrow(/Start the program/)
   })
 
   it('a missing program is a plain error', async () => {

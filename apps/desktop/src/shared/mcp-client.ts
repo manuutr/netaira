@@ -96,7 +96,8 @@ const glob = (pattern: string): RegExp => new RegExp('^' + pattern.trim().split(
 export function serverAllowed(patterns: readonly string[] | null, s: Pick<OutsideServerInfo, 'name' | 'transport' | 'url' | 'command'>): boolean {
   if (!patterns) return true
   const subjects = [s.name]
-  if (s.transport === 'http' && s.url) subjects.push(displayUrl(s.url))
+  // `https://host/*` covers the bare `https://host` too (displayUrl drops a lone trailing slash).
+  if (s.transport === 'http' && s.url) subjects.push(displayUrl(s.url), `${displayUrl(s.url).replace(/\/$/, '')}/`)
   if (s.transport === 'stdio' && s.command) subjects.push(s.command, s.command.split(/[\\/]/).pop() ?? s.command)
   return patterns.some((p) => subjects.some((x) => glob(p).test(x)))
 }

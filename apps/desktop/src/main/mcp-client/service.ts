@@ -3,7 +3,7 @@ import { destinationOf, displayUrl, isLocalServer, serverBlockedBy, toolAllowed,
 import type { PolicyLocks } from '@shared/policy'
 import { neutralise } from '../agent/untrusted'
 import type { CallOutcome, ConnectionTarget, ListedTool } from './connection'
-import { defHash, type OutsideServerStore, type ServerEntry, type ToolDef } from './store'
+import { defHash, stdioIdentity, type OutsideServerStore, type ServerEntry, type ToolDef } from './store'
 
 /**
  * Outside tools (competitor gap G4): the servers the engineer saved, their live connections, the
@@ -31,6 +31,11 @@ export interface OutsideServiceDeps {
   locks: () => PolicyLocks
   settings: { get(): { aiLocalOnly: boolean } }
   version: string
+  /**
+   * A native dialog in main (never the renderer's): starting a local program is confirmed here, with
+   * the exact program and arguments, the first time and after any change to them. Absent: refused.
+   */
+  confirm?: (message: string, detail: string, ok: string) => Promise<boolean>
   /** Tests may replace the SDK connection. */
   open?: (t: ConnectionTarget, version: string, timeoutMs: number) => Promise<Conn>
 }
@@ -48,6 +53,11 @@ const NAME = /^[\w][\w .-]{0,39}$/
 const ENV_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/
 
 const toDef = (t: ListedTool): ToolDef => ({ name: t.name, description: t.description ?? '', inputSchema: t.inputSchema ?? { type: 'object' } })
+/** One line of a native dialog: no controls or invisible characters, bounded. */
+const dialogLine = (s: string) =>
+  neutralise(s)
+    .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')
+    .slice(0, 300)
 const display = (s: string) =>
   neutralise(s)
     .replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, '')
@@ -106,7 +116,7 @@ export class OutsideToolsService {
     if (!NAME.test(name)) throw new Error('Name it with letters, digits, spaces, dots, dashes or underscores (40 at most)')
     if (store.all().some((e) => e.id !== prev?.id && e.name.toLowerCase() === name.toLowerCase())) throw new Error(`A server named ${name} is already saved`)
     const id = prev?.id ?? store.newId()
-    const next: ServerEntry = { id, name, transport: req.transport, enabled: prev?.enabled ?? true, ask: prev?.ask ?? true, tools: prev?.tools ?? {} }
+    const next: ServerEntry = { id, name, transport: req.transport, enabled: prev?.enabled ?? true, ask: prev?.ask ?? true, tools: prev?.tools ?? {}, ...(prev?.startOk ? { startOk: prev.startOk } : {}) }
 
     if (req.transport === 'http') {
       const raw = (req.url ?? '').trim()
@@ -160,10 +170,37 @@ export class OutsideToolsService {
     return this.info(e)
   }
 
+  /**
+   * A local program starts only as the engineer confirmed it in main's own dialog. The renderer can
+   * save a command (it is untrusted), but nothing runs until this dialog was answered for exactly
+   * that program, arguments and environment. Only Settings' Connect asks; a run never does.
+   */
+  private async startAllowed(e: ServerEntry, ask: boolean): Promise<void> {
+    if (e.transport !== 'stdio') return
+    const id = stdioIdentity(e)
+    if (e.startOk === id) return
+    if (!ask || !this.d.confirm) throw new Error('Start the program from Settings › Outside tools first (Review tools)')
+    const args = (e.args ?? []).map((a) => `  ${dialogLine(a)}`).join('\n')
+    const env = Object.keys(e.env ?? {})
+    const ok = await this.d.confirm(
+      `Start ${dialogLine(e.command ?? '')} for outside tools?`,
+      `Netaira will run this program on this computer, without a shell, so Aira can use its tools:\n\n${dialogLine(e.command ?? '')}\n${args || '  (no arguments)'}${env.length ? `\n\nEnvironment: ${env.join(', ')} (values hidden)` : ''}\n\nIt runs with your user's rights until you turn the server off or quit Netaira. Start it only if you know what it is.`,
+      'Start program'
+    )
+    if (!ok) throw new Error('Not started')
+    const fresh = this.entry(e.id)
+    if (stdioIdentity(fresh) !== id) throw new Error('The server was changed while you were asked; review it again')
+    fresh.startOk = id
+    e.startOk = id
+    this.d.store.put(fresh)
+  }
+
   /** The live connection to a server (opened now if needed). */
   private conn(e: ServerEntry): Promise<Conn> {
     const have = this.conns.get(e.id)
     if (have) return have
+    // Not confirmed in main: never spawned (startAllowed runs first in connect(); runs and calls refuse).
+    if (e.transport === 'stdio' && e.startOk !== stdioIdentity(e)) return Promise.reject(new Error('Start the program from Settings › Outside tools first (Review tools)'))
     // eslint-disable-next-line prefer-const
     let p: Promise<Conn>
     p = (async () => {
@@ -240,6 +277,7 @@ export class OutsideToolsService {
     const e = this.entry(id)
     const why = this.blocked(e)
     if (why) throw new Error(why)
+    await this.startAllowed(e, true)
     await this.disconnect(id)
     return this.listing(e, await this.refresh(e))
   }
