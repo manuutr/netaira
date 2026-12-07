@@ -560,9 +560,9 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         // bottom padding) is covered too, so no line of the change shows below the buttons.
         <div data-testid="proposal-actions" className="sticky bottom-0 z-10 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-raised px-3 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-raised">
           {readOnly && <ReadOnlyNotice />}
-          {/* Round 3: in configuration mode the reason Approve waits is the hint (it is what to do next). */}
-          <span data-testid="decision-hint" className={cn('w-full text-2xs', inConfig && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}>
-            {inConfig && !readOnly ? approveBlocked : <>
+          {/* Round 3: in configuration mode, or (round 7) while the session is down, the reason Approve waits is the hint (it is what to do next). */}
+          <span data-testid="decision-hint" className={cn('w-full text-2xs', (inConfig || offline) && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}>
+            {(inConfig || offline) && !readOnly && approveBlocked ? approveBlocked : <>
               {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
               {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
             </>}
