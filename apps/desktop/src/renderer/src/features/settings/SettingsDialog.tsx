@@ -27,7 +27,7 @@ import { DocumentsSection } from './DocumentsSection'
 import { DataPanel } from './DataPanel'
 import { KeyboardPanel } from './KeyboardPanel'
 import { Row, Section, Toggle } from './parts'
-import { logFileName } from '@shared/log-template'
+import { logFileName, unknownTokens } from '@shared/log-template'
 
 /** The log file name a pattern gives for an example session, now. */
 const logExample = (template: string): string => logFileName(template, { session: 'core-sw1', host: '10.0.0.1', port: 22, user: 'admin' }, new Date())
@@ -548,9 +548,15 @@ export function SettingsDialog(): React.JSX.Element {
                   </div>
                 </Row>
                 <Row k="logTemplate" label="Log file name" hint="Tokens: %S session, %H host, %P port, %U user, %Y %M %D date, %h %m %s time. Use / for subfolders, e.g. %Y-%M/%S_%D.log">
-                  <Input value={form.logTemplate} onChange={(e) => up('logTemplate', e.target.value)} className="font-mono text-xs" aria-label="Log file name" aria-describedby="log-name-example" />
+                  <Input value={form.logTemplate} onChange={(e) => up('logTemplate', e.target.value)} className="font-mono text-xs" aria-label="Log file name" aria-describedby={unknownTokens(form.logTemplate).length ? "log-name-unknown log-name-example" : "log-name-example"} />
                   {/* P2-14: the name this pattern gives now, worked out exactly as the logger does. */}
-                  <p id="log-name-example" data-testid="log-name-example" className="mt-1 truncate text-2xs text-fg-subtle" title={logExample(form.logTemplate)}>
+                  {/* Round 5 (D07): a token Netaira does not know is said, in warn, not silently kept. */}
+                  {unknownTokens(form.logTemplate).length > 0 && (
+                    <p id="log-name-unknown" data-testid="log-name-unknown" className="mt-1 text-2xs text-warn-ink">
+                      Unknown token{unknownTokens(form.logTemplate).length > 1 ? 's' : ''} {unknownTokens(form.logTemplate).join(', ')}
+                    </p>
+                  )}
+                  <p id="log-name-example" data-testid="log-name-example" className={cn('mt-1 truncate text-2xs', unknownTokens(form.logTemplate).length ? 'text-warn-ink' : 'text-fg-subtle')} title={logExample(form.logTemplate)}>
                     e.g. {logExample(form.logTemplate)}
                   </p>
                 </Row>

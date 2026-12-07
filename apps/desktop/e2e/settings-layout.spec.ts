@@ -113,4 +113,10 @@ test('the log file name pattern shows the name it gives (P2-14)', async ({ hop }
   await dlg.getByRole('textbox', { name: 'Log file name' }).fill('%Y-%M/../%S')
   // Worked out as the logger does: ".." is dropped and ".log" is always added.
   await expect(example).toHaveText(/^e\.g\. \d{4}-\d{2}\/core-sw1\.log$/)
+  await expect(dlg.getByTestId('log-name-unknown')).toHaveCount(0)
+  // Round 5 (D07): a token Netaira does not know is named, and the field is described by it.
+  const field = dlg.getByRole('textbox', { name: 'Log file name' })
+  await field.fill('%S_%Q')
+  await expect(dlg.getByTestId('log-name-unknown')).toHaveText('Unknown token %Q')
+  await expect(field).toHaveAccessibleDescription(/Unknown token %Q/)
 })

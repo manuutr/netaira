@@ -1,3 +1,4 @@
+import { connectionName } from '../../lib/tab-title'
 import { Columns3, Pencil, RotateCw, WrapText, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
@@ -107,6 +108,7 @@ export interface WideOutput { cols: number; wrapped: boolean; toggle: () => void
 
 export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; focused: boolean; visible: boolean; wide?: WideOutput }) {
   const session = useUi((s) => sessionById(s, tab.sessionId))
+  const openCount = useUi((s) => s.tabs.filter((t) => t.sessionId === tab.sessionId).length)
   const v = useSignals((s) => s[tab.tabId]?.vitals)
   const paste = useSignals((s) => s[tab.tabId]?.paste)
   const aira = useAiraActivity([tab.tabId])
@@ -170,9 +172,9 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           mono capitals after it, and an accent underline while this pane has focus. A quick connect
           shows the name its tab took (the device's hostname, G6); the address stays in the tooltip.
           In a narrow pane the protocol goes first and the name keeps a readable stub. */}
-      {session && <Tooltip label={session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}>
+      {session && <Tooltip label={!session.ephemeral && openCount > 1 ? `${connectionName(tab.title, session.name, openCount)}: one of ${openCount} connections to ${session.name}` : session.ephemeral && tab.title !== session.name ? `${tab.title} · ${session.name}` : session.name}>
         <span data-strip-session data-focused={focused || undefined} className="strip-tab relative flex h-full min-w-14 max-w-[40%] shrink-0 items-center gap-1.5 font-medium text-fg">
-          <span data-strip-name className="truncate">{session.ephemeral ? tab.title : session.name}</span>
+          <span data-strip-name className="truncate">{session.ephemeral ? tab.title : connectionName(tab.title, session.name, openCount)}</span>
           <span data-strip-protocol className="shrink-0 text-[10px] font-medium uppercase tracking-[0.06em] text-fg-subtle @max-[420px]/strip:hidden">{session.protocol}</span>
         </span>
       </Tooltip>}

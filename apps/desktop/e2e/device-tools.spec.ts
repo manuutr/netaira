@@ -117,4 +117,7 @@ test('Check follows the focused connection: a second connection to the same devi
   }
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await expect(panel.getByRole('button', { name: 'Take before snapshot' })).toBeVisible()
+  // Round 5 (D03): the strip names which connection it is, and the split's row counts them, whole.
+  await expect(page.locator('[data-connection-strip]:visible [data-strip-name]')).toHaveText(['core-sw1', 'core-sw1 · 2'])
+  await expect(page.locator('[data-open-connections] [role=tab]').first()).toContainText('core-sw1 ×2')
 })

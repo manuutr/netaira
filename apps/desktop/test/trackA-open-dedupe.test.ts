@@ -5,7 +5,7 @@ vi.stubGlobal('window', { netaira: { term: { close: vi.fn(async () => {}) } }, a
 
 const { useUi } = await import('../src/renderer/src/store')
 const { openSession, openAnother, openInSplit } = await import('../src/renderer/src/lib/connect')
-const { uniqueTitle, splitTitle, baseTitle, connectionCount } = await import('../src/renderer/src/lib/tab-title')
+const { uniqueTitle, splitTitle, baseTitle, connectionCount, connectionName } = await import('../src/renderer/src/lib/tab-title')
 const { panes } = await import('../src/renderer/src/lib/layout')
 
 const core = { id: 'core', name: 'core-sw1', host: '10.0.0.1', protocol: 'ssh', port: 22, username: 'admin', platform: 'iosxe' } as Session
@@ -26,6 +26,19 @@ describe('tab titles', () => {
     expect(splitTitle(['core-sw1', 'dist-eos1'])).toBe('core-sw1 + dist-eos1')
     expect(splitTitle(['core-sw1', '', 'core-sw1'])).toBe('core-sw1')
     expect(splitTitle([])).toBe('')
+    // Round 5 (D03): two connections to one device count, so no name is cut.
+    expect(splitTitle(['core-sw1 · 2', 'core-sw1 · 3'])).toBe('core-sw1 ×2')
+    expect(splitTitle(['core-sw1', 'core-sw1 · 2', 'dist-eos1'])).toBe('core-sw1 ×2 + dist-eos1')
+    expect(splitTitle(['dist-eos1', 'core-sw1 · 2'])).toBe('dist-eos1 + core-sw1 · 2')
+  })
+
+  it('names one of several connections to a session by its number (round 5, D03/D04)', () => {
+    expect(connectionName('core-sw1 · 2', 'core-sw1', 2)).toBe('core-sw1 · 2')
+    expect(connectionName('core-sw1', 'core-sw1', 2)).toBe('core-sw1')
+    // The others closed: just the session's name.
+    expect(connectionName('core-sw1 · 2', 'core-sw1', 1)).toBe('core-sw1')
+    // A title from the device prompt is not a number of this session.
+    expect(connectionName('edge-r9', 'core-sw1', 2)).toBe('core-sw1')
   })
 })
 
