@@ -291,6 +291,32 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   const confirmed = !d || sameHost(typed, d.confirm)
   const perLine = !e.exec && e.commands.length > 1
   const picked = ticked.map((t, i) => (t ? i : -1)).filter((i) => i >= 0)
+  // Round 8: lines of the change below the fold. Approve stays armed, but the footer says how many
+  // lines are out of view, so nobody approves half a change without knowing it.
+  const linesRef = useRef<HTMLDivElement>(null)
+  const [below, setBelow] = useState<ReadonlySet<number>>(new Set())
+  useEffect(() => {
+    const list = linesRef.current
+    if (!list || typeof IntersectionObserver === 'undefined') return
+    // Measured in the conversation's scroller, above the card's sticky footer (Reject / Approve).
+    const root = list.closest<HTMLElement>('[role=log]')
+    const footer = list.closest('[data-proposal]')?.querySelector<HTMLElement>('[data-testid="proposal-actions"]')
+    const io = new IntersectionObserver((entries) => {
+      setBelow((prev) => {
+        const next = new Set(prev)
+        for (const x of entries) {
+          const i = Number((x.target as HTMLElement).dataset['line'])
+          const under = !x.isIntersecting && !!x.rootBounds && x.boundingClientRect.top >= x.rootBounds.bottom - 1
+          if (under) next.add(i)
+          else next.delete(i)
+        }
+        return next.size === prev.size && [...next].every((i) => prev.has(i)) ? prev : next
+      })
+    }, { root, rootMargin: `0px 0px -${footer?.offsetHeight ?? 56}px 0px`, threshold: 0.6 })
+    list.querySelectorAll('[data-line]').forEach((el) => io.observe(el))
+    return () => io.disconnect()
+  }, [e.commands.length])
+  const unseen = below.size
   // A new card takes focus (a disruptive one on its hostname field, below), so keyboard and
   // screen-reader users land on the decision.
   const card = useRef<HTMLDivElement>(null)
@@ -449,7 +475,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       <StanzaDiff e={e} ticked={ticked} platform={platform} />
 
       <Section label={e.outside ? 'Call' : e.exec ? 'Command' : 'Change'} testId="plan-lines">
-        <div role="list" aria-label="Proposed lines" className="selectable rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
+        <div ref={linesRef} role="list" aria-label="Proposed lines" className="selectable rounded-md bg-term py-1 font-mono text-xs leading-[1.55]">
           {wrapBefore.map((c, i) => (
             <div key={`b${i}`} className="px-2 text-fg-subtle">
               {'  '}
@@ -563,8 +589,12 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           {/* Round 3: in configuration mode, or (round 7) while the session is down, the reason Approve waits is the hint (it is what to do next). */}
           <span data-testid="decision-hint" className={cn('w-full text-2xs', (inConfig || offline) && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}>
             {(inConfig || offline) && !readOnly && approveBlocked ? approveBlocked : <>
-              {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
-              {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
+              {pending && unseen > 0 ? (
+                <span data-testid="unseen-lines" className="text-warn-ink">{unseen} more line{unseen === 1 ? '' : 's'} below. Scroll to read them.</span>
+              ) : <>
+                {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
+                {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
+              </>}
             </>}
           </span>
           {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
