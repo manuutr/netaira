@@ -46,6 +46,13 @@ export function hideMakeRoomNotice(): void {
 /** Shrink a side panel to its minimum width; each panel registers its own (DeviceSplit, AppShell). */
 export const shrinkToMin: { device?: () => void; ai?: () => void } = {}
 
+/**
+ * Note a side panel's width now; the returned function puts it back. When the other right panel
+ * closes, the freed room goes to the terminal, not to the panel that stayed (react-resizable-panels
+ * would otherwise grow it, and save that width).
+ */
+export const keepWidth: { device?: () => () => void; ai?: () => () => void } = {}
+
 export function installMakeRoom(measure: () => number | undefined, column: () => number | undefined = terminalColumn): () => void {
   // Aira's panel opens inside a view transition, whose update can land a few frames later: look
   // after the next paint and again once the move has had time to settle.
@@ -91,10 +98,16 @@ export function installMakeRoom(measure: () => number | undefined, column: () =>
       if (!current() || !bothOpen()) return
       if (tight()) {
         done = true
+        const restore = keepWidth[opened]?.()
         if (opened === 'ai') useDevice.setState({ open: false })
         else useUi.getState().set({ aiOpen: false })
-        // After the other panel's own close, the usual steps if a pane is still too narrow.
-        setTimeout(() => sidebarStep(opened), 350)
+        // After the other panel's own close: the panel that stayed back at its width (the room is
+        // the terminal's), then the usual steps if a pane is still too narrow.
+        requestAnimationFrame(() => restore?.())
+        setTimeout(() => {
+          restore?.()
+          requestAnimationFrame(() => sidebarStep(opened))
+        }, 350)
       } else if (narrow()) {
         done = true
         sidebarStep(opened)

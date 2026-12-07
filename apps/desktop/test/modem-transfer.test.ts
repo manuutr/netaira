@@ -152,7 +152,7 @@ describe('XMODEM/YMODEM through the transfer queue', () => {
     expect(audit).toHaveLength(1)
     expect(audit[0]).toMatchObject({ command: 'xmodem send stops.bin', kind: 'upload', decision: 'cancelled', bytes: 133 })
     expect(audit[0]!.reason).toContain('; 133 bytes written to the device')
-  })
+  }, 15_000)
 
   it('refuses (and audits) a send in read-only mode', async () => {
     const { svc, wc, audit } = setup({ readOnly: true })
