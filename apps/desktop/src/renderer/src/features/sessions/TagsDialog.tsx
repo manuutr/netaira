@@ -90,7 +90,7 @@ export function TagsDialogHost(): React.JSX.Element {
           aria-activedescendant={sel >= 0 ? `tag-suggestion-${sel}` : undefined}
           spellCheck={false}
           value={text}
-          placeholder={chips.length ? '' : 'core, prod, dc1'}
+          placeholder={chips.length ? '' : 'Add tags, separated by commas'}
           onChange={(e) => {
             const v = e.target.value
             // A comma or space ends a tag.
