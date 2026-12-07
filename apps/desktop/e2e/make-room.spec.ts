@@ -168,3 +168,39 @@ test('1600 px: both right panels stay, the terminal is wide enough beside them',
   expect(r).toMatchObject({ aira: true, device: true, sidebar: true })
   expect(r.column).toBeGreaterThanOrEqual(520)
 })
+
+test('a squeezed window: the device panel opened last always shows, even when it had no room at first', async ({ hop }) => {
+  const { app, page } = hop
+  // As on a CI runner's 1024 px screen: Aira laid out small grows with the window, the sessions
+  // stay, and with a split the terminal column has no room for the device panel's minimum.
+  await sizeWindow(app, page, 1024, 768)
+  await hop.connect('core-sw1')
+  const assistant = page.getByRole('button', { name: 'Toggle Aira' })
+  if ((await assistant.getAttribute('aria-pressed')) !== 'true') await assistant.click()
+  await expect(assistant).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(500)
+  const toggle = page.getByRole('button', { name: 'Toggle session sidebar' })
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  await sizeWindow(app, page, 1100, 800)
+  await page.keyboard.press(`${MOD}+D`)
+  const launcher = page.locator('[data-launcher] input')
+  await expect(launcher).toBeFocused()
+  await launcher.fill('dist-eos1')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(800)
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  // Aira wider (as a 1024 px launch scaled up leaves her): the column is then under the device
+  // panel's 264 px plus the terminal's 160.
+  const handle = await page.getByRole('separator', { name: 'Resize assistant panel' }).boundingBox()
+  await page.mouse.move(handle!.x + handle!.width / 2, 400)
+  await page.mouse.down()
+  await page.mouse.move(handle!.x - 160, 400, { steps: 8 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Show the device panel' }).first().click()
+  const device = page.getByRole('region', { name: 'Device' })
+  await expect(assistant).toHaveAttribute('aria-pressed', 'false')
+  await expect(device).toBeVisible()
+  await expect.poll(() => device.evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBeGreaterThanOrEqual(264)
+})
