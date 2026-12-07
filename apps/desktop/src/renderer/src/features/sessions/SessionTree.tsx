@@ -31,6 +31,7 @@ import {
   parentRow,
   planMove,
   rangeSelect,
+  sKey,
   stepFocus,
   tagHue,
   terms,
@@ -189,6 +190,8 @@ export function SessionTree(): React.JSX.Element {
 
   // Highlighting and hints use the words without `#`; the row filter (visibleRows) reads `#tag` itself.
   const words = useMemo(() => plainTerms(terms(q)), [q])
+  // Round 8: a `#prod` typed in the search lights the prod chip too (the filter is on either way).
+  const searchTags = useMemo(() => new Set(terms(q).filter((t) => t.startsWith('#') && t.length > 1).map((t) => t.slice(1).toLowerCase())), [q])
   const rowsRef = useRef<Row[]>([])
   // Sessions with an open connection, as one stable string so a state change in a tab re-renders nothing here.
   const openKey = useUi((s) => [...new Set(s.tabs.map((t) => t.sessionId))].sort().join(' '))
@@ -204,6 +207,12 @@ export function SessionTree(): React.JSX.Element {
   const order = useMemo(() => entityOrder(rows), [rows])
   const tagList = useMemo(() => allTags(sessions), [sessions])
   const selSet = useMemo(() => new Set(selected), [selected])
+  // Round 8: a single selected row is where you clicked last; once another session's pane has focus,
+  // it would read as a second "current" row beside the active bar. A multi-selection is left alone.
+  useEffect(() => {
+    if (activeId && selected.length === 1 && selected[0]!.startsWith('s:') && selected[0] !== sKey(activeId)) setSelected([])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId])
   const filtering = terms(q).length > 0 || tagFilter.size > 0
   const matchCount = filtering ? new Set(rows.filter((r) => r.kind === 'session').map((r) => r.session!.id)).size : 0
 
@@ -1042,7 +1051,7 @@ export function SessionTree(): React.JSX.Element {
       {tagList.length > 0 && (
         <div role="group" aria-label="Filter by tag" data-tag-filter className="flex max-h-16 shrink-0 flex-wrap gap-1 overflow-auto px-2 pt-2">
           {tagList.map(({ tag }) => (
-            <TagChip key={tag} tag={tag} active={tagFilter.has(tag)} onClick={() => toggleTag(tag)} />
+            <TagChip key={tag} tag={tag} active={tagFilter.has(tag) || searchTags.has(tag)} onClick={() => toggleTag(tag)} />
           ))}
           {tagFilter.size > 0 && (
             <button type="button" onClick={() => setTagFilter(new Set())} className="h-5 cursor-default rounded-[3px] px-1 text-2xs text-fg-subtle hover:text-fg">

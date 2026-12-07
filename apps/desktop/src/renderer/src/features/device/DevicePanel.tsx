@@ -449,8 +449,9 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
         <div role="status" className="min-w-0 flex-1">
           {/* Keyed by the read, so the settle plays once per read that lands. */}
           <span key={landed ? `r${last.run ?? last.at}` : 'opened'} className={cn(landed && 'watch-landed')}>
-            {w.ended ? `Stopped: ${w.ended}. ` : `Every ${every(w.info.intervalSec)}${w.info.background ? ' on a second connection' : ' in this tab'}${w.info.untilChange ? ', until the output changes' : ''}. `}
-            {w.info.runs} read{w.info.runs === 1 ? '' : 's'}{last ? `, last at ${time(last.at)}` : ''}.
+            {/* Round 8: short enough to sit on one line beside "next in"; the second connection is the default (its toggle says so). */}
+            {w.ended ? `Stopped: ${w.ended}. ` : `Every ${every(w.info.intervalSec)}${w.info.background ? '' : ' in this tab'}${w.info.untilChange ? ', until the output changes' : ''} · `}
+            {w.info.runs} read{w.info.runs === 1 ? '' : 's'}{last ? `, last ${time(last.at)}` : ''}
           </span>
         </div>
         {!w.ended && <span className="shrink-0 tabular-nums">{left > 0 ? `next in ${elapsed(left * 1000, { whole: true })}` : 'reading…'}</span>}
