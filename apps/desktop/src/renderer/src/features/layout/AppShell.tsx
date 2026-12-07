@@ -1,6 +1,6 @@
 import { ChangePlanDialog } from '../ai/ChangePlanDialog'
 import { PersonaDialog } from '../ai/PersonaDialog'
-import { installMakeRoom, narrowestPane, shrinkToMin } from './make-room'
+import { installMakeRoom, keepWidth, narrowestPane, shrinkToMin } from './make-room'
 import { PersonaGallery } from '../ai/PersonaGallery'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
@@ -143,8 +143,15 @@ export function AppShell(): React.JSX.Element {
       right.current.resize(300)
       setTimeout(() => savePanelSize('ai', keep, 300), 400)
     }
+    keepWidth.ai = () => {
+      const px = right.current && !right.current.isCollapsed() ? right.current.getSize().inPixels : 0
+      return () => {
+        const p = right.current
+        if (px && p && !p.isCollapsed() && Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
+      }
+    }
     const off = installMakeRoom(narrowestPane)
-    return () => { off(); shrinkToMin.ai = undefined }
+    return () => { off(); shrinkToMin.ai = undefined; keepWidth.ai = undefined }
   }, [])
   // Settings → Appearance → Panel sizes → Reset: open side panels go back to their defaults.
   useEffect(

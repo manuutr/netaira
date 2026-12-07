@@ -5,7 +5,7 @@ import { panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
-import { shrinkToMin } from '../layout/make-room'
+import { keepWidth, shrinkToMin } from '../layout/make-room'
 
 const handle =
   'relative w-px bg-line transition-colors duration-[var(--dur-fast)] data-[separator=hover]:bg-accent/50 data-[separator=hover]:delay-200 data-[separator=active]:bg-accent data-[separator=active]:delay-0 data-[separator=active]:duration-0 before:absolute before:inset-y-0 before:-left-1 before:-right-1 before:content-[""]'
@@ -29,7 +29,14 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
       ref.current.resize(264)
       setTimeout(() => savePanelSize('device', keep, 264), 400)
     }
-    return () => { shrinkToMin.device = undefined }
+    keepWidth.device = () => {
+      const px = ref.current && !ref.current.isCollapsed() ? ref.current.getSize().inPixels : 0
+      return () => {
+        const p = ref.current
+        if (px && p && !p.isCollapsed() && Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
+      }
+    }
+    return () => { shrinkToMin.device = undefined; keepWidth.device = undefined }
   }, [])
   useEffect(() => {
     const p = ref.current
