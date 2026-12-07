@@ -18,7 +18,8 @@ import { anthropicOptions, ConnectStatus, EndpointNotice, ollamaOptions, runChec
  * Ollama: point at a local server, pick a discovered model. Nothing blocks: the panel's question
  * (if any) waits above and is sent once this succeeds.
  */
-export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): React.JSX.Element {
+/** `greeted`: the empty conversation above already says hello, so the setup goes straight to the form. */
+export function AiSetup({ pendingQuestion, greeted = false }: { pendingQuestion: boolean; greeted?: boolean }): React.JSX.Element {
   const settings = useUi((s) => s.settings)
   const persona = usePersonas().active
   const vault = useUi((s) => s.vault)
@@ -93,10 +94,13 @@ export function AiSetup({ pendingQuestion }: { pendingQuestion: boolean }): Reac
         void connect()
       }}
     >
-      <div data-testid="aira-intro" className="flex items-center gap-2.5">
-        <Aira state="idle" avatar={persona.avatar} size={28} />
-        <p className="min-w-0 text-xs text-fg">Hi, I'm {persona.name}. Connect a model and I'll read your devices with you.</p>
-      </div>
+      {/* Round 7: under an empty conversation's greeting the setup does not greet again (one fact, one place). */}
+      {!greeted && (
+        <div data-testid="aira-intro" className="flex items-center gap-2.5">
+          <Aira state="idle" avatar={persona.avatar} size={28} />
+          <p className="min-w-0 text-xs text-fg">Hi, I'm {persona.name}. Connect a model and I'll read your devices with you.</p>
+        </div>
+      )}
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-xs font-medium text-fg">Connect a model</h2>
         {pendingQuestion && <span className="text-2xs text-fg-subtle">Your question is sent once connected</span>}

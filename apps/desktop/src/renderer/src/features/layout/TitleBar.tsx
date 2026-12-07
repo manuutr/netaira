@@ -15,6 +15,8 @@ export function TitleBar(): React.JSX.Element {
   const hasWs = useUi((s) => s.workspaces.length > 0)
   const sidebarOpen = useUi((x) => x.sidebarOpen)
   const roomNotice = useMakeRoomNotice((x) => x.shown)
+  // After the chip goes, a dot on the toggle still says the sessions were moved aside, not closed.
+  const roomAside = useMakeRoomNotice((x) => x.aside) && !sidebarOpen && !roomNotice
   const aiOpen = useUi((x) => x.aiOpen)
   // Aira finishes on this tab while her panel is closed: one lap of light on the button that opens it.
   const activeTabId = useUi((u) => u.activeTabId)
@@ -48,17 +50,19 @@ export function TitleBar(): React.JSX.Element {
       {/* Windows and Linux: the in-app menu bar (macOS has the native one). */}
       {frame && !mac && <MenuBar compact={!wide} />}
       <div className="relative flex shrink-0 items-center px-1.5">
-        <Tooltip label={sidebarOpen ? 'Hide sessions' : 'Show sessions'} shortcut={sc('view.sidebar')}>
+        <Tooltip label={sidebarOpen ? 'Hide sessions' : roomAside ? 'Show sessions · hidden to make room' : 'Show sessions'} shortcut={sc('view.sidebar')}>
           <Button
             variant="ghost"
             size="icon"
             aria-label="Toggle session sidebar"
             aria-controls="sidebar"
             aria-pressed={sidebarOpen}
-            className={cn(iconBtn, sidebarOpen && 'text-fg')}
+            aria-description={roomAside ? 'Hidden to make room' : undefined}
+            className={cn(iconBtn, 'relative', sidebarOpen && 'text-fg')}
             onClick={() => useUi.getState().set({ sidebarOpen: !sidebarOpen })}
           >
             <PanelLeft />
+            {roomAside && <span aria-hidden data-room-aside className="pointer-events-none absolute right-1 top-1 size-1.5 rounded-full bg-accent" />}
           </Button>
         </Tooltip>
         {/* Opening a panel hid the sessions to make room (make-room.ts): said here, beside the

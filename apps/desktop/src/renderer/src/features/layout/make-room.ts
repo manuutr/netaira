@@ -20,11 +20,12 @@ const NOTICE_MS = 6000
  * The "Sessions hidden · Show" chip beside the title bar's sidebar toggle: where the sessions went,
  * never over the terminal (the toast it replaces sat on the last lines, near the prompt).
  */
-export const useMakeRoomNotice = create<{ shown: boolean }>(() => ({ shown: false }))
+/** `aside`: the sessions were stepped aside and are still hidden; the toggle keeps a dot after the chip goes (round 7). */
+export const useMakeRoomNotice = create<{ shown: boolean; aside: boolean }>(() => ({ shown: false, aside: false }))
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 export function showMakeRoomNotice(): void {
   clearTimeout(noticeTimer)
-  useMakeRoomNotice.setState({ shown: true })
+  useMakeRoomNotice.setState({ shown: true, aside: true })
   noticeTimer = setTimeout(hideMakeRoomNotice, NOTICE_MS)
 }
 export function hideMakeRoomNotice(): void {
@@ -117,10 +118,13 @@ export function installMakeRoom(measure: () => number | undefined, column: () =>
   const offUi = useUi.subscribe((cur, prev) => {
     if (cur.aiOpen && !prev.aiOpen) check('ai')
     // The sessions are back (the chip, the toggle, a key): the chip has said its piece.
-    if (cur.sidebarOpen && !prev.sidebarOpen) hideMakeRoomNotice()
+    if (cur.sidebarOpen && !prev.sidebarOpen) {
+      hideMakeRoomNotice()
+      useMakeRoomNotice.setState({ aside: false })
+    }
   })
   const offDevice = useDevice.subscribe((cur, prev) => { if (cur.open && !prev.open) check('device') })
-  return () => { offUi(); offDevice(); hideMakeRoomNotice() }
+  return () => { offUi(); offDevice(); hideMakeRoomNotice(); useMakeRoomNotice.setState({ aside: false }) }
 }
 
 /** The terminal column's width (the terminals, without the device panel docked beside them). */

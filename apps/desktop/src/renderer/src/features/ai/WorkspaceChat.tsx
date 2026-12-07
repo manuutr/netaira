@@ -133,7 +133,7 @@ export function WorkspaceChat() {
     </div>
     <div className={cn('max-h-[68%] shrink-0 space-y-1.5 overflow-y-auto border-t border-line py-2', AI_INSET)}>
       {setup ? <>
-        <AiSetup pendingQuestion={waitingForModel} />
+        <AiSetup pendingQuestion={waitingForModel} greeted={!turns.length} />
         <Button size="sm" variant="ghost" onClick={() => {
           if (waitingForModel) void stopWorkspaceQuestion()
           setModelSetup(false)
