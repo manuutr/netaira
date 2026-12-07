@@ -103,6 +103,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   const [blockTools, setBlockTools] = useState(true)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [target, setTarget] = useState<(NetworkTarget & { at: { x: number; y: number } }) | null>(null)
+  const targetOpen = useRef(false)
+  targetOpen.current = !!target
   const [pendingLines, setPendingLines] = useState<number | null>(null)
   const searchRef = useRef<SearchAddon | null>(null)
   const clearRef = useRef<() => void>(() => {})
@@ -305,7 +307,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         queueMicrotask(() => { queuedFit = false; if (!disposed) fitGrid() })
       })
       term.buffer.onBufferChange(fitGrid)
-      installTargetLinks(term, (t, at) => setTarget({ ...t, at }))
+      installTargetLinks(term, (t, at) => setTarget({ ...t, at }), () => targetOpen.current)
       let away = false
       let incoming = 0
       term.onLineFeed(() => { if (away) incoming++ })

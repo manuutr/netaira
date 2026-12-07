@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, MOD, test } from './fixtures'
 
 const clip = (page: Page) => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())
 const setClip = (page: Page, t: string) => page.evaluate((x) => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set(x), t)
@@ -92,4 +92,32 @@ test('watch until the output changes: it stops itself at the first read that dif
   await expect(panel.getByRole('status').filter({ hasText: 'Stopped: the output changed' })).toBeVisible({ timeout: 15_000 })
   await expect(panel.getByRole('region', { name: 'Changes between reads' })).toContainText(/Gi1\/0\/3.*disabled/)
   await expect(panel.getByRole('button', { name: 'New watch' })).toBeVisible()
+})
+
+test('Check follows the focused connection: a second connection to the same device gets its own checks (B24, round 5)', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Check' }).click()
+  await expect(panel.getByRole('button', { name: 'Take before snapshot' })).toBeVisible()
+  // A second connection to the same device in a split, focused: never a blank panel.
+  await page.locator('[data-terminal-area] .xterm').first().click()
+  await page.keyboard.press(`${MOD}+D`)
+  const launcher = page.locator('[data-launcher] input')
+  await expect(launcher).toBeFocused()
+  await launcher.fill('core-sw1')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('[data-terminal-area] [data-pane-id]')).toHaveCount(2)
+  const pw = page.locator('[role=dialog] input[type=password]')
+  await expect.poll(async () => (await pw.isVisible()) || /core-sw1#\s*$/.test(await hop.termText())).toBe(true)
+  if (await pw.isVisible()) {
+    await pw.fill('admin')
+    await pw.press('Enter')
+  }
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await expect(panel.getByRole('button', { name: 'Take before snapshot' })).toBeVisible()
+  // Round 5 (D03): the strip names which connection it is, and the split's row counts them, whole.
+  await expect(page.locator('[data-connection-strip]:visible [data-strip-name]')).toHaveText(['core-sw1', 'core-sw1 · 2'])
+  await expect(page.locator('[data-open-connections] [role=tab]').first()).toContainText('core-sw1 ×2')
 })

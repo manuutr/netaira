@@ -3,7 +3,7 @@ import { cn, Kbd, Tooltip } from '../../design'
 import { useShortcut } from '../../lib/actions'
 import { clock, elapsed } from '../../lib/time'
 import { airaActivityText, airaVerb, type AiraActivity } from '../ai/aira-state'
-import { isProbeCommand } from '../../lib/engineer-text'
+import { isProbeCommand, shortCommand } from '../../lib/engineer-text'
 import { DONE_HOLD_MS, TIMER_AFTER_MS, useLive } from './store'
 
 /** `--dur-fast` in ms, so the JS removal matches the CSS fade (and still happens with motion off). */
@@ -43,12 +43,14 @@ export function RunTimer({ tabId, now, breakHint }: { tabId: string; now: number
   if (run) {
     const ms = now - run.startedAt
     if (ms < TIMER_AFTER_MS) return null
+    const hint = breakHint && ms >= BREAK_HINT_MS && isProbeCommand(run.command)
     return (
       <Tooltip label={'Running ' + run.command} side="bottom">
         <span data-run-timer="running" className="inline-flex min-w-0 items-center gap-1 tabular-nums text-fg-muted">
-          <span className="min-w-0 max-w-[24ch] shrink truncate font-mono">{run.command}</span>
+          {/* With the hint, the command is cut at a word (A28): never half an address. */}
+          <span className="min-w-0 max-w-[24ch] shrink truncate font-mono">{hint ? shortCommand(run.command) : run.command}</span>
           <span className="shrink-0">· {clock(ms)}</span>
-          {breakHint && ms >= BREAK_HINT_MS && isProbeCommand(run.command) && <span data-break-hint className="shrink-0 text-fg-subtle">· <Kbd keys="Ctrl+Shift+6" /> to stop</span>}
+          {hint && <span data-break-hint className="shrink-0 text-fg-subtle">· <Kbd keys="Ctrl+Shift+6" /> to stop</span>}
         </span>
       </Tooltip>
     )

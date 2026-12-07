@@ -61,10 +61,29 @@ export function uniqueTitle(name: string, titles: readonly string[]): string {
 
 /**
  * The Open connections row of a split: every pane's name, in reading order, each once
- * ("core-sw1 + dist-eos1"). A row with one pane is just that pane's title.
+ * ("core-sw1 + dist-eos1"). A row with one pane is just that pane's title. Several connections to
+ * one device count instead of repeating it (round 5, D03): "core-sw1 · 2 + core-sw1 · 3" cut the
+ * second name, "core-sw1 ×2" says it whole.
  */
 export function splitTitle(titles: readonly string[]): string {
   const seen: string[] = []
   for (const t of titles) if (t && !seen.includes(t)) seen.push(t)
-  return seen.join(' + ')
+  if (seen.length < 2) return seen.join(' + ')
+  const order: string[] = []
+  const count = new Map<string, number>()
+  for (const t of seen) {
+    const b = baseTitle(t)
+    if (!count.has(b)) order.push(b)
+    count.set(b, (count.get(b) ?? 0) + 1)
+  }
+  return order.map((b) => (count.get(b)! > 1 ? `${b} ×${count.get(b)}` : seen.find((t) => baseTitle(t) === b)!)).join(' + ')
+}
+
+/**
+ * The name to show for one connection of a session: the session's name, or the tab's numbered
+ * title ("core-sw1 · 2") when the session has more than one connection open, as its row and the
+ * status bar say (round 5, D03/D04).
+ */
+export function connectionName(tabTitle: string, sessionName: string, open: number): string {
+  return open > 1 && tabTitle !== sessionName && baseTitle(tabTitle) === sessionName ? tabTitle : sessionName
 }

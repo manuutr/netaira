@@ -122,6 +122,9 @@ test('an abbreviated interface shows its full name on hover; Mod+click offers Co
   // Round 3: a popover anchored where the name was clicked, not a centred dialog.
   const dialog = page.getByRole('dialog', { name: 'Interface Gi1/0/1' })
   await expect(dialog).toContainText('GigabitEthernet1/0/1')
+  // A31: the hover tip is not drawn over the popover while it is open, even with the pointer still on the name.
+  await page.mouse.move(point.x + 1, point.y)
+  await expect(page.locator('.hop-link-tip')).toBeHidden()
   const box = (await dialog.boundingBox())!
   expect(Math.abs(box.x - point.x)).toBeLessThan(40)
   expect(box.y).toBeGreaterThan(point.y - 4)

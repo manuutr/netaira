@@ -19,7 +19,7 @@ Each view except Notes has **Copy**, which puts Markdown for a ticket on the cli
 
 ![The neighbor diagram beside the terminal: core-sw1 on the left, a line per cable to edge-r1, AP-3F-East and dist-eos1, with the local port above each line and the neighbor's port below](img/neighbors-panel.png)
 
-Opening the view reads the neighbors once. **Refresh** reads them again. Choose **Diagram** or **List**; Netaira remembers the choice.
+Opening the view reads the neighbors once. **Refresh** reads them again. Choose **Diagram** or **List**; Netaira remembers the choice. Until you choose, a narrow device panel shows the list, so names and addresses are not cut.
 
 - **Diagram** draws the device like a patch panel: this device on the left, one line per cable with your port above the line and the neighbor's port below it, and the neighbor on the right with its platform and address. Several cables to the same neighbor (port-channel members, for example) end on one box. Hover a line or box for the full text. It shows one hop, as read just now: the cabling of this device, not a map of the network.
 - **List** has one row per link. When CDP and LLDP both report the same cable, the row shows **CDP + LLDP**. Two cables to the same switch are two rows.

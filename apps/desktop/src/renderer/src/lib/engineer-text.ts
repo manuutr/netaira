@@ -202,3 +202,17 @@ export function asConfig(text: string): string {
   while (out.length && !out.at(-1)!.trim()) out.pop()
   return out.join('\n')
 }
+
+/**
+ * A command cut at a word boundary to fit `max` characters, with "…" when words were dropped: the
+ * strip never shows half an address (`ping 10.0.0.`). The verb always stays.
+ */
+export function shortCommand(command: string, max = 16): string {
+  const words = command.trim().split(/\s+/)
+  let out = words[0] ?? ''
+  for (const w of words.slice(1)) {
+    if (out.length + 1 + w.length > max) return out + ' …'
+    out += ' ' + w
+  }
+  return out
+}

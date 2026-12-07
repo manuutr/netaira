@@ -102,3 +102,21 @@ test('change check on a large routing table compares route counts per protocol',
     peer.routes = saved
   }
 })
+
+test('a narrow device panel lists the neighbors until a view is picked (C06d, round 5)', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await expect(panel.getByRole('radio', { name: 'Diagram' })).toBeChecked()
+  // The panel at its narrowest: the diagram would cut names and addresses, so the list shows.
+  const sep = page.getByRole('separator', { name: 'Resize device panel' })
+  await sep.focus()
+  for (let i = 0; i < 12; i++) await page.keyboard.press('Shift+ArrowRight')
+  await expect.poll(async () => (await panel.boundingBox())!.width).toBeLessThan(330)
+  await expect(panel.getByRole('radio', { name: 'List' })).toBeChecked()
+  await expect(panel.getByRole('list', { name: 'Links of core-sw1' })).toBeVisible()
+  // A pick holds at any width.
+  await panel.getByRole('radio', { name: 'Diagram' }).click()
+  await expect(panel.getByRole('group', { name: 'Diagram of the links of core-sw1' })).toBeVisible()
+})

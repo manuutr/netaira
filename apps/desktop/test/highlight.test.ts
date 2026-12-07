@@ -23,7 +23,7 @@ describe('highlightLine', () => {
     ['10.0.0.2  4  65002  0  0  1  0  0 03:02:11 Idle', 'Idle', 31],
     ['Gi1/0/2  administratively down down', 'administratively down down', 90],
     ['Gi1/0/4  err-disabled  1', 'err-disabled', 31],
-    ['Et3   notconnect   1', 'notconnect', 90],
+    ['Et3   notconnect   1', 'notconnect', 33],
     ['Gi1/0/1 is up, line protocol is up', 'up', 32],
     ['BGP state = Established, up for 1d', 'Established', 32],
     ['10.0.0.9 4 65009 0 0 1 0 0 never Active', 'Active', 33]

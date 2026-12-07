@@ -1,3 +1,4 @@
+import { connectionName } from '../../lib/tab-title'
 import {
   ArrowDown,
   ArrowLeftRight,
@@ -66,6 +67,7 @@ export function FilesPanel(): React.JSX.Element {
   useEffect(() => installSecondEsc(), [])
   const tabId = useUi((s) => s.activeTabId)
   const tab = useUi((s) => s.tabs.find((t) => t.tabId === s.activeTabId))
+  const openCount = useUi((s) => (tab ? s.tabs.filter((t) => t.sessionId === tab.sessionId).length : 0))
   const session = useUi((s) => sessionById(s, tab?.sessionId))
   const open = useFiles((s) => s.open)
   const queueOpen = useFiles((s) => s.queueOpen)
@@ -102,7 +104,7 @@ export function FilesPanel(): React.JSX.Element {
     <div className="flex min-w-0 shrink-0 items-center gap-2">
       <FolderOpen aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
       <span className={cn('text-xs font-medium text-fg-muted', browsing && 'hidden @[620px]/files:inline')}>Files</span>
-      {session && <span className={cn('max-w-[12rem] truncate text-xs text-fg-subtle', browsing && 'hidden @[960px]/files:inline')}>{session.name}</span>}
+      {session && <span data-files-session className={cn('max-w-[12rem] truncate text-xs text-fg-subtle', browsing && 'hidden @[960px]/files:inline')}>{tab ? connectionName(tab.title, session.name, openCount) : session.name}</span>}
       {info && (
         <Tooltip label={info.mode === 'sftp' ? 'Browsing over SFTP on this connection' : (info.reason ?? 'SCP: copy single files')}>
           <Badge tone={info.mode === 'sftp' ? 'accent' : 'neutral'}>{info.mode === 'sftp' ? 'SFTP' : 'SCP'}</Badge>

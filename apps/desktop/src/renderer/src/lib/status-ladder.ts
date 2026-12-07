@@ -4,11 +4,11 @@
  * states read the same everywhere. Pure: unit-tested in test/status-ladder.test.ts.
  *
  * - ok: working (up, connected, Established, FULL, forwarding).
- * - warn: in transition or trying (BGP Active/Connect/OpenSent, OSPF EXSTART…, STP listening).
+ * - warn: in transition, trying, or no link (BGP Active/Connect/OpenSent, OSPF EXSTART…, STP
+ *   listening, notconnect: no link reads like down/down, but nobody turned it off).
  * - severe: up but degraded (a suspended bundle member, a flapping link).
  * - danger: failed (down, err-disabled, BGP Idle, failed).
- * - neutral: off on purpose, unknown or normal-idle (administratively down, disabled, shutdown, not
- *   present, notconnect: an access port with no cable is ordinary).
+ * - neutral: off on purpose or unknown (administratively down, disabled, shutdown, not present).
  *
  * Colour is never alone: the word itself is always on screen beside it.
  */
@@ -16,10 +16,10 @@
 export type Rung = 'ok' | 'warn' | 'severe' | 'danger' | 'neutral'
 
 const OK = ['up', 'connected', 'established', 'estab', 'full', 'fwd', 'forwarding', 'reachable']
-const WARN = ['active', 'connect', 'opensent', 'openconfirm', 'init', 'exstart', 'exchange', 'loading', '2way', 'lrn', 'lis', 'learning', 'listening', 'testing', 'dormant', 'blk', 'blocking']
+const WARN = ['notconnect', 'notconnected', 'active', 'connect', 'opensent', 'openconfirm', 'init', 'exstart', 'exchange', 'loading', '2way', 'lrn', 'lis', 'learning', 'listening', 'testing', 'dormant', 'blk', 'blocking']
 const SEVERE = ['suspended', 'flapping']
 const DANGER = ['down', 'err-disabled', 'errdisabled', 'idle', 'failed', 'unreachable']
-const NEUTRAL = ['notconnect', 'notconnected', 'administratively down', 'admin down', 'admin-down', 'disabled', 'shutdown', 'inactive', 'notpresent', 'sfpabsent', 'monitoring', 'idle (admin)']
+const NEUTRAL = ['administratively down', 'admin down', 'admin-down', 'disabled', 'shutdown', 'inactive', 'notpresent', 'sfpabsent', 'monitoring', 'idle (admin)']
 
 const TABLE = new Map<string, Rung>([
   ...OK.map((w) => [w, 'ok'] as const),

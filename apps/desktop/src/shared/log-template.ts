@@ -16,6 +16,15 @@ export const DEFAULT_LOG_TEMPLATE = '%S_%Y-%M-%D_%h-%m-%s.log'
 const pad = (n: number, w = 2) => String(n).padStart(w, '0')
 const safe = (s: string) => s.replace(/[^\w.@-]+/g, '_').slice(0, 60) || 'session'
 
+const TOKENS = new Set(['S', 'H', 'P', 'U', 'Y', 'M', 'D', 'h', 'm', 's', 't', '%'])
+
+/** Tokens the template uses that Netaira does not know ("%Q"), in order, each once (round 5, D07). */
+export function unknownTokens(template: string): string[] {
+  const out: string[] = []
+  for (const m of template.matchAll(/%(.)/g)) if (!TOKENS.has(m[1]!) && !out.includes('%' + m[1])) out.push('%' + m[1])
+  return out
+}
+
 /** Expand a log-name template. Pure, exported for tests. */
 export function expandTemplate(template: string, ctx: LogContext, d: Date): string {
   const map: Record<string, string> = {

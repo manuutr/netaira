@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanForLog, expandTemplate, resolveLogPath, SessionLogger } from '../src/session-host/logger'
+import { unknownTokens } from '../src/shared/log-template'
 
 const ctx = { session: 'core sw/1', host: '10.0.0.1', port: 22, user: 'admin' }
 const d = new Date(2026, 10, 24, 9, 5, 7, 42)
@@ -113,5 +114,12 @@ describe('log hardening (review #1, #2)', () => {
     await l.close()
     expect(l.path).not.toBe(join(dir, 'taken.log'))
     expect(errors.length).toBeLessThanOrEqual(1)
+  })
+})
+
+describe('log name tokens Netaira does not know (round 5, D07)', () => {
+  it('lists them once, in order; known tokens and %% are fine', () => {
+    expect(unknownTokens('%S_%Q_%Y_%Q_%Z.log')).toEqual(['%Q', '%Z'])
+    expect(unknownTokens('%S_%Y-%M-%D_%h-%m-%s_%%.log')).toEqual([])
   })
 })

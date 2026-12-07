@@ -31,9 +31,17 @@ const readDraw = (): NeighborDraw => {
     return 'diagram'
   }
 }
+/** The engineer picked Diagram or List (otherwise the panel's width decides, round 5). */
+const readDrawChosen = (): boolean => {
+  try {
+    return localStorage.getItem(DRAW_KEY) !== null
+  } catch {
+    return false
+  }
+}
 /** Diagram or list for the neighbours, remembered on this machine. */
 export function setNeighborDraw(draw: NeighborDraw): void {
-  useDevice.setState({ draw })
+  useDevice.setState({ draw, drawChosen: true })
   try {
     localStorage.setItem(DRAW_KEY, draw)
   } catch {
@@ -56,6 +64,7 @@ interface State {
   /** Checks left out of the next before snapshot. */
   skip: CheckId[]
   draw: NeighborDraw
+  drawChosen: boolean
   open: boolean
   view: DeviceView
   /** The tab a read is running on, and what it is doing. */
@@ -67,7 +76,7 @@ interface State {
   watches: Record<string, WatchState>
 }
 
-export const useDevice = create<State>(() => ({ skip: readSkip(), draw: readDraw(), open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {} }))
+export const useDevice = create<State>(() => ({ skip: readSkip(), draw: readDraw(), drawChosen: readDrawChosen(), open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {} }))
 
 export function openDevice(view: DeviceView, tabId?: string): void {
   useDevice.setState({ open: true, view })
