@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { asConfig, expandInterface, foreignHostname, isProbeCommand, isSaveCommand, pastedHostnames, saveCommandFor, saveEffect, saveSucceeded } from '../src/renderer/src/lib/engineer-text'
+import { asConfig, expandInterface, foreignHostname, isProbeCommand, isSaveCommand, pastedHostnames, saveCommandFor, saveEffect, saveSucceeded, shortCommand } from '../src/renderer/src/lib/engineer-text'
 
 describe('paste: whose config is this', () => {
   it('finds hostname lines and prompts the paste carries', () => {
@@ -114,5 +114,13 @@ describe('the save to type', () => {
     expect(saveCommandFor('ios', true)).toBe('do write memory')
     expect(saveCommandFor('nxos', true)).toBe('copy running-config startup-config')
     expect(saveCommandFor('eos', true)).toBe('write memory')
+  })
+})
+
+describe('the run timer command beside the break hint (A28, round 5)', () => {
+  it('cuts at a word, never inside an address', () => {
+    expect(shortCommand('ping 10.0.0.2 repeat 200')).toBe('ping 10.0.0.2 …')
+    expect(shortCommand('traceroute 192.168.100.200 source Loopback0')).toBe('traceroute …')
+    expect(shortCommand('ping 10.0.0.2')).toBe('ping 10.0.0.2')
   })
 })

@@ -269,8 +269,9 @@ function Toolbar({
       {rows !== undefined && (
         <>
           <span aria-hidden className="mx-0.5 h-4 w-px bg-line" />
-          <Tooltip label={changes ? `${rows} rows · ${changes} change${changes === 1 ? '' : 's'} since the last run` : `Show as table · ${rows} rows`} shortcut={keys.table}>
-            <button type="button" aria-label="Show as table" className={cn(toolBtn, 'font-medium text-fg')} onClick={() => ctl.openTable(block)}>
+          {/* Round 5: the amber dot is "changed since the last run"; the tooltip says that first. */}
+          <Tooltip label={changes ? `Changed since the last run · ${changes} change${changes === 1 ? '' : 's'} in ${rows} rows` : `Show as table · ${rows} rows`} shortcut={keys.table}>
+            <button type="button" aria-label="Show as table" aria-description={changes ? 'Changed since the last run' : undefined} className={cn(toolBtn, 'font-medium text-fg')} onClick={() => ctl.openTable(block)}>
               <Table2 />
               <span>Table <span className="tabular-nums">{rows}</span></span>
               {changes > 0 && <span aria-hidden className="size-1.5 rounded-full bg-warn" />}

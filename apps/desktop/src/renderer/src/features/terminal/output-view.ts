@@ -61,7 +61,8 @@ function interfaceTip(term: Terminal): { show: (e: MouseEvent, text: string) => 
   }
 }
 
-export function installTargetLinks(term: Terminal, pick: (target: NetworkTarget, at: { x: number; y: number }) => void): void {
+/** `quiet`: the hover tip stays hidden while it returns true (the Mod+click popover is open, A31). */
+export function installTargetLinks(term: Terminal, pick: (target: NetworkTarget, at: { x: number; y: number }) => void, quiet: () => boolean = () => false): void {
   const tip = interfaceTip(term)
   term.registerLinkProvider({
     provideLinks(y, done) {
@@ -81,7 +82,7 @@ export function installTargetLinks(term: Terminal, pick: (target: NetworkTarget,
         range: { start: { x: column[t.start]!, y }, end: { x: column[t.start + t.text.length - 1]!, y } },
         decorations: { underline: true, pointerCursor: true },
         activate: (event) => { if (isLinkClick(event)) { tip.hide(); pick(t, { x: event.clientX, y: event.clientY }) } },
-        ...(t.kind === 'interface' ? { hover: (event: MouseEvent, text: string) => tip.show(event, text), leave: () => tip.hide() } : {})
+        ...(t.kind === 'interface' ? { hover: (event: MouseEvent, text: string) => { if (!quiet()) tip.show(event, text) }, leave: () => tip.hide() } : {})
       })))
     }
   })

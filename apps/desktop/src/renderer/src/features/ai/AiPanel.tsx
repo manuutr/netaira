@@ -1,6 +1,7 @@
 import { isProduction } from '@shared/environment'
 import { CircleAlert, Clock, FileUp, SquarePen, Terminal } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { reducedMotion } from '../../design/theme'
 import { missingOllamaModel } from '@shared/ollama'
 import { silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
 import { Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
@@ -109,9 +110,33 @@ export function AiPanel(): React.JSX.Element {
   const showCard = () => {
     const cards = scroller.current?.querySelectorAll<HTMLElement>('[data-proposal-id]')
     const target = cards?.[cards.length - 1]
-    target?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    target?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
     target?.focus({ preventScroll: true })
   }
+  // Round 5: the panel opening (its button, "needs you", a key) or another tab coming forward while
+  // a card waits shows that card from its top, not the bottom of the thread (C06b). After the open's
+  // view transition and any make-room step have settled; a scroll the reader makes meanwhile wins.
+  const cardWaits = useRef(false)
+  cardWaits.current = waitingForYou
+  useEffect(() => {
+    if (!aiOpen || !cardWaits.current) return
+    const el = scroller.current
+    let moved = false
+    const onWheel = () => (moved = true)
+    el?.addEventListener('wheel', onWheel, { passive: true })
+    const go = () => {
+      if (moved || !cardWaits.current) return
+      const cards = el?.querySelectorAll<HTMLElement>('[data-proposal-id]')
+      cards?.[cards.length - 1]?.scrollIntoView({ block: 'start' })
+    }
+    const raf = requestAnimationFrame(() => requestAnimationFrame(go))
+    const t = setTimeout(go, 500)
+    return () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(t)
+      el?.removeEventListener('wheel', onWheel)
+    }
+  }, [aiOpen, tab?.tabId, conversation])
 
   return (
     <div className="relative flex h-full flex-col bg-surface" onDragOver={(e) => {

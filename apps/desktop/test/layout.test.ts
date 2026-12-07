@@ -271,11 +271,14 @@ describe('pruneLayout', () => {
 })
 
 describe('status glyphs', () => {
-  it('orders by priority: approval > auth > down > reconnecting > config > bell > unread', () => {
+  it('orders by priority: config > auth > down > reconnecting > approval > bell > unread', () => {
     expect(glyphsFor({ state: 'connected', needsApproval: true, configMode: true, bell: true, unread: true })).toEqual(['config', 'approval', 'bell', 'unread'])
     expect(glyphsFor({ state: 'down', detail: 'All configured authentication methods failed' })).toEqual(['auth'])
     expect(glyphsFor({ state: 'down', detail: 'closed', unread: true })).toEqual(['down', 'unread'])
     expect(glyphsFor({ state: 'reconnecting', bell: true })).toEqual(['reconnecting', 'bell'])
+    // C08: a dropped or reconnecting tab outranks a waiting approval (it can't be approved anyway).
+    expect(glyphsFor({ state: 'reconnecting', needsApproval: true })).toEqual(['reconnecting', 'approval'])
+    expect(glyphsFor({ state: 'down', detail: 'closed', needsApproval: true })).toEqual(['down', 'approval'])
     expect(glyphsFor({ state: 'connected' })).toEqual([])
   })
 

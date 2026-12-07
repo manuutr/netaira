@@ -6,7 +6,7 @@ describe('status ladder (ENGINEER-NATIVE)', () => {
     ['up', 'ok'], ['connected', 'ok'], ['Established', 'ok'], ['FULL', 'ok'], ['FWD', 'ok'],
     ['Active', 'warn'], ['Connect', 'warn'], ['OpenSent', 'warn'], ['EXSTART', 'warn'], ['BLK', 'warn'],
     ['suspended', 'severe'], ['flapping', 'severe'],
-    ['down', 'danger'], ['err-disabled', 'danger'], ['notconnect', 'neutral'], ['Idle', 'danger'],
+    ['down', 'danger'], ['err-disabled', 'danger'], ['notconnect', 'warn'], ['Idle', 'danger'],
     ['administratively down', 'neutral'], ['admin down', 'neutral'], ['disabled', 'neutral'], ['Idle (Admin)', 'neutral'], ['shutdown', 'neutral']
   ] as const)('%s is %s', (word, rung) => {
     expect(rungOf(word)).toBe(rung)

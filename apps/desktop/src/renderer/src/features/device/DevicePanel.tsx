@@ -74,6 +74,14 @@ export function DevicePanel(): React.JSX.Element {
       if (v === 'check' && !s.plans[tab.tabId]) void loadPlan(tab.tabId)
     }
   }
+  // B24: the view is shared, the reads are per tab. Focusing another connection (a second one to the
+  // same device, a split) with Check open loads that tab's checks; they were only loaded on a click.
+  const tabId = tab?.tabId
+  useEffect(() => {
+    if (!tabId || !connected || view !== 'check') return
+    const s = useDevice.getState()
+    if (!s.plans[tabId] && !s.errors[tabId]) void loadPlan(tabId)
+  }, [tabId, connected, view])
   return (
     <aside role="region" aria-label="Device" data-device-panel className="flex h-full min-w-0 flex-col bg-surface">
       <PanelHeader title={session ? <span>Device · <span className="font-mono text-fg">{session.name}</span></span> : 'Device'}>
@@ -143,12 +151,27 @@ const DRAWS = [
   { value: 'list', label: 'List' }
 ] as const
 
+/** Content narrower than this (a device panel under about 344 px, its minimum is 264), the diagram cuts names and addresses (C06d): the list is the default. */
+const DIAGRAM_MIN_PX = 320
+
 function NeighborList({ v }: { v: NeighborView }) {
-  const draw = useDevice((s) => s.draw)
+  const chosen = useDevice((s) => s.draw)
+  const drawChosen = useDevice((s) => s.drawChosen)
+  const box = useRef<HTMLDivElement>(null)
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setNarrow(el.getBoundingClientRect().width < DIAGRAM_MIN_PX))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [v.supported])
+  // Until the engineer picks one, the panel's width decides; their pick holds at any width.
+  const draw = drawChosen ? chosen : narrow ? 'list' : 'diagram'
   if (!v.supported) return <p className="text-fg-muted">Netaira has no neighbor commands for this platform ({v.platform || 'not set'}).</p>
   const failed = v.steps.filter((s) => s.status !== 'ok')
   return (
-    <div className="space-y-2">
+    <div ref={box} className="space-y-2">
       {failed.map((s) => (
         <p key={s.command} className="text-xs text-warn"><span className="font-mono">{s.command}</span>: {s.reason || s.status}</p>
       ))}
@@ -212,7 +235,13 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
   const report = useDevice((s) => s.reports[tabId])
   const busy = useDevice((s) => !!s.busy)
   const skip = useDevice((s) => s.skip)
-  if (!plan) return <Status tabId={tabId} />
+  const error = useDevice((s) => s.errors[tabId])
+  if (!plan) return (
+    <>
+      <Status tabId={tabId} />
+      {!error && <p className="text-xs text-fg-muted">Reading the checks for {session || 'this device'}…</p>}
+    </>
+  )
   if (!plan.checks.length) return <p className="text-fg-muted">Netaira has no change-check commands for this platform ({plan.platform || 'not set'}).</p>
   const before = plan.before
   return (

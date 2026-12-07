@@ -193,6 +193,34 @@ test('config mode wins the row over a pending approval, and the card waits for e
   await card.getByRole('button', { name: /^Reject/ }).click()
 })
 
+test('a dropped connection wins the row over a waiting approval (C08, round 5)', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-DROP') }] }, { text: 'Rejected.' })
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card.getByRole('button', { name: /^Approve/ })).toBeEnabled()
+  const row = page.locator('[data-open-connections] [role=tab]').first()
+  await expect(row.locator('[data-glyph="approval"]')).toBeVisible()
+  // Reopening Aira while the card waits shows the card from its top (C06b, round 5).
+  const thread = page.getByRole('log', { name: 'Assistant conversation' })
+  await page.keyboard.press(`${MOD}+I`)
+  await expect(card).toBeHidden()
+  await page.keyboard.press(`${MOD}+I`)
+  await expect(card).toBeVisible()
+  await expect.poll(async () => {
+    const [c, t] = [(await card.boundingBox())!, (await thread.boundingBox())!]
+    return Math.abs(c.y - t.y)
+  }).toBeLessThan(24)
+  // The link is lost while the card waits: the row says so, not Aira's mark.
+  hop.sims.ios.faults.drop('close')
+  await expect(page.locator('[data-connection-strip]:visible')).toContainText(/Reconnecting|Disconnected/)
+  await expect(row.locator('[data-glyph="reconnecting"], [data-glyph="down"]')).toBeVisible()
+  await expect(row.locator('[data-glyph="approval"]')).toHaveCount(0)
+  await expect(page.getByText(/needs you/)).toBeVisible()
+})
+
 test('proposal: a line copied from recent device output is flagged', async ({ hop }) => {
   const { page } = hop
   // The device carries a planted description; the model "relays" it into a proposal.

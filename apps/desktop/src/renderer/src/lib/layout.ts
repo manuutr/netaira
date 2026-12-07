@@ -308,13 +308,15 @@ export function deserialize(data: unknown, open: (sessionId: string) => string |
 export type Glyph = 'approval' | 'auth' | 'down' | 'reconnecting' | 'config' | 'answered' | 'working' | 'unknown' | 'bell' | 'watch' | 'unread' | 'connecting'
 
 /**
- * Highest priority first. Configuration mode is the row's loudest state (ENGINEER-NATIVE C07): a
- * pending approval stays in the status bar's "needs you" and can't be approved from config anyway.
+ * Highest priority first. Configuration mode and a dropped, reconnecting or refused connection are
+ * the row's loudest states (ENGINEER-NATIVE C07, C08): a pending approval stays in the status bar's
+ * "needs you" and can't be approved from config or without a connection anyway. Every state that
+ * outranks Aira's mark (StatusGlyph OUTRANKS_AIRA) sits above approval, so the top glyph decides.
  * Safety and a broken connection outrank everything the assistant does: an answer waiting to be
  * read, then a run still working, sit below approval, auth and down (and below the live connection
  * states), above plain new output.
  */
-export const GLYPH_PRIORITY: Glyph[] = ['config', 'approval', 'auth', 'down', 'reconnecting', 'answered', 'bell', 'working', 'watch', 'unread', 'unknown', 'connecting']
+export const GLYPH_PRIORITY: Glyph[] = ['config', 'auth', 'down', 'reconnecting', 'approval', 'answered', 'bell', 'working', 'watch', 'unread', 'unknown', 'connecting']
 
 export interface GlyphInput {
   state: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'down'

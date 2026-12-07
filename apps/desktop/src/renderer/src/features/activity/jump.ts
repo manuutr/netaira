@@ -38,7 +38,7 @@ export function jumpTo(item: Pick<ActivityItem, 'kind' | 'tabId' | 'targetId'>):
       afterPaint(() => {
         const card = item.targetId ? document.querySelector<HTMLElement>(`[data-proposal-id="${CSS.escape(item.targetId)}"]`) : null
         if (card) {
-          card.scrollIntoView({ block: 'nearest' })
+          card.scrollIntoView({ block: 'start' })
           card.focus({ preventScroll: true })
         } else terminals.get(tabId)?.focus()
       })
