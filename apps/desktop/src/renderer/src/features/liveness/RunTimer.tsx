@@ -48,7 +48,9 @@ export function RunTimer({ tabId, now, breakHint }: { tabId: string; now: number
       <Tooltip label={'Running ' + run.command} side="bottom">
         <span data-run-timer="running" className="inline-flex min-w-0 items-center gap-1 tabular-nums text-fg-muted">
           {/* With the hint, the command is cut at a word (A28): never half an address. */}
-          <span className="min-w-0 max-w-[24ch] shrink truncate font-mono">{hint ? shortCommand(run.command) : run.command}</span>
+          {/* With the hint the strip is tight: the verb alone, never a token cut short ("ping 10."). The
+              full command is on the prompt line just above. */}
+          {hint ? <span className="shrink-0 font-mono">{shortCommand(run.command, 0)}</span> : <span className="min-w-0 max-w-[24ch] shrink truncate font-mono">{run.command}</span>}
           <span className="shrink-0">· {clock(ms)}</span>
           {hint && <span data-break-hint className="shrink-0 text-fg-subtle">· <Kbd keys="Ctrl+Shift+6" /> to stop</span>}
         </span>

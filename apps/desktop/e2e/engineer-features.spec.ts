@@ -143,6 +143,8 @@ test('a ping past 5 s on IOS says how to stop it, and Ctrl+Shift+6 stops it', as
   const hint = page.locator('[data-connection-strip] [data-break-hint]')
   await expect(hint).toBeVisible({ timeout: 10_000 })
   await expect(hint).toContainText('to stop')
+  // The strip names the verb only, never a target cut inside its address ("ping 10.").
+  await expect(page.getByText('ping …', { exact: true })).toBeVisible()
   await page.keyboard.press('Control+Shift+6')
   await expect.poll(hop.termText, { timeout: 5000 }).toMatch(/Success rate[\s\S]*core-sw1#\s*$/)
   await expect(hint).toBeHidden()
