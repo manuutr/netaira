@@ -158,6 +158,24 @@ test('proposal: the device timer expires before a confirm (EOS commit timer); Ne
   expect(rows.find((r) => r.decision === 'confirmed' && r.kind !== 'host-key')).toBeUndefined()
 })
 
+test('lines of a change below the fold are counted in the footer until scrolled into view (round 8)', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1280, 800)
+  const commands = ['interface GigabitEthernet1/0/2', 'description uplink to isp-r2 (AS65002) via the long patch panel run', 'ip address 10.0.0.1 255.255.255.252', 'no shutdown', 'load-interval 30', 'carrier-delay msec 0', 'bfd interval 300 min_rx 300 multiplier 3', 'ip ospf network point-to-point']
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: { commands, rationale: 'bring the uplink back', rollback: ['interface GigabitEthernet1/0/2', 'shutdown'], verify: [{ command: 'show running-config interface Gi1/0/2', expect: 'no shutdown' }] } }] }, { text: 'Rejected.' })
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('bring gi1/0/2 up')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card.getByTestId('backup-diff').first()).toContainText('255.255.255.252', { timeout: 10_000 })
+  const note = card.getByTestId('unseen-lines')
+  await expect(note).toHaveText(/^\d+ more lines? below\. Scroll to read them\.$/)
+  await card.locator('[data-line="7"]').scrollIntoViewIfNeeded()
+  await expect(note).toHaveCount(0)
+  await expect(card.getByTestId('decision-hint')).toHaveText('Runs exactly these lines. Logged with your name.')
+  await card.getByRole('button', { name: /^Reject/ }).click()
+})
+
 test('a dropped session says why Approve waits, in the card footer (round 7)', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-DROP') }] }, { text: 'Rejected.' })
