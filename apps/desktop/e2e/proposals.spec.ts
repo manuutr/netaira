@@ -158,6 +158,22 @@ test('proposal: the device timer expires before a confirm (EOS commit timer); Ne
   expect(rows.find((r) => r.decision === 'confirmed' && r.kind !== 'host-key')).toBeUndefined()
 })
 
+test('a dropped session says why Approve waits, in the card footer (round 7)', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-DROP') }] }, { text: 'Rejected.' })
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled()
+  await expect(card.getByTestId('decision-hint')).toHaveText('Runs exactly these lines. Logged with your name.')
+  hop.sims.ios.faults.drop('close')
+  await expect(approve).toBeDisabled()
+  await expect(card.getByTestId('decision-hint')).toHaveText('core-sw1 is disconnected. Reconnect to approve.')
+  await card.getByRole('button', { name: /^Reject/ }).click()
+})
+
 test('config mode wins the row over a pending approval, and the card waits for exec (C07, round 3)', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-CFG') }] }, { text: 'Rejected.' })
