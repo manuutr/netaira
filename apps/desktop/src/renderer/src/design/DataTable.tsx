@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../lib/notify'
 import type { Cell } from '@netaira/parsers'
 import { writeClipboard } from '../lib/clipboard'
-import { cellText, compareCells, toDelimited, type TableDiff } from '../lib/table'
+import { cellText, compareCells, displayOrder, emptyColumns, toDelimited, type TableDiff } from '../lib/table'
 import { RUNG_TEXT, type Rung } from '../lib/status-ladder'
 import { Button } from './Button'
 import { cn } from './cn'
@@ -64,13 +64,13 @@ export interface DataTableProps {
 export function DataTable({ label, headers, rows, title, extra, diff, source, onClose, autoFocusFilter, resetKey, className, testId, emptyMessage, tone }: DataTableProps): React.JSX.Element {
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null)
-  const [hidden, setHidden] = useState<Set<number>>(new Set())
+  const [hidden, setHidden] = useState<Set<number>>(() => emptyColumns(headers, rows))
   const filterRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     setFilter('')
     setSort(null)
-    setHidden(new Set())
+    setHidden(emptyColumns(headers, rows))
   }, [resetKey])
   useLayoutEffect(() => {
     if (!autoFocusFilter) return
@@ -92,6 +92,7 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
   }, [rows, filter, sort])
 
   const cols = headers.map((_, i) => i).filter((i) => !hidden.has(i))
+  const shown = displayOrder(headers, cols)
   const marks = !!diff?.comparable
   const copy = async (sep: ',' | '\t') => {
     const text = toDelimited(
@@ -226,7 +227,7 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
           <thead className="sticky top-0 z-[1] bg-surface">
             <tr>
               {marks && <th aria-label="Change" className="w-1 border-b border-line" />}
-              {cols.map((i) => {
+              {shown.map((i) => {
                 const on = sort?.col === i
                 return (
                   <th key={i} scope="col" aria-sort={on ? (sort!.dir > 0 ? 'ascending' : 'descending') : 'none'} className="border-b border-line p-0 text-left font-medium">
@@ -253,7 +254,7 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                       <span aria-label={st === 'same' ? undefined : st} className={cn('block h-7 w-[3px]', st === 'new' ? 'bg-ok' : st === 'changed' ? 'bg-warn' : '')} />
                     </td>
                   )}
-                  {cols.map((i) => {
+                  {shown.map((i) => {
                     const hot = marks && diff!.cells[r]!.has(i)
                     const was = hot ? diff!.before[r]?.[i] : undefined
                     const rung = tone?.(cellText(rows[r]![i]), headers[i] ?? '', rows[r]!.map(cellText), headers)
@@ -272,7 +273,7 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
                   <td className="w-1 border-b border-line/60 p-0">
                     <span aria-label="removed" className="block h-7 w-[3px] bg-danger" />
                   </td>
-                  {cols.map((i) => (
+                  {shown.map((i) => (
                     <td key={i} className="h-7 whitespace-nowrap border-b border-line/60 px-2 @[720px]/table:px-3">
                       {cellText(row[i])}
                     </td>

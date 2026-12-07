@@ -44,9 +44,18 @@ export function QuickConnect(): React.JSX.Element {
   const suggestions = matches.recents
   const anyMatch = matches.sessions.length + suggestions.length > 0
   const parsed = parseQuickConnect(text)
+  // Round 8: "10.1.1." is an address half typed, not a mistake yet: the error waits for a pause
+  // (or Enter) instead of flashing red on every keystroke.
+  const [settled, setSettled] = useState('')
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(text), 700)
+    return () => clearTimeout(timer)
+  }, [text])
+  const showError = !!parsed && !parsed.ok && settled === text
   const close = () => useUi.getState().set({ quickOpen: false })
   const go = async () => {
-    if (!parsed?.ok || pending) return
+    if (!parsed?.ok) return setSettled(text)
+    if (pending) return
     setPending('opening')
     const session = await quickConnect(parsed.target)
     setPending(session?.id ?? null)
@@ -96,7 +105,7 @@ export function QuickConnect(): React.JSX.Element {
                 </span>
                 {state === 'connected' ? <Check className="size-3.5 animate-evidence-in text-ok" /> : pending && state !== 'down' ? <Loader2 className="size-3.5 animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
               </button>
-            ) : parsed && !parsed.ok ? (
+            ) : parsed && !parsed.ok && showError ? (
               <p className="flex min-h-7 items-center gap-2.5 px-2 text-danger">
                 <TriangleAlert className="size-3.5 shrink-0" />
                 {parsed.error}
