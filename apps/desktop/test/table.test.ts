@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ParseResult } from '@netaira/parsers'
-import { compareCells, diffTables, identity, ParseHistory, toDelimited } from '../src/renderer/src/lib/table'
+import { compareCells, diffTables, displayOrder, emptyColumns, identity, ParseHistory, toDelimited } from '../src/renderer/src/lib/table'
 
 const t = (rows: string[][], keys?: string[]): ParseResult => ({
   template: 'cisco_ios_show_ip_interface_brief.textfsm',
@@ -72,5 +72,32 @@ describe('export', () => {
   })
   it('sorts interface names naturally', () => {
     expect(['Gi1/0/10', 'Gi1/0/2', 'Gi1/0/1'].sort(compareCells)).toEqual(['Gi1/0/1', 'Gi1/0/2', 'Gi1/0/10'])
+  })
+})
+
+describe('display order (round 8)', () => {
+  const ios = ['LOCAL_AS', 'ADDRESS_FAMILY', 'BGP_NEIGHBOR', 'BGP_VERSION', 'NEIGHBOR_AS', 'MESSAGES_RECEIVED', 'MESSAGES_SENT', 'TABLE_VERSION', 'INPUT_QUEUE', 'OUTPUT_QUEUE', 'UP_DOWN', 'STATE_OR_PREFIXES_RECEIVED']
+  const all = (h: string[]) => h.map((_, i) => i)
+  it('puts a BGP neighbor, its AS, up/down and state first', () => {
+    const o = displayOrder(ios, all(ios)).map((i) => ios[i])
+    expect(o.slice(0, 4)).toEqual(['BGP_NEIGHBOR', 'NEIGHBOR_AS', 'UP_DOWN', 'STATE_OR_PREFIXES_RECEIVED'])
+    expect(o).toHaveLength(ios.length)
+  })
+  it('works for the NX-OS/EOS names and keeps hidden columns out', () => {
+    const eos = ['ROUTER_ID', 'LOCAL_AS', 'VRF', 'BGP_NEIGH', 'NEIGH_AS', 'MSG_RCVD', 'UP_DOWN', 'STATE', 'STATE_PFXRCD']
+    const o = displayOrder(eos, [0, 3, 4, 6, 8]).map((i) => eos[i])
+    expect(o).toEqual(['BGP_NEIGH', 'NEIGH_AS', 'UP_DOWN', 'STATE_PFXRCD', 'ROUTER_ID'])
+  })
+  it('keeps a Device column first', () => {
+    const h = ['Device', 'LOCAL_AS', 'BGP_NEIGH', 'NEIGH_AS', 'UP_DOWN', 'STATE_PFXRCD']
+    expect(displayOrder(h, all(h)).map((i) => h[i])).toEqual(['Device', 'BGP_NEIGH', 'NEIGH_AS', 'UP_DOWN', 'STATE_PFXRCD', 'LOCAL_AS'])
+  })
+  it('leaves other tables alone', () => {
+    const h = ['INTF', 'IPADDR', 'STATUS', 'PROTO']
+    expect(displayOrder(h, all(h))).toEqual([0, 1, 2, 3])
+  })
+  it('finds columns empty in every row', () => {
+    expect([...emptyColumns(['A', 'B', 'C'], [['1', '', 'x'], ['2', ' ', '']])]).toEqual([1])
+    expect(emptyColumns(['A'], []).size).toBe(0)
   })
 })

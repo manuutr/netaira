@@ -105,6 +105,30 @@ export class ParseHistory {
 export const parseHistory = new ParseHistory()
 
 /** Spreadsheet-safe CSV (RFC 4180 quoting; a leading = + - @ (other than a plain number or dashes) is prefixed with ' so a device value can't become a formula). */
+/**
+ * Round 8: the order a peer table is read in. A BGP summary's verdict (State/PfxRcd) sat last,
+ * off the right edge at 1280-1440 px; an engineer reads neighbor, AS, up/down, state first.
+ * Display only: exports keep the template's order (scripts read it).
+ */
+const PEER = /^(BGP_NEIGH(BOR)?|PEER_IP|NEIGHBOU?R)$/
+const PEER_AS = /^(NEIGH(BOR)?_AS|PEER_AS|REMOTE_AS)$/
+const VERDICT = /^(UP_DOWN|STATE|STATE_PFXRCD|STATE_OR_PREFIXES_RECEIVED|STATE_PFXACC)$/
+export function displayOrder(headers: readonly string[], cols: readonly number[]): number[] {
+  const at = (re: RegExp) => cols.filter((i) => re.test(headers[i] ?? ''))
+  const peer = at(PEER)
+  const verdict = at(VERDICT)
+  if (!peer.length || !verdict.some((i) => /STATE/.test(headers[i]!))) return [...cols]
+  // A multi-device table's Device column stays first.
+  const lead = [...at(/^device$/i), ...peer, ...at(PEER_AS), ...verdict]
+  return [...lead, ...cols.filter((i) => !lead.includes(i))]
+}
+
+/** Columns with no value in any row (IOS's "Address family" on a plain summary): hidden at first. */
+export function emptyColumns(headers: readonly string[], rows: readonly Cell[][]): Set<number> {
+  if (!rows.length) return new Set()
+  return new Set(headers.map((_, i) => i).filter((i) => rows.every((r) => !cellText(r[i]).trim())))
+}
+
 export function toDelimited(headers: string[], rows: Cell[][], sep: ',' | '\t'): string {
   const esc = (v: string) => {
     let s = /^[=+\-@\t\r]/.test(v) && !/^[+-]?\d[\d.,:]*$|^-+$/.test(v) ? `'${v}` : v
