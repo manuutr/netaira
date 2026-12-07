@@ -57,6 +57,12 @@ test("a narrow window: opening Aira's panel beside a split hides the sidebar too
   // It goes by itself after 6 s; the sidebar stays as it is.
   await expect(chip).toHaveCount(0, { timeout: 9000 })
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  // Round 7: after the chip, a dot on the toggle still says the sessions were moved aside.
+  await expect(toggle.locator('[data-room-aside]')).toBeVisible()
+  await expect(toggle).toHaveAccessibleDescription('Hidden to make room')
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(toggle.locator('[data-room-aside]')).toHaveCount(0)
 })
 
 test("a narrow window with a split and Aira open: the device panel wins over Aira, and the panes keep their room", async ({ hop }) => {

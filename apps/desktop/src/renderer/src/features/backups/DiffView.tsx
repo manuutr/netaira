@@ -77,6 +77,9 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
           contextmenu: false,
           wordWrap: wrap ? 'on' : 'off',
           diffWordWrap: wrap ? 'on' : 'off',
+          // Round 7: wrap at spaces only, so GigabitEthernet1/0/2 and 255.255.255.252 stay whole
+          // (Monaco's defaults also break after '/' and '.').
+          ...(wrap ? { wordWrapBreakAfterCharacters: ' \t', wordWrapBreakBeforeCharacters: '' } : {}),
           scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10 }
         })
         editor.current = d

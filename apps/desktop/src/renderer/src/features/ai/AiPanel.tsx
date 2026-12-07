@@ -305,7 +305,7 @@ export function AiPanel(): React.JSX.Element {
           <DeviceFindings tabId={tab.tabId} sessionName={session.name} />
           <div className={cn('border-t border-line py-2', AI_INSET)}>
             {notConfigured ? (
-              <AiSetup pendingQuestion={waiting} />
+              <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && aiOpen} />
             ) : (
               <div onKeyDown={stopOnEsc}>
                 <AssistantComposer key={tab.tabId} tabId={tab.tabId} sessionName={session.name} running={running} />

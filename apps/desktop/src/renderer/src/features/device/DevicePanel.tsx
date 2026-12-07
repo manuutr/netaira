@@ -134,7 +134,7 @@ function Neighbors({ tabId, session }: { tabId: string; session: string }) {
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         {/* Wraps rather than cuts ("Read just now · CDP and LL…"): the whole line is the point. */}
-        <span className="min-w-0 flex-1 text-pretty text-xs leading-4 text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))} · CDP and LLDP` : 'CDP and LLDP, read from this device'}</span>
+        <span className="min-w-0 flex-1 text-pretty text-xs leading-4 text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))} · CDP/LLDP` : 'CDP/LLDP, read from this device'}</span>
         {v?.supported && <CopyTicket what="neighbors" text={() => neighborsTicket(v, session)} />}
         <Tooltip label={v ? 'Read the neighbors again' : 'Read the neighbors'}>
           <Button size="sm" disabled={busy} onClick={() => void loadNeighbors(tabId)}><RefreshCw /> {v ? 'Refresh' : 'Read'}</Button>
@@ -211,7 +211,8 @@ function LinkRow({ l }: { l: NeighborLink }) {
         <span className={cn('min-w-0 truncate font-mono text-sm', session ? 'text-fg' : 'text-fg-muted')} title={l.name}>{l.name}</span>
       </div>
       <div className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-fg-subtle">
-        <span className="min-w-0 flex-1 truncate" title={[l.remotePort, l.platform, l.ip, l.via.join(' + ')].filter(Boolean).join(' · ')}>
+        {/* Round 7: wraps rather than cutting the address, the part an engineer copies. */}
+        <span className="min-w-0 flex-1 break-words" title={[l.remotePort, l.platform, l.ip, l.via.join(' + ')].filter(Boolean).join(' · ')}>
           {[l.remotePort && <span key="p" className="font-mono">{l.remotePort}</span>, l.platform, l.ip && <span key="ip" className="font-mono">{l.ip}</span>, l.via.join(' + ')]
             .filter(Boolean)
             .flatMap((x, i) => (i ? [' · ', x] : [x]))}
