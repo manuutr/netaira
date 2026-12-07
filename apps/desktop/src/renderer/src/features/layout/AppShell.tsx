@@ -144,10 +144,13 @@ export function AppShell(): React.JSX.Element {
       setTimeout(() => savePanelSize('ai', keep, 300), 400)
     }
     keepWidth.ai = () => {
-      const px = right.current && !right.current.isCollapsed() ? right.current.getSize().inPixels : 0
+      // As the device panel's (DeviceSplit): a panel that had no room to open opens once it has.
+      const px = right.current && !right.current.isCollapsed() ? right.current.getSize().inPixels : panelSize('ai', 380, 300, 720)
       return () => {
         const p = right.current
-        if (px && p && !p.isCollapsed() && Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
+        if (!p || !useUi.getState().aiOpen) return
+        if (p.isCollapsed()) p.expand()
+        if (Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
       }
     }
     const off = installMakeRoom(narrowestPane)

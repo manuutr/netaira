@@ -30,10 +30,14 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
       setTimeout(() => savePanelSize('device', keep, 264), 400)
     }
     keepWidth.device = () => {
-      const px = ref.current && !ref.current.isCollapsed() ? ref.current.getSize().inPixels : 0
+      // Opened without room for its minimum (the other panel and the sessions took it), the panel
+      // stayed collapsed while the store says open: once the room is back, it opens at its width.
+      const px = ref.current && !ref.current.isCollapsed() ? ref.current.getSize().inPixels : panelSize('device', 360, 264, 640)
       return () => {
         const p = ref.current
-        if (px && p && !p.isCollapsed() && Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
+        if (!p || !useDevice.getState().open) return
+        if (p.isCollapsed()) p.expand()
+        if (Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
       }
     }
     return () => { shrinkToMin.device = undefined; keepWidth.device = undefined }
