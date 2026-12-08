@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { reducedMotion } from '../../design/theme'
 
 /** How close to the bottom still counts as "following" the conversation. */
 const SLACK_PX = 48
@@ -9,36 +10,89 @@ const SLACK_PX = 48
  * (an entry, a streamed batch, a row that expands) keeps a following view at the bottom.
  * `repin` changes when the user asks something (or the log is mounted again): the view goes back
  * to the bottom and follows again.
+ *
+ * `behind` is true while the reader is scrolled up and new content has arrived below since (the
+ * Jump to latest pill); `toLatest` takes them back to the bottom, which follows again from there.
  */
-export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unknown): void {
+export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unknown): { behind: boolean; toLatest: () => void } {
   const pinned = useRef(true)
+  /** A jump to the bottom is gliding there: no snapping or unpinning until it ends (or the reader stops it). */
+  const jumping = useRef(false)
+  const [behind, setBehind] = useState(false)
 
   useLayoutEffect(() => {
     const el = ref.current
+    setBehind(false)
     if (!el) return
     pinned.current = true
+    /** The log's height when the reader last moved: growth past it while they are up is news. */
+    let seen = el.scrollHeight
     const onScroll = () => {
+      if (jumping.current) return
       pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= SLACK_PX
+      seen = el.scrollHeight
+      if (pinned.current) setBehind(false)
     }
     const follow = () => {
-      if (pinned.current && !('stickHold' in el.dataset)) el.scrollTop = el.scrollHeight
+      if (pinned.current && !jumping.current && !('stickHold' in el.dataset)) el.scrollTop = el.scrollHeight
     }
+    // The jump ended: at the bottom it set out for (follow what arrived meanwhile), or wherever the
+    // reader's wheel, key or pointer stopped it (they are reading there).
+    let stopped = false
+    const onScrollEnd = () => {
+      if (!jumping.current) return
+      jumping.current = false
+      if (stopped) onScroll()
+      else pinned.current = true
+      stopped = false
+      follow()
+    }
+    const interrupt = (e: Event) => {
+      if (jumping.current) stopped = true
+      // Scrolling up lets go at once: a streamed batch landing before the scroll event would pull back.
+      if (e.type === 'wheel' && (e as WheelEvent).deltaY < 0) pinned.current = false
+    }
+    for (const ev of ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const) el.addEventListener(ev, interrupt, { passive: true })
     el.addEventListener('scroll', onScroll, { passive: true })
+    el.addEventListener('scrollend', onScrollEnd)
     // A row that opens with a height animation changes no DOM while it grows: follow when it ends.
     el.addEventListener('animationend', follow)
-    const mo = new MutationObserver(follow)
+    const mo = new MutationObserver(() => {
+      follow()
+      if (!pinned.current && el.scrollHeight > seen + 8) setBehind(true)
+    })
     mo.observe(el, { childList: true, subtree: true, characterData: true })
     // The log's own height changes too (the composer grows, the panel is resized).
     const ro = new ResizeObserver(follow)
     ro.observe(el)
     follow()
     return () => {
+      jumping.current = false
+      for (const ev of ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const) el.removeEventListener(ev, interrupt)
       el.removeEventListener('scroll', onScroll)
+      el.removeEventListener('scrollend', onScrollEnd)
       el.removeEventListener('animationend', follow)
       mo.disconnect()
       ro.disconnect()
     }
   }, [ref, repin])
+
+  const toLatest = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    pinned.current = true
+    setBehind(false)
+    if (reducedMotion()) {
+      el.scrollTop = el.scrollHeight
+      return
+    }
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 2) return
+    jumping.current = true
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+    // In case no scrollend comes (the log was resized under it): never stay stuck in a jump.
+    setTimeout(() => el.dispatchEvent(new Event('scrollend')), 1500)
+  }, [ref])
+  return { behind, toLatest }
 }
 
 /**

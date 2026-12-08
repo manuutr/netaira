@@ -25,6 +25,7 @@ import { LiveStatus, RunSummary } from './LiveStatus'
 import { groupSteps, StepTimeline } from './StepTimeline'
 import { isWaitingVerb, liveVerb, runSummary } from './status'
 import { useStickToBottom } from './useStickToBottom'
+import { JumpToLatest } from './JumpToLatest'
 import { UserText } from './UserText'
 import { PersonaMenu } from './PersonaMenu'
 import { usePersonas } from './personas'
@@ -91,7 +92,7 @@ export function AiPanel(): React.JSX.Element {
   // Follow the conversation while the reader is at the bottom; asking something (or coming back to
   // this conversation) goes back to the bottom. A reply never moves a view scrolled up to read.
   const lastUser = entries.findLast((e) => e.kind === 'user')?.id
-  useStickToBottom(scroller, `${conversation}:${tab?.tabId}:${aiOpen}:${lastUser}`)
+  const { behind, toLatest } = useStickToBottom(scroller, `${conversation}:${tab?.tabId}:${aiOpen}:${lastUser}`)
   // Esc stops the run from anywhere in the conversation (not from a card's own fields, and not
   // while an approved change is being applied: that stops through its card).
   const applying = entries.some((e) => e.kind === 'proposal' && e.change?.phase === 'applying')
@@ -304,6 +305,8 @@ export function AiPanel(): React.JSX.Element {
               />
             )}
             {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps, lastRun.model)} />}
+            {/* While a card waits, the status line's Show card is the way down; no second pointer. */}
+            <JumpToLatest show={behind && !waitingForYou} onJump={toLatest} />
           </div>
 
           <PlatformNotice tab={tab} />
