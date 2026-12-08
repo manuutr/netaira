@@ -12,7 +12,7 @@ async function loginThroughPrompts(hop: Parameters<Parameters<typeof test>[1]>[0
   const pw = hop.page.locator('[role=dialog] input[type=password]')
   for (let i = 0; i < 40 && !ready.test(await hop.termText()); i++) {
     // After Enter the dialog holds the answered prompt (disabled, "Signing in…") until the next one swaps in.
-    if ((await pw.first().isVisible()) && (await pw.first().isEnabled())) {
+    if ((await pw.first().isVisible()) && (await pw.first().isEnabled({ timeout: 500 }).catch(() => false))) {
       seen.push((await hop.page.locator('[role=dialog]').innerText()).split('\n').slice(0, 3).join(' '))
       await pw.first().fill('admin')
       await pw.first().press('Enter')
