@@ -219,7 +219,13 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       </> : aira ? (
         // While Aira acts here, her words are the strip's status: one slot, cut at its end, never under the icons.
         <AgentAtWheel activity={aira} />
-      ) : fresh ? <Tooltip label={steps.join(' → ')}><span key={status} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">{status}</span></Tooltip> : null}
+      ) : fresh ? <Tooltip label={steps.join(' → ')}>
+        {/* Keyed by phase, not by text: each connect step fades in as it is added, and the steps
+            already shown stay put (the whole line used to blank and fade back for every step). */}
+        <span key={tab.state === 'connected' ? 'connected' : 'connecting'} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">
+          {tab.state === 'connected' || !steps.length ? status : steps.map((step, i) => <span key={i} className={i ? fadeIn : undefined}>{i ? ' › ' : ''}{step}</span>)}
+        </span>
+      </Tooltip> : null}
       {/* Shrinks only through the run timer's command (A28): the hint, buttons and icons keep their width. */}
       <span className="ml-auto flex min-w-0 items-center justify-end gap-3 [&>*:not([data-run-timer])]:shrink-0">
         {wide && (
