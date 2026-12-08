@@ -1,9 +1,10 @@
 import { Command } from 'cmdk'
-import { Archive, Braces, Network, Play, Plus, Send, TextCursorInput, Waypoints } from 'lucide-react'
+import { Archive, Braces, ListChecks, Network, Play, Plus, Send, TextCursorInput, Waypoints } from 'lucide-react'
 import { useEffect } from 'react'
 import { commandGroup, commandRow } from '../../design'
 import { useUi } from '../../store'
 import { applySnippet, snippetsFor, useSnippets } from '../snippets/store'
+import { useMultiCheck } from '../multicheck/store'
 import { useMulti } from '../multi/store'
 import { useFleet } from '../fleet/store'
 import { backupNow } from '../backups/store'
@@ -78,6 +79,16 @@ export function PaletteGroupActions({ group, onDone }: { group: PaletteGroup; on
         className={commandRow}
       >
         <Waypoints /> <span className="flex-1">Investigate across these {group.sessions.length}…</span>
+      </Command.Item>
+      <Command.Item
+        value={`__help check ${group.name}`}
+        onSelect={() => {
+          onDone()
+          useMultiCheck.getState().show(targets)
+        }}
+        className={commandRow}
+      >
+        <ListChecks /> <span className="flex-1">Check these {group.sessions.length}…</span>
       </Command.Item>
       <Command.Item
         value={`__help back up ${group.name}`}

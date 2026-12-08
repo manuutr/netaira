@@ -1342,6 +1342,8 @@ export interface NetairaApi {
   packets: import('./packets').PacketsApi
   device: import('./device-reads').DeviceReadsApi
   watch: import('./device-reads').WatchApi
+  /** Check across a change window's devices (main/productivity/multi-check.ts). */
+  multiCheck: import('./device-reads').MultiCheckApi
   /** SFTP/SCP file transfers (shared/files.ts). */
   transfer: TransferApi
   /** Port forwarding per tab (shared/files.ts). */

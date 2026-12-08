@@ -36,6 +36,8 @@ import { SnippetConfirmDialog, SnippetVarsDialog } from '../snippets/SnippetDial
 import { installLayoutActions } from '../layouts/actions'
 import { installSnippetActions } from '../snippets/actions'
 import { installMultiActions } from '../multi/actions'
+import { installMultiCheckActions } from '../multicheck/actions'
+import { MultiCheckDialog } from '../multicheck/MultiCheckDialog'
 import { installExternalActions } from '../actions/external'
 import { installActivity } from '../activity/actions'
 import { MultiDialog } from '../multi/MultiDialog'
@@ -189,6 +191,7 @@ export function AppShell(): React.JSX.Element {
     installBuiltinActions()
     installSnippetActions()
     installMultiActions()
+    installMultiCheckActions()
     installFleetActions()
     installAssistantActions()
     installA11yActions()
@@ -296,6 +299,7 @@ export function AppShell(): React.JSX.Element {
       <SnippetVarsDialog />
       <SnippetConfirmDialog />
       <MultiDialog />
+      <MultiCheckDialog />
       <FleetView />
       <BufferView />
       <PromptHost />

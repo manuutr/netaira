@@ -66,6 +66,8 @@ Netaira never reports "no change" for something it could not read. A command tha
 
 If the prompt shows a different hostname than when the snapshot was taken (a nested SSH or Telnet hop), the comparison is refused.
 
+To check several devices for one change window, use [Check these devices](productivity.md#check-these-devices).
+
 ## Watch
 
 ![Watching show interfaces status: the line for Gi1/0/5 changed from connected to disabled](img/watch-panel.png)

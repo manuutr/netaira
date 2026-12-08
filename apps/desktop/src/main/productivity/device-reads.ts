@@ -266,7 +266,7 @@ export function checkCommands(platform: string): { id: CheckId; label: string; c
 /** At most this many sessions keep a before snapshot (the oldest is dropped). */
 const MAX_SNAPSHOTS = 32
 
-interface Snapshot {
+export interface Snapshot {
   summary: SnapshotSummary
   reads: CheckRead[]
 }
@@ -289,6 +289,83 @@ export interface DeviceReadsDeps {
  */
 export function readsInBackground(s: Session): boolean {
   return s.protocol === 'ssh' && !s.ephemeral && (!!s.credentialId || !!s.options?.ssh?.useAgent)
+}
+
+/** Reads a batch of read-only commands on one device, through the guard; `note` goes to the audit row. */
+export type ReadBatch = (commands: string[], note: string) => Promise<{ hostname: string; results: (ReadStep & { output: string })[] }>
+
+/**
+ * One change-check snapshot of a device: the platform's check commands (all, or `only`), parsed
+ * into tables where a template or a built-in parser reads them, with the route-summary fallback
+ * for a routing table larger than Netaira keeps. `read` decides where the commands run (the open
+ * tab, or a background connection for a multi-device check). Each snapshot has its own parse
+ * budget, so one device's output never leaves another's unparsed (text vs table: false findings).
+ * `counts`: checks to read as per-protocol route counts straight away (the before snapshot did).
+ */
+export async function takeSnapshot(sessionId: string, platform: string, read: ReadBatch, note: string, only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
+  const all = checkCommands(platform)
+  if (!all.length) throw new Error(`Netaira has no change-check commands for this platform (${platform || 'not set'})`)
+  const summary = ROUTE_SUMMARY[platform as PlatformId]
+  const checks = (only?.length ? all.filter((c) => only.includes(c.id)) : all).map((c) => (c.id === 'routes' && summary && counts.has(c.id) ? { ...c, command: summary } : c))
+  if (!checks.length) throw new Error('Choose at least one check')
+  const { hostname, results } = await read(checks.map((c) => c.command), note)
+  const budget = { remainingMs: RUN_PARSE_BUDGET_MS }
+  const reads: CheckRead[] = []
+  for (const [i, c] of checks.entries()) {
+    const r = results[i]!
+    let one: CheckRead = { id: c.id, label: c.label, command: c.command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
+    if (r.status === 'ok' && c.command === summary && c.id === 'routes') {
+      one = countsRead(one, platform, r)
+    } else if (r.status === 'ok') {
+      if (r.output.startsWith('…\n')) one.truncated = true
+      const t = await parseTable(platform, c.command, r.output, budget)
+      if (t?.rows.length) {
+        one.table = { headers: t.headers, rows: t.rows.map((row) => row.map((x) => (Array.isArray(x) ? x.join(', ') : x))) }
+        if (t.totalRows) one.truncated = true
+      } else {
+        const own = builtinTable(platform, c.command, r.output)
+        if (own) one.table = own
+      }
+    }
+    // The routing table is larger than Netaira keeps (cut to 64 KB, stopped at the output
+    // cap, or still scrolling at the timeout): compare route counts per protocol instead. A summary
+    // that fails or has no counts leaves the read as it was, so it still cannot be compared.
+    if (one.id === 'routes' && summary && c.command !== summary && (one.truncated || r.status === 'capped' || r.status === 'timeout')) {
+      const { results: more } = await read([summary], `${note}, route counts`)
+      const s = more[0]
+      if (s?.status === 'ok' && routeCounts(platform, s.output)) one = countsRead({ ...one, command: summary }, platform, s)
+    }
+    reads.push(one)
+  }
+  const snapshotSummary: SnapshotSummary = {
+    sessionId,
+    device: hostname,
+    platform,
+    at: Date.now(),
+    checks: reads.map((r) => ({ id: r.id, label: r.label, command: r.command, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.table ? { rows: r.table.rows.length } : {}), ...(r.truncated ? { truncated: true } : {}), ...(r.counts ? { counts: true } : {}) }))
+  }
+  return { summary: snapshotSummary, reads }
+}
+
+/** A route-summary read as a counts table; without counts it is a failed read, never "no routes". */
+function countsRead(base: CheckRead, platform: string, r: { status: CheckRead['status']; output: string }): CheckRead {
+  const table = routeCounts(platform, r.output)
+  const { truncated: _t, table: _old, reason: _r, ...rest } = base
+  if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Netaira could read' }
+  return { ...rest, status: 'ok', output: r.output, table, counts: true }
+}
+
+/** The after snapshot for a before one: the same checks, and route counts where the before had them. */
+export function afterPlan(was: Snapshot): { only: CheckId[]; counts: Set<CheckId> } {
+  return { only: was.reads.map((r) => r.id), counts: new Set(was.reads.filter((r) => r.counts).map((r) => r.id)) }
+}
+
+/** Compare two snapshots of one device; refused when the prompt shows another device than before. */
+export function compareWith(was: Snapshot, now: Snapshot): ChangeReport {
+  if (was.summary.device && now.summary.device && was.summary.device.toLowerCase() !== now.summary.device.toLowerCase())
+    throw new Error(`The prompt now shows "${now.summary.device}", but the before snapshot was taken on "${was.summary.device}" (a nested ssh/telnet session?)`)
+  const { checks, headline } = compareSnapshots(was.reads, now.reads)
+  return { before: was.summary, after: now.summary, checks, headline }
 }
 
 const NOT_EXEC = 'The session is in configuration mode. Leave it (end or exit) and try again: show commands only run at the exec prompt.'
@@ -350,7 +427,6 @@ export class DeviceReads {
     return { platform: tab.session.platform, checks: checkCommands(tab.session.platform), before: this.snapshots.get(tab.session.id)?.summary ?? null }
   }
 
-  /** Take the before snapshot (replacing an earlier one of this session). */
   /** Take the before snapshot (replacing an earlier one of this session); `only` limits it to some checks. */
   async before(tabId: string, only?: readonly CheckId[]): Promise<SnapshotSummary> {
     return this.once(tabId, async () => {
@@ -369,13 +445,10 @@ export class DeviceReads {
       const tab = this.tab(tabId)
       const was = this.snapshots.get(tab.session.id)
       if (!was) throw new Error('Take a before snapshot first')
-      // The same checks as the before snapshot.
-      // A check the before snapshot read as counts is read as counts again.
-      const now = await this.snapshot(tabId, 'after', was.reads.map((r) => r.id), new Set(was.reads.filter((r) => r.counts).map((r) => r.id)))
-      if (was.summary.device && now.summary.device && was.summary.device.toLowerCase() !== now.summary.device.toLowerCase())
-        throw new Error(`The prompt now shows "${now.summary.device}", but the before snapshot was taken on "${was.summary.device}" (a nested ssh/telnet session?)`)
-      const { checks, headline } = compareSnapshots(was.reads, now.reads)
-      return { before: was.summary, after: now.summary, checks, headline }
+      // The same checks as the before snapshot; a check the before snapshot read as counts is read as counts again.
+      const { only, counts } = afterPlan(was)
+      const now = await this.snapshot(tabId, 'after', only, counts)
+      return compareWith(was, now)
     })
   }
 
@@ -393,57 +466,7 @@ export class DeviceReads {
   /** `counts`: checks to read as per-protocol route counts straight away (the before snapshot did). */
   private async snapshot(tabId: string, phase: 'before' | 'after', only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
     const tab = this.tab(tabId)
-    const platform = tab.session.platform
-    const all = checkCommands(platform)
-    if (!all.length) throw new Error(`Netaira has no change-check commands for this platform (${platform || 'not set'})`)
-    const summary = ROUTE_SUMMARY[platform as PlatformId]
-    const checks = (only?.length ? all.filter((c) => only.includes(c.id)) : all).map((c) => (c.id === 'routes' && summary && counts.has(c.id) ? { ...c, command: summary } : c))
-    if (!checks.length) throw new Error('Choose at least one check')
-    const { hostname, results } = await this.read(tabId, checks.map((c) => c.command), 'change-check', `change check, ${phase}`)
-    const budget = { remainingMs: RUN_PARSE_BUDGET_MS }
-    const reads: CheckRead[] = []
-    for (const [i, c] of checks.entries()) {
-      const r = results[i]!
-      let read: CheckRead = { id: c.id, label: c.label, command: c.command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
-      if (r.status === 'ok' && c.command === summary && c.id === 'routes') {
-        read = this.countsRead(read, platform, r)
-      } else if (r.status === 'ok') {
-        if (r.output.startsWith('…\n')) read.truncated = true
-        const t = await parseTable(platform, c.command, r.output, budget)
-        if (t?.rows.length) {
-          read.table = { headers: t.headers, rows: t.rows.map((row) => row.map((x) => (Array.isArray(x) ? x.join(', ') : x))) }
-          if (t.totalRows) read.truncated = true
-        } else {
-          const own = builtinTable(platform, c.command, r.output)
-          if (own) read.table = own
-        }
-      }
-      // The routing table is larger than Netaira keeps (cut to 64 KB, stopped at the output
-      // cap, or still scrolling at the timeout): compare route counts per protocol instead. A summary
-      // that fails or has no counts leaves the read as it was, so it still cannot be compared.
-      if (read.id === 'routes' && summary && c.command !== summary && (read.truncated || r.status === 'capped' || r.status === 'timeout')) {
-        const { results: more } = await this.read(tabId, [summary], 'change-check', `change check, ${phase}, route counts`)
-        const s = more[0]
-        if (s?.status === 'ok' && routeCounts(platform, s.output)) read = this.countsRead({ ...read, command: summary }, platform, s)
-      }
-      reads.push(read)
-    }
-    const snapshotSummary: SnapshotSummary = {
-      sessionId: tab.session.id,
-      device: hostname,
-      platform,
-      at: Date.now(),
-      checks: reads.map((r) => ({ id: r.id, label: r.label, command: r.command, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.table ? { rows: r.table.rows.length } : {}), ...(r.truncated ? { truncated: true } : {}), ...(r.counts ? { counts: true } : {}) }))
-    }
-    return { summary: snapshotSummary, reads }
-  }
-
-  /** A route-summary read as a counts table; without counts it is a failed read, never "no routes". */
-  private countsRead(base: CheckRead, platform: string, r: { status: CheckRead['status']; output: string }): CheckRead {
-    const table = routeCounts(platform, r.output)
-    const { truncated: _t, table: _old, reason: _r, ...rest } = base
-    if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Netaira could read' }
-    return { ...rest, status: 'ok', output: r.output, table, counts: true }
+    return takeSnapshot(tab.session.id, tab.session.platform, (commands, note) => this.read(tabId, commands, 'change-check', note), `change check, ${phase}`, only, counts)
   }
 
   /**
