@@ -1,6 +1,7 @@
 import type { ChangeReport, NeighborView } from '@shared/device-reads'
 import type { WatchState } from '../features/device/store'
 import { field, literal, outputExcerpt, scrubTerminalText } from './command-evidence'
+import { ratesText } from '@shared/interface-rates'
 
 /**
  * Markdown for a ticket from the device panel: the change check, the neighbor list, a watch.
@@ -42,6 +43,8 @@ export function watchTicket(w: WatchState, session: string): string {
   const out = head('# Watched command', [`Session: ${session}`, `Command: ${w.info.command}`, `Every: ${w.info.intervalSec} s`, `Started: ${iso(w.info.startedAt)}`, `Reads: ${w.info.runs}`])
   const changes = w.reads.filter((r) => r.changedCount || r.status !== 'ok')
   out.push('**Changes**', changes.length ? literal(scrubTerminalText(changes.map((r) => r.status !== 'ok' ? `${iso(r.at)}  ${r.status}: ${r.reason ?? ''}` : `${iso(r.at)}  ${r.changedCount} line(s) changed\n${(r.changed ?? []).map((c) => `  ${c.op === 'add' ? '+' : '-'} ${c.text}`).join('\n')}`).join('\n'))) : 'No change between reads.')
+  const rates = last?.rates ? ratesText(last.rates) : ''
+  if (rates) out.push('**Rates**', literal(rates))
   out.push('**Last output**', last?.output ? literal(outputExcerpt(last.output)) : 'No output captured.')
   return out.join('\n\n') + '\n'
 }

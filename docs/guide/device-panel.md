@@ -70,12 +70,24 @@ If the prompt shows a different hostname than when the snapshot was taken (a nes
 
 ![Watching show interfaces status: the line for Gi1/0/5 changed from connected to disabled](img/watch-panel.png)
 
-Type a show command (pipes are fine), choose how often (5 seconds to 5 minutes), and choose **Start watching**. The latest output is shown with the lines that are new since the previous read highlighted, and **Changes** lists each read that differed, newest first. Clocks, dates and uptimes are ignored when comparing; counters and rates are not, so `show interfaces Gi1/0/1 | include errors|rate` shows each read where an error counter rose or the rate moved. Filter the output to the lines you care about: on a full `show interfaces`, the counters change on every read.
+Type a show command (pipes are fine), choose how often (5 seconds to 5 minutes), and choose **Start watching**. The latest output is shown with the lines that are new since the previous read highlighted, and **Changes** lists each read that differed, newest first. Clocks, dates and uptimes are ignored when comparing; counters and rates are not, so `show interfaces Gi1/0/1 | include errors|rate` shows each read where an error counter rose or the rate moved. Filter the output to the lines you care about: on a full `show interfaces`, the counters change on every read, and [Rates](#rates) is the better view.
 
 - The command must be read-only; anything else is refused before Netaira connects.
 - The watch runs on a second connection to the same device, with the session's saved password or key, so your terminal stays quiet. If the session has no saved credential, choose **Watch in this tab**: the command then runs in your terminal and you see each read there.
 - **Stop when the output changes** ends the watch at the first read that differs from the one before, so you can wait for something to happen: an interface coming up, a neighbor reaching Full, a route appearing. The change stays on screen and in **Changes**.
 - One watch per tab. It stops after an hour, when you choose **Stop**, when the tab closes, or when the window closes. A refused command or a lost connection stops it too.
+
+### Rates
+
+Watch `show interfaces` (or `show interfaces Gi1/0/1` for one port) and the panel shows **Rates** instead of the raw output: per interface, input and output bits and packets per second, and how many input errors, CRC errors, output errors and drops were added. **Output** is one click away.
+
+- Rates come from the counters of Netaira's own last two reads, divided by the time between them (shown, for example "Over 10.2 s between the last two reads"). They are not the device's 5-minute average, which lags; hover a rate to see the device's figure.
+- The busiest interface is first. Choose **In**, **Out** or **Errors** to sort by that column; choose it again to go back.
+- A port whose error counters rose is amber, and says which counters and by how much, for example "4 input errors, 4 CRC".
+- The first read says "Waiting for a second read". A counter that went down (cleared, wrapped, the device reloaded) shows "counters cleared" for that read instead of a rate; the next read has rates again.
+- Works with IOS and IOS-XE `show interfaces`, IOS-XR `show interfaces`, NX-OS `show interface`, EOS `show interfaces`, and Junos `show interfaces extensive`. A filter such as `| include errors` removes the counter lines, so the panel asks for the unfiltered command; on Junos, plain `show interfaces` has no byte counters, so it asks for `extensive`.
+- **Copy watch for ticket** and **Explain changes** include the rates of the last read.
+- Only the last read's counters are held, for the next difference; they are gone when the watch stops. Nothing is polled outside the watch.
 
 ## Notes
 

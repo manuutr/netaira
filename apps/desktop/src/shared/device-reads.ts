@@ -7,6 +7,7 @@
  */
 import { diffLines, normalizeOutput, stripEcho } from './output-diff'
 import type { RunStatus } from './productivity'
+import type { RatesView } from './interface-rates'
 
 // ------------------------------------------------------------------ neighbours
 
@@ -413,6 +414,10 @@ export interface WatchEvent {
   changedCount?: number
   /** Indexes of the output's lines that are new since the previous read. */
   addedLines?: number[]
+  /** Per-interface rates when the output parses as interface counters (main parses the whole output, uncapped). */
+  rates?: RatesView
+  /** Why a counter command gave no rates (a pipe removed the counter lines). */
+  ratesHint?: string
   done?: boolean
 }
 

@@ -3,7 +3,8 @@ import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
 import { ClipboardCopy, RefreshCw, X } from 'lucide-react'
 import type { ChangeReport, CheckDiff, NeighborLink, NeighborView } from '@shared/device-reads'
-import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn } from '../../design'
+import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
+import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
 import { scrubTerminalText } from '../../lib/command-evidence'
@@ -435,6 +436,9 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
   const now = useNow(w.ended ? 0 : 1000)
   const left = last ? Math.min(w.info.intervalSec, Math.ceil((last.at + interval - Math.max(now, last.at)) / 1000)) : 0
   const explain = () => askAbout({ tabId, text: askText(watchChangesText(w, changes, rows)), intent: 'summarize', subject: `watch of ${w.info.command}` })
+  // Rates (E4): shown in place of the output once a read parses as interface counters; Output is one click away.
+  const rates = lastOk?.rates
+  const [show, setShow] = useState<'rates' | 'output'>('rates')
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
@@ -457,14 +461,17 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
         {!w.ended && <span className="shrink-0 tabular-nums">{left > 0 ? `next in ${elapsed(left * 1000, { whole: true })}` : 'reading…'}</span>}
       </div>
       {last && last.status !== 'ok' && <p className="text-xs text-warn">{last.status}: {last.reason}</p>}
-      {lastOk?.output !== undefined && (
+      {rates && <Segmented size="sm" label="Show" value={show} onChange={setShow} items={[{ value: 'rates', label: 'Rates' }, { value: 'output', label: 'Output' }]} />}
+      {lastOk?.ratesHint && <p className="text-xs text-fg-subtle">{lastOk.ratesHint}</p>}
+      {rates && show === 'rates' ? <Rates v={rates} /> : lastOk?.output !== undefined && (
         <pre aria-label="Latest output" className="selectable max-h-80 overflow-auto rounded-md border border-line bg-term px-2.5 py-2 font-mono text-xs leading-5 text-fg-muted">
           {lastOk.output.split('\n').map((line, i) => (
             <div key={i} className={cn('whitespace-pre', added.has(i) && 'bg-warn/12 text-fg')}>{line ? <Laddered text={line} /> : ' '}</div>
           ))}
         </pre>
       )}
-      {rows.length > 0 && <Trends rows={rows} />}
+      {/* With Rates on screen, the raw counters that moved would say the same thing twice. */}
+      {rows.length > 0 && !(rates && show === 'rates') && <Trends rows={rows} />}
       <section aria-label="Changes between reads" className="space-y-1.5">
         <div className="flex items-center gap-2">
           <span className="min-w-0 flex-1 text-xs font-medium text-fg-muted">Changes</span>
@@ -495,6 +502,73 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
         )}
       </section>
     </div>
+  )
+}
+
+const SORT_CAPTION: Record<RateSort, string> = { total: 'busiest first', in: 'highest input first', out: 'highest output first', errors: 'most errors first' }
+
+/**
+ * Per-interface rates between the last two reads (shared/interface-rates.ts computes them in main).
+ * Sorted busiest first; In, Out and Errors sort by that column (again: back to busiest). A row whose
+ * errors rose takes warn and says which counters, in words.
+ */
+function Rates({ v }: { v: RatesView }) {
+  const [by, setBy] = useState<RateSort>('total')
+  const sorted = useMemo(() => sortRates(v.rows, by), [v.rows, by])
+  const device = v.deviceWindow ? `device ${v.deviceWindow} average` : 'device average'
+  const head = (key: RateSort, label: string, className: string) => (
+    <th scope="col" aria-sort={by === key ? 'descending' : 'none'} className={cn('py-1 font-medium', className)}>
+      <button type="button" className={cn('rounded-sm hover:text-fg', by === key && 'text-fg')} onClick={() => setBy(by === key ? 'total' : key)}>{label}</button>
+    </th>
+  )
+  return (
+    <section aria-label="Rates" className="space-y-1.5">
+      <div className={cn('text-xs text-fg-subtle', uiNum)}>
+        {v.state === 'waiting' ? 'Waiting for a second read.' : `Over ${v.intervalSec} s between the last two reads, ${SORT_CAPTION[by]}.`}
+      </div>
+      <div className="max-h-80 overflow-auto rounded-md border border-line">
+        <table className="w-full text-xs">
+          <thead className="sticky top-0 bg-raised text-left text-fg-muted">
+            <tr className="border-b border-line">
+              <th scope="col" className="py-1 pl-2.5 font-medium">Interface</th>
+              {head('in', 'In', 'text-right')}
+              {head('out', 'Out', 'text-right')}
+              {head('errors', 'Errors', 'pl-3 pr-2.5')}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((r) => <RateLine key={r.name} r={r} device={device} waiting={v.state === 'waiting'} />)}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function RateLine({ r, device, waiting }: { r: RateRow; device: string; waiting: boolean }) {
+  const warn = r.state === 'ok' && errorDelta(r) > 0
+  const dev = (bps: number | undefined) => (bps === undefined ? undefined : `${fmtBps(bps)} ${device}`)
+  return (
+    <tr data-rung={warn ? 'warn' : undefined} className="border-b border-line last:border-0">
+      <td className={cn('whitespace-nowrap py-1 pl-2.5 align-top', dataText, warn ? 'text-warn' : 'text-fg')} title={r.name}>{shortIfName(r.name)}</td>
+      {r.state === 'ok' ? (
+        <>
+          <td className={cn('whitespace-nowrap py-1 pl-2 text-right align-top', uiNum)} title={dev(r.deviceInBps)}>
+            <div className="text-fg">{fmtBps(r.inBps!)}</div>
+            <div className="text-fg-subtle">{fmtPps(r.inPps!)}</div>
+          </td>
+          <td className={cn('whitespace-nowrap py-1 pl-2 text-right align-top', uiNum)} title={dev(r.deviceOutBps)}>
+            <div className="text-fg">{fmtBps(r.outBps!)}</div>
+            <div className="text-fg-subtle">{fmtPps(r.outPps!)}</div>
+          </td>
+          <td className={cn('py-1 pl-3 pr-2.5 align-top', uiNum, warn ? RUNG_TEXT.warn : 'text-fg-subtle')}>{warn ? errorWords(r) : 'none'}</td>
+        </>
+      ) : (
+        <td colSpan={3} className="py-1 pl-2 pr-2.5 text-right text-fg-subtle">
+          {waiting ? 'waiting for a second read' : r.state === 'cleared' ? 'counters cleared' : 'new since the last read'}
+        </td>
+      )}
+    </tr>
   )
 }
 
@@ -537,6 +611,9 @@ function watchChangesText(w: WatchState, changes: WatchState['reads'], rows: Tre
     out.push('', `${time(r.at)}: ${r.status === 'ok' ? `${r.changedCount} line${r.changedCount === 1 ? '' : 's'} changed` : `${r.status}: ${r.reason ?? ''}`}`)
     for (const c of (r.changed ?? []).slice(0, 20)) out.push(`${c.op === 'add' ? '+' : '-'} ${c.text}`)
   }
+  const last = [...w.reads].reverse().find((r) => r.status === 'ok')
+  const rates = last?.rates ? ratesText(last.rates) : ''
+  if (rates) out.push('', rates)
   if (rows.length) {
     out.push('', 'Numbers that moved (latest value, change since the read before):')
     for (const r of rows) out.push(`${r.line}  [${r.label}: ${fmtValue(r.value)}, ${fmtDelta(r.delta)}]`)

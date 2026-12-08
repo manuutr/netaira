@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { diffLines, normalizeOutput, stripEcho } from '@shared/output-diff'
 import type { WatchEvent, WatchInfo, WatchStart } from '@shared/device-reads'
+import { interfaceRates, parseCounters, ratesHint, type CounterSample } from '@shared/interface-rates'
 import type { AgentTab, TabControl } from '../host/client'
 import type { GuardedRunner } from './runner'
 
@@ -14,6 +15,10 @@ import type { GuardedRunner } from './runner'
  * through the terminal; the open tab is used only when the user asks. A watch stops after
  * MAX_RUNS reads or WATCH_MAX_MS, when its window closes, when the tab closes, or on Stop.
  * Nothing is kept after it stops.
+ *
+ * When a read parses as interface counters (shared/interface-rates.ts), the event carries rates
+ * against the previous read: main parses the whole output (the event's text is capped) and holds
+ * only the last read's counters, on the watch itself.
  */
 
 export const WATCH_MIN_SEC = 5
@@ -49,6 +54,8 @@ interface Watch {
   abort: AbortController
   timer?: unknown
   last?: string
+  /** The counters of the last read, while the watch runs (rates come from the next read's difference). */
+  counters?: CounterSample
   startedAt: number
 }
 
@@ -119,6 +126,7 @@ export class WatchService {
     if (!this.d.host.get(w.info.tabId)) return this.end(w, 'the tab closed')
     const plan = await this.d.runner.analyze(w.runTab, [w.info.command], { readOnly: true })
     if (!plan) return this.end(w, w.background ? 'the background connection closed' : 'the tab closed')
+    const sentAt = this.now()
     const r = await this.d.runner.run(w.runTab, plan.analysis, {
       source: 'watch',
       approved: false,
@@ -148,6 +156,12 @@ export class WatchService {
         if (o.op !== 'del') line++
       }
       w.last = clean
+      // Rates: counters are read somewhere between sending the command and the output ending; take the middle.
+      const parsed = parseCounters(text)
+      const sample = parsed ? { at: (sentAt + at) / 2, ...parsed } : undefined
+      const rates = sample ? interfaceRates(w.counters, sample) : undefined
+      const hint = sample ? undefined : ratesHint(w.info.command, text)
+      w.counters = sample
       const output = text.length > MAX_OUTPUT ? text.slice(0, MAX_OUTPUT) + '\n…' : text
       this.d.emit(w.owner, {
         id: w.info.id,
@@ -158,7 +172,9 @@ export class WatchService {
         output,
         changed: ops.slice(0, MAX_CHANGED_LINES) as { op: 'add' | 'del'; text: string }[],
         changedCount: ops.length,
-        addedLines: addedLines.slice(0, MAX_CHANGED_LINES)
+        addedLines: addedLines.slice(0, MAX_CHANGED_LINES),
+        ...(rates ? { rates } : {}),
+        ...(hint ? { ratesHint: hint } : {})
       })
       if (w.info.untilChange && ops.length) return this.end(w, 'the output changed')
     }

@@ -1,0 +1,85 @@
+Physical interface: ge-0/0/0, Enabled, Physical link is Up
+  Interface index: 148, SNMP ifIndex: 526, Generation: 151
+  Description: to core-sw1 Gi1/0/1
+  Link-level type: Ethernet, MTU: 1514, MRU: 1522, LAN-PHY mode, Speed: 1000mbps, BPDU Error: None,
+  Loop Detect PDU Error: None, Ethernet-Switching Error: None, MAC-REWRITE Error: None, Loopback: Disabled,
+  Source filtering: Disabled, Flow control: Enabled, Auto-negotiation: Enabled, Remote fault: Online
+  Pad to minimum frame size: Disabled
+  Device flags   : Present Running
+  Interface flags: SNMP-Traps Internal: 0x4000
+  Link flags     : None
+  CoS queues     : 8 supported, 8 maximum usable queues
+  Hold-times     : Up 0 ms, Down 0 ms
+  Damping        : half-life: 0 sec, max-suppress: 0 sec, reuse: 0, suppress: 0, state: unsuppressed
+  Current address: 2c:6b:f5:e1:22:00, Hardware address: 2c:6b:f5:e1:22:00
+  Last flapped   : 2026-10-28 08:14:51 UTC (5w6d 02:01 ago)
+  Statistics last cleared: Never
+  Traffic statistics:
+   Input  bytes  :         882003119221             41223112 bps
+   Output bytes  :         410221003881             18822010 bps
+   Input  packets:            901223120                 5120 pps
+   Output packets:            512201338                 3010 pps
+   IPv6 transit statistics:
+   Input  bytes  :                    0
+   Output bytes  :                    0
+   Input  packets:                    0
+   Output packets:                    0
+  Input errors:
+    Errors: 12, Drops: 3, Framing errors: 12, Runts: 0, Policed discards: 0, L3 incompletes: 0, L2 channel errors: 0,
+    L2 mismatch timeouts: 0, FIFO errors: 0, Resource errors: 0
+  Output errors:
+    Carrier transitions: 3, Errors: 0, Drops: 0, Collisions: 0, Aged packets: 0, FIFO errors: 0, HS link CRC errors: 0,
+    MTU errors: 0, Resource errors: 0
+  Egress queues: 8 supported, 4 in use
+  Queue counters:       Queued packets  Transmitted packets      Dropped packets
+    0                       512100112            512100112                    0
+    3                          101226               101226                    0
+  Active alarms  : None
+  Active defects : None
+  MAC statistics:                      Receive         Transmit
+    Total octets                    882003119221     410221003881
+    Total packets                      901223120        512201338
+    Unicast packets                    900112003        512001223
+    Broadcast packets                      11220              201
+    Multicast packets                    1099897           199914
+    CRC/Align errors                          12                0
+    FIFO errors                                0                0
+    MAC control frames                         0                0
+    MAC pause frames                           0                0
+  Filter statistics:
+    Input packet count                 901223120
+    Input packet rejects                       3
+  Autonegotiation information:
+    Negotiation status: Complete
+  Interface transmit statistics: Disabled
+
+  Logical interface ge-0/0/0.0 (Index 336) (SNMP ifIndex 540) (Generation 145)
+    Flags: Up SNMP-Traps 0x4004000 Encapsulation: ENET2
+    Traffic statistics:
+     Input  bytes  :         882003000000
+     Output bytes  :         410221000000
+     Input  packets:            901223000
+     Output packets:            512201000
+    Protocol inet, MTU: 1500
+      Addresses, Flags: Is-Preferred Is-Primary
+        Destination: 10.0.0.4/30, Local: 10.0.0.6, Broadcast: 10.0.0.7
+
+Physical interface: ge-0/0/1, Enabled, Physical link is Down
+  Interface index: 149, SNMP ifIndex: 527, Generation: 152
+  Link-level type: Ethernet, MTU: 1514, MRU: 1522, LAN-PHY mode, Speed: 1000mbps, BPDU Error: None,
+  Device flags   : Present Running Down
+  Last flapped   : 2026-10-28 08:14:51 UTC (5w6d 02:01 ago)
+  Statistics last cleared: Never
+  Traffic statistics:
+   Input  bytes  :                    0                    0 bps
+   Output bytes  :                    0                    0 bps
+   Input  packets:                    0                    0 pps
+   Output packets:                    0                    0 pps
+  Input errors:
+    Errors: 0, Drops: 0, Framing errors: 0, Runts: 0, Policed discards: 0, L3 incompletes: 0, L2 channel errors: 0,
+    L2 mismatch timeouts: 0, FIFO errors: 0, Resource errors: 0
+  Output errors:
+    Carrier transitions: 0, Errors: 0, Drops: 0, Collisions: 0, Aged packets: 0, FIFO errors: 0, HS link CRC errors: 0,
+    MTU errors: 0, Resource errors: 0
+  MAC statistics:                      Receive         Transmit
+    CRC/Align errors                           0                0
