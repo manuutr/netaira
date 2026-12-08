@@ -99,21 +99,27 @@ export function WorkspaceChat() {
   const example = sessions.find((s) => /core/i.test(s.name)) ?? sessions[0]
   const section = useRef<HTMLElement>(null)
   // Esc stops the question from anywhere in the conversation, including after a click on the answer
-  // (which leaves focus on the page itself). Not from another field, a dialog or a terminal: the
-  // composer handles its own.
-  const stoppable = !!pendingId && !waitingForModel
+  // (which leaves focus on the page itself: then only if that click was in the conversation). Not
+  // from another field, a dialog or a terminal: the composer handles its own.
+  const stoppable = !!pendingId && !waitingForModel && aiOpen
   useEffect(() => {
     if (!stoppable) return
+    let clickedIn = false
+    const onDown = (e: PointerEvent) => (clickedIn = !!section.current?.contains(e.target as Node))
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const t = e.target as HTMLElement
-      if (t !== document.body && !section.current?.contains(t)) return
+      if (!(section.current?.contains(t) || (t === document.body && clickedIn))) return
       if (t.closest('input, select, textarea, [contenteditable="true"]')) return
       e.preventDefault()
       void stopWorkspaceQuestion()
     }
+    window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true)
+      window.removeEventListener('keydown', onKey)
+    }
   }, [stoppable])
   return <section ref={section} aria-label="Workspace conversation" className="flex min-h-0 flex-1 flex-col">
     <div ref={log} role="log" data-vt-thread="" aria-label="Workspace messages" aria-live="polite" className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto py-3', AI_INSET)}>

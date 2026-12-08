@@ -11,7 +11,7 @@ const FOOTER = /(?:^|\n)`{3}devices(?![\w-])/i
 const FOOTER_PREFIX = /(?:^|\n)(`{1,3}(?:d(?:e(?:v(?:i(?:c(?:e(?:s)?)?)?)?)?)?)?)?[ \t]*$/i
 
 /** A line that is shown only once it is complete (see visibleProse). */
-const UNTIL_LINE_END = /^\s*-{3,}|%\^%#|%@%@|<[\w.-]/
+const UNTIL_LINE_END = /^\s*-{3,}|%\^%#|%@%@/
 
 /**
  * The part of a streaming reply that may be shown now: the prose before the devices footer, without
@@ -28,7 +28,8 @@ export function visibleProse(raw: string, done = false): string {
   const maybe = FOOTER_PREFIX.exec(text)
   if (maybe?.[1]) return text.slice(0, maybe.index)
   // Lines whose redaction depends on a closer later on the same line (a key block's END line, a
-  // Huawei cipher's closing marker, an XML secret element) wait until the line is complete.
+  // Huawei cipher's closing marker) wait until the line is complete. Prose with `<ip>` placeholders
+  // streams on: the guard already redacts an XML secret element whose closer has not arrived.
   const line = text.slice(text.lastIndexOf('\n') + 1)
   if (UNTIL_LINE_END.test(line)) return text.slice(0, text.length - line.length)
   const word = /\S+$/.exec(text)

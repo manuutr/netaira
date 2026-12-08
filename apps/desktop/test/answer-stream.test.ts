@@ -25,6 +25,7 @@ const SECRETS: [string, string[]][] = [
   ['PuTTY-User-Key-File-2: ssh-rsa\nEncryption: none\nPrivate-Lines: 1\nAAAAgppkBodySecret\nPrivate-MAC: 0123abcdmac\n', ['AAAAgppkBodySecret', '0123abcdmac']],
   ['Huawei shows local-user admin password irreversible-cipher %^%#ab cd ef9Secret%^%# here.', ['ef9Secret', 'ab cd']],
   ['PAN-OS: <entry name="admin"><phash>$1$xyzPhashSecret</phash></entry>', ['xyzPhashSecret']],
+  ['LDAP: <bind-password>bind pass phrase here</bind-password> then <community>my comm str</community>', ['bind pass', 'pass phrase', 'my comm']],
   ['FortiOS: set password ENC SGVsbG9Gb3J0aVNlY3JldA== then end', ['SGVsbG9Gb3J0aVNlY3JldA']]
 ]
 

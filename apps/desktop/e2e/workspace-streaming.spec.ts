@@ -9,7 +9,7 @@ import { expect, MOD, test, waitForWorkspace } from './fixtures'
  * the words so far, and nothing of it leaks into the next question.
  */
 
-const ANSWER = (n: number) => `Answer ${n}: start at the **distribution** layer.
+const ANSWER = (n: number) => `Answer ${n}: start at the **distribution** layer, then compare \`neighbor <ip> remote-as <asn>\` on <peer> with the far end before you look further.
 
 ## What to check
 
@@ -51,6 +51,8 @@ test('the workspace chat streams its answer: the field leaves on the first words
   await expect(answers.first().locator('strong').first()).toHaveText('distribution')
   await expect(answers.first().getByText('What to check', { exact: true })).toBeVisible()
   await expect(answers.first()).not.toContainText('**')
+  // A <placeholder> in prose streams on with the rest of its paragraph.
+  await expect(answers.first()).toContainText('on <peer> with')
   if (shots) await page.screenshot({ path: join(shots, 'workspace-stream-mid.png') })
   // Following: the view stays at the bottom while it grows.
   await expect.poll(() => gap(log)).toBeLessThan(48)
