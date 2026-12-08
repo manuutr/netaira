@@ -276,7 +276,7 @@ export function AppShell(): React.JSX.Element {
         >
           {/* Toasts stay off Aira's panel (her composer and card actions): they sit beside it (lib/toast-avoid). */}
           <aside ref={avoidToasts} role="region" aria-label="Assistant" data-open={aiOpen || shownAi} data-shown={shownAi} className="assistant-dock panel-card h-full bg-surface" inert={!(aiOpen || shownAi)}>
-            <AiPanel />
+            <AiPanel shown={shownAi} />
           </aside>
         </Panel>
       </Group>

@@ -225,69 +225,68 @@
 /* ---------- Field ---------- */
 
 /*
- * The place an answer is forming (design/AiField.tsx): a halftone of small dots in the AI hues,
- * feathered into a rounded square, with a band of light that drifts across it like a fold in
- * cloth. The element's mask is the dot grid intersected with a feathered edge on each axis;
- * inside it, a blurred, turning blend of the AI hues gives the colour, and a shade in the colour
- * behind the field, with a clear diagonal band, slides over it, so dots outside the band sink
- * into the background. Only transforms animate; the blur is drawn once into its layer.
- * --field-bg is the colour behind the field (the canvas by default).
+ * Where the answer is forming (design/AiField.tsx): a few lines of fine halftone dots, shaped like
+ * the paragraph about to arrive, in the AI hues. A soft band of light passes along the lines, one
+ * line a beat after the other, so the dots read as text gathering rather than a picture. Each line
+ * is a dot-grid mask over a wide gradient; only background-position moves (no layout, no blur),
+ * and the lines arrive with a short stagger.
  */
 .ai-field {
-  --field-bg: var(--c-canvas);
-  --field-pitch: 5px;
-  --field-edge: linear-gradient(90deg, transparent, #000 16%, #000 84%, transparent);
-  position: relative;
-  display: block;
-  overflow: hidden;
+  --field-pitch: 4px;
+  --field-line: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 4px 0 2px;
   pointer-events: none;
-  isolation: isolate;
-  border-radius: var(--radius-2xl);
+}
+.ai-field-line {
+  display: block;
+  height: var(--field-line);
+  width: var(--w, 100%);
+  /* Dots, faded at both ends of the line so it never ends on a hard edge. */
   -webkit-mask-image:
-    radial-gradient(circle, #000 0 1px, transparent 1.55px),
-    var(--field-edge),
-    linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+    radial-gradient(circle, #000 0 0.9px, transparent 1.4px),
+    linear-gradient(90deg, transparent, #000 6%, #000 88%, transparent);
   mask-image:
-    radial-gradient(circle, #000 0 1px, transparent 1.55px),
-    var(--field-edge),
-    linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
-  -webkit-mask-size: var(--field-pitch) var(--field-pitch), 100% 100%, 100% 100%;
-  mask-size: var(--field-pitch) var(--field-pitch), 100% 100%, 100% 100%;
-  mask-repeat: repeat, no-repeat, no-repeat;
-  -webkit-mask-composite: source-in, source-in;
-  mask-composite: intersect, intersect;
-  animation: rm-fade-in var(--dur-slow) var(--ease-std);
-}
-.ai-field > i { position: absolute; will-change: transform; }
-/* Two hue fields at right angles, blurred into each other, so no seam or centre shows. */
-.ai-field-hue {
-  inset: -50%;
+    radial-gradient(circle, #000 0 0.9px, transparent 1.4px),
+    linear-gradient(90deg, transparent, #000 6%, #000 88%, transparent);
+  -webkit-mask-size: var(--field-pitch) var(--field-pitch), 100% 100%;
+  mask-size: var(--field-pitch) var(--field-pitch), 100% 100%;
+  mask-repeat: repeat, no-repeat;
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  /* Dim hue everywhere, a brighter band of all four hues travelling through. */
   background:
-    radial-gradient(closest-side at 28% 30%, var(--ai-3), transparent),
-    radial-gradient(closest-side at 72% 26%, var(--ai-1), transparent),
-    radial-gradient(closest-side at 66% 72%, var(--ai-2), transparent),
-    radial-gradient(closest-side at 30% 74%, var(--ai-4), transparent),
-    linear-gradient(135deg, var(--ai-2), var(--ai-1));
-  filter: blur(28px) saturate(120%);
-  animation: ai-spin 14s linear infinite;
+    linear-gradient(90deg,
+      transparent 0%,
+      color-mix(in oklab, var(--ai-3) 85%, transparent) 38%,
+      var(--ai-1) 46%,
+      var(--ai-2) 54%,
+      color-mix(in oklab, var(--ai-4) 85%, transparent) 62%,
+      transparent 100%) no-repeat,
+    color-mix(in oklab, var(--ai-2) 26%, transparent);
+  background-size: 70% 100%, 100% 100%;
+  background-position: -120% 0, 0 0;
+  opacity: 0;
+  animation:
+    ai-field-in var(--dur-slow) var(--ease-out-quint) forwards,
+    ai-field-pass 2.6s cubic-bezier(.45, 0, .35, 1) infinite;
+  animation-delay: calc(var(--i, 0) * 70ms), calc(var(--i, 0) * 180ms);
 }
-.ai-field-shade {
-  inset: -100%;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--field-bg) 50%, transparent) 33%,
-    transparent 42%,
-    transparent 47%,
-    color-mix(in srgb, var(--field-bg) 70%, transparent) 54%,
-    var(--field-bg) 61%
-  );
-  animation: ai-field-drift 4.8s var(--ease-std) infinite alternate;
+@keyframes ai-field-in {
+  from { opacity: 0; translate: 0 3px; }
+  to { opacity: 1; translate: 0 0; }
 }
-@keyframes ai-field-drift {
-  from { translate: -4% -3%; }
-  to { translate: 3% 4%; }
+@keyframes ai-field-pass {
+  from { background-position: -120% 0, 0 0; }
+  to { background-position: 260% 0, 0 0; }
 }
-/* The light theme's hues are deeper; a little less ink keeps the field from reading as a stain. */
-:root:not(.dark) .ai-field { opacity: 0.85; }
+/* The light theme's hues are deeper: less ink. */
+:root:not(.dark) .ai-field-line { filter: saturate(0.9); }
+:root:not(.dark) .ai-field { opacity: 0.8; }
+/* Reduced motion: the lines stay, lit evenly; nothing travels. */
+:root[data-reduce-motion] .ai-field-line { animation: ai-field-in 120ms linear forwards; background-position: 50% 0, 0 0; }
+@media (prefers-reduced-motion: reduce) { .ai-field-line { animation: ai-field-in 120ms linear forwards; background-position: 50% 0, 0 0; } }
 /* High contrast: no decoration; the status line carries the run. */
 .contrast .ai-field { display: none; }

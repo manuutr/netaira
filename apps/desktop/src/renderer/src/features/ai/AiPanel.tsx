@@ -50,9 +50,15 @@ function waitingVerb(verb: string, provider: string | undefined, run: readonly E
 /** Main's "nothing connected" error (a race with the renderer's queue): a neutral row, not a danger card. */
 const isNoProvider = (text: string) => /No AI provider is connected/.test(text)
 
-export function AiPanel(): React.JSX.Element {
+/**
+ * `shown` is whether the dock is open on screen (AppShell's, which lags the store until the panel
+ * transition captures the old state): what the panel renders follows it, so a closing panel slides
+ * out as it looked, not already emptied.
+ */
+export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element {
   const tab = useUi(activeTab)
   const { settings, sessions, quick, aiOpen } = useUi()
+  const onScreen = shown ?? aiOpen
   const thread = useAi((s) => (tab ? s.byTab[tab.tabId] : undefined))
   const persona = usePersonas().active
   const clear = useAi((s) => s.clear)
@@ -221,7 +227,7 @@ export function AiPanel(): React.JSX.Element {
           <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className={cn('flex-1 space-y-2.5 overflow-y-auto py-3', AI_INSET)}>
             {entries.length === 0 && (
               <div className="space-y-3 pt-1 animate-fade-in">
-                {aiOpen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
+                {onScreen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
               </div>
             )}
 
@@ -305,7 +311,7 @@ export function AiPanel(): React.JSX.Element {
                 Decorative: the status line stays the one run status. Not while a card waits for the
                 engineer, a change applies or the provider is silent. */}
             {running && !waitingForYou && !applying && !silence && !answerStreaming && (
-              <AiField testId="ai-answer-field" className="aspect-[4/3] max-h-64 w-full [--field-bg:var(--c-surface)]" />
+              <AiField testId="ai-answer-field" className="w-full" />
             )}
             {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps, lastRun.model)} />}
           </div>
@@ -315,7 +321,7 @@ export function AiPanel(): React.JSX.Element {
           <DeviceFindings tabId={tab.tabId} sessionName={session.name} />
           <div className={cn('border-t border-line py-2', AI_INSET)}>
             {notConfigured ? (
-              <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && aiOpen} />
+              <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
             ) : (
               <div onKeyDown={stopOnEsc}>
                 <AssistantComposer key={tab.tabId} tabId={tab.tabId} sessionName={session.name} running={running} />

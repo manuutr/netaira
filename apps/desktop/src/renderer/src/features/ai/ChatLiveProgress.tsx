@@ -63,7 +63,7 @@ export function ChatLiveProgress({
       {model && run.thinking && <ThinkingBlock text={run.thinking} live={thinking} />}
       <LiveStatus verb={quiet !== null && model ? silenceText(providerName(provider ?? ''), quiet) : phase} since={since} hint={hint} />
       {/* Where the reply will appear, under the status line (as in Aira's panel); gone when the reply lands. */}
-      {model && quiet === null && <AiField testId="chat-answer-field" className="aspect-[4/3] max-h-64 w-full [--field-bg:var(--c-surface)]" />}
+      {model && quiet === null && <AiField testId="chat-answer-field" className="w-full" />}
     </div>
   )
 }

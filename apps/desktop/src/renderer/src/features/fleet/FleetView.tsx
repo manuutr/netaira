@@ -647,7 +647,7 @@ function RunStep(): React.JSX.Element {
                 since={startedAt || Date.now()}
               />
             )}
-            {live && !answer && <AiField testId="fleet-answer-field" className="mt-2 aspect-[4/3] max-h-64 w-full [--field-bg:var(--c-overlay)]" />}
+            {live && !answer && <AiField testId="fleet-answer-field" className="mt-2 w-full max-w-xl" />}
             {notes.map((n, i) => (
               <div key={i} className="mt-2 text-xs text-warn">
                 {n}

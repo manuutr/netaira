@@ -15,6 +15,11 @@
 ::view-transition-group(hop-main) { animation: none; }
 ::view-transition-old(hop-main) { display: none; }
 ::view-transition-new(hop-main) { animation: none; width: 100%; height: 100%; object-fit: none; object-position: left top; }
+/* Panels push the terminal area (view-transition.ts pushMain): its group is clipped while it moves.
+   Opening shows the old, wider terminal under the arriving card (the live one refits at the end). */
+::view-transition-group(hop-main) { overflow: clip; }
+:root[data-vt-main=old]::view-transition-old(hop-main) { display: block; animation: none; width: 100%; height: 100%; object-fit: none; object-position: left top; }
+:root[data-vt-main=old]::view-transition-new(hop-main) { opacity: 0; }
 
 /* Dock and sidebar: one move (design/view-transition.ts draws it on the spring, from where the panel
    is on screen). The panel already has its final width; the image is clipped to the card and sweeps
