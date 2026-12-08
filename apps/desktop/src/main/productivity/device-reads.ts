@@ -519,18 +519,32 @@ export class DeviceReads {
     }
     // The CDP/LLDP neighbour on the port (or its members), from Neighbors' parsers.
     const links: LinkEntry[] = []
-    let read_ = 0
+    /** Protocols whose whole table was read, and the reads that failed or were cut. */
+    const read_: string[] = []
+    const partial: string[] = []
     for (const command of TOPOLOGY_COMMANDS[platform] ?? []) {
       const n = await read(command)
-      if (n.status !== 'ok') continue
-      read_++
+      const proto = /\bcdp\b/i.test(command) ? 'CDP' : 'LLDP'
+      if (n.status !== 'ok') {
+        if (!TOPOLOGY_ALTERNATIVES[platform]) partial.push(`${command} could not be read`)
+        continue
+      }
+      // The protocol is off on this device: no neighbor of that kind can be seen, so say so.
+      if (/%\s*(?:cdp|lldp)\s+is\s+not\s+(?:enabled|running)/i.test(n.output)) {
+        if (!TOPOLOGY_ALTERNATIVES[platform]) partial.push(`${proto} is not enabled`)
+        continue
+      }
+      // The kept tail of a cut table may have lost the port's entry: it can't prove "no neighbor".
+      if (cut(n.output)) partial.push(`${command} was larger than Netaira keeps`)
+      else if (!read_.includes(proto)) read_.push(proto)
       const want = new Set(ports.map(portKey))
       for (const l of parseLinks(platform, command, n.output)) if (l.localPort && want.has(portKey(l.localPort)) && !links.some((k) => k.name === l.name)) links.push(l)
       if (TOPOLOGY_ALTERNATIVES[platform]) break
     }
-    if (!read_) return this.end(walk, 'stopped', `No neighbor table could be read on ${s.name}, so Netaira can't tell what is on ${h.port}.`)
     const where = `${s.name} ${h.port}${walk.vlan ? ` (VLAN ${walk.vlan})` : ''}`
-    if (!links.length) return this.end(walk, 'found', `Access port: ${where} has no CDP or LLDP neighbor.`)
+    if (!links.length && !read_.length) return this.end(walk, 'stopped', `The MAC is learned on ${where}, but no neighbor table could be read whole there (${partial.join('; ')}), so Netaira can't tell what is on that port.`)
+    if (!links.length && partial.some((x) => x.endsWith('keeps'))) return this.end(walk, 'stopped', `The MAC is learned on ${where}, but ${partial.join('; ')}, so Netaira can't tell whether it is an access port.`)
+    if (!links.length) return this.end(walk, 'found', `Access port: ${where} has no ${read_.join(' or ')} neighbor${partial.length ? ` (${partial.join('; ')})` : ''}.`)
     const sessions = this.d.repo.listSessions().filter((x) => !x.ephemeral)
     const matched = links.map((l) => ({ l, m: matchSession(l, sessions) })).filter((x) => x.m)
     const ids = new Set(matched.map((x) => x.m!.session.id))
@@ -551,8 +565,9 @@ export class DeviceReads {
   /**
    * Offer the next saved switch, or stop with the rule that forbids it (fleet's topology walk):
    * a background connection must be possible, its host key already stored, no loop, at most
-   * MAX_FIND_HOPS devices. Follow saved switches only follows inside the starting device's folder
-   * (with subfolders) or tags; outside them the engineer's click is needed.
+   * MAX_FIND_HOPS devices. Past the first switch it stays inside the starting device's folder (with
+   * subfolders) or tags; the first switch may be outside them, but then only the engineer's click
+   * follows it (Follow saved switches does not).
    */
   private offer(walk: Walk, s: Session, by: NeighborMatchBy, where: string): void {
     const repo = this.d.repo
@@ -562,6 +577,8 @@ export class DeviceReads {
     if (why) return this.end(walk, 'stopped', `${where} leads to ${s.name}, which Netaira can't read in the background: ${why}.`)
     if (!repo.hostKeys?.(s.host, s.port).length) return this.end(walk, 'stopped', `${where} leads to ${s.name}, which has no stored host key. Connect to it once, then find the host again.`)
     const near = repo.listFolders ? nearSeed(walk.seed, repo.listFolders()) : () => false
+    const last = walk.view.hops.at(-1)!.device
+    if (walk.view.hops.length > 1 && !near(s)) return this.end(walk, 'stopped', `${where} leads to ${s.name}, outside ${walk.seed.name}'s folder and tags. Past the first switch, Find host stays inside them: connect to ${last} and find the host from there.`)
     walk.pending = s
     walk.view.state = 'next'
     walk.view.next = { name: s.name, by, auto: near(s) }

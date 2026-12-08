@@ -75,6 +75,8 @@ test('find host: from the palette, ARP then MAC table then LLDP across two hops 
   await hop.connect('leaf1')
   await page.getByRole('tab', { name: /core-sw1/ }).first().click()
   await expect(panel.getByLabel('IP or MAC address')).toHaveValue('10.10.30.57')
+  // Coming back to the tab does not pull the keyboard into the address field.
+  await expect(panel.getByLabel('IP or MAC address')).not.toBeFocused()
   await panel.getByRole('button', { name: 'Find', exact: true }).click()
   await expect(result).toHaveAttribute('data-state', 'next')
   await expect(result).toContainText('core-sw1 Gi1/0/48 (VLAN 30) leads to dist-eos1.')

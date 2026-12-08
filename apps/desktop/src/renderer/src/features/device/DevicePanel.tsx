@@ -26,7 +26,7 @@ const VIEWS = [
 const LABELS = VIEWS.map(({ value, label }) => ({ value, label }))
 
 /** Under this width the five labels don't fit: the views show as icons, named by their tooltips. */
-const VIEWS_MIN_PX = 312
+const VIEWS_MIN_PX = 330
 
 /** Copy Markdown for a ticket (local clipboard only). */
 function CopyTicket({ text, what }: { text: () => string; what: string }) {
@@ -569,13 +569,21 @@ function FindHost({ tabId, session }: { tabId: string; session: string }) {
   const busy = useDevice((s) => !!s.busy)
   const follow = useDevice((s) => s.follow)
   const [query, setQuery] = useState(v?.query ?? '')
+  const field = useRef<HTMLInputElement>(null)
+  // Focus the field only when Find host… was chosen, never on a tab switch or while arrowing through the views.
+  const focus = useDevice((s) => s.focusFind)
+  useEffect(() => {
+    if (!focus) return
+    field.current?.focus()
+    useDevice.setState({ focusFind: false })
+  }, [focus])
   const can = !!query.trim() && !busy
   return (
     <div className="space-y-3">
       <form className="space-y-2" onSubmit={(e) => (e.preventDefault(), can && void findHost(tabId, query.trim()))}>
         <label htmlFor="find-host-query" className="block text-xs font-medium text-fg-muted">IP or MAC address</label>
         <div className="flex gap-2">
-          <Input id="find-host-query" autoFocus value={query} maxLength={64} spellCheck={false} autoComplete="off" className={cn('min-w-0 flex-1', dataText)} placeholder="10.10.30.57 or aabb.cc00.0230" onChange={(e) => setQuery(e.target.value)} />
+          <Input ref={field} id="find-host-query" value={query} maxLength={64} spellCheck={false} autoComplete="off" className={cn('min-w-0 flex-1', dataText)} placeholder="10.10.30.57 or aabb.cc00.0230" onChange={(e) => setQuery(e.target.value)} />
           <Button type="submit" variant="primary" size="sm" disabled={!can} disabledReason={busy ? 'Wait for the current read to finish' : 'Enter an IP or MAC address'}>Find</Button>
         </div>
         <Tooltip label="Read each saved switch on the way without asking, inside this session's folder and tags">

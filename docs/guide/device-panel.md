@@ -90,7 +90,7 @@ Type an IPv4 address or a MAC address (`aabb.cc00.0230`, `aa:bb:cc:00:02:30` and
 
 The result is a path such as `core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth1/5 (VLAN 30)` and one sentence on where it ended:
 
-- **Access port**: no CDP or LLDP neighbor on the port, so the host is cabled there.
+- **Access port**: no CDP or LLDP neighbor on the port, so the host is cabled there (or behind something that speaks neither, such as an unmanaged switch). If CDP is off or one table could not be read, the sentence says so. A neighbor table too large for Netaira to keep whole never counts as "no neighbor": the search stops and says why.
 - **Leads to a device that is not saved** (an access point, a phone, a switch you have no session for): Netaira names it and does not connect to it.
 - **Leads to a saved switch**: choose **Follow to dist-eos1** to read that switch next. With **Follow saved switches** ticked, Netaira goes on by itself.
 - **Stopped**: the address is not in the table, a read failed (the panel says which device and why), or one of the rules below applies. **Stop** ends a search at any time; what was read so far stays.
@@ -103,7 +103,7 @@ Other switches are read over a background connection with the session's saved pa
 - its host key is already stored: connect to it once first;
 - it is not already in the path, and the path has fewer than 8 devices.
 
-**Follow saved switches** only goes on inside the starting session's folder (and its subfolders) or tags. Outside them, Netaira stops and offers **Follow to …**, so a spoofed neighbor name never takes it somewhere you did not choose.
+Find host stays inside the starting session's folder (and its subfolders) or tags. The first switch may be outside them, but then only your **Follow to …** goes on (**Follow saved switches** does not); past the first switch, a switch outside them ends the search. A spoofed neighbor name never takes it somewhere you did not choose.
 
 | Platform | ARP | MAC table | Port-channel members |
 | --- | --- | --- | --- |

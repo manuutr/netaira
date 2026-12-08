@@ -85,6 +85,8 @@ interface State {
   drawChosen: boolean
   /** Find host follows saved switches by itself. */
   follow: boolean
+  /** Find host… was chosen: its view focuses the address field once. */
+  focusFind: boolean
   open: boolean
   view: DeviceView
   /** The tab a read is running on, and what it is doing. */
@@ -97,10 +99,10 @@ interface State {
   finds: Record<string, FindHostView>
 }
 
-export const useDevice = create<State>(() => ({ skip: readSkip(), draw: readDraw(), drawChosen: readDrawChosen(), follow: readFollow(), open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {}, finds: {} }))
+export const useDevice = create<State>(() => ({ skip: readSkip(), draw: readDraw(), drawChosen: readDrawChosen(), follow: readFollow(), focusFind: false, open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {}, finds: {} }))
 
 export function openDevice(view: DeviceView, tabId?: string): void {
-  useDevice.setState({ open: true, view })
+  useDevice.setState({ open: true, view, ...(view === 'find' ? { focusFind: true } : {}) })
   if (!tabId) return
   const s = useDevice.getState()
   // Opening the neighbour view reads them once; Refresh reads again.

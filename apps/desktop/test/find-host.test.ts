@@ -176,14 +176,44 @@ describe('find host on simulated switches: core-sw1 (IOS-XE) → dist-eos1 (EOS)
     } finally {
       host.sessions.find((s) => s.name === 'leaf1')!.credentialId = 'cred-1'
     }
+    // Past the first switch, never outside the starting session's folder and tags.
     ;({ reads, start } = await setup({ folder: { leaf1: 'elsewhere' } }))
+    v = await reads.findHost(await start('core-sw1'), '10.10.30.57', true)
+    expect(v).toMatchObject({ state: 'stopped', reason: "dist-eos1 Et45 (VLAN 30) leads to leaf1, outside core-sw1's folder and tags. Past the first switch, Find host stays inside them: connect to dist-eos1 and find the host from there." })
+    // The first switch may be outside them, but only a click follows it; past it the rules apply as usual.
+    ;({ reads, start } = await setup({ folder: { 'dist-eos1': 'elsewhere' } }))
     const tabId = await start('core-sw1')
     v = await reads.findHost(tabId, '10.10.30.57', true)
-    expect(v).toMatchObject({ state: 'next', next: { name: 'leaf1', auto: false } })
+    expect(v).toMatchObject({ state: 'next', next: { name: 'dist-eos1', auto: false } })
     expect(v.reason).toMatch(/outside core-sw1's folder and tags, so it is not followed by itself\.$/)
-    // The engineer's click goes on.
     v = await reads.followHost(tabId, true)
     expect(v.state).toBe('found')
+    expect(hostPath(v)).toBe('core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth1/5 (VLAN 30)')
+  }, 60_000)
+
+  it('calls a port an access port only on whole neighbor tables, and names a table it could not read', async () => {
+    const { reads, start } = await setup()
+    const tabId = await start('core-sw1')
+    const core = host.sims[0]!.device
+    // aabb.cc00.0110 (desk 3F-14) is learned on Gi1/0/5, which has no neighbor.
+    expect(await reads.findHost(tabId, '10.10.10.57', true)).toMatchObject({ state: 'found', reason: 'Access port: core-sw1 Gi1/0/5 (VLAN 10) has no CDP or LLDP neighbor.' })
+    core.services['cdp'] = false
+    try {
+      const v = await reads.findHost(tabId, '10.10.10.57', true)
+      expect(v).toMatchObject({ state: 'found', reason: 'Access port: core-sw1 Gi1/0/5 (VLAN 10) has no LLDP neighbor (CDP is not enabled).' })
+    } finally {
+      core.services['cdp'] = true
+    }
+    // A neighbor table larger than Netaira keeps: the port's entry may be in the part it dropped.
+    const lldp = core.lldp
+    core.lldp = [...lldp, ...Array.from({ length: 60 }, (_, i) => ({ ...lldp[0]!, cdp: false, device: `far-sw${i}`, port: `Gi1/0/${i}`, sysDescr: 'Cisco IOS Software, a long system description to fill the table '.repeat(20) }))]
+    try {
+      const v = await reads.findHost(tabId, '10.10.10.57', true)
+      expect(v.state).toBe('stopped')
+      expect(v.reason).toBe("The MAC is learned on core-sw1 Gi1/0/5 (VLAN 10), but show lldp neighbors detail was larger than Netaira keeps, so Netaira can't tell whether it is an access port.")
+    } finally {
+      core.lldp = lldp
+    }
   }, 60_000)
 
   it('resolves a port-channel to its members and finds the neighbour on them', async () => {
@@ -203,6 +233,21 @@ describe('find host on simulated switches: core-sw1 (IOS-XE) → dist-eos1 (EOS)
     expect(ap).toMatchObject({ state: 'behind', reason: 'core-sw1 Gi1/0/6 (VLAN 30) leads to AP-3F-East, which is not a saved session; Netaira did not connect to it.' })
     expect(ap.hops[0]!.neighbor).toEqual({ name: 'AP-3F-East', port: 'Gi0' })
     await expect(reads.findHost(tabId, 'show run', true)).rejects.toThrow(/IPv4 address/)
+  }, 30_000)
+
+  it('AOS-CX: the whole ARP and MAC tables, searched here', async () => {
+    const cx = await simHost([{ name: 'acc-cx1', platform: 'aoscx' }])
+    try {
+      const audit = new AuditLog(openDb(':memory:'))
+      const reads = new DeviceReads({ runner: new GuardedRunner({ term: cx, settings: testSettings(), audit }), repo: { listSessions: () => cx.sessions, listFolders: () => folders, getCredential: () => ({ kind: 'password' as const }), hostKeys: () => [] }, host: cx })
+      const v = await reads.findHost((await cx.openBackground('sess-acc-cx1')).tabId, '10.10.10.57', true)
+      expect(v.hops[0]).toMatchObject({ port: '1/1/1', vlan: '10' })
+      expect(v.hops[0]!.evidence.map((e) => e.command)).toEqual(['show arp', 'show mac-address-table', 'show lldp neighbor-info detail'])
+      expect(v.state).toBe('found')
+      expect(hostPath(v)).toBe('acc-cx1 1/1/1 (VLAN 10)')
+    } finally {
+      await cx.stop()
+    }
   }, 30_000)
 
   it('Stop ends the walk and keeps what was read', async () => {
