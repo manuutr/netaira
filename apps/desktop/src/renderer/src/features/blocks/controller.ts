@@ -171,9 +171,10 @@ export class BlockController {
     this.emit()
   }
 
-  async copyOutput(b: Block): Promise<void> {
+  /** `inPlace`: the button that asked shows its own check, so no toast says it again. */
+  async copyOutput(b: Block, opts: { inPlace?: boolean } = {}): Promise<void> {
     await writeClipboard(this.output(b))
-    toast('Output copied', { description: b.command })
+    if (!opts.inPlace) toast('Output copied', { description: b.command })
   }
 
   /**

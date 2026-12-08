@@ -1,10 +1,11 @@
-import { Copy, MessageSquareText, RotateCw, Table2 } from 'lucide-react'
+import { Check, Copy, MessageSquareText, RotateCw, Table2 } from 'lucide-react'
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type RefObject } from 'react'
 import { useDrafts } from '../ai/drafts'
 import { useUi } from '../../store'
 import { fmtWhen } from '../../lib/time'
 import { cn, Tooltip } from '../../design'
 import { useShortcut } from '../../lib/actions'
+import { useCopied } from '../../lib/copied'
 import { useBlockError } from './useBlockError'
 import type { Block } from '../../lib/blocks'
 import { diffTables } from '../../lib/table'
@@ -214,6 +215,11 @@ function Toolbar({
     ask: useShortcut('blocks.ask'),
     table: useShortcut('blocks.table')
   }
+  // Copy output answers in place: the icon turns into a check for a moment (same width, so the
+  // toolbar never shifts). The shortcut, menu and palette still confirm with a toast.
+  const [copiedOn, markCopied] = useCopied()
+  const [copiedId, setCopiedId] = useState<Block['id'] | null>(null)
+  const copied = copiedOn && copiedId === block.id
   const [width, setWidth] = useState(170)
   useLayoutEffect(() => {
     const w = toolbarRef.current?.offsetWidth
@@ -252,8 +258,8 @@ function Toolbar({
       {/* P2-7: every button says what it does (an icon alone only in a narrow pane). Copy command and
           Copy for ticket live in the block's right-click menu and the palette; the time is on hover. */}
       <Tooltip label="Copy output" shortcut={keys.copyOutput}>
-        <button type="button" aria-label="Copy output" className={toolBtn} onClick={() => void ctl.copyOutput(block)}>
-          <Copy />{showLabels && <span>Copy output</span>}
+        <button type="button" aria-label={copied ? 'Output copied' : 'Copy output'} className={toolBtn} onClick={() => void ctl.copyOutput(block, { inPlace: true }).then(() => (setCopiedId(block.id), markCopied()))}>
+          <span key={copied ? 'done' : 'copy'} className={cn('hop-swap inline-flex', copied && 'text-ok')}>{copied ? <Check /> : <Copy />}</span>{showLabels && <span>Copy output</span>}
         </button>
       </Tooltip>
       <Tooltip label={`Ran at ${fmtWhen(block.closedAt, { seconds: true })}. Re-run: read-only commands run; anything else is only typed.`} shortcut={keys.rerun}>
