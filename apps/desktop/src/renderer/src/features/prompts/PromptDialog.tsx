@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import type { PromptAnswer, PromptRequest } from '@shared/types'
-import { Button, Dialog, Input, Label } from '@/design'
+import { Button, cn, Dialog, Input, Label } from '@/design'
 import { useUi } from '../../store'
 
 /** How long a sign-in answer holds the dialog when nothing else releases it (a backstop only). */
@@ -87,6 +87,9 @@ function PromptBody({ req, busy, reply }: { req: PromptRequest; busy: boolean; r
       ? p.instructions || (title.includes(req.sessionName || host) ? undefined : where)
       : `${where} needs your ${p.secret}. It is used for this connection only.`
   const errorId = `prompt-error-${req.id}`
+  // The last rejection is old news once the next answer is on its way: hidden, its line kept so
+  // the dialog doesn't shrink and grow back.
+  const error = busy ? undefined : req.error
   const submit = () => {
     if (!busy) reply(p.kind === 'keyboard-interactive' ? values : values[0] ?? '')
   }
@@ -121,8 +124,8 @@ function PromptBody({ req, busy, reply }: { req: PromptRequest; busy: boolean; r
               ref={i === 0 ? first : undefined}
               autoFocus={i === 0}
               disabled={busy}
-              aria-invalid={i === 0 && !!req.error ? true : undefined}
-              aria-describedby={i === 0 && req.error ? errorId : undefined}
+              aria-invalid={i === 0 && !!error ? true : undefined}
+              aria-describedby={i === 0 && error ? errorId : undefined}
               type={f.echo ? 'text' : 'password'}
               autoComplete={f.echo ? 'one-time-code' : 'off'}
               value={values[i] ?? ''}
@@ -131,7 +134,7 @@ function PromptBody({ req, busy, reply }: { req: PromptRequest; busy: boolean; r
           </div>
         ))}
         {req.error && (
-          <p id={errorId} role="alert" className="flex items-start gap-1.5 text-xs text-danger">
+          <p id={errorId} role={error ? 'alert' : undefined} className={cn('flex items-start gap-1.5 text-xs text-danger', !error && 'invisible')}>
             <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
             {req.error}
           </p>
