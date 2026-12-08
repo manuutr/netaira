@@ -116,6 +116,7 @@ export function makeC9800Device(t = Date.now()): Device {
     bgp: [],
     mac: [],
     lldp: [{ local: 'Te0/0/0', device: 'core-sw1', port: 'Te1/1/1', caps: 'B,R', cdp: true, platform: 'C9300-48P', holdtime: 151, ip: '10.255.0.1' }],
+    nd: [{ ip: '2001:db8:100::1', mac: '00a3.d14f.0a64', iface: 'Vlan100', age: 2 }],
     arp: [
       { ip: '10.10.100.1', mac: '00a3.d14f.0a64', iface: 'Vlan100', age: 2 },
       { ip: '192.168.99.1', mac: '00a3.d14f.0063', iface: 'GigabitEthernet0', age: 5 }
