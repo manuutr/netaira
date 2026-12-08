@@ -80,6 +80,17 @@ export function exclusion(s: Session, repo: Pick<ScopeRepo, 'getCredential'>): s
   return null
 }
 
+/**
+ * Whether a session is in the seed's own neighbourhood: its folder (with subfolders) or one of its
+ * tags. The topology walk and Find host only go past the first hop inside it, so a spoofed
+ * neighbour name elsewhere is listed, never logged into by itself.
+ */
+export function nearSeed(seed: Session, folders: Pick<Folder, 'id' | 'parentId'>[]): (s: Session) => boolean {
+  const home = seed.folderId && !seed.ephemeral ? subtree(seed.folderId, folders) : null
+  const seedTags = new Set(seed.tags.map((t) => t.toLowerCase()))
+  return (s) => (home !== null && !!s.folderId && home.has(s.folderId)) || s.tags.some((t) => seedTags.has(t.toLowerCase()))
+}
+
 export class FleetScope {
   constructor(private readonly d: ScopeDeps) {}
 
@@ -138,9 +149,7 @@ export class FleetScope {
     const { pool, term, settings, audit } = this.d
     if (!pool || !term || !settings || !audit) throw new Error('The topology walk is not available')
     // Past the first hop, walk only through the seed's own neighbourhood: its folder subtree or its tags.
-    const home = seed.folderId ? subtree(seed.folderId, this.d.repo.listFolders()) : null
-    const seedTags = new Set(seed.tags.map((t) => t.toLowerCase()))
-    const near = (s: Session) => (home !== null && !!s.folderId && home.has(s.folderId)) || s.tags.some((t) => seedTags.has(t.toLowerCase()))
+    const near = nearSeed(seed, this.d.repo.listFolders())
     const done = new Set<string>()
     let connections = 0
     let frontier: Session[] = [seed]

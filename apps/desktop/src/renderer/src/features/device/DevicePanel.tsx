@@ -1,27 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
-import { ClipboardCopy, RefreshCw, X } from 'lucide-react'
-import type { ChangeReport, CheckDiff, NeighborLink, NeighborView } from '@shared/device-reads'
-import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn } from '../../design'
+import { ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
+import { hostPath, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
+import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
 import { scrubTerminalText } from '../../lib/command-evidence'
-import { changeReportTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
+import { changeReportTicket, findHostTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
 import { toast } from '../../lib/notify'
 import { activeTab, sessionById, useUi } from '../../store'
 import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
 import { fmtDelta, fmtValue, sparkPoints, trends, type TrendRow } from './trends'
-import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, listenWatches, loadNeighbors, loadPlan, saveNotes, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
+import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, findHost, followHost, listenWatches, loadNeighbors, loadPlan, saveNotes, setFollow, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
 import { ago, elapsed, fmtTime } from '../../lib/time'
 
 const VIEWS = [
-  { value: 'neighbors', label: 'Neighbors' },
-  { value: 'check', label: 'Check' },
-  { value: 'watch', label: 'Watch' },
-  { value: 'notes', label: 'Notes' }
+  { value: 'neighbors', label: 'Neighbors', icon: <Network /> },
+  { value: 'check', label: 'Check', icon: <GitCompareArrows /> },
+  { value: 'watch', label: 'Watch', icon: <Eye /> },
+  { value: 'find', label: 'Find host', icon: <LocateFixed /> },
+  { value: 'notes', label: 'Notes', icon: <NotebookPen /> }
 ] as const
+const LABELS = VIEWS.map(({ value, label }) => ({ value, label }))
+
+/** Under this width the five labels don't fit: the views show as icons, named by their tooltips. */
+const VIEWS_MIN_PX = 312
 
 /** Copy Markdown for a ticket (local clipboard only). */
 function CopyTicket({ text, what }: { text: () => string; what: string }) {
@@ -77,6 +82,15 @@ export function DevicePanel(): React.JSX.Element {
   // B24: the view is shared, the reads are per tab. Focusing another connection (a second one to the
   // same device, a split) with Check open loads that tab's checks; they were only loaded on a click.
   const tabId = tab?.tabId
+  const bar = useRef<HTMLDivElement>(null)
+  const [compact, setCompact] = useState(false)
+  useEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setCompact(el.clientWidth < VIEWS_MIN_PX))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
   useEffect(() => {
     if (!tabId || !connected || view !== 'check') return
     const s = useDevice.getState()
@@ -89,8 +103,8 @@ export function DevicePanel(): React.JSX.Element {
           <Button variant="ghost" size="icon-sm" aria-label="Close the device panel" onClick={closeDevice}><X /></Button>
         </Tooltip>
       </PanelHeader>
-      <div className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
-        <Segmented label="Device view" size="sm" value={view} onChange={setView} items={VIEWS} />
+      <div ref={bar} className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2">
+        <Segmented label="Device view" size="sm" value={view} onChange={setView} items={compact ? VIEWS : LABELS} iconOnly={compact} />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
         {view === 'notes' && session ? (
@@ -101,6 +115,8 @@ export function DevicePanel(): React.JSX.Element {
           <Neighbors tabId={tab.tabId} session={session?.name ?? ''} />
         ) : view === 'check' ? (
           <ChangeCheck tabId={tab.tabId} session={session?.name ?? ''} />
+        ) : view === 'find' ? (
+          <FindHost key={tab.tabId} tabId={tab.tabId} session={session?.name ?? ''} />
         ) : (
           <Watch tabId={tab.tabId} session={session?.name ?? ''} />
         )}
@@ -542,6 +558,86 @@ function watchChangesText(w: WatchState, changes: WatchState['reads'], rows: Tre
     for (const r of rows) out.push(`${r.line}  [${r.label}: ${fmtValue(r.value)}, ${fmtDelta(r.delta)}]`)
   }
   return out.join('\n')
+}
+
+// ------------------------------------------------------------------ find host
+
+const FIND_TONE: Record<FindHostView['state'], string> = { found: 'text-ok', behind: 'text-fg-muted', next: 'text-fg-muted', stopped: 'text-warn' }
+
+function FindHost({ tabId, session }: { tabId: string; session: string }) {
+  const v = useDevice((s) => s.finds[tabId])
+  const busy = useDevice((s) => !!s.busy)
+  const follow = useDevice((s) => s.follow)
+  const [query, setQuery] = useState(v?.query ?? '')
+  const can = !!query.trim() && !busy
+  return (
+    <div className="space-y-3">
+      <form className="space-y-2" onSubmit={(e) => (e.preventDefault(), can && void findHost(tabId, query.trim()))}>
+        <label htmlFor="find-host-query" className="block text-xs font-medium text-fg-muted">IP or MAC address</label>
+        <div className="flex gap-2">
+          <Input id="find-host-query" autoFocus value={query} maxLength={64} spellCheck={false} autoComplete="off" className={cn('min-w-0 flex-1', dataText)} placeholder="10.10.30.57 or aabb.cc00.0230" onChange={(e) => setQuery(e.target.value)} />
+          <Button type="submit" variant="primary" size="sm" disabled={!can} disabledReason={busy ? 'Wait for the current read to finish' : 'Enter an IP or MAC address'}>Find</Button>
+        </div>
+        <Tooltip label="Read each saved switch on the way without asking, inside this session's folder and tags">
+          <label className="flex w-fit items-center gap-2 text-xs text-fg-muted">
+            <input type="checkbox" className="accent-[var(--c-accent)]" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
+            Follow saved switches
+          </label>
+        </Tooltip>
+      </form>
+      <Status tabId={tabId} />
+      {v && <FindResult v={v} tabId={tabId} session={session} />}
+    </div>
+  )
+}
+
+function FindResult({ v, tabId, session }: { v: FindHostView; tabId: string; session: string }) {
+  const busy = useDevice((s) => !!s.busy)
+  const path = hostPath(v)
+  return (
+    <section aria-label="Find host result" data-state={v.state} className="space-y-2 border-t border-line pt-3">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate text-xs text-fg-subtle">
+          <span className={dataText}>{v.query}{v.ip && v.mac ? ` · ${v.mac}` : ''}</span> · {time(v.at)}
+        </span>
+        <CopyTicket what="host path" text={() => findHostTicket(v, session)} />
+      </div>
+      {path && <p data-testid="host-path" className={cn('selectable break-words text-sm text-fg', dataText)}>{path}</p>}
+      <p className={cn('break-words text-xs', FIND_TONE[v.state])}>{v.reason}</p>
+      {v.state === 'next' && v.next && (
+        <Tooltip label={`Read ${v.next.name} over a background connection (matched by ${v.next.by})`}>
+          <Button size="sm" disabled={busy} onClick={() => void followHost(tabId)}>Follow to {v.next.name}</Button>
+        </Tooltip>
+      )}
+      <ol aria-label="Devices on the way" className="space-y-1">
+        {v.hops.map((h, i) => <HopRow key={`${h.sessionId}-${i}`} h={h} />)}
+      </ol>
+    </section>
+  )
+}
+
+function HopRow({ h }: { h: FindHostHop }) {
+  const where = [h.port, h.vlan && `VLAN ${h.vlan}`].filter(Boolean).join(' · ')
+  return (
+    <li aria-label={`${h.device}${where ? ` ${where}` : ''}`}>
+      <details className="group rounded-md">
+        <summary className={cn('flex min-w-0 cursor-default list-none items-baseline gap-2 rounded-sm px-1 py-0.5 hover:bg-hover', dataText)}>
+          <span className="shrink-0 text-sm text-fg">{h.device}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={h.members?.length ? `${h.port}: ${h.members.join(', ')}` : h.port}>{where || '—'}</span>
+          {h.neighbor && <span className="min-w-0 max-w-[45%] truncate font-sans text-xs text-fg-subtle" title={h.neighbor.name}>{h.neighbor.session ? `to ${h.neighbor.session.name}` : h.neighbor.name}</span>}
+        </summary>
+        <ul aria-label={`Reads on ${h.device}`} className={cn('space-y-1 pt-1 pl-1 text-xs', dataText)}>
+          {h.members?.length ? <li className="text-fg-subtle">{h.port}: {h.members.join(', ')}</li> : null}
+          {h.evidence.map((e, i) => (
+            <li key={i} className="min-w-0">
+              <div className="truncate text-fg-subtle" title={e.command}>{e.command}{e.status !== 'ok' && <span className="text-warn"> · {e.status}{e.reason ? `: ${e.reason}` : ''}</span>}</div>
+              {e.line && <div className="selectable truncate text-fg-muted" title={e.line}>{e.line}</div>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
+  )
 }
 
 // ------------------------------------------------------------------ notes

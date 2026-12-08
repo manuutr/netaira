@@ -625,6 +625,13 @@ describe('IPC never returns secrets', () => {
       await expect(call('device:checkAfter', { tabId: 'tab-ai' })).rejects.toThrow(/before snapshot/)
     }
     await call('device:checkForget', { tabId: 'tab-ai' })
+    // Find host: an address and the Follow switch only; main checks the address and builds the commands.
+    for (const bad of [{ tabId: 'tab-ai', query: '10.1.1.1' }, { tabId: 'tab-ai', query: '', follow: false }, { tabId: 'tab-ai', query: 'x'.repeat(65), follow: false }, { tabId: 'tab-ai', query: '10.1.1.1', follow: true, sessionId: 's' }])
+      expect(() => handlers['device:findHost']!.schema.parse(bad)).toThrow()
+    expect(() => handlers['device:followHost']!.schema.parse({ tabId: 'tab-ai', follow: true, sessionId: 's' })).toThrow()
+    await expect(call('device:findHost', { tabId: 'tab-other', query: '10.1.1.1', follow: false })).rejects.toThrow(/not open in this window/)
+    await expect(call('device:findHost', { tabId: 'tab-ai', query: 'show run', follow: false })).rejects.toThrow(/IPv4 address/)
+    await expect(call('device:followHost', { tabId: 'tab-ai', follow: false })).rejects.toThrow(/no switch to follow/)
   })
 
   it('watch channels: a read-only command on a tab of this window; refusals before any connection', async () => {

@@ -1,6 +1,6 @@
 # Safety and audit
 
-Netaira sends commands to devices for you in several ways: the assistant, fleet workers, snippets, the button bar, send to many, multi-device runs, the neighbors view, change checks, watched commands, command block re-runs, config backups and the auto-detect probe. All of them go through the same rules. What you type into the terminal yourself is never filtered.
+Netaira sends commands to devices for you in several ways: the assistant, fleet workers, snippets, the button bar, send to many, multi-device runs, the neighbors view, change checks, watched commands, Find host, command block re-runs, config backups and the auto-detect probe. All of them go through the same rules. What you type into the terminal yourself is never filtered.
 
 All enforcement runs outside the window. The window, and the model, can only ask.
 

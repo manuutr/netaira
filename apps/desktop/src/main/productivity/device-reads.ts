@@ -1,7 +1,9 @@
 import { EQUIVALENTS, type PlatformId } from '@netaira/cli-model'
-import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type NeighborLink, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
+import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type FindHostEvidence, type FindHostHop, type FindHostView, type NeighborLink, type NeighborMatchBy, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
 import type { Session, SessionPlatform } from '@shared/types'
-import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS } from '../fleet/topology'
+import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
+import { exclusion, nearSeed, type ScopeRepo } from '../fleet/scope'
+import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findMac, isChannel, macHex, parseTarget, sviVlan } from './find-host'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
 import { sameHost } from '@shared/cli'
@@ -273,7 +275,8 @@ interface Snapshot {
 
 export interface DeviceReadsDeps {
   runner: GuardedRunner
-  repo: { listSessions(): Session[] }
+  /** Find host follows CDP/LLDP to saved sessions by fleet's rules, so it needs the folders, credentials and host keys too. */
+  repo: Pick<ScopeRepo, 'listSessions'> & Partial<Pick<ScopeRepo, 'listFolders' | 'getCredential' | 'hostKeys'>>
   /**
    * The background connection Watch and backups use (stored credentials only, no prompts, no
    * window), so the reads never scroll through the user's terminal (G12). Absent in some tests.
@@ -291,12 +294,39 @@ export function readsInBackground(s: Session): boolean {
   return s.protocol === 'ssh' && !s.ephemeral && (!!s.credentialId || !!s.options?.ssh?.useAgent)
 }
 
+/** Find host: at most this many devices in one path (the start device included). */
+export const MAX_FIND_HOPS = 8
+/** Walks kept for Follow (the oldest is dropped). */
+const MAX_WALKS = 32
+
+/** Read-only commands on one device, one at a time; `close` ends the background connection. */
+interface Reader {
+  hostname: string
+  run(command: string): Promise<ReadStep & { output: string }>
+  close(): void
+}
+
+/** A Find host walk between clicks: the view so far, and the saved switch Follow would go to. */
+interface Walk {
+  view: FindHostView
+  seed: Session
+  visited: Set<string>
+  /** 12 hex digits, once known. */
+  mac?: string
+  vlan?: string
+  pending?: Session
+}
+
+/** Truncated output (the 64 KB tail is kept) can never answer "not here". */
+const cut = (output: string): boolean => output.startsWith('…\n')
+
 const NOT_EXEC = 'The session is in configuration mode. Leave it (end or exit) and try again: show commands only run at the exec prompt.'
 
 export class DeviceReads {
   private readonly snapshots = new Map<string, Snapshot>()
   /** Tabs with a read running, and how to stop it. */
   private readonly busy = new Map<string, AbortController>()
+  private readonly walks = new Map<string, Walk>()
 
   constructor(private readonly d: DeviceReadsDeps) {}
 
@@ -342,6 +372,200 @@ export class DeviceReads {
       view.links = [...links.values()].sort((a, b) => (a.localPort ?? '~').localeCompare(b.localPort ?? '~', undefined, { numeric: true }) || a.name.localeCompare(b.name))
       return view
     })
+  }
+
+  // ---------------------------------------------------------------- find host
+
+  /**
+   * Find a host by IPv4 or MAC address, starting from the tab's device: ARP for the MAC, the MAC
+   * table for the port, port-channel members, then the CDP/LLDP neighbour on that port. A
+   * neighbour that is a saved session is offered (`next`), or followed when `follow` is on and
+   * fleet's walk rules allow it. Reads on other devices use background connections with stored
+   * credentials; nothing is kept but the walk itself, in memory, for Follow.
+   */
+  async findHost(tabId: string, query: string, follow: boolean): Promise<FindHostView> {
+    const target = parseTarget(query)
+    return this.once(tabId, async () => {
+      const tab = this.tab(tabId)
+      if (!FIND_COMMANDS[tab.session.platform]) throw new Error(`Find host works on ${FIND_PLATFORMS} (this session's platform is ${tab.session.platform || 'not set'})`)
+      const text = target.kind === 'ip' ? target.ip : target.mac
+      const view: FindHostView = { tabId, query: text, ...(target.kind === 'ip' ? { ip: target.ip } : { mac: target.mac }), hops: [], state: 'stopped', reason: '', at: Date.now() }
+      const walk: Walk = { view, seed: tab.session, visited: new Set([tab.session.id]), ...(target.kind === 'mac' ? { mac: macHex(target.mac)! } : {}) }
+      this.walks.delete(tabId)
+      this.walks.set(tabId, walk)
+      while (this.walks.size > MAX_WALKS) this.walks.delete(this.walks.keys().next().value!)
+      await this.guarded(walk, async () => {
+        const r = await this.reader(tabId, 'find-host', `find host ${text}`)
+        try {
+          await this.hop(walk, r, tab.session, true)
+        } finally {
+          r.close()
+        }
+        if (follow) await this.onward(walk, tabId)
+      })
+      return { ...view, at: Date.now() }
+    })
+  }
+
+  /** Go on to the saved switch the walk stopped at; with `follow`, keep following by the rules. */
+  async followHost(tabId: string, follow: boolean): Promise<FindHostView> {
+    return this.once(tabId, async () => {
+      const walk = this.walks.get(tabId)
+      if (!walk?.pending || walk.view.state !== 'next') throw new Error('There is no switch to follow: find the host again')
+      await this.guarded(walk, async () => {
+        await this.step(walk, tabId)
+        if (follow) await this.onward(walk, tabId)
+      })
+      return { ...walk.view, at: Date.now() }
+    })
+  }
+
+  /** Keep following while the next switch may be followed by itself. */
+  private async onward(walk: Walk, tabId: string): Promise<void> {
+    while (walk.view.state === 'next' && walk.view.next?.auto) await this.step(walk, tabId)
+  }
+
+  /** Stop and errors end the walk with a reason; the hops read so far stay. */
+  private async guarded(walk: Walk, fn: () => Promise<void>): Promise<void> {
+    try {
+      await fn()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      this.end(walk, 'stopped', msg === 'Stopped' ? 'Stopped.' : msg)
+    }
+  }
+
+  private end(walk: Walk, state: FindHostView['state'], reason: string): void {
+    walk.view.state = state
+    walk.view.reason = reason
+    walk.view.next = undefined
+    walk.pending = undefined
+  }
+
+  /** Connect to the pending saved switch in the background and read it. */
+  private async step(walk: Walk, tabId: string): Promise<void> {
+    const s = walk.pending!
+    walk.pending = undefined
+    walk.view.next = undefined
+    walk.visited.add(s.id)
+    const signal = this.busy.get(tabId)?.signal
+    if (!this.d.host) return this.end(walk, 'stopped', `Netaira can't open a background connection to ${s.name} here`)
+    let id: string
+    try {
+      id = (await this.d.host.openBackground(s.id, signal)).tabId
+    } catch (e) {
+      if (signal?.aborted) throw new Error('Stopped')
+      return this.end(walk, 'stopped', `Could not connect to ${s.name}: ${e instanceof Error ? e.message : String(e)}.`)
+    }
+    const bg = this.d.runner.term.get(id)
+    const at = bg ? await this.d.runner.term.prompt(bg) : null
+    const run = this.runOn(id, true, s, 'find-host', `find host ${walk.view.query}`, signal)
+    try {
+      if (!at || at.mode === 'config') return this.end(walk, 'stopped', `${s.name} did not reach the exec prompt.`)
+      await this.hop(walk, { hostname: at.hostname, run, close: () => {} }, s, false)
+    } finally {
+      this.d.host.close(id)
+    }
+  }
+
+  /** Read one device: ARP (first device, IP lookups), the MAC table, port-channel members, the neighbour on the port. */
+  private async hop(walk: Walk, r: Reader, s: Session, first: boolean): Promise<void> {
+    const v = walk.view
+    const platform = s.platform as SessionPlatform
+    const cmds = FIND_COMMANDS[platform]
+    if (!cmds) return this.end(walk, 'stopped', `${s.name} is ${platform || 'of an unknown platform'}; Find host works on ${FIND_PLATFORMS}.`)
+    const h: FindHostHop = { sessionId: s.id, device: s.name, platform, evidence: [] }
+    v.hops.push(h)
+    const read = async (command: string) => {
+      const x = await r.run(command)
+      const e: FindHostEvidence = { command, status: x.status, ...(x.reason ? { reason: cleanLine(x.reason) } : {}) }
+      h.evidence.push(e)
+      return { ...x, e }
+    }
+    const failed = (x: { command: string; status: string; reason?: string }) => this.end(walk, 'stopped', `${s.name}: ${x.command} ${x.status === 'error' ? 'failed' : `ended with ${x.status}`}${x.reason ? `: ${cleanLine(x.reason)}` : ''}.`)
+    let routed: string | undefined
+    if (first && v.ip) {
+      const x = await read(cmds.arp(v.ip))
+      if (x.status !== 'ok') return failed(x)
+      const a = findArp(x.output, x.command, v.ip)
+      if (a) x.e.line = a.line
+      if (!a) return this.end(walk, 'stopped', cut(x.output) ? `The ARP table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.` : `${s.name} has no ARP entry for ${v.ip}. Start from the host's gateway, or enter its MAC address.`)
+      if (a.incomplete) return this.end(walk, 'stopped', `The ARP entry for ${v.ip} on ${s.name} is incomplete: the host does not answer ARP.`)
+      walk.mac = macHex(a.mac)!
+      v.mac = a.mac
+      walk.vlan = sviVlan(a.iface)
+      // ARP on a routed port: the host is cabled to it, no MAC table involved.
+      if (!walk.vlan && a.iface) routed = a.iface
+    }
+    const x = await read(cmds.mac(walk.mac!))
+    if (x.status !== 'ok') return failed(x)
+    const m = findMac(platform, x.output, x.command, walk.mac!, walk.vlan)
+    if (m) x.e.line = m.line
+    if (m?.own) return this.end(walk, 'stopped', `${v.mac} is ${s.name}'s own address (${m.port}).`)
+    if (!m && !routed) return this.end(walk, 'stopped', cut(x.output) ? `The MAC table of ${s.name} was larger than Netaira keeps, so ${v.mac} could not be looked up.` : `${v.mac} is not in the MAC table of ${s.name}${first ? '' : ' (it may have aged out)'}.`)
+    h.port = m?.port ?? routed
+    walk.vlan = m?.vlan ?? walk.vlan
+    if (walk.vlan) h.vlan = walk.vlan
+    let ports = [h.port!]
+    if (isChannel(h.port!)) {
+      if (!cmds.lag) return this.end(walk, 'stopped', `${h.port} on ${s.name} is a port-channel, and Netaira can't read its members on this platform.`)
+      const c = await read(cmds.lag)
+      if (c.status !== 'ok') return failed(c)
+      const { members, line } = channelMembers(c.output, h.port!)
+      if (line) c.e.line = line
+      if (!members.length) return this.end(walk, 'stopped', `Netaira could not read the members of ${h.port} on ${s.name}.`)
+      h.members = members
+      ports = members
+    }
+    // The CDP/LLDP neighbour on the port (or its members), from Neighbors' parsers.
+    const links: LinkEntry[] = []
+    let read_ = 0
+    for (const command of TOPOLOGY_COMMANDS[platform] ?? []) {
+      const n = await read(command)
+      if (n.status !== 'ok') continue
+      read_++
+      const want = new Set(ports.map(portKey))
+      for (const l of parseLinks(platform, command, n.output)) if (l.localPort && want.has(portKey(l.localPort)) && !links.some((k) => k.name === l.name)) links.push(l)
+      if (TOPOLOGY_ALTERNATIVES[platform]) break
+    }
+    if (!read_) return this.end(walk, 'stopped', `No neighbor table could be read on ${s.name}, so Netaira can't tell what is on ${h.port}.`)
+    const where = `${s.name} ${h.port}${walk.vlan ? ` (VLAN ${walk.vlan})` : ''}`
+    if (!links.length) return this.end(walk, 'found', `Access port: ${where} has no CDP or LLDP neighbor.`)
+    const sessions = this.d.repo.listSessions().filter((x) => !x.ephemeral)
+    const matched = links.map((l) => ({ l, m: matchSession(l, sessions) })).filter((x) => x.m)
+    const ids = new Set(matched.map((x) => x.m!.session.id))
+    const shown = (l: LinkEntry) => ({ name: l.shown, ...(l.remotePort ? { port: l.remotePort } : {}) })
+    if (ids.size > 1) {
+      h.neighbor = shown(matched[0]!.l)
+      return this.end(walk, 'stopped', `The members of ${h.port} on ${s.name} lead to several saved switches (${[...new Set(matched.map((x) => x.m!.session.name))].join(', ')}). Connect to the one you want and find the host from there.`)
+    }
+    if (!matched.length) {
+      h.neighbor = shown(links[0]!)
+      return this.end(walk, 'behind', `${where} leads to ${links.map((l) => l.shown).join(', ')}, which is not a saved session; Netaira did not connect to it.`)
+    }
+    const { l, m: to } = matched[0]!
+    h.neighbor = { ...shown(l), session: { id: to!.session.id, name: to!.session.name, by: to!.by } }
+    this.offer(walk, to!.session, to!.by, where)
+  }
+
+  /**
+   * Offer the next saved switch, or stop with the rule that forbids it (fleet's topology walk):
+   * a background connection must be possible, its host key already stored, no loop, at most
+   * MAX_FIND_HOPS devices. Follow saved switches only follows inside the starting device's folder
+   * (with subfolders) or tags; outside them the engineer's click is needed.
+   */
+  private offer(walk: Walk, s: Session, by: NeighborMatchBy, where: string): void {
+    const repo = this.d.repo
+    if (walk.visited.has(s.id)) return this.end(walk, 'stopped', `${where} leads back to ${s.name}, which this search already read (a loop).`)
+    if (walk.view.hops.length >= MAX_FIND_HOPS) return this.end(walk, 'stopped', `${where} leads to ${s.name}; Find host stops after ${MAX_FIND_HOPS} devices.`)
+    const why = repo.getCredential ? exclusion(s, { getCredential: repo.getCredential.bind(repo) }) : 'Netaira cannot check its sign-in here'
+    if (why) return this.end(walk, 'stopped', `${where} leads to ${s.name}, which Netaira can't read in the background: ${why}.`)
+    if (!repo.hostKeys?.(s.host, s.port).length) return this.end(walk, 'stopped', `${where} leads to ${s.name}, which has no stored host key. Connect to it once, then find the host again.`)
+    const near = repo.listFolders ? nearSeed(walk.seed, repo.listFolders()) : () => false
+    walk.pending = s
+    walk.view.state = 'next'
+    walk.view.next = { name: s.name, by, auto: near(s) }
+    walk.view.reason = near(s) ? `${where} leads to ${s.name}.` : `${where} leads to ${s.name}, outside ${walk.seed.name}'s folder and tags, so it is not followed by itself.`
   }
 
   /** The commands a change check would run on this tab. */
@@ -454,30 +678,57 @@ export class DeviceReads {
    * `untilOk`: the commands are alternatives; stop at the first one that reads.
    */
   private async read(tabId: string, commands: string[], source: Source, note: string, untilOk?: boolean): Promise<{ hostname: string; results: (ReadStep & { output: string })[] }> {
+    const r = await this.reader(tabId, source, note)
+    const results: (ReadStep & { output: string })[] = []
+    try {
+      for (const command of commands) {
+        const x = await r.run(command)
+        results.push(x)
+        if (untilOk && x.status === 'ok') break
+      }
+    } finally {
+      r.close()
+    }
+    return { hostname: r.hostname, results }
+  }
+
+  /** A reader for the tab's device: a background connection when it can, else the tab (see `read`). */
+  private async reader(tabId: string, source: Source, note: string): Promise<Reader> {
     const tab = this.tab(tabId)
     const p = await this.d.runner.term.prompt(tab)
     // Even with a background connection: a change being typed in the tab is not finished yet.
     if (p.mode === 'config') throw new Error(NOT_EXEC)
     const signal = this.busy.get(tabId)?.signal
     const bg = await this.background(tab.session, p, signal)
-    const runOn = bg ?? tabId
-    const results: (ReadStep & { output: string })[] = []
-    try {
-      for (const command of commands) {
-        if (signal?.aborted) throw new Error('Stopped')
-        const plan = await this.d.runner.analyze(runOn, [command], { readOnly: true })
-        if (!plan) throw new Error(bg ? 'The background connection closed' : 'The tab is closed')
-        const r = await this.d.runner.run(runOn, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note: bg ? `${note}, background connection` : note, session: tab.session, ...(bg ? {} : { fold: 'read' as const }), ...(signal ? { signal } : {}) })
-        if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
-        results.push({ command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) })
-        if (untilOk && r.status === 'ok') break
+    let count = 0
+    let last = ''
+    const run = this.runOn(bg ?? tabId, !!bg, tab.session, source, note, signal)
+    return {
+      hostname: p.hostname,
+      run: async (command) => {
+        const x = await run(command)
+        count++
+        last = command
+        return x
+      },
+      close: () => {
+        if (bg) this.d.host!.close(bg)
+        // Folded on the user's tab: one line for the batch, where they can see it ran there.
+        else if (count) this.d.runner.term.note?.(tab, `Device panel read ${count === 1 ? last : `${count} show commands`} here; output in the panel`)
       }
-    } finally {
-      if (bg) this.d.host!.close(bg)
-      // Folded on the user's tab: one line for the batch, where they can see it ran there.
-      else if (results.length) this.d.runner.term.note?.(tab, `Device panel read ${results.length === 1 ? results[0]!.command : `${results.length} show commands`} here; output in the panel`)
     }
-    return { hostname: p.hostname, results }
+  }
+
+  /** One read-only command on a tab or background connection, through the guard and the audit log. */
+  private runOn(runOn: string, bg: boolean, session: Session, source: Source, note: string, signal?: AbortSignal): (command: string) => Promise<ReadStep & { output: string }> {
+    return async (command) => {
+      if (signal?.aborted) throw new Error('Stopped')
+      const plan = await this.d.runner.analyze(runOn, [command], { readOnly: true })
+      if (!plan) throw new Error(bg ? 'The background connection closed' : 'The tab is closed')
+      const r = await this.d.runner.run(runOn, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note: bg ? `${note}, background connection` : note, session, ...(bg ? {} : { fold: 'read' as const }), ...(signal ? { signal } : {}) })
+      if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
+      return { command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
+    }
   }
 
   /**

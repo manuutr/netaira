@@ -482,12 +482,12 @@ const ageHms = (mins: number): string => {
   return `${two(Math.floor(s / 3600))}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`
 }
 
-export function showIpArp(d: Device, vrf?: string): string {
+export function showIpArp(d: Device, vrf?: string, ip?: string): string {
   const names = vrfNames(d)
   const want = vrf === 'all' ? names : [vrf ?? 'default']
   const entries = d.arp
     .map((a) => ({ a, i: d.interfaces.find((x) => x.name === a.iface) }))
-    .filter((e) => e.i && operUp(d, e.i) && want.includes(ifVrf(e.i)))
+    .filter((e) => e.i && operUp(d, e.i) && want.includes(ifVrf(e.i)) && (ip === undefined || e.a.ip === ip))
     .sort((x, y) => names.indexOf(ifVrf(x.i!)) - names.indexOf(ifVrf(y.i!)))
   return [
     '',

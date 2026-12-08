@@ -412,6 +412,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'device.neighbors': t('CDP/LLDP &neighbors', { kind: 'checkbox', checked: () => useDevice.getState().open && useDevice.getState().view === 'neighbors' }),
   'device.changeCheck': t('C&hange check…'),
   'device.watch': t('&Watch a show command…'),
+  'device.findHost': t('&Find host…'),
   'device.notes': t('Session no&tes'),
   'multi.send': t('Send to &many…'),
   'multi.run': t('Run on many de&vices…'),

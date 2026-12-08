@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, FileClock, FolderOpen, Eye, GitCompareArrows, Network, NotebookPen, Server, SquareTerminal } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight, FileClock, FolderOpen, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, Server, SquareTerminal } from 'lucide-react'
 import { registerActions } from '../../lib/actions'
 import { BACKUP_ACTIONS } from '../backups/actions'
 import { activeBlocks, BLOCK_ACTIONS } from '../blocks/actions'
@@ -78,6 +78,15 @@ export function installExternalActions(): void {
       keys: ['Mod+Alt+W'],
       when: () => !!liveTab(),
       run: () => openDevice('watch', liveTab() ?? undefined)
+    },
+    {
+      id: 'device.findHost',
+      title: 'Find host…',
+      category: 'Sessions',
+      icon: LocateFixed,
+      keywords: 'find locate trace host ip mac address arp mac-address-table port access switch where is',
+      when: () => !!liveTab(),
+      run: () => openDevice('find', liveTab() ?? undefined)
     },
     {
       id: 'device.notes',

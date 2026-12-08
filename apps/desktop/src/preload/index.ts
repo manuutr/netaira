@@ -284,6 +284,8 @@ const api: NetairaApi = {
   },
   device: {
     neighbors: (tabId) => inv('device:neighbors', { tabId }),
+    findHost: (tabId, query, follow) => inv('device:findHost', { tabId, query, follow }),
+    followHost: (tabId, follow) => inv('device:followHost', { tabId, follow }),
     checkPlan: (tabId) => inv('device:checkPlan', { tabId }),
     checkBefore: (tabId, checks) => inv('device:checkBefore', checks ? { tabId, checks } : { tabId }),
     cancel: (tabId) => inv('device:cancel', { tabId }),
