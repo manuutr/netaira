@@ -54,7 +54,7 @@ export function TableView({ ctl }: { ctl: BlockController }): React.JSX.Element 
   ) : undefined
 
   return (
-    <div data-table-drawer className="table-drawer absolute inset-x-0 bottom-0 z-20 flex min-h-0 flex-col border-t border-line-strong bg-surface shadow-overlay animate-pop-in">
+    <div data-table-drawer className="table-drawer absolute inset-x-0 bottom-0 z-20 flex min-h-0 flex-col border-t border-line-strong bg-surface shadow-overlay animate-evidence-in">
       <ViewerGrip onClose={close} />
       <DataTable
         label={`Table: ${block.command}`}
