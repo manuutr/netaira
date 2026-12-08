@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { hostPath, type ChangeReport, type CheckId, type FindHostView, type NeighborView, type SnapshotSummary, type WatchEvent, type WatchInfo } from '@shared/device-reads'
 import { useUi } from '../../store'
+import { terminals } from '../../lib/terminals'
 import { errorText } from '../../lib/errors'
 import { announce } from '../a11y/LiveRegion'
 
@@ -110,7 +111,13 @@ export function openDevice(view: DeviceView, tabId?: string): void {
   if (view === 'check' && !s.plans[tabId]) void loadPlan(tabId)
 }
 
-export const closeDevice = (): void => useDevice.setState({ open: false })
+/** Close the panel; focus inside it goes back to the terminal instead of being dropped on <body>. */
+export function closeDevice(): void {
+  const inside = !!document.activeElement?.closest('[data-device-panel]')
+  useDevice.setState({ open: false })
+  const id = useUi.getState().activeTabId
+  if (inside && id) terminals.get(id)?.focus()
+}
 
 const setFor = <K extends 'neighbors' | 'plans' | 'reports' | 'errors' | 'watches' | 'finds'>(key: K, tabId: string, value: State[K][string] | undefined) =>
   useDevice.setState((s) => {
