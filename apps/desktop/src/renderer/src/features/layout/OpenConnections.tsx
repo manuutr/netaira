@@ -25,6 +25,7 @@ import { airaActivityText } from '../ai/aira-state'
 import { useShortcutMap } from '../../lib/actions'
 import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
+import { useChangeWindow } from '../terminal/change-window'
 
 const DRAG_THRESHOLD = 4
 
@@ -53,6 +54,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   const aira = airaMarkWins(activity, glyph) ? activity : null
   const session = useUi((x) => sessionById(x, focused?.sessionId))
   const quick = useUi((x) => (focused ? x.quick.some((q) => q.id === focused.sessionId) : false))
+  const windowSet = useChangeWindow((x) => (focused ? !!x.byTab[focused.tabId] : false))
   const accent = session?.color ? COLOR_CLASS[session.color] : undefined
   const paneCount = panes(ws.root).length
   const unsaved = tabs.some((t) => t.unsaved && t.state === 'connected')
@@ -194,6 +196,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
               <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.netaira.term.reconnect(focused.tabId).catch(() => {})} />
               <CM.Separator className={menuSeparator} />
               <ContextItem label="Set platform…" onSelect={() => openSetPlatform(focused.sessionId)} />
+              <ContextItem label={windowSet ? 'Change window…' : 'Set a change window…'} onSelect={() => useChangeWindow.getState().edit(focused.tabId)} />
               {session?.protocol === 'ssh' && (
                 <>
                   <ContextItem

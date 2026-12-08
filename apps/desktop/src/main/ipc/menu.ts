@@ -13,6 +13,7 @@ import { handler as h, registerAll, type Handler } from '.'
  *   fixed list. No string from the renderer is ever run, opened or used as a path.
  * - `app:info`: versions for Help › About.
  * - `app:saveOutput`: File › Save output as… The path comes from main's own save dialog.
+ * - `app:saveChangeRecord`: a finished change's record (Markdown) from its card, the same way.
  */
 const noControl = /^[^\u0000-\u001f\u007f]*$/
 const label = z.string().min(1).max(120).regex(noControl)
@@ -45,13 +46,21 @@ export const SaveOutput = z
   })
   .strict()
 
+/** A change record: a `.md` file name (no folder) and the Markdown the card built. */
+export const SaveChangeRecord = z
+  .object({
+    name: z.string().min(4).max(120).regex(/^[^/\\:*?"<>|\u0000-\u001f]+\.md$/),
+    text: z.string().max(4 * 1024 * 1024)
+  })
+  .strict()
+
 export interface MenuDeps {
   /** A window sent a new snapshot. */
   snapshot(s: MenuSnapshot, sender: Electron.WebContents): void
   command(id: MainCommand, sender: Electron.WebContents): void | Promise<void>
   info(): AppInfo
   /** Main's save dialog; null when cancelled. */
-  savePath(name: string): Promise<string | null>
+  savePath(name: string, kind?: 'output' | 'change-record'): Promise<string | null>
   write(path: string, text: string): Promise<void>
 }
 
@@ -62,6 +71,12 @@ export function menuHandlers(deps: MenuDeps): Record<string, Handler> {
     'app:info': h({ parse: (): undefined => undefined }, () => deps.info()),
     'app:saveOutput': h(SaveOutput, async ({ name, text }) => {
       const path = await deps.savePath(name)
+      if (!path) return null
+      await deps.write(path, text)
+      return path
+    }),
+    'app:saveChangeRecord': h(SaveChangeRecord, async ({ name, text }) => {
+      const path = await deps.savePath(name, 'change-record')
       if (!path) return null
       await deps.write(path, text)
       return path

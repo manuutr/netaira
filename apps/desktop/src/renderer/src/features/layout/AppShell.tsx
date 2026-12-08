@@ -1,4 +1,5 @@
 import { ChangePlanDialog } from '../ai/ChangePlanDialog'
+import { ChangeWindowDialog } from '../terminal/ChangeWindowDialog'
 import { PersonaDialog } from '../ai/PersonaDialog'
 import { installMakeRoom, keepWidth, narrowestPane, shrinkToMin } from './make-room'
 import { PersonaGallery } from '../ai/PersonaGallery'
@@ -284,6 +285,7 @@ export function AppShell(): React.JSX.Element {
       <SessionDialog />
       <BulkEditDialog />
       <ChangePlanDialog />
+      <ChangeWindowDialog />
       <QuickConnect />
       <SettingsDialog />
       <AuditDialog />

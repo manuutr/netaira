@@ -29,7 +29,7 @@
 - **Plan a change (2026-12-05), follow-ups.**
   - The palette command shows on any active tab; on a disconnected or local one main refuses with "No such tab". Hiding it there would be cleaner.
   - Suggest-mode cards say "Waiting for Aira's judgement" after apply, though the model cannot judge there (found while building plans; predates them).
-  - Not built yet: saving plans as files, and exporting a finished change as Markdown for the change ticket.
+  - Not built yet: saving plans as files.
 - **APIC over SSH (preview, 2026-12-05): capture real output, then leave preview.** The DevNet always-on APIC answered HTTPS but not SSH (port 22 timed out), so the platform, parsers and simulator follow Cisco's documentation. On a real APIC (or the reservable ACI simulator), record and add as fixtures:
   - the login banner, the prompt, `show version` and `acidiag version` (fingerprint);
   - `moquery -c fvTenant`, `moquery -c fvCEp` (a few objects), `moquery -c fabricNode`, and `moquery` with no match (block layout, key padding, the "no objects" text);
