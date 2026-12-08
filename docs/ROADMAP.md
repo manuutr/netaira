@@ -89,3 +89,21 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
    - **Markdown, text and HTML only.** No PDF extractor is a dependency; adding pdf.js is a follow-up (BACKLOG).
    - `disableDocuments` turns it off for a team.
 7. A policy that requires a change window or a written reason.
+
+## Engineers' day-to-day gaps (researched 2026-12-08)
+
+Research: [engineer-daily-gaps-2026-12.md](research/engineer-daily-gaps-2026-12.md). In NAF's 2025 survey, troubleshooting appears to be among the least automated tasks and the most wanted. The chart labels are inferred: 13% fully automated, 65% want it automated. The next additions therefore cut the mechanical part of an investigation or a change window.
+
+**Finish first:** the IOS-XE revert timer leaves preview. This needs one IOS-XE device.
+
+Then, ranked:
+1. **Find a host.** Follow an IP or MAC address through ARP, the MAC table and CDP/LLDP across saved switches, using fleet's walk rules.
+2. **Before/after across a window's devices.** Apply the Check engine to up to 32 selected sessions, with a retry list.
+3. **Traceroute and ping reading** on top of the existing templates. Flag ICMP rate limiting at a middle hop, and show ECMP.
+4. **Change record export and a "decide by" window clock.** The export is already in BACKLOG.
+5. **Rates from counters in Watch:** bps, pps and error deltas between reads.
+
+Decided:
+- **The multi-device before/after (2) is in scope.** It is started by hand, held in memory, never scheduled, capped like fleet, and applies nothing. Governed change runs and firmware pre/post checks stay with estate-wide systems.
+- **A shared terminal view for remote hands is left out.** It would be a new ingress path.
+- **A per-command "syntax check" for Aira is not needed as a new feature.** The approval card already marks commands the platform's tree doesn't recognise.
