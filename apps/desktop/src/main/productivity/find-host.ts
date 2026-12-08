@@ -62,7 +62,7 @@ export const FIND_COMMANDS: Partial<Record<SessionPlatform, FindCommands>> = {
   iosxe: CISCO,
   nxos: { ...CISCO, lag: 'show port-channel summary' },
   eos: { ...CISCO, lag: 'show port-channel summary' },
-  aoscx: { arp: () => 'show arp', mac: () => 'show mac-address-table' }
+  aoscx: { arp: () => 'show arp', mac: () => 'show mac-address-table', lag: 'show lacp aggregates' }
 }
 
 /** Mentioned in the error for any other platform. */
@@ -184,6 +184,7 @@ export const isChannel = (port: string): boolean => /^(?:po|port-channel|lag|ae|
  * NX-OS and EOS `show port-channel summary`): the channel's line and its continuation lines.
  */
 export function channelMembers(output: string, channel: string): { members: string[]; line: string } {
+  if (/^\s*Aggregate(?:-name\s*:|\s+\S+\s+is\b)/m.test(output)) return aggregateMembers(output, channel)
   const want = portKey(cleanPort(channel) ?? channel)
   const lines = output.split(/\r?\n/)
   const strip = (x: string) => x.replace(/\(.*\)$/, '')
@@ -202,6 +203,34 @@ export function channelMembers(output: string, channel: string): { members: stri
     // Members wrap onto lines that start with spaces (IOS, NX-OS).
     for (let j = i + 1; j < lines.length && /^\s+\S/.test(lines[j]!) && !/^\s*\d+\s/.test(lines[j]!); j++) take(lines[j]!.trim().split(/\s+/))
     return { members: members.slice(0, 16), line: cleanLine(lines[i]!) }
+  }
+  return { members: [], line: '' }
+}
+
+/**
+ * AOS-CX LAG members, from `show lacp aggregates` (or `show interface lagN`, the same label): a
+ * block per LAG, opened by `Aggregate-name : lag1` (or `Aggregate lag1 is up`), with its members
+ * on one `Aggregated-interfaces : 1/1/27 1/1/28` line. AOS-CX 10.15 CLI Guide (6000/6100), "show
+ * lacp aggregates" and "show interface". A LAG without LACP may not be listed by the former; it
+ * then reads as no members, and the walk stops.
+ */
+function aggregateMembers(output: string, channel: string): { members: string[]; line: string } {
+  const want = (cleanPort(channel) ?? channel).toLowerCase()
+  let inside = false
+  for (const raw of output.split(/\r?\n/)) {
+    const open = /^\s*Aggregate(?:-name\s*:\s*(\S+)|\s+(\S+)\s+is\b)/.exec(raw)
+    if (open) {
+      inside = (open[1] ?? open[2] ?? '').toLowerCase() === want
+      continue
+    }
+    const m = inside && /^\s*Aggregated-interfaces\s*:(.*)$/.exec(raw)
+    if (!m) continue
+    const members: string[] = []
+    for (const x of m[1]!.trim().split(/\s+/)) {
+      const p = cleanPort(x)
+      if (p && IFACE.test(x) && !members.includes(p)) members.push(p)
+    }
+    return { members: members.slice(0, 16), line: cleanLine(raw) }
   }
   return { members: [], line: '' }
 }

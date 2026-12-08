@@ -371,6 +371,21 @@ export function showBgpSummary(d: Device): string {
   ].join('\n')
 }
 
+/**
+ * `show lacp aggregates [lagN]`: one block per LAG, members (ports with that channel group) on one
+ * line. Layout from the AOS-CX 10.15 CLI Guide (6000/6100), "show lacp aggregates".
+ */
+export function showLacpAggregates(d: Device, only?: string): string {
+  const lags = d.interfaces.filter((i) => /^lag\d+$/.test(i.name) && (!only || i.name === only)).sort(ifSort)
+  return lags
+    .map((l) => {
+      const n = Number(l.name.slice(3))
+      const members = d.interfaces.filter((i) => /^\d/.test(i.name) && i.channelGroup === n).sort(ifSort).map((i) => i.name)
+      return [`Aggregate-name        : ${l.name}`, `Aggregated-interfaces : ${members.join(' ')}`, 'Heartbeat rate        : slow', 'Hash                  : l3-src-dst', 'Aggregate mode        : active'].join('\n')
+    })
+    .join('\n')
+}
+
 export function showMacTable(d: Device): string {
   const live = d.mac.filter((m) => {
     const i = d.interfaces.find((x) => x.name === m.port)

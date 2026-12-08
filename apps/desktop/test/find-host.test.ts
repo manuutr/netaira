@@ -73,6 +73,19 @@ describe('find host: reading the tables', () => {
     expect(['Po10', 'Port-channel1', 'lag1', 'ae0', 'Gi1/0/1', 'Eth1/5'].map(isChannel)).toEqual([true, true, true, true, false, false])
   })
 
+  it('resolves an AOS-CX LAG to its members (AOS-CX 10.15 CLI Guide for 6000/6100, show lacp aggregates and show interface)', () => {
+    // Verbatim from the guide's "show lacp aggregates" example.
+    const lacp = ['switch# show lacp aggregates', 'Aggregate-name        : lag1', 'Aggregated-interfaces : 1/1/27 1/1/28 1/1/29', 'Heartbeat rate        : slow', 'Hash                  : l3-src-dst', 'Aggregate mode        : active', 'Aggregate-name        : lag2', 'Aggregated-interfaces : 1/1/48', 'Heartbeat rate        : slow', 'Hash                  : l2-src-dst', 'Aggregate mode        : passive'].join('\n')
+    expect(channelMembers(lacp, 'lag1')).toEqual({ members: ['1/1/27', '1/1/28', '1/1/29'], line: 'Aggregated-interfaces : 1/1/27 1/1/28 1/1/29' })
+    expect(channelMembers(lacp, 'lag2').members).toEqual(['1/1/48'])
+    expect(channelMembers(lacp, 'lag3').members).toEqual([])
+    // The guide's "show interface lag100" example (same label, block opened by "Aggregate lag100 is up").
+    const intf = ['switch# show interface lag100', 'Aggregate lag100 is up', ' Admin state is up', ' Description :', ' MAC Address                 : 48:0f:cf:af:43:9c', ' Aggregated-interfaces       : 1/1/2', ' Aggregation-key             : 100'].join('\n')
+    expect(channelMembers(intf, 'lag100').members).toEqual(['1/1/2'])
+    // A LAG with no members prints the label with nothing after it.
+    expect(channelMembers('Aggregate lag1 is up\n   Aggregated-interfaces       :', 'lag1').members).toEqual([])
+  })
+
   it('writes the path the way an engineer would for a ticket', () => {
     const hop = (device: string, port: string, vlan?: string, members?: string[]) => ({ sessionId: device, device, platform: 'iosxe', port, ...(vlan ? { vlan } : {}), ...(members ? { members } : {}), evidence: [] })
     expect(hostPath({ hops: [hop('core-sw1', 'Gi1/0/48', '30'), hop('dist-2', 'Te1/1/1', '30'), hop('acc-3F', 'Gi1/0/17', '30')] })).toBe('core-sw1 Gi1/0/48 → dist-2 Te1/1/1 → acc-3F Gi1/0/17 (VLAN 30)')
@@ -264,6 +277,16 @@ describe('find host on simulated switches: core-sw1 (IOS-XE) → dist-eos1 (EOS)
       expect(v.hops[0]!.evidence.map((e) => e.command)).toEqual(['show arp', 'show mac-address-table', 'show lldp neighbor-info detail'])
       expect(v.state).toBe('found')
       expect(hostPath(v)).toBe('acc-cx1 1/1/1 (VLAN 10)')
+      // A MAC learned on a LAG: its members from show lacp aggregates, the neighbour on them.
+      const d = cx.sims[0]!.device
+      const up = d.interfaces.find((i) => i.name === '1/1/49')!
+      d.interfaces.push({ ...structuredClone(up), name: 'lag1', short: 'lag1', mac: '' })
+      up.channelGroup = 1
+      d.mac.push({ vlan: 10, mac: 'aa:bb:cc:00:01:99', port: 'lag1' })
+      const l = await reads.findHost((await cx.openBackground('sess-acc-cx1')).tabId, 'aabb.cc00.0199', true)
+      expect(l.hops[0]).toMatchObject({ port: 'lag1', members: ['1/1/49'], vlan: '10' })
+      expect(l.hops[0]!.evidence.map((e) => e.command)).toEqual(['show mac-address-table', 'show lacp aggregates', 'show lldp neighbor-info detail'])
+      expect(l).toMatchObject({ state: 'behind', reason: 'acc-cx1 lag1 (VLAN 10) leads to core-sw1, which is not a saved session; Netaira did not connect to it.' })
     } finally {
       await cx.stop()
     }
