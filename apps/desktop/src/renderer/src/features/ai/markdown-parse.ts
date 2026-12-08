@@ -240,7 +240,19 @@ export function streamingText(text: string): string {
     if (stars % 2 === 1) last = last.slice(0, outside.lastIndexOf('**'))
   }
   // What is left of the line may be only its marker now ("- " before a code span).
-  const out = head + last.trimEnd()
+  let out = head + last.trimEnd()
   const bare = BARE_MARKER.exec(out)
-  return bare ? out.slice(0, bare.index + bare[1]!.length) : out
+  if (bare) out = out.slice(0, bare.index + bare[1]!.length)
+  return withoutTableHead(out)
+}
+
+/** A table whose delimiter row has not arrived would show its header as a line of pipes: hold it back. */
+function withoutTableHead(text: string): string {
+  const lines = text.trimEnd().split('\n')
+  let start = lines.length
+  while (start > 0 && lines[start - 1]!.trimStart().startsWith('|')) start--
+  if (start === lines.length) return text
+  const delim = lines[start + 1]
+  if (delim !== undefined && DELIM.test(delim) && delim.includes('-')) return text
+  return lines.slice(0, start).join('\n').trimEnd()
 }

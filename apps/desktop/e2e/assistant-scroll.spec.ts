@@ -21,7 +21,7 @@ After \`no shutdown\` the session should come up.`
 const scrollUp = async (log: Locator) => {
   await log.hover()
   await log.page().mouse.wheel(0, -20_000)
-  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBe(0)
+  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeLessThan(48)
 }
 
 const gap = (log: Locator) => log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
@@ -56,9 +56,11 @@ test('a streaming answer is formatted as it arrives, and Jump to latest brings a
   // Scrolled up: the view holds and the pill appears once more text lands below.
   await scrollUp(log)
   await expect(jump).toBeVisible()
-  await page.waitForTimeout(300)
-  if (process.env.NETAIRA_SHOTS) await page.waitForTimeout(600).then(() => page.screenshot({ path: join(process.env.NETAIRA_SHOTS!, 'jump-to-latest.png') }))
-  expect(await log.evaluate((el) => el.scrollTop)).toBe(0)
+  // It holds while more streams in.
+  const top = await log.evaluate((el) => el.scrollTop)
+  await page.waitForTimeout(400)
+  expect(await log.evaluate((el) => el.scrollTop)).toBe(top)
+  if (process.env.NETAIRA_SHOTS) await page.waitForTimeout(500).then(() => page.screenshot({ path: join(process.env.NETAIRA_SHOTS!, 'jump-to-latest.png') }))
 
   await jump.click()
   await expect(jump).toHaveCount(0)

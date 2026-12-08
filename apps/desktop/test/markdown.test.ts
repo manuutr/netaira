@@ -72,6 +72,11 @@ describe('streamingText (a reply as it streams)', () => {
 1. First step
 2. Second step
 
+| Neighbor | State |
+|---|---|
+| 10.0.0.2 | Idle |
+| 10.0.0.6 | Established |
+
 \`\`\`cli
 interface GigabitEthernet1/0/2
  no shutdown
@@ -94,7 +99,7 @@ After that the session should reach Established. Watch it with \`show ip bgp sum
       const shown = parseMarkdown(streamingText(p))
       const last = shown.at(-1)
       if (!last || last.t === 'code') continue
-      expect(literal(last), JSON.stringify(p.slice(-40))).not.toMatch(/\*\*|`|"##|^"[-#]/)
+      expect(literal(last), JSON.stringify(p.slice(-40))).not.toMatch(/\*\*|`|"##|^"[-#]|"\|/)
     }
   })
 

@@ -18,6 +18,8 @@ export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unk
   const pinned = useRef(true)
   /** A jump to the bottom is gliding there: no snapping or unpinning until it ends (or the reader stops it). */
   const jumping = useRef(false)
+  /** The fallback end of a jump, in case no scrollend comes (the log was resized under it). */
+  const jumpCap = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [behind, setBehind] = useState(false)
 
   useLayoutEffect(() => {
@@ -27,32 +29,44 @@ export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unk
     pinned.current = true
     /** The log's height when the reader last moved: growth past it while they are up is news. */
     let seen = el.scrollHeight
+    /** Where the view was last seen, to tell the reader moving up from the log changing under it. */
+    let lastTop = el.scrollTop
+    const gap = () => el.scrollHeight - el.scrollTop - el.clientHeight
+    // Up while not at the very bottom is the reader (a log that shrinks clamps the view, gap 0).
+    const movedUp = () => el.scrollTop < lastTop - 1 && gap() > 1
     const onScroll = () => {
       if (jumping.current) return
-      pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight <= SLACK_PX
+      // Moving up lets go at once, even within the slack: only a view that stays near the bottom follows.
+      pinned.current = !movedUp() && gap() <= SLACK_PX
+      lastTop = el.scrollTop
       seen = el.scrollHeight
       if (pinned.current) setBehind(false)
     }
     const follow = () => {
-      if (pinned.current && !jumping.current && !('stickHold' in el.dataset)) el.scrollTop = el.scrollHeight
+      if (!pinned.current || jumping.current || 'stickHold' in el.dataset) return
+      // The reader scrolled up and a batch landed before the scroll event: don't pull them back.
+      if (movedUp()) return onScroll()
+      el.scrollTop = el.scrollHeight
+      lastTop = el.scrollTop
     }
     // The jump ended: at the bottom it set out for (follow what arrived meanwhile), or wherever the
     // reader's wheel, key or pointer stopped it (they are reading there).
     let stopped = false
     const onScrollEnd = () => {
       if (!jumping.current) return
+      clearTimeout(jumpCap.current)
       jumping.current = false
+      lastTop = el.scrollTop
       if (stopped) onScroll()
       else pinned.current = true
       stopped = false
       follow()
     }
-    const interrupt = (e: Event) => {
+    const interrupt = () => {
       if (jumping.current) stopped = true
-      // Scrolling up lets go at once: a streamed batch landing before the scroll event would pull back.
-      if (e.type === 'wheel' && (e as WheelEvent).deltaY < 0) pinned.current = false
     }
-    for (const ev of ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const) el.addEventListener(ev, interrupt, { passive: true })
+    const inputs = ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const
+    for (const ev of inputs) el.addEventListener(ev, interrupt, { passive: true })
     el.addEventListener('scroll', onScroll, { passive: true })
     el.addEventListener('scrollend', onScrollEnd)
     // A row that opens with a height animation changes no DOM while it grows: follow when it ends.
@@ -67,8 +81,9 @@ export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unk
     ro.observe(el)
     follow()
     return () => {
+      clearTimeout(jumpCap.current)
       jumping.current = false
-      for (const ev of ['wheel', 'pointerdown', 'keydown', 'touchstart'] as const) el.removeEventListener(ev, interrupt)
+      for (const ev of inputs) el.removeEventListener(ev, interrupt)
       el.removeEventListener('scroll', onScroll)
       el.removeEventListener('scrollend', onScrollEnd)
       el.removeEventListener('animationend', follow)
@@ -89,8 +104,8 @@ export function useStickToBottom(ref: RefObject<HTMLElement | null>, repin?: unk
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 2) return
     jumping.current = true
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-    // In case no scrollend comes (the log was resized under it): never stay stuck in a jump.
-    setTimeout(() => el.dispatchEvent(new Event('scrollend')), 1500)
+    clearTimeout(jumpCap.current)
+    jumpCap.current = setTimeout(() => el.dispatchEvent(new Event('scrollend')), 1500)
   }, [ref])
   return { behind, toLatest }
 }
