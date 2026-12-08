@@ -322,7 +322,8 @@
 }
 [data-reduce-motion] .status-spinner :is(.spinner-arc, .spinner-track) { display: none; }
 [data-reduce-motion] .status-spinner .spinner-half { display: inline; }
-.connection-drop { animation: disconnect var(--dur-base) var(--ease-out); }
+/* A dropped connection: the dot turns red (its colour transition); it does not shake. */
+.connection-drop { transition: background-color var(--dur-base) var(--ease-out); }
 .activity-blip {
   position: absolute;
   right: -2px;
@@ -338,7 +339,6 @@
 .syslog-sweep { pointer-events: none; background: var(--c-danger-soft); animation: activity var(--dur-slow) var(--ease-out) both; }
 .metric-value { animation: roll-value var(--dur-fast) var(--ease-out); }
 .metric-value[data-roll=down] { animation-name: roll-value-down; }
-@keyframes disconnect { 25%, 75% { transform: translateX(-1px); } 50% { transform: translateX(2px); } }
 @keyframes activity { from { opacity: 1; } to { opacity: 0; } }
 @keyframes roll-value { from { opacity: .45; transform: translateY(2px); } }
 @keyframes roll-value-down { from { opacity: .45; transform: translateY(-2px); } }
