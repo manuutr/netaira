@@ -498,8 +498,9 @@
   /* the arming delay of Approve / Confirm, shown (the element sets animation-duration to ARM_MS) */
   --animate-arm: arm 1500ms linear forwards;
 
+  /* from where it is drawn: a scrim reopened mid-exit (design/exit-from.ts); 0 everywhere else */
   @keyframes fade-in {
-    from { opacity: 0; }
+    from { opacity: var(--enter-o, 0); }
     to { opacity: 1; }
   }
   /* from where it is drawn: a scrim or palette closed mid-entrance (design/exit-from.ts) */

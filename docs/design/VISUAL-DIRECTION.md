@@ -194,6 +194,7 @@ The motion tokens are durations for colour and fades, and springs for anything t
 **Rules:**
 - Exits are faster than entrances and leave the way the element came in. The transform origin is the trigger.
 - An overlay closed while it is still arriving (a tooltip swept past, Escape right after opening) leaves from where it is drawn, never from a flash to full: `design/exit-from.ts` keeps its drawn opacity and transform in `--exit-o` / `--exit-t` during the entrance, and the exit keyframes start from them.
+- The other way round too (1.9.1): an overlay reopened while it is still leaving (Mod+K again just after Escape) arrives from where it is drawn, never dipping to nothing first. During the exit the same file keeps its drawn opacity, transform and filter in `--enter-o` / `--enter-t` / `--enter-f`, and the entrance keyframes start from them.
 - Anything that can be retriggered (the dock, the sidebar, indicators, disclosures, presence, the auto height) animates in JS from its current on-screen value. Toggling it again mid-way reverses from where it is (`design/view-transition.ts`, `design/motion.tsx`).
 - Only chrome animates. The terminal text never does: View Transitions hide its old image and show the live new one unscaled.
 - While the theme class changes, transitions are off for one frame (`.theme-swap`), so colours never stage.
