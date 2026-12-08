@@ -362,11 +362,24 @@ describe('find host on simulated switches: core-sw1 (IOS-XE) → dist-eos1 (EOS)
 describe('find host in a VRF, on simulated switches', () => {
   const folders: Folder[] = [{ id: 'lab', parentId: null, name: 'Lab' } as Folder]
   const port: Record<string, string> = { iosxe: 'GigabitEthernet1/0/20', nxos: 'Ethernet1/20', eos: 'Ethernet20', aoscx: '1/1/20' }
-  const one = async (platform: SessionPlatform, f: (h: SimHost, reads: DeviceReads, tabId: string, audit: AuditLog) => Promise<void>) => {
+  const one = async (platform: SessionPlatform, f: (h: SimHost, reads: DeviceReads, tabId: string, audit: AuditLog) => Promise<void>, failing?: string) => {
     const h = await simHost([{ name: `sw-${platform}`, platform }])
     try {
       const audit = new AuditLog(openDb(':memory:'))
-      const reads = new DeviceReads({ runner: new GuardedRunner({ term: h, settings: testSettings(), audit }), repo: { listSessions: () => h.sessions, listFolders: () => folders, getCredential: () => ({ kind: 'password' as const }), hostKeys: () => [] }, host: h })
+      const runner = new GuardedRunner({ term: h, settings: testSettings(), audit })
+      // `failing`: that command's read ends in error, as a device that refuses it would.
+      if (failing) {
+        const analyze = runner.analyze.bind(runner)
+        const run = runner.run.bind(runner)
+        const asked = new Map<object, string>()
+        runner.analyze = async (id, commands, o) => {
+          const r = await analyze(id, commands, o)
+          if (r) asked.set(r.analysis, commands[0]!)
+          return r
+        }
+        runner.run = async (id, a, o) => (asked.get(a) === failing ? { status: 'error', output: '% Invalid input detected', reason: 'the device rejected it' } as Awaited<ReturnType<typeof run>> : run(id, a, o))
+      }
+      const reads = new DeviceReads({ runner, repo: { listSessions: () => h.sessions, listFolders: () => folders, getCredential: () => ({ kind: 'password' as const }), hostKeys: () => [] }, host: h })
       await f(h, reads, (await h.openBackground(`sess-sw-${platform}`)).tabId, audit)
     } finally {
       await h.stop()
@@ -401,6 +414,20 @@ describe('find host in a VRF, on simulated switches', () => {
       })
     }, 30_000)
   }
+
+  it('a VRF whose ARP table could not be read is named, never counted as having no entry', async () => {
+    await one(
+      'iosxe',
+      async (h, reads, tabId) => {
+        plant(h, 'iosxe', '10.77.0.57', 'blue')
+        const v = await reads.findHost(tabId, '10.77.0.58', true)
+        expect(v.state).toBe('stopped')
+        expect(v.reason).toMatch(/^sw-iosxe has no ARP entry for 10\.77\.0\.58 in the default VRF or its (other VRF|\d+ other VRFs)\. Start from the host's gateway, or enter its MAC address\. The ARP table of VRF blue could not be read\.$/)
+        expect(v.hops[0]!.evidence.find((e) => e.command === 'show ip arp vrf blue')).toMatchObject({ status: 'error' })
+      },
+      'show ip arp vrf blue'
+    )
+  }, 30_000)
 
   it('the same address in two VRFs: stops and names both, never picks one', async () => {
     await one('iosxe', async (h, reads, tabId) => {

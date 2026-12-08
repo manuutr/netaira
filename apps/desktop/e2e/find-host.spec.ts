@@ -110,6 +110,15 @@ test('find host: from the palette, ARP then MAC table then LLDP across two hops 
   expect(md).toContain('    core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth1/5 (VLAN 30)')
   expect(md).toContain('    $ show mac address-table address aabb.cc00.0230')
 
+  // An IPv6 address: the neighbor table gives the MAC, then the same path as its IPv4 address.
+  await panel.getByLabel('IP or MAC address').fill('2001:DB8:10:0::57')
+  await panel.getByRole('button', { name: 'Find', exact: true }).click()
+  await expect(result).toHaveAttribute('data-state', 'found')
+  await expect(result.getByTestId('host-path')).toHaveText('core-sw1 Gi1/0/5 (VLAN 10)')
+  await result.getByRole('list', { name: 'Devices on the way' }).getByRole('listitem', { name: /^core-sw1 / }).locator('summary').click()
+  await expect(result.getByRole('list', { name: 'Reads on core-sw1' })).toContainText('show ipv6 neighbors 2001:db8:10::57')
+  await expect(result.getByRole('list', { name: 'Reads on core-sw1' })).toContainText('aabb.cc00.0110')
+
   // Not in the ARP table: the reason, no lone device row pretending to be a path.
   await panel.getByLabel('IP or MAC address').fill('10.10.30.99')
   await panel.getByRole('button', { name: 'Find', exact: true }).click()

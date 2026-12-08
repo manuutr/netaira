@@ -459,7 +459,7 @@ export class DeviceReads {
   // ---------------------------------------------------------------- find host
 
   /**
-   * Find a host by IPv4 or MAC address, starting from the tab's device: ARP for the MAC, the MAC
+   * Find a host by IPv4, IPv6 or MAC address, starting from the tab's device: ARP for the MAC, the MAC
    * table for the port, port-channel members, then the CDP/LLDP neighbour on that port. A
    * neighbour that is a saved session is offered (`next`), or followed when `follow` is on and
    * fleet's walk rules allow it. Reads on other devices use background connections with stored
@@ -575,8 +575,8 @@ export class DeviceReads {
    * VRFs were read and how many were left (over MAX_VRFS). A platform or device that can't list them
    * (`unread`) gives no hits: Find host then says the default VRF had none.
    */
-  private async otherVrfs(read: (command: string) => Promise<ReadStep & { output: string; e: FindHostEvidence }>, cmds: NonNullable<(typeof FIND_COMMANDS)[SessionPlatform]>, ip: string): Promise<{ hits: (ArpHit & { vrf: string })[]; read: number; more: number; cut: boolean; unread: boolean; all?: boolean }> {
-    const none = { hits: [], read: 0, more: 0, cut: false, unread: false }
+  private async otherVrfs(read: (command: string) => Promise<ReadStep & { output: string; e: FindHostEvidence }>, cmds: NonNullable<(typeof FIND_COMMANDS)[SessionPlatform]>, ip: string): Promise<{ hits: (ArpHit & { vrf: string })[]; read: number; more: number; cut: boolean; unread: boolean; failed: string[]; all?: boolean }> {
+    const none = { hits: [], read: 0, more: 0, cut: false, unread: false, failed: [] }
     if (cmds.arpAll) {
       const y = await read(cmds.arpAll)
       if (y.status !== 'ok') return { ...none, unread: true }
@@ -590,16 +590,20 @@ export class DeviceReads {
     const names = vrfNames(l.output)
     const hits: (ArpHit & { vrf: string })[] = []
     let lost = false
+    const failed: string[] = []
     for (const vrf of names.slice(0, MAX_VRFS)) {
       const y = await read(cmds.vrfs.arp(ip, vrf))
-      if (y.status !== 'ok') continue
+      if (y.status !== 'ok') {
+        failed.push(vrf)
+        continue
+      }
       if (cut(y.output)) lost = true
       const h = findArp(y.output, y.command, ip)
       if (!h) continue
       y.e.line = h.line
       hits.push({ ...h, vrf })
     }
-    return { hits, read: Math.min(names.length, MAX_VRFS), more: Math.max(0, names.length - MAX_VRFS), cut: lost, unread: false }
+    return { hits, read: Math.min(names.length, MAX_VRFS) - failed.length, more: Math.max(0, names.length - MAX_VRFS), cut: lost, unread: false, failed }
   }
 
   /** Read one device: ARP (first device, IP lookups), the MAC table, port-channel members, the neighbour on the port. */
@@ -645,8 +649,8 @@ export class DeviceReads {
         if (o.hits.length > 1) return this.end(walk, 'stopped', `${v.ip} is in the ARP tables of several VRFs on ${s.name} (${o.hits.map((h) => `${h.vrf}: ${h.mac || 'incomplete'}`).join(', ')}). Enter the MAC address of the host you mean.`)
         const hit = o.hits[0]
         if (!hit) {
-          const where = o.all ? ' in any VRF' : o.read ? ` in the default VRF or its ${o.read === 1 ? 'other VRF' : `${o.read} other VRFs`}${o.more ? ` (the first ${MAX_VRFS} of ${o.read + o.more} read)` : ''}` : ''
-          const lost = o.cut ? ` Some VRF tables were larger than Netaira keeps.` : o.unread ? ` Netaira could not read its other VRFs.` : ''
+          const where = o.all ? ' in any VRF' : o.read ? ` in the default VRF or its ${o.read === 1 ? 'other VRF' : `${o.read} other VRFs`}${o.more ? ` (${o.more} more ${o.more === 1 ? 'was' : 'were'} not read: Netaira reads at most ${MAX_VRFS})` : ''}` : ''
+          const lost = [o.failed.length ? ` The ARP table of ${o.failed.length === 1 ? 'VRF' : 'VRFs'} ${o.failed.join(', ')} could not be read.` : '', o.cut ? ' Some VRF tables were larger than Netaira keeps.' : '', o.unread ? ' Netaira could not read its other VRFs.' : ''].join('')
           return this.end(walk, 'stopped', `${s.name} has no ARP entry for ${v.ip}${where}. Start from the host's gateway, or enter its MAC address.${lost}`)
         }
         a = hit

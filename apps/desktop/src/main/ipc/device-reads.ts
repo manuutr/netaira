@@ -7,7 +7,7 @@ import { Targets, type Owns } from './productivity'
 
 const tabId = z.string().min(1).max(64)
 const Tab = z.strictObject({ tabId })
-/** An IPv4 or MAC address as typed (main checks it strictly and builds every command itself). */
+/** An IPv4, IPv6 or MAC address as typed (main checks it strictly and builds every command itself). */
 const Find = z.strictObject({ tabId, query: z.string().trim().min(1).max(64), follow: z.boolean() })
 const Follow = z.strictObject({ tabId, follow: z.boolean() })
 /** Which checks to take (ids, not commands): main maps them to the platform's commands. */
