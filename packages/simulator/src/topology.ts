@@ -311,6 +311,8 @@ export interface PlantedHost {
   vlan: number
   /** The access port's description. */
   name?: string
+  /** The first switch's SVI for the VLAN is put in this VRF (created when missing). */
+  vrf?: string
 }
 
 /**
@@ -369,6 +371,10 @@ export function plantHost(host: PlantedHost, chain: HostHop[]): void {
     if (k === 0) {
       const svi = d.interfaces.find((i) => new RegExp(`^vlan\\s*${host.vlan}$`, 'i').test(i.name))
       if (!svi) throw new Error(`plantHost: ${d.hostname} has no SVI for VLAN ${host.vlan}`)
+      if (host.vrf) {
+        if (!d.vrfs.some((v) => v.name === host.vrf)) d.vrfs = [...d.vrfs, { name: host.vrf, rd: '', interfaces: [] }]
+        svi.vrf = host.vrf
+      }
       d.arp = [...d.arp.filter((a) => a.ip !== host.ip), { ip: host.ip, mac, iface: svi.name, age: 1 }]
     }
     const next = chain[k + 1]

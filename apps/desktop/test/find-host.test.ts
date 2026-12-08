@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { classify } from '@netaira/guard'
 import { hostPath } from '@shared/device-reads'
-import type { Folder } from '@shared/types'
+import type { Folder, SessionPlatform } from '@shared/types'
 import { plantHost } from '../../../packages/simulator/src/index.ts'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
 import { DeviceReads } from '../src/main/productivity/device-reads'
-import { channelMembers, FIND_COMMANDS, findArp, findMac, isChannel, macHex, parseTarget, sviVlan } from '../src/main/productivity/find-host'
+import { channelMembers, FIND_COMMANDS, findArp, findArpVrfs, findMac, isChannel, macHex, parseTarget, sviVlan, vrfNames } from '../src/main/productivity/find-host'
 import { GuardedRunner } from '../src/main/productivity/runner'
 import { simHost, testSettings, type SimHost } from './fleet-helpers'
 
@@ -25,7 +25,10 @@ describe('find host: what to look up', () => {
   })
 
   it('every command is read-only on its platform', () => {
-    for (const [p, c] of Object.entries(FIND_COMMANDS)) for (const cmd of [c.arp('10.10.30.57'), c.mac('aabbcc000230'), ...(c.lag ? [c.lag] : [])]) expect(classify(cmd, p as never).kind, `${p}: ${cmd}`).toBe('read')
+    for (const [p, c] of Object.entries(FIND_COMMANDS)) {
+      const all = [c.arp('10.10.30.57'), c.mac('aabbcc000230'), ...(c.lag ? [c.lag] : []), ...(c.arpAll ? [c.arpAll] : []), ...(c.vrfs ? [c.vrfs.list, c.vrfs.arp('10.10.30.57', 'blue'), c.vrfs.arp('10.10.30.57', 'Mgmt-vrf')] : [])]
+      for (const cmd of all) expect(classify(cmd, p as never).kind, `${p}: ${cmd}`).toBe('read')
+    }
   })
 })
 
@@ -84,6 +87,33 @@ describe('find host: reading the tables', () => {
     expect(channelMembers(intf, 'lag100').members).toEqual(['1/1/2'])
     // A LAG with no members prints the label with nothing after it.
     expect(channelMembers('Aggregate lag1 is up\n   Aggregated-interfaces       :', 'lag1').members).toEqual([])
+  })
+
+  it('lists the VRFs to read, from show vrf as each vendor documents it', () => {
+    // Cisco IOS MPLS Command Reference, "show vrf" example (wrapped Interfaces lines start further right).
+    const ios = ['Router# show vrf ', '  Name                             Default RD          Protocols   Interfaces', '  N1                               100:0               ipv4,ipv6   ', '  V1                               1:1                 ipv4        Lo1', '  V2                               2:2                 ipv4,ipv6   Et0/1.1', '                                                                     Et0/1.2', '                                                                     Et0/1.3', '  V3                               3:3                 ipv4        Lo3', '                                                                     Et0/1.4'].join('\n')
+    expect(vrfNames(ios)).toEqual(['N1', 'V1', 'V2', 'V3'])
+    // Cisco Nexus 5000 NX-OS Unicast Routing Command Reference, "show vrf" example.
+    const nx = ['switch# show vrf', 'VRF-Name                           VRF-ID State   Reason', 'default                                 1 Up      --', 'management                              2 Up      --', 'switch#'].join('\n')
+    expect(vrfNames(nx)).toEqual(['management'])
+    // EOS: the simulator's layout (no EOS manual sample found): header and rows indented alike.
+    const eos = ['   VRF           Protocols       State         Interfaces', '------------- --------------- ---------------- ---------------', '   default       IPv4            routing       Lo0, Vl30', '   blue          IPv4            no routing    Vl40'].join('\n')
+    expect(vrfNames(eos)).toEqual(['blue'])
+    // Names that could not be a plain VRF name never reach a command.
+    expect(vrfNames('VRF-Name   VRF-ID\nblue;reload   3\nx$(id)   4\nall   5\nred   6')).toEqual(['red'])
+    expect(vrfNames('% Invalid input detected')).toEqual([])
+  })
+
+  it('reads an ARP entry in a VRF (NX-OS and AOS-CX documented output)', () => {
+    // Cisco Nexus 3500 NX-API CLI reference, "IP ARP Commands": show ip arp vrf test.
+    const nx = ['Switch# show ip arp vrf test', '', 'Flags: * - Adjacencies learnt on non-active FHRP router', '       + - Adjacencies synced via CFSoE', '       # - Adjacencies Throttled for Glean', '       D - Static Adjacencies attached to down interface', '', 'IP ARP Table for context test', 'Total number of entries: 2', 'Address         Age       MAC Address     Interface', '7.57.253.6      00:18:04  f44e.0584.7ffc  Ethernet1/45', '7.57.253.10     00:18:01  f44e.0584.7ffc  Ethernet1/46'].join('\n')
+    expect(findArp(nx, 'show ip arp 7.57.253.10 vrf test', '7.57.253.10')).toMatchObject({ mac: 'f44e.0584.7ffc', iface: 'Ethernet1/46' })
+    // AOS-CX 10.15 CLI Guide (6000/6100): show arp all-vrfs, the VRF in the last column.
+    const cx = ['switch# show arp all-vrfs', 'ARP IPv4 Entries:', '-------------------------------------------------------', 'IPv4 Address    MAC                Port    Physical Port  State      VRF', '192.168.120.10  00:50:56:bd:10:be  1/1/32  1/1/32         reachable  red', '10.20.30.40     00:50:56:bd:6a:c5  1/1/29  1/1/29         reachable  test', '-------------------------------------------------------', 'Total Number Of ARP Entries Listed: 2.', '-------------------------------------------------------'].join('\n')
+    expect(findArpVrfs(cx, 'show arp all-vrfs', '10.20.30.40')).toEqual([{ mac: '0050.56bd.6ac5', iface: '1/1/29', vrf: 'test', line: '10.20.30.40 00:50:56:bd:6a:c5 1/1/29 1/1/29 reachable test' }])
+    expect(findArpVrfs(cx, 'show arp all-vrfs', '10.20.30.41')).toEqual([])
+    // Plain show arp has no VRF column: nothing is attributed to a VRF from it.
+    expect(findArpVrfs('IPv4 Address     MAC                Port         Physical Port\n192.168.1.3          00:50:56:96:7b:ac  vlan10        1/1/1            reachable', 'show arp', '192.168.1.3')).toEqual([])
   })
 
   it('writes the path the way an engineer would for a ticket', () => {
@@ -259,7 +289,7 @@ describe('find host on simulated switches: core-sw1 (IOS-XE) → dist-eos1 (EOS)
   it('says plainly when the address is not there, or the port leads to an unsaved device', async () => {
     const { reads, start } = await setup()
     const tabId = await start('core-sw1')
-    expect(await reads.findHost(tabId, '10.10.30.99', true)).toMatchObject({ state: 'stopped', reason: "core-sw1 has no ARP entry for 10.10.30.99. Start from the host's gateway, or enter its MAC address." })
+    expect(await reads.findHost(tabId, '10.10.30.99', true)).toMatchObject({ state: 'stopped', reason: "core-sw1 has no ARP entry for 10.10.30.99 in the default VRF or its 2 other VRFs. Start from the host's gateway, or enter its MAC address." })
     expect(await reads.findHost(tabId, '0000.1111.2222', true)).toMatchObject({ state: 'stopped', reason: '0000.1111.2222 is not in the MAC table of core-sw1.' })
     const ap = await reads.findHost(tabId, '10.10.30.112', true)
     expect(ap).toMatchObject({ state: 'behind', reason: 'core-sw1 Gi1/0/6 (VLAN 30) leads to AP-3F-East, which is not a saved session; Netaira did not connect to it.' })
@@ -300,5 +330,63 @@ describe('find host on simulated switches: core-sw1 (IOS-XE) → dist-eos1 (EOS)
     reads.cancel(tabId)
     const v = await p
     expect(v).toMatchObject({ state: 'stopped', reason: 'Stopped.' })
+  }, 30_000)
+})
+
+describe('find host in a VRF, on simulated switches', () => {
+  const folders: Folder[] = [{ id: 'lab', parentId: null, name: 'Lab' } as Folder]
+  const port: Record<string, string> = { iosxe: 'GigabitEthernet1/0/20', nxos: 'Ethernet1/20', eos: 'Ethernet20', aoscx: '1/1/20' }
+  const one = async (platform: SessionPlatform, f: (h: SimHost, reads: DeviceReads, tabId: string, audit: AuditLog) => Promise<void>) => {
+    const h = await simHost([{ name: `sw-${platform}`, platform }])
+    try {
+      const audit = new AuditLog(openDb(':memory:'))
+      const reads = new DeviceReads({ runner: new GuardedRunner({ term: h, settings: testSettings(), audit }), repo: { listSessions: () => h.sessions, listFolders: () => folders, getCredential: () => ({ kind: 'password' as const }), hostKeys: () => [] }, host: h })
+      await f(h, reads, (await h.openBackground(`sess-sw-${platform}`)).tabId, audit)
+    } finally {
+      await h.stop()
+    }
+  }
+  const plant = (h: SimHost, platform: string, ip: string, vrf: string) => {
+    const d = h.sims[0]!.device
+    const vlan = Number(/(\d+)$/.exec(d.interfaces.find((i) => /^vlan\s*\d+$/i.test(i.name) && i.ip)!.name)![1])
+    plantHost({ ip, mac: 'aabb.cc00.0777', vlan, vrf }, [{ device: d, port: port[platform]! }])
+    return vlan
+  }
+
+  for (const platform of ['iosxe', 'nxos', 'eos', 'aoscx'] as const) {
+    it(`${platform}: not in the default VRF, found in the VRF that has it, and the VRF is named`, async () => {
+      await one(platform, async (h, reads, tabId, audit) => {
+        const vlan = plant(h, platform, '10.77.0.57', 'blue')
+        const v = await reads.findHost(tabId, '10.77.0.57', true)
+        expect(v, v.reason).toMatchObject({ state: 'found', vrf: 'blue', mac: 'aabb.cc00.0777' })
+        expect(v.hops[0]!.vlan).toBe(String(vlan))
+        const cmds = v.hops[0]!.evidence.map((e) => e.command)
+        const c = FIND_COMMANDS[platform as 'iosxe']!
+        expect(cmds[0]).toBe(c.arp('10.77.0.57'))
+        if (c.arpAll) expect(cmds[1]).toBe(c.arpAll)
+        else expect(cmds.slice(1, 2)).toEqual([c.vrfs!.list])
+        expect(cmds).toContain(c.arpAll ?? c.vrfs!.arp('10.77.0.57', 'blue'))
+        expect(v.hops[0]!.evidence.find((e) => e.command === (c.arpAll ?? c.vrfs!.arp('10.77.0.57', 'blue')))!.line).toMatch(/10\.77\.0\.57/)
+        expect(audit.list().every((r) => r.source === 'find-host' && r.kind === 'read' && r.decision === 'executed')).toBe(true)
+        // Nowhere at all: the default VRF and the others are named in the reason.
+        const none = await reads.findHost(tabId, '10.77.0.58', true)
+        expect(none.state).toBe('stopped')
+        expect(none.reason).toMatch(platform === 'aoscx' ? /^sw-aoscx has no ARP entry for 10\.77\.0\.58 in any VRF\./ : new RegExp(`^sw-${platform} has no ARP entry for 10\\.77\\.0\\.58 in the default VRF or its (other VRF|\\d+ other VRFs)\\.`))
+      })
+    }, 30_000)
+  }
+
+  it('the same address in two VRFs: stops and names both, never picks one', async () => {
+    await one('iosxe', async (h, reads, tabId) => {
+      plant(h, 'iosxe', '10.77.0.57', 'blue')
+      const d = h.sims[0]!.device
+      const other = d.interfaces.find((i) => /^vlan\s*\d+$/i.test(i.name) && i.ip && !i.vrf)!
+      d.vrfs.push({ name: 'red', rd: '', interfaces: [] })
+      other.vrf = 'red'
+      d.arp.push({ ip: '10.77.0.57', mac: 'aabb.cc00.0888', iface: other.name, age: 1 })
+      const v = await reads.findHost(tabId, '10.77.0.57', true)
+      expect(v).toMatchObject({ state: 'stopped', reason: '10.77.0.57 is in the ARP tables of several VRFs on sw-iosxe (blue: aabb.cc00.0777, red: aabb.cc00.0888). Enter the MAC address of the host you mean.' })
+      expect(v.vrf).toBeUndefined()
+    })
   }, 30_000)
 })

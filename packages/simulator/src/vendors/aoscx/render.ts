@@ -395,8 +395,19 @@ export function showMacTable(d: Device): string {
 }
 
 export function showArp(d: Device): string {
-  const rows = d.arp.filter((a) => d.interfaces.some((i) => i.name === a.iface && isUp(i))).map((a) => `${pad(a.ip, 17)}${pad(a.mac, 19)}${pad(a.iface, 10)}${pad(a.iface.startsWith('vlan') ? (d.mac.find((m) => m.mac === a.mac)?.port ?? '1/1/49') : '', 14)}${pad('default', 9)}reachable`)
+  // Plain `show arp` is the default VRF only (`all-vrfs` or `vrf NAME` for the others).
+  const rows = d.arp.filter((a) => d.interfaces.some((i) => i.name === a.iface && isUp(i) && !i.vrf)).map((a) => `${pad(a.ip, 17)}${pad(a.mac, 19)}${pad(a.iface, 10)}${pad(a.iface.startsWith('vlan') ? (d.mac.find((m) => m.mac === a.mac)?.port ?? '1/1/49') : '', 14)}${pad('default', 9)}reachable`)
   return ['', 'IPv4 Address     MAC                Port      Physical Port VRF      State', '-'.repeat(84), ...rows, '', `Total Number Of ARP Entries Listed: ${rows.length}.`, '-'.repeat(84)].join('\n')
+}
+
+/** `show arp all-vrfs`, laid out as the AOS-CX 10.15 CLI Guide (6000/6100) shows it: the VRF last. */
+export function showArpAllVrfs(d: Device): string {
+  const rows = d.arp
+    .map((a) => ({ a, i: d.interfaces.find((i) => i.name === a.iface && isUp(i)) }))
+    .filter((x) => x.i)
+    .map(({ a, i }) => `${pad(a.ip, 16)}${pad(a.mac, 19)}${pad(a.iface, 8)}${pad(a.iface.startsWith('vlan') ? (d.mac.find((m) => m.mac === a.mac)?.port ?? '') : a.iface, 15)}${pad('reachable', 11)}${i!.vrf ?? 'default'}`)
+  const rule = '-'.repeat(55)
+  return ['ARP IPv4 Entries:', rule, 'IPv4 Address    MAC                Port    Physical Port  State      VRF', ...rows, rule, `Total Number Of ARP Entries Listed: ${rows.length}.`, rule].join('\n')
 }
 
 // ---------------------------------------------------------------- config

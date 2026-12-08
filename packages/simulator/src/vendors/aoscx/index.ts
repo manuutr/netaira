@@ -130,7 +130,7 @@ export class AoscxPersonality extends CiscoBase {
     S('ip ospf neighbors', 'Show OSPF neighbor information', () => R.showOspfNeighbors(d))
     S('bgp all summary', 'Show BGP summary', () => R.showBgpSummary(d))
     S('mac-address-table', 'Show the MAC address table', () => R.showMacTable(d))
-    S('arp', 'Show ARP table', () => R.showArp(d))
+    S('arp', 'Show ARP table', () => R.showArp(d), { children: [kw('all-vrfs', 'Show ARP entries of all VRFs', { run: () => R.showArpAllVrfs(d) })] })
     S('lacp aggregates', 'Show LACP aggregate information', () => R.showLacpAggregates(d), { children: [prm({ kind: 'word', label: 'LAG-NAME', values: () => d.interfaces.filter((i) => /^lag\d+$/.test(i.name)).map((i) => i.name), test: (t) => /^lag\d+$/.test(t) && d.interfaces.some((i) => i.name === t) }, 'LAG name', { name: 'lag', run: (c) => R.showLacpAggregates(d, c.args['lag']) })] })
     S('clock', 'Show the system time', () => new Date(now(d)).toUTCString().replace('GMT', 'UTC'))
     S('events', 'Show event logs', () => d.log.map((e) => `${new Date(e.t).toISOString().replace('T', ' ').replace(/\.\d+Z$/, '')} ${e.msg}`).join('\n'))

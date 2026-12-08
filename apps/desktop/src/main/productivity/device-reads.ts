@@ -3,7 +3,7 @@ import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type
 import type { Session, SessionPlatform } from '@shared/types'
 import { matchSession, normaliseName, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
 import { exclusion, nearSeed, type ScopeRepo } from '../fleet/scope'
-import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findMac, isChannel, macHex, parseTarget, sviVlan } from './find-host'
+import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findArpVrfs, findMac, isChannel, macHex, MAX_VRFS, parseTarget, sviVlan, vrfNames, type ArpHit } from './find-host'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
 import { bindingHostname, sameHost, unbindablePrompt } from '@shared/cli'
@@ -570,6 +570,38 @@ export class DeviceReads {
     return `${expect.where} leads to ${expect.shown}, but saved session ${s.name} reached "${said}". Netaira did not read it: check the session's address, or connect to ${expect.shown} and find the host from there.`
   }
 
+  /**
+   * The ARP entries for `ip` in the device's non-default VRFs (one per VRF that has it), how many
+   * VRFs were read and how many were left (over MAX_VRFS). A platform or device that can't list them
+   * (`unread`) gives no hits: Find host then says the default VRF had none.
+   */
+  private async otherVrfs(read: (command: string) => Promise<ReadStep & { output: string; e: FindHostEvidence }>, cmds: NonNullable<(typeof FIND_COMMANDS)[SessionPlatform]>, ip: string): Promise<{ hits: (ArpHit & { vrf: string })[]; read: number; more: number; cut: boolean; unread: boolean; all?: boolean }> {
+    const none = { hits: [], read: 0, more: 0, cut: false, unread: false }
+    if (cmds.arpAll) {
+      const y = await read(cmds.arpAll)
+      if (y.status !== 'ok') return { ...none, unread: true }
+      const hits = findArpVrfs(y.output, y.command, ip).filter((h) => h.vrf.toLowerCase() !== 'default')
+      if (hits.length) y.e.line = hits.map((h) => h.line).join(' | ').slice(0, 200)
+      return { ...none, hits, all: true, cut: cut(y.output) }
+    }
+    if (!cmds.vrfs) return none
+    const l = await read(cmds.vrfs.list)
+    if (l.status !== 'ok') return { ...none, unread: true }
+    const names = vrfNames(l.output)
+    const hits: (ArpHit & { vrf: string })[] = []
+    let lost = false
+    for (const vrf of names.slice(0, MAX_VRFS)) {
+      const y = await read(cmds.vrfs.arp(ip, vrf))
+      if (y.status !== 'ok') continue
+      if (cut(y.output)) lost = true
+      const h = findArp(y.output, y.command, ip)
+      if (!h) continue
+      y.e.line = h.line
+      hits.push({ ...h, vrf })
+    }
+    return { hits, read: Math.min(names.length, MAX_VRFS), more: Math.max(0, names.length - MAX_VRFS), cut: lost, unread: false }
+  }
+
   /** Read one device: ARP (first device, IP lookups), the MAC table, port-channel members, the neighbour on the port. */
   private async hop(walk: Walk, r: Reader, s: Session, first: boolean): Promise<void> {
     const v = walk.view
@@ -589,10 +621,23 @@ export class DeviceReads {
     if (first && v.ip) {
       const x = await read(cmds.arp(v.ip))
       if (x.status !== 'ok') return failed(x)
-      const a = findArp(x.output, x.command, v.ip)
+      let a = findArp(x.output, x.command, v.ip)
       if (a) x.e.line = a.line
-      if (!a) return this.end(walk, 'stopped', cut(x.output) ? `The ARP table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.` : `${s.name} has no ARP entry for ${v.ip}. Start from the host's gateway, or enter its MAC address.`)
-      if (a.incomplete) return this.end(walk, 'stopped', `The ARP entry for ${v.ip} on ${s.name} is incomplete: the host does not answer ARP.`)
+      if (!a && cut(x.output)) return this.end(walk, 'stopped', `The ARP table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.`)
+      if (!a) {
+        // Not in the default VRF: the other VRFs, each named, and never a guess between two of them.
+        const o = await this.otherVrfs(read, cmds, v.ip)
+        if (o.hits.length > 1) return this.end(walk, 'stopped', `${v.ip} is in the ARP tables of several VRFs on ${s.name} (${o.hits.map((h) => `${h.vrf}: ${h.mac || 'incomplete'}`).join(', ')}). Enter the MAC address of the host you mean.`)
+        const hit = o.hits[0]
+        if (!hit) {
+          const where = o.all ? ' in any VRF' : o.read ? ` in the default VRF or its ${o.read === 1 ? 'other VRF' : `${o.read} other VRFs`}${o.more ? ` (the first ${MAX_VRFS} of ${o.read + o.more} read)` : ''}` : ''
+          const lost = o.cut ? ` Some VRF tables were larger than Netaira keeps.` : o.unread ? ` Netaira could not read its other VRFs.` : ''
+          return this.end(walk, 'stopped', `${s.name} has no ARP entry for ${v.ip}${where}. Start from the host's gateway, or enter its MAC address.${lost}`)
+        }
+        a = hit
+        v.vrf = hit.vrf
+      }
+      if (a.incomplete) return this.end(walk, 'stopped', `The ARP entry for ${v.ip} on ${s.name}${v.vrf ? ` (VRF ${v.vrf})` : ''} is incomplete: the host does not answer ARP.`)
       walk.mac = macHex(a.mac)!
       v.mac = a.mac
       walk.vlan = sviVlan(a.iface)

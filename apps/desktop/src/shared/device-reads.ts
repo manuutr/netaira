@@ -407,6 +407,8 @@ export interface FindHostView {
   query: string
   ip?: string
   mac?: string
+  /** The VRF whose table answered for `ip`, when it was not the default one. */
+  vrf?: string
   hops: FindHostHop[]
   state: FindHostState
   /** One sentence: where it ended and why. */

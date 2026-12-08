@@ -45,13 +45,28 @@ export function parseTarget(query: string): Target {
 }
 
 interface FindCommands {
+  /** The default VRF's ARP entry for an address (or the whole default table). */
   arp: (ip: string) => string
+  /**
+   * Other VRFs, read only when the default VRF has no entry: the command that lists them, and the
+   * ARP read of one of them (named in the command, so the answer says which VRF it came from).
+   */
+  vrfs?: { list: string; arp: (ip: string, vrf: string) => string }
+  /** One read of every VRF's ARP table with the VRF in the last column (AOS-CX), instead of `vrfs`. */
+  arpAll?: string
   mac: (hex: string) => string
   /** The port-channel summary, to resolve a channel to its member ports. */
   lag?: string
 }
 
-const CISCO: FindCommands = { arp: (ip) => `show ip arp ${ip}`, mac: (hex) => `show mac address-table address ${dotted(hex)}`, lag: 'show etherchannel summary' }
+/**
+ * VRF reads, as each vendor documents them. IOS and IOS-XE: `show ip arp vrf NAME` (the IOS-XE VRF-lite
+ * guide gives no address argument, so the VRF's table is read whole and searched here). NX-OS:
+ * `show ip arp ADDRESS vrf NAME` (Nexus 9000 show commands: the VRF goes last). EOS: `show ip arp vrf
+ * NAME ADDRESS` (EOS manual: the VRF goes first). None of these document an all-VRF ARP form that
+ * names the VRF per entry, so each VRF from `show vrf` is read in turn.
+ */
+const CISCO: FindCommands = { arp: (ip) => `show ip arp ${ip}`, vrfs: { list: 'show vrf', arp: (_ip, vrf) => `show ip arp vrf ${vrf}` }, mac: (hex) => `show mac address-table address ${dotted(hex)}`, lag: 'show etherchannel summary' }
 
 /**
  * The reads per platform. IOS, IOS-XE, NX-OS and EOS filter by address on the device; AOS-CX
@@ -60,9 +75,9 @@ const CISCO: FindCommands = { arp: (ip) => `show ip arp ${ip}`, mac: (hex) => `s
 export const FIND_COMMANDS: Partial<Record<SessionPlatform, FindCommands>> = {
   ios: CISCO,
   iosxe: CISCO,
-  nxos: { ...CISCO, lag: 'show port-channel summary' },
-  eos: { ...CISCO, lag: 'show port-channel summary' },
-  aoscx: { arp: () => 'show arp', mac: () => 'show mac-address-table', lag: 'show lacp aggregates' }
+  nxos: { ...CISCO, vrfs: { list: 'show vrf', arp: (ip, vrf) => `show ip arp ${ip} vrf ${vrf}` }, lag: 'show port-channel summary' },
+  eos: { ...CISCO, vrfs: { list: 'show vrf', arp: (ip, vrf) => `show ip arp vrf ${vrf} ${ip}` }, lag: 'show port-channel summary' },
+  aoscx: { arp: () => 'show arp', arpAll: 'show arp all-vrfs', mac: () => 'show mac-address-table', lag: 'show lacp aggregates' }
 }
 
 /** Mentioned in the error for any other platform. */
@@ -123,6 +138,49 @@ export function findArp(output: string, command: string, ip: string): ArpHit | n
     return { mac: dotted(macHex(t[m]!)!), ...(port ? { iface: port } : {}), line: lineOf(t) }
   }
   return null
+}
+
+/** At most this many non-default VRFs are read for one address. */
+export const MAX_VRFS = 16
+
+/** A VRF name that may go into a command: device output is untrusted, so nothing but a plain name. */
+const VRF_NAME = /^[A-Za-z0-9][\w.:-]{0,31}$/
+const NOT_VRF = /^(?:default|all|name|vrf|vrf-name)$/i
+
+/**
+ * The non-default VRFs in a `show vrf` table (IOS and IOS-XE `Name  Default RD ...`, NX-OS
+ * `VRF-Name  VRF-ID State Reason`, EOS `VRF  ...`): the first word of each row that starts in
+ * the header's first column. Wrapped interface lines (IOS) start further right and are skipped.
+ */
+export function vrfNames(output: string): string[] {
+  const lines = output.split(/\r?\n/)
+  const h = lines.findIndex((l) => /^\s*(?:Name|VRF-Name|VRF)\s{2,}\S/i.test(l))
+  if (h < 0) return []
+  const col = lines[h]!.search(/\S/)
+  const out: string[] = []
+  for (const l of lines.slice(h + 1)) {
+    if (l.search(/\S/) !== col || /^\s*-{3,}/.test(l)) continue
+    const name = l.trim().split(/\s+/)[0]!
+    if (VRF_NAME.test(name) && !NOT_VRF.test(name) && !out.includes(name)) out.push(name)
+  }
+  return out
+}
+
+/**
+ * The ARP entries for `ip` in an all-VRF table whose last column is the VRF (AOS-CX `show arp
+ * all-vrfs`, AOS-CX 10.15 CLI Guide): one per VRF that has it.
+ */
+export function findArpVrfs(output: string, command: string, ip: string): (ArpHit & { vrf: string })[] {
+  const header = output.split(/\r?\n/).find((l) => /IPv4 Address/i.test(l))
+  if (!header || !/\bVRF\s*$/i.test(header)) return []
+  const out: (ArpHit & { vrf: string })[] = []
+  for (const t of rows(output, command)) {
+    const vrf = t.at(-1) ?? ''
+    if (!t.includes(ip) || !VRF_NAME.test(vrf) || out.some((x) => x.vrf === vrf)) continue
+    const a = findArp(t.join(' '), command, ip)
+    if (a) out.push({ ...a, vrf })
+  }
+  return out
 }
 
 export interface MacHit {
