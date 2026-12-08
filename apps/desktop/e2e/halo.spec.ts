@@ -50,3 +50,25 @@ test('the field marks where the answer forms while Aira thinks, and the answer r
   await expect(page.locator('[data-entry="assistant"]').last()).toContainText('IOS 17.9.', { timeout: 10_000 })
   await expect(field).toHaveCount(0)
 })
+
+test('the field stays through her reads until the answer starts', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  hop.llm.ollama.script.push({ tools: [{ name: 'run_show_command', arguments: { command: 'show version', reason: 'check' } }] })
+  hop.llm.ollama.script.push({ text: 'IOS 17.9.', delayMs: 2500 })
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await setup.getByRole('radio', { name: 'Ollama' }).click()
+  await setup.getByLabel('Ollama server').fill(hop.llm.ollama.url)
+  await expect(setup.getByRole('combobox', { name: 'Ollama model' })).toHaveText(/qwen3:8b/)
+  await setup.getByRole('button', { name: 'Connect' }).click()
+  const composer = page.getByPlaceholder(/Ask about core-sw1/)
+  await composer.fill('what version?')
+  await composer.press('Enter')
+  const field = page.getByTestId('ai-answer-field')
+  // After the read finished and while the model writes nothing yet, the field is still there.
+  await expect(page.locator('[data-command="show version"], [data-step-command="show version"]').first().or(page.getByText('show version').first())).toBeVisible({ timeout: 10_000 })
+  await expect(field).toBeVisible()
+  await expect(page.locator('[data-entry="assistant"]').last()).toContainText('IOS 17.9.', { timeout: 10_000 })
+  await expect(field).toHaveCount(0)
+})

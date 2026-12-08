@@ -107,6 +107,9 @@ export function AiPanel(): React.JSX.Element {
   // F19: while a card waits for the engineer the timer stops (the run's time so far) and the line
   // links to the card.
   const waitingForYou = isWaitingVerb(phase)
+  // The last entry is an answer whose words are streaming in: the field steps aside for them.
+  const lastEntry = entries.at(-1)
+  const answerStreaming = lastEntry?.kind === 'assistant' && !!lastEntry.text
   const showCard = () => {
     const cards = scroller.current?.querySelectorAll<HTMLElement>('[data-proposal-id]')
     const target = cards?.[cards.length - 1]
@@ -287,10 +290,10 @@ export function AiPanel(): React.JSX.Element {
             )}
             {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
                 answer"), its own timer and the stop hint. Waiting for you: a link to the card and no timer. */}
-            {/* While the model thinks and no words have arrived, the field marks where the answer forms
-                (decorative: the status line under it stays the one run status). Not while a command
-                runs, a card waits for the engineer, a change applies or the provider is silent. */}
-            {running && phase === 'Thinking' && !applying && !silence && (
+            {/* For the whole run until words of an answer stream in (her reads included), the field
+                marks where the answer forms (decorative: the status line under it stays the one run
+                status). Not while a card waits for the engineer, a change applies or the provider is silent. */}
+            {running && !waitingForYou && !applying && !silence && !answerStreaming && (
               <AiField testId="ai-answer-field" className="aspect-[16/9] max-h-36 w-full [--field-bg:var(--c-surface)]" />
             )}
             {running && (
