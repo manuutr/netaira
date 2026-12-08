@@ -61,3 +61,16 @@ export function withoutCliFences(answer: string): string {
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
+
+/**
+ * The same while the answer streams: a ```cli fence that is still open is left out too, so its
+ * lines never show in the card only to vanish into the command rows when the answer completes.
+ */
+export function withoutCliFencesLive(answer: string): string {
+  const done = withoutCliFences(answer)
+  const at = done.lastIndexOf('```')
+  if (at < 0 || (done.split('```').length - 1) % 2 === 0) return done
+  const lang = /^```([^\n`]*)(\n|$)/.exec(done.slice(at))
+  // The language may still be arriving: wait for the newline before showing the block.
+  return !lang || !lang[2] || CLI_FENCE.test(lang[1]!.trim()) ? done.slice(0, at).trimEnd() : done
+}

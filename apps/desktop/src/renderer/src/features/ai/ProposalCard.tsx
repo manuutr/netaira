@@ -12,6 +12,7 @@ import { useChangeWindow } from '../terminal/change-window'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
 import { drawIn, expandIn } from './motion'
+import { holdStick } from './useStickToBottom'
 import { reducedMotion } from '../../design/theme'
 import { StanzaDiff } from './StanzaDiff'
 import { useUi } from '../../store'
@@ -372,10 +373,15 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   // A new card opens to its height in the thread (once; a re-opened panel shows it in place).
   useLayoutEffect(() => {
     if (!fresh) return
+    // The thread does not follow the bottom while the card opens: the view moves once, to the card.
+    const release = holdStick(card.current)
     const a = expandIn(card.current)
     // At 1280 the card used to open with a line and a half of its change visible: bring its top to
     // the top of the thread once it has its height (a jump with reduced motion).
-    const top = () => card.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    const top = () => {
+      release()
+      card.current?.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    }
     if (a) void a.finished.then(top, () => {})
     else top()
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -9,6 +9,7 @@ import { useUi, type Tab } from '../../store'
 import { AiSetup } from './AiSetup'
 import { ChatLiveProgress } from './ChatLiveProgress'
 import { useStickToBottom } from './useStickToBottom'
+import { JumpToLatest } from './JumpToLatest'
 import { Markdown } from './Markdown'
 import { usePersonas } from './personas'
 import { ModelPill } from './ModelMenu'
@@ -83,7 +84,7 @@ export function WorkspaceChat() {
   // Images pasted, dropped (AiPanel.tsx) or attached here go with the next question.
   const { blind } = useDraftImages(WORKSPACE_DRAFT)
   const log = useRef<HTMLDivElement>(null)
-  useStickToBottom(log, pendingId ?? turns.length)
+  const { behind, toLatest } = useStickToBottom(log, pendingId ?? turns.length)
   useEffect(() => {
     if (aiOpen && focusRequest && input.current) {
       input.current.focus()
@@ -130,6 +131,7 @@ export function WorkspaceChat() {
           ? <p role="status" className="text-xs text-fg-muted">Waiting for a model connection.</p>
           : <ChatLiveProgress key={pendingId} subscribe={window.netaira.workspaceChat.onProgress} hint="Esc to stop" />)}
       </div>)}
+      <JumpToLatest show={behind} onJump={toLatest} />
     </div>
     <div className={cn('max-h-[68%] shrink-0 space-y-1.5 overflow-y-auto border-t border-line py-2', AI_INSET)}>
       {setup ? <>

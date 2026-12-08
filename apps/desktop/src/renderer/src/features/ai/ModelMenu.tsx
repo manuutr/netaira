@@ -265,7 +265,16 @@ export function ModelMenu({ settings, place, children, align = 'end' }: { settin
   return (
     <Popover open={open} onOpenChange={(o) => setOpen(o ? place : null)}>
       {children}
-      <PopoverContent align={align} aria-label="Switch model" className="w-80 p-1 text-fg-muted" onCloseAutoFocus={(e) => place === 'composer' && e.preventDefault()}>
+      <PopoverContent align={align} aria-label="Switch model" className="w-80 p-1 text-fg-muted" onCloseAutoFocus={(e) => {
+        if (place !== 'composer') return
+        e.preventDefault()
+        // Assistant settings opened a dialog: it has focus.
+        if (document.querySelector('[role=dialog]')) return
+        // Back to the question being typed (the pill sits under it), never to the page.
+        const pill = document.querySelector<HTMLElement>('[data-testid="model-pill"]')
+        const field = pill?.parentElement?.parentElement?.querySelector<HTMLTextAreaElement>('textarea')
+        ;(field ?? pill)?.focus()
+      }}>
         <ModelMenuBody settings={settings} onDone={() => setOpen(null)} />
       </PopoverContent>
     </Popover>
