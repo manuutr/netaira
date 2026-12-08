@@ -397,6 +397,7 @@ const every = (sec: number) => (sec < 60 ? `${sec} s` : `${sec / 60} min`)
 function Watch({ tabId, session }: { tabId: string; session: string }) {
   const w = useDevice((s) => s.watches[tabId])
   const busy = useDevice((s) => !!s.busy)
+  const starting = useDevice((s) => s.busy?.tabId === tabId && s.busy.what.startsWith('Starting the watch'))
   const error = useDevice((s) => s.errors[tabId])
   const [command, setCommand] = useState('')
   const [interval, setIntervalSec] = useState<number>(10)
@@ -429,7 +430,7 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
             <Button type="submit" variant="primary" size="sm">Start watching</Button>
           </Tooltip>
         ) : (
-          <Button type="submit" variant="primary" size="sm" disabled disabledReason={busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>Start watching</Button>
+          <Button type="submit" variant="primary" size="sm" disabled disabledReason={starting ? 'Connecting for the first read' : busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>{starting ? 'Starting…' : 'Start watching'}</Button>
         )}
         {error && /background connection/.test(error) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
       </div>
@@ -453,7 +454,8 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
   const left = last ? Math.min(w.info.intervalSec, Math.ceil((last.at + interval - Math.max(now, last.at)) / 1000)) : 0
   const explain = () => askAbout({ tabId, text: askText(watchChangesText(w, changes, rows)), intent: 'summarize', subject: `watch of ${w.info.command}` })
   // Rates (E4): shown in place of the output once a read parses as interface counters; Output is one click away.
-  const rates = lastOk?.rates
+  // Until a second read there are no rates: the output shows, and Changes says it waits (said once).
+  const rates = lastOk?.rates?.state === 'ok' ? lastOk.rates : undefined
   const [show, setShow] = useState<'rates' | 'output'>('rates')
   return (
     <div className="space-y-3">
