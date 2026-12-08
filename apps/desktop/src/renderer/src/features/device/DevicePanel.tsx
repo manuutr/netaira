@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
-import { ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
+import { Check, ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
 import { hostPath, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
 import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
 import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
@@ -9,7 +9,7 @@ import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { changeReportTicket, findHostTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
-import { toast } from '../../lib/notify'
+import { useCopied } from '../../lib/copied'
 import { activeTab, sessionById, useUi } from '../../store'
 import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
@@ -31,10 +31,12 @@ const VIEWS_MIN_PX = 330
 
 /** Copy Markdown for a ticket (local clipboard only). */
 function CopyTicket({ text, what }: { text: () => string; what: string }) {
+  // Confirmed in place: the icon turns into a check for a moment (same width, nothing shifts).
+  const [copied, markCopied] = useCopied()
   return (
     <Tooltip label={`Copy ${what} for a ticket (Markdown, secrets masked)`}>
-      <Button size="sm" variant="ghost" aria-label={`Copy ${what} for ticket`} onClick={() => void writeClipboard(text()).then(() => toast('Copied for ticket', { description: what }), (e: unknown) => notifyError('Could not copy', e))}>
-        <ClipboardCopy /> Copy
+      <Button size="sm" variant="ghost" aria-label={`Copy ${what} for ticket`} onClick={() => void writeClipboard(text()).then(markCopied, (e: unknown) => notifyError('Could not copy', e))}>
+        <span key={copied ? 'done' : 'copy'} className={cn('hop-swap inline-flex', copied && 'text-ok')}>{copied ? <Check /> : <ClipboardCopy />}</span> Copy
       </Button>
     </Tooltip>
   )
