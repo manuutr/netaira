@@ -3,6 +3,7 @@ import { Shell } from '../src/shell.ts'
 import { makeDevice } from '../src/devices/index.ts'
 import { ManualClock, setClock } from '../src/core/runtime.ts'
 import { liveValues } from '../src/live.ts'
+import { readProbe } from '../../parsers/src/probe.ts'
 
 const T0 = Date.UTC(2026, 10, 24, 11, 2, 11)
 
@@ -181,5 +182,34 @@ describe('IOS show interfaces status', () => {
     expect(row('Gi1/0/4').slice(53, 66)).toBe('  auto   auto')
     // A long description is cut at 18 characters, like IOS does.
     expect(at(row('Gi1/0/2'), 10, 29)).toHaveLength(18)
+  })
+})
+
+describe('IOS traceroute and ping reading targets (E3)', () => {
+  const body = (out: string): string => out.split('\n').slice(1, -1).join('\n')
+
+  it('traceroute 198.51.100.7 has a rate-limited hop and an ECMP hop, and the reader names both', async () => {
+    const r = rig()
+    const out = await r.run('traceroute 198.51.100.7')
+    expect(out).toContain('Tracing the route to 198.51.100.7')
+    expect(out).toMatch(/^ {2}1 10\.0\.0\.6 1 msec 1 msec 1 msec$/m)
+    expect(out).toMatch(/^ {2}3 203\.0\.113\.22 5 msec \* 6 msec$/m)
+    expect(out).toMatch(/^ {4}198\.51\.100\.69 8 msec$/m)
+    const reading = readProbe('traceroute 198.51.100.7', body(out))!
+    expect(reading.findings.map((f) => f.kind)).toEqual(['rate-limit', 'ecmp'])
+    expect(reading.findings[0]!.text).toMatch(/^Hop 3 doesn't answer every probe/)
+    expect(reading.findings[1]!.text).toBe('Hop 4 answers from 198.51.100.65 and 198.51.100.69: equal-cost paths (ECMP).')
+  })
+
+  it('ping 198.51.100.9 loses the 2nd and 5th echo; other targets are unchanged', async () => {
+    const r = rig()
+    const out = await r.run('ping 198.51.100.9')
+    expect(out).toContain('!.!!.')
+    expect(out).toContain('Success rate is 60 percent (3/5), round-trip min/avg/max = 1/2/4 ms')
+    expect(readProbe('ping 198.51.100.9', body(out))!.findings[0]!.text).toBe('3 of 5 replies (60%); the 2nd and 5th timed out · min/avg/max 1/2/4 ms.')
+    const plain = await r.run('ping 10.0.0.2')
+    expect(plain).toContain('Success rate is 100 percent (5/5), round-trip min/avg/max = 1/1/2 ms')
+    const trace = await r.run('traceroute 198.51.100.8')
+    expect(trace).toMatch(/^ {2}2 198\.51\.100\.8 2 msec 2 msec 3 msec$/m)
   })
 })

@@ -10,6 +10,7 @@ import type { Block } from '../../lib/blocks'
 import { diffTables } from '../../lib/table'
 import type { BlockController } from './controller'
 import { useBlocks } from './store'
+import { ReadingNote } from './ReadingNote'
 
 /** xterm's rendered cell size (private API, with a fallback), as the autocomplete overlay does. */
 export function cell(term: BlockController['term']): { w: number; h: number } | null {
@@ -114,15 +115,17 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
     }
   }, [ctl, active])
 
-  if (!active) return null
+  // Traceroute/ping reading: on the hovered or picked block, else on the latest one (no hover needed).
+  const note = <ReadingNote ctl={ctl} activeId={active?.id ?? null} />
+  if (!active) return note
   const c = cell(ctl.term)
   const screen = ctl.term.element?.querySelector<HTMLElement>('.xterm-screen')
-  if (!c || !screen) return null
+  if (!c || !screen) return note
   const vy = ctl.term.buffer.active.viewportY
   const rows = ctl.term.rows
   const from = Math.max(active.start.line, vy)
   const to = Math.min(active.end.line, vy + rows)
-  if (to <= from) return null
+  if (to <= from) return note
   // Offsets of the grid inside the host (the host has padding).
   const host = ctl.term.element!.parentElement!
   const ox = screen.getBoundingClientRect().left - host.getBoundingClientRect().left
@@ -136,6 +139,7 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
 
   return (
     <>
+      {note}
       <div
         aria-hidden
         data-testid="block-rail"
@@ -167,7 +171,7 @@ export function BlockLayer({ ctl }: { ctl: BlockController }): React.JSX.Element
   )
 }
 
-const TOOLBAR_H = 28
+export const TOOLBAR_H = 28
 
 function Toolbar({
   toolbarRef,
