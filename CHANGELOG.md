@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Find host checks the switch it reached, and looks further.** Before reading the next saved switch, Find host checks that its prompt shows the name the previous switch's CDP or LLDP reported; a saved address that now reaches another device stops the search there, and nothing is read on it. An IPv4 address missing from the default VRF is looked up in the other VRFs (`show vrf`, then each VRF's ARP table; `show arp all-vrfs` on AOS-CX), and the VRF that answered is shown; the same address in two VRFs stops the search and names both. IPv6 addresses are found through the neighbor table (`show ipv6 neighbors`); link-local addresses are refused. On AOS-CX a LAG is resolved to its members (`show lacp aggregates`). Built from vendor documentation and the simulator, not yet checked on real devices. See [Device panel](docs/guide/device-panel.md#find-host).
+- **The change record names your assistant.** "Proposed by" uses the active persona's name instead of always saying Aira.
+- **Dependencies.** minimatch 11.0.12 (GHSA-3924-r96c-gp9w, build tooling only).
+
 ## 1.9.0 · 2026-12-08
 
 - **Watch shows rates from counters.** Watch `show interfaces` and the device panel shows **Rates**: per interface, bits and packets per second in and out, and the input errors, CRC, output errors and drops added since the read before, over the measured time between Netaira's two reads (not the device's 5-minute average). The busiest port is first; sort by In, Out or Errors. A port whose errors rose is amber and names the counters. A cleared or wrapped counter shows "counters cleared" for that read, never a negative or a spike. IOS, IOS-XE, IOS-XR, NX-OS, EOS and Junos (`show interfaces extensive`); built from vendor documentation and the simulator, not yet checked on a real device. See [Device panel](docs/guide/device-panel.md#rates).

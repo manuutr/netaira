@@ -96,9 +96,11 @@ Watch `show interfaces` (or `show interfaces Gi1/0/1` for one port) and the pane
 
 ![Find host: 10.10.30.57 followed from core-sw1 through dist-eos1 to leaf1 Eth1/5 in VLAN 30, an access port](img/find-host.png)
 
-Type an IPv4 address or a MAC address (`aabb.cc00.0230`, `aa:bb:cc:00:02:30` and the other usual notations) and choose **Find**. Starting from the device in the focused tab, Netaira does what you would do by hand:
+Type an IPv4 address, an IPv6 address or a MAC address (`aabb.cc00.0230`, `aa:bb:cc:00:02:30` and the other usual notations) and choose **Find**. Starting from the device in the focused tab, Netaira does what you would do by hand:
 
 1. For an IP address, it reads the ARP entry (`show ip arp 10.10.30.57`) to get the MAC address and VLAN. Start from the host's gateway, or enter the MAC address.
+   - Not in the default VRF: it lists the VRFs (`show vrf`) and reads each one's ARP table (at most 16), or `show arp all-vrfs` on AOS-CX. The VRF that answered is shown next to the MAC address. The same address in two VRFs stops the search and names both: enter the MAC address of the one you mean.
+   - For an IPv6 address, it reads the IPv6 neighbor table of the default VRF instead (`show ipv6 neighbors 2001:db8:30::57`). Link-local (`fe80::`) addresses repeat on every link, so they are refused: enter the host's global address or its MAC address.
 2. It reads the MAC address table for that MAC (`show mac address-table address aabb.cc00.0230`) to get the port. A port-channel is resolved to its member ports (`show etherchannel summary`, or `show port-channel summary` on NX-OS and EOS).
 3. It reads the CDP and LLDP neighbors (the same commands as **Neighbors**) and looks at the neighbor on that port.
 
@@ -106,7 +108,7 @@ The result is a path such as `core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth
 
 - **Access port**: no CDP or LLDP neighbor on the port, so the host is cabled there (or behind something that speaks neither, such as an unmanaged switch). If CDP is off or one table could not be read, the sentence says so. A neighbor table too large for Netaira to keep whole never counts as "no neighbor": the search stops and says why.
 - **Leads to a device that is not saved** (an access point, a phone, a switch you have no session for): Netaira names it and does not connect to it.
-- **Leads to a saved switch**: choose **Follow to dist-eos1** to read that switch next. With **Follow saved switches** ticked, Netaira goes on by itself.
+- **Leads to a saved switch**: choose **Follow to dist-eos1** to read that switch next. With **Follow saved switches** ticked, Netaira goes on by itself. Before reading it, Netaira checks that the switch it reached answers with the name the previous switch's CDP or LLDP reported (domain, serial number and case aside). If the saved address now reaches another device, or the prompt shows no name, the search stops there and nothing is read on it.
 - **Stopped**: the address is not in the table, a read failed (the panel says which device and why), or one of the rules below applies. **Stop** ends a search at any time; what was read so far stays.
 
 Each device in the path opens to show the commands it ran and the line of output that answered. **Copy** puts the path, the result and those commands and lines on the clipboard as Markdown for a ticket.
@@ -119,13 +121,14 @@ Other switches are read over a background connection with the session's saved pa
 
 Find host stays inside the starting session's folder (and its subfolders) or tags. The first switch may be outside them, but then only your **Follow to …** goes on (**Follow saved switches** does not); past the first switch, a switch outside them ends the search. A spoofed neighbor name never takes it somewhere you did not choose.
 
-| Platform | ARP | MAC table | Port-channel members |
-| --- | --- | --- | --- |
-| IOS, IOS XE | `show ip arp <ip>` | `show mac address-table address <mac>` | `show etherchannel summary` |
-| NX-OS, EOS | `show ip arp <ip>` | `show mac address-table address <mac>` | `show port-channel summary` |
-| AOS-CX | `show arp` | `show mac-address-table` | not read: the search stops at a LAG |
+| Platform | ARP | Other VRFs | IPv6 neighbors | MAC table | Port-channel members |
+| --- | --- | --- | --- | --- | --- |
+| IOS, IOS XE | `show ip arp <ip>` | `show vrf`, then `show ip arp vrf <vrf>` | `show ipv6 neighbors <ip>` | `show mac address-table address <mac>` | `show etherchannel summary` |
+| NX-OS | `show ip arp <ip>` | `show vrf`, then `show ip arp <ip> vrf <vrf>` | `show ipv6 neighbor` | `show mac address-table address <mac>` | `show port-channel summary` |
+| EOS | `show ip arp <ip>` | `show vrf`, then `show ip arp vrf <vrf> <ip>` | `show ipv6 neighbors <ip>` | `show mac address-table address <mac>` | `show port-channel summary` |
+| AOS-CX | `show arp` | `show arp all-vrfs` | `show ipv6 neighbors` | `show mac-address-table` | `show lacp aggregates` |
 
-On AOS-CX the whole table is read and searched by Netaira. A table larger than Netaira keeps (64 KB) is reported as such, never as "not found". IPv6 neighbor tables are not read yet.
+Where a command has no address, the whole table is read and searched by Netaira. A table larger than Netaira keeps (64 KB) is reported as such, never as "not found". IPv6 addresses are looked up in the default VRF only. On AOS-CX, `show lacp aggregates` may not list a LAG without LACP; the search then stops at that LAG and says it could not read its members.
 
 ## Notes
 

@@ -47,6 +47,17 @@ const input = (over: Partial<ChangeRecordInput> = {}): ChangeRecordInput => ({
 })
 
 describe('change record Markdown', () => {
+  it('names the assistant as the engineer has it: the active persona, Aira by default', () => {
+    expect(changeRecordMarkdown(input({ facts: facts({ source: 'agent' }) }))).toContain('    Proposed by: Aira\n')
+    expect(changeRecordMarkdown(input({ facts: facts({ source: 'agent' }), assistant: 'Nova' }))).toContain('    Proposed by: Nova\n')
+    expect(changeRecordMarkdown(input({ facts: facts({ source: 'suggest' }), assistant: 'Nova' }))).toContain('    Proposed by: Nova (suggest mode)\n')
+    expect(changeRecordMarkdown(input({ facts: facts({ source: 'agent' }), assistant: '  ' }))).toContain('    Proposed by: Aira\n')
+    // Not the assistant's change: the persona does not matter.
+    expect(changeRecordMarkdown(input({ assistant: 'Nova' }))).toContain('    Proposed by: Engineer (Plan a change)')
+    // A persona name is the user's text: it stays inside the literal block, never Markdown.
+    expect(changeRecordMarkdown(input({ facts: facts({ source: 'agent' }), assistant: '# Nova\n**x**' }))).not.toMatch(/^# Nova/m)
+  })
+
   it('holds the device, environment, who proposed and approved it, the lines, the net, the checks, the outcome and the audit ids', () => {
     const md = changeRecordMarkdown(input())
     expect(md.startsWith('# Change record: core-sw1\n')).toBe(true)
