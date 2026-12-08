@@ -54,7 +54,7 @@ export function snippetHandlers(store: ProductivityStore, snippets: SnippetServi
 }
 
 const ids = z.array(z.string().min(1).max(128)).max(500)
-const Targets = z.strictObject({ tabs: ids.optional(), sessions: ids.optional(), folders: ids.optional(), tags: ids.optional() })
+export const Targets = z.strictObject({ tabs: ids.optional(), sessions: ids.optional(), folders: ids.optional(), tags: ids.optional() })
 const Preview = z.strictObject({ mode: z.enum(['send', 'run']), targets: Targets, command: z.string().min(1).max(4000), perPlatform: z.boolean().optional() })
 const Start = z.strictObject({ previewId: id, confirmConfig: z.boolean(), concurrency: z.number().int().min(1).max(MAX_CONCURRENCY) })
 

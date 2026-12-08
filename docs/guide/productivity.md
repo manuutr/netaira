@@ -87,6 +87,19 @@ Choose **Copy run report** in the results footer for Markdown with each target�
 
 For a single command, right-click its terminal block and choose **Copy for ticket**. Netaira keeps line breaks, masks recognised secrets and marks any omitted middle section in long output. Both actions write to the local clipboard.
 
+## Check these devices
+
+**Check these devices…** runs the device panel's [Check](device-panel.md#check) on up to 32 devices at once, for a change window you work through by hand. Open it from a folder's menu in the session tree, **More › Check N selected…** on selected sessions, a folder or tag picked in the palette, or the palette command (the tabs in view).
+
+1. Pick devices and untick the checks you do not need (the same list and choice as Check). Sessions that cannot be read in the background are listed as left out, with the reason: Telnet and serial, a quick connect, no saved password or key, or a platform Netaira does not know yet.
+2. Choose **Take before**. Each device is read over its own background connection with its stored credentials, several at a time; the list shows each one's progress. **Stop** ends the run: devices already read keep their snapshot, the others keep none.
+3. Make your change in the terminals.
+4. Choose **Compare all**. **Findings** lists the devices with a change, worst first (rows gone, then changed, then new), each with Check's findings and per-check status. **No change** lists the rest, check by check.
+
+**Retry these** lists devices that could not be read (no connection, a timeout, Stop) or a check that could not be compared, and reads just those again. A device whose before snapshot failed is retried only until the first **Compare all**: after that the change may already be made, so it is shown as not compared rather than given a new before.
+
+**Copy for ticket** copies Markdown with the findings by device, the devices not read, those with no change and those left out, with secrets masked. The snapshots stay in memory until **Discard**, a new **Take before**, closing the window or quitting; nothing is written to disk or scheduled, and nothing is sent to the devices but show commands. Every read goes through the guard and appears in the audit log as **change check**, with the run's id.
+
 ## Config backups
 
 Back up the running configuration from a tab (tab menu › **Back up config**), a selection in the tree, or on a schedule (folder menu › **Schedule backups…**). **Config history…** opens a device's versions.

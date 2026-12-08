@@ -6,7 +6,7 @@
  * share it.
  */
 import { diffLines, normalizeOutput, stripEcho } from './output-diff'
-import type { RunStatus } from './productivity'
+import type { RunStatus, TargetSpec } from './productivity'
 
 // ------------------------------------------------------------------ neighbours
 
@@ -372,6 +372,135 @@ export interface DeviceReadsApi {
   cancel(tabId: string): Promise<void>
   checkAfter(tabId: string): Promise<ChangeReport>
   checkForget(tabId: string): Promise<void>
+}
+
+// ------------------------------------------------------------------ check across devices
+
+/** Devices one multi-device check reads (the same cap as fleet). */
+export const MULTI_CHECK_MAX = 32
+
+/**
+ * Where a device of a multi-device check is: waiting, reading (`connecting`, `reading`), or done
+ * with the phase it last ran (`done`), failed (`failed`: no connection, a refused prompt, every
+ * read lost) or interrupted (`stopped`).
+ */
+export type MultiCheckStatus = 'idle' | 'queued' | 'connecting' | 'reading' | 'done' | 'failed' | 'stopped'
+export type MultiCheckPhase = 'before' | 'compare'
+
+export interface MultiCheckDevice {
+  sessionId: string
+  name: string
+  host: string
+  platform: string
+  /** Left out, and why (never read). */
+  excluded?: string
+  status: MultiCheckStatus
+  /** The phase the status is about. */
+  phase?: MultiCheckPhase
+  reason?: string
+  /** The before snapshot, while main holds it. */
+  before?: SnapshotSummary
+  /** The last comparison. */
+  report?: ChangeReport
+  /** It goes in Retry these (main decides: see `retryPhase`). */
+  retry?: MultiCheckPhase
+}
+
+export interface MultiCheckState {
+  id: string
+  checks: CheckId[]
+  devices: MultiCheckDevice[]
+  running: MultiCheckPhase | 'retry' | null
+  /** When the before snapshots were taken, and the last Compare all. */
+  beforeAt?: number
+  comparedAt?: number
+}
+
+/** A device changed, or a run started or ended. */
+export interface MultiCheckEvent {
+  id: string
+  device?: MultiCheckDevice
+  running?: MultiCheckState['running']
+  comparedAt?: number
+}
+
+export interface MultiCheckPick {
+  devices: MultiCheckDevice[]
+  /** Every check the picked platforms have, in Check's order. */
+  checks: { id: CheckId; label: string }[]
+}
+
+/**
+ * Whether a device goes in Retry these, and what retrying runs. A before snapshot that failed is
+ * only retaken while nothing was compared yet: after Compare all the change may be made, and a
+ * new before would take the changed state as the baseline and report no change.
+ */
+export function retryPhase(d: Pick<MultiCheckDevice, 'excluded' | 'status' | 'phase' | 'before' | 'report'>, compared: boolean): MultiCheckPhase | undefined {
+  if (d.excluded || !d.phase) return undefined
+  const lost = d.status === 'failed' || d.status === 'stopped'
+  if (d.phase === 'before') {
+    const timedOut = d.status === 'done' && !!d.before?.checks.some((c) => c.status === 'timeout' || c.status === 'cancelled')
+    // Compare all reads only devices with a before, so this is before the first compare, or never retried.
+    return (lost || timedOut) && !compared ? 'before' : undefined
+  }
+  if (!d.before) return undefined
+  if (lost) return 'compare'
+  if (d.status === 'done' && d.report?.checks.some((c) => c.outcome === 'unreadable')) return 'compare'
+  return undefined
+}
+
+/** How bad a device's comparison is, for worst-first order: gone, then changed, then new rows. */
+export function findingWeight(r: ChangeReport | undefined): [number, number, number] {
+  if (!r) return [0, 0, 0]
+  let gone = 0
+  let changed = 0
+  let added = 0
+  for (const c of r.checks) {
+    if (c.outcome !== 'changed') continue
+    gone += c.removed.length + (c.lines?.filter((l) => l.op === 'del').length ?? 0)
+    changed += c.changed.length
+    added += c.added.length + (c.lines?.filter((l) => l.op === 'add').length ?? 0)
+  }
+  return [gone, changed, added]
+}
+
+/**
+ * The compared devices in the findings order: devices with findings, worst first (most gone, then
+ * most changed, then most new), then devices with no change. Devices that could not be compared
+ * are listed apart (Retry these), so they are left out here.
+ */
+export function findingsOrder(devices: MultiCheckDevice[]): MultiCheckDevice[] {
+  const compared = devices.filter((d) => d.report && d.status === 'done' && d.phase === 'compare')
+  const changed = (d: MultiCheckDevice) => d.report!.checks.some((c) => c.outcome === 'changed')
+  const w = new Map(compared.map((d) => [d.sessionId, findingWeight(d.report)]))
+  return compared
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => {
+      const ca = changed(a.d)
+      const cb = changed(b.d)
+      if (ca !== cb) return ca ? -1 : 1
+      const x = w.get(a.d.sessionId)!
+      const y = w.get(b.d.sessionId)!
+      return y[0] - x[0] || y[1] - x[1] || y[2] - x[2] || a.i - b.i
+    })
+    .map(({ d }) => d)
+}
+
+/** The renderer's view of the multi-device check channels (preload). */
+export interface MultiCheckApi {
+  /** The picked devices, with the ones left out and why; nothing is read. */
+  resolve(targets: TargetSpec): Promise<MultiCheckPick>
+  /** Take a before snapshot on every device that can be read (replaces an earlier check). */
+  before(req: { targets: TargetSpec; checks: CheckId[] }): Promise<MultiCheckState>
+  /** Read every device with a before snapshot again and compare. */
+  compare(): Promise<void>
+  /** Run again what failed: Retry these. */
+  retry(): Promise<void>
+  cancel(): Promise<void>
+  discard(): Promise<void>
+  /** This window's check, if any (after a reload). */
+  state(): Promise<MultiCheckState | null>
+  onEvent(cb: (e: MultiCheckEvent) => void): () => void
 }
 
 // ------------------------------------------------------------------ watch

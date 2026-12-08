@@ -76,9 +76,11 @@ const SECTIONS: [Kind, string][] = [
  * Open tabs, folders, tags and sessions as one multi-select listbox (roving focus: arrows,
  * Home/End, Space or Enter toggles; Down from the filter enters the list). Devices are resolved in main.
  */
-function TargetPicker(): React.JSX.Element {
+export function TargetPicker({ picked, onPick }: { picked: Required<TargetSpec>; onPick: (next: Required<TargetSpec>) => void }): React.JSX.Element {
   const { tabs, folders, sessions } = useUi()
-  const picked = useMulti((s) => s.picked)
+  // The latest picks, for a toggle that runs between renders (Space held down).
+  const current = useRef(picked)
+  current.current = picked
   const [q, setQ] = useState('')
   const f = q.trim().toLowerCase()
   const hit = (...t: string[]) => !f || t.some((x) => x.toLowerCase().includes(f))
@@ -90,9 +92,11 @@ function TargetPicker(): React.JSX.Element {
     ...sessions.filter((s) => hit(s.name, s.host)).map((s): PickItem => ({ kind: 'sessions', id: s.id, icon: <Server />, label: s.name, hint: PLATFORM_SHORT[s.platform] }))
   ]
   const toggle = (it: PickItem) => {
-    const cur = useMulti.getState().picked
+    const cur = current.current
     const list = cur[it.kind]
-    useMulti.setState({ picked: { ...cur, [it.kind]: list.includes(it.id) ? list.filter((x) => x !== it.id) : [...list, it.id] } })
+    const next = { ...cur, [it.kind]: list.includes(it.id) ? list.filter((x) => x !== it.id) : [...list, it.id] }
+    current.current = next
+    onPick(next)
   }
   const list = useRovingList({ count: items.length, onSpace: (i) => toggle(items[i]!), onEnter: (i) => toggle(items[i]!) })
   const row = (it: PickItem, i: number) => (
@@ -153,7 +157,7 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
   const excluded = resolved.filter((t) => t.excluded)
   return (
     <div className="grid min-h-0 flex-1 grid-cols-[minmax(200px,260px)_minmax(0,1fr)] gap-5">
-      <TargetPicker />
+      <TargetPicker picked={picked} onPick={(next) => useMulti.setState({ picked: next })} />
       <div className="flex min-w-0 flex-col gap-3">
         <label className="block">
           <span className="text-xs font-medium text-fg-muted">{mode === 'run' ? 'Show command' : 'Commands'}</span>

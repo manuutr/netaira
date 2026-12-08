@@ -1,4 +1,4 @@
-import type { ChangeReport, NeighborView } from '@shared/device-reads'
+import { findingsOrder, type ChangeReport, type CheckDiff, type MultiCheckState, type NeighborView } from '@shared/device-reads'
 import type { WatchState } from '../features/device/store'
 import { field, literal, outputExcerpt, scrubTerminalText } from './command-evidence'
 
@@ -11,18 +11,23 @@ import { field, literal, outputExcerpt, scrubTerminalText } from './command-evid
 const iso = (t: number) => new Date(t).toISOString()
 const head = (title: string, meta: string[]) => [title, 'Exported ' + iso(Date.now()), '---', literal(meta.map(field).join('\n'))]
 
+const OUTCOME_TEXT: Record<CheckDiff['outcome'], string> = { same: 'no change', changed: 'changed', unreadable: 'could not compare', unavailable: 'not available' }
+
+/** One check of a comparison as plain lines: its outcome, the command, then what went, changed and came. */
+function checkLines(c: CheckDiff): string[] {
+  const lines = [`${c.label}: ${OUTCOME_TEXT[c.outcome]}`, `Command: ${c.command}${c.mode === 'text' && c.outcome !== 'unavailable' ? ' (compared as text)' : c.mode === 'counts' ? ' (route counts per protocol)' : ''}`]
+  if (c.reason) lines.push(`Detail: ${c.reason}`)
+  for (const row of c.removed) lines.push(`- ${row.filter((x) => x.trim()).join('  ')}`)
+  for (const x of c.changed) lines.push(`~ ${x.key}: ${x.changes.map((ch) => `${ch.column.toLowerCase().replace(/_/g, ' ')} ${ch.before || '(empty)'} -> ${ch.after || '(empty)'}`).join(', ')}`)
+  for (const row of c.added) lines.push(`+ ${row.filter((x) => x.trim()).join('  ')}`)
+  for (const l of c.lines ?? []) lines.push(`${l.op === 'add' ? '+' : '-'} ${l.text}`)
+  return lines
+}
+
 export function changeReportTicket(r: ChangeReport, session: string): string {
   const out = head('# Change check', [`Device: ${r.after.device || session}`, `Session: ${session}`, `Platform: ${r.after.platform}`, `Before: ${iso(r.before.at)}`, `After: ${iso(r.after.at)}`])
   out.push('**Findings**', r.headline.length ? literal(r.headline.map(scrubTerminalText).join('\n')) : 'No change in the checks since the before snapshot.')
-  for (const c of r.checks) {
-    const lines = [`${c.label}: ${c.outcome === 'same' ? 'no change' : c.outcome === 'changed' ? 'changed' : c.outcome === 'unreadable' ? 'could not compare' : 'not available'}`, `Command: ${c.command}${c.mode === 'text' && c.outcome !== 'unavailable' ? ' (compared as text)' : c.mode === 'counts' ? ' (route counts per protocol)' : ''}`]
-    if (c.reason) lines.push(`Detail: ${c.reason}`)
-    for (const row of c.removed) lines.push(`- ${row.filter((x) => x.trim()).join('  ')}`)
-    for (const x of c.changed) lines.push(`~ ${x.key}: ${x.changes.map((ch) => `${ch.column.toLowerCase().replace(/_/g, ' ')} ${ch.before || '(empty)'} -> ${ch.after || '(empty)'}`).join(', ')}`)
-    for (const row of c.added) lines.push(`+ ${row.filter((x) => x.trim()).join('  ')}`)
-    for (const l of c.lines ?? []) lines.push(`${l.op === 'add' ? '+' : '-'} ${l.text}`)
-    out.push(literal(scrubTerminalText(lines.join('\n'))))
-  }
+  for (const c of r.checks) out.push(literal(scrubTerminalText(checkLines(c).join('\n'))))
   return out.join('\n\n') + '\n'
 }
 
@@ -43,5 +48,36 @@ export function watchTicket(w: WatchState, session: string): string {
   const changes = w.reads.filter((r) => r.changedCount || r.status !== 'ok')
   out.push('**Changes**', changes.length ? literal(scrubTerminalText(changes.map((r) => r.status !== 'ok' ? `${iso(r.at)}  ${r.status}: ${r.reason ?? ''}` : `${iso(r.at)}  ${r.changedCount} line(s) changed\n${(r.changed ?? []).map((c) => `  ${c.op === 'add' ? '+' : '-'} ${c.text}`).join('\n')}`).join('\n'))) : 'No change between reads.')
   out.push('**Last output**', last?.output ? literal(outputExcerpt(last.output)) : 'No output captured.')
+  return out.join('\n\n') + '\n'
+}
+
+/**
+ * A check across devices: findings by device, worst first, then the devices to retry, the ones
+ * with no change and the ones left out. Session names and device text stay in literal blocks.
+ */
+export function multiCheckTicket(st: MultiCheckState, platformName: (p: string) => string = (p) => p): string {
+  const read = st.devices.filter((d) => !d.excluded)
+  const labels = new Map(st.devices.flatMap((d) => (d.before?.checks ?? []).map((c) => [c.id, c.label] as const)))
+  const meta = [`Devices: ${read.length}`, `Checks: ${st.checks.map((c) => labels.get(c) ?? c).join(', ')}`]
+  if (st.beforeAt) meta.push(`Before: ${iso(st.beforeAt)}`)
+  if (st.comparedAt) meta.push(`Compared: ${iso(st.comparedAt)}`)
+  const out = head('# Check across devices', meta)
+  const ordered = findingsOrder(st.devices)
+  const changed = ordered.filter((d) => d.report!.checks.some((c) => c.outcome === 'changed'))
+  const same = ordered.filter((d) => !changed.includes(d))
+  const who = (d: (typeof st.devices)[number]) => [`Session: ${d.name}`, ...(d.report?.after.device || d.before?.device ? [`Device: ${d.report?.after.device || d.before?.device}`] : []), `Platform: ${platformName(d.platform)}`]
+  out.push('**Findings**')
+  if (!st.comparedAt) out.push('Not compared yet.')
+  else if (!changed.length) out.push('No change in the checks on the compared devices.')
+  for (const d of changed) {
+    const lines = [...who(d), '', ...d.report!.headline]
+    for (const c of d.report!.checks) lines.push('', ...checkLines(c))
+    out.push(literal(scrubTerminalText(lines.join('\n'))))
+  }
+  const retry = st.devices.filter((d) => d.retry || (!d.excluded && (d.status === 'failed' || d.status === 'stopped')))
+  if (retry.length) out.push('**Not read or not compared**', literal(scrubTerminalText(retry.map((d) => `${d.name}: ${d.reason || d.report?.checks.filter((c) => c.outcome === 'unreadable').map((c) => `${c.label}: ${c.reason ?? 'could not compare'}`).join('; ') || d.status}`).join('\n'))))
+  if (same.length) out.push('**No change**', literal(scrubTerminalText(same.map((d) => `${d.name}: ${d.report!.checks.map((c) => `${c.label} ${OUTCOME_TEXT[c.outcome]}`).join(', ')}`).join('\n'))))
+  const left = st.devices.filter((d) => d.excluded)
+  if (left.length) out.push('**Left out**', literal(scrubTerminalText(left.map((d) => `${d.name}: ${d.excluded}`).join('\n'))))
   return out.join('\n\n') + '\n'
 }

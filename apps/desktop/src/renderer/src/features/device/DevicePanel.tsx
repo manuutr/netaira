@@ -291,7 +291,7 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
   )
 }
 
-const OUTCOME: Record<CheckDiff['outcome'], { text: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' }> = {
+export const OUTCOME: Record<CheckDiff['outcome'], { text: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' }> = {
   same: { text: 'no change', tone: 'ok' },
   changed: { text: 'changed', tone: 'warn' },
   unreadable: { text: 'could not compare', tone: 'danger' },
@@ -323,7 +323,7 @@ function Report({ r, session, tabId }: { r: ChangeReport; session: string; tabId
   )
 }
 
-function CheckResult({ c }: { c: CheckDiff }) {
+export function CheckResult({ c }: { c: CheckDiff }) {
   const o = OUTCOME[c.outcome]
   const detail = c.outcome === 'changed'
   return (
