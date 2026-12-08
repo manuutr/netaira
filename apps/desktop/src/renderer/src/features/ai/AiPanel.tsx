@@ -290,12 +290,6 @@ export function AiPanel(): React.JSX.Element {
             )}
             {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
                 answer"), its own timer and the stop hint. Waiting for you: a link to the card and no timer. */}
-            {/* For the whole run until words of an answer stream in (her reads included), the field
-                marks where the answer forms (decorative: the status line under it stays the one run
-                status). Not while a card waits for the engineer, a change applies or the provider is silent. */}
-            {running && !waitingForYou && !applying && !silence && !answerStreaming && (
-              <AiField testId="ai-answer-field" className="aspect-[16/9] max-h-36 w-full [--field-bg:var(--c-surface)]" />
-            )}
             {running && (
               <LiveStatus
                 className="step-timeline-tail"
@@ -305,6 +299,13 @@ export function AiPanel(): React.JSX.Element {
                 link={waitingForYou ? { label: 'Show card', onClick: showCard } : undefined}
                 hint={applying || waitingForYou ? undefined : 'Esc to stop'}
               />
+            )}
+            {/* Under the status line, as an image generator shows its canvas: for the whole run until
+                words of an answer stream in (her reads included), the field marks where the answer forms.
+                Decorative: the status line stays the one run status. Not while a card waits for the
+                engineer, a change applies or the provider is silent. */}
+            {running && !waitingForYou && !applying && !silence && !answerStreaming && (
+              <AiField testId="ai-answer-field" className="aspect-[4/3] max-h-64 w-full [--field-bg:var(--c-surface)]" />
             )}
             {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps, lastRun.model)} />}
           </div>
