@@ -38,7 +38,7 @@ const none = { parse: (): undefined => undefined }
  */
 export function multiCheckHandlers(checks: MultiCheckService): Record<string, Handler> {
   return {
-    'multicheck:resolve': h(Targets, (t) => checks.resolve(t)),
+    'multicheck:resolve': h(Targets, (t, e) => checks.resolve(t, e.sender)),
     'multicheck:before': h(z.strictObject({ targets: Targets, checks: CheckIds }), (req, e) => checks.before(req, e.sender)),
     'multicheck:compare': h(none, (_, e) => checks.compare(e.sender)),
     'multicheck:retry': h(none, (_, e) => checks.retry(e.sender)),

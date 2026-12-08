@@ -53,6 +53,7 @@ test('check across devices: before on three devices, a shut interface on one, a 
   const checks = dlg.getByRole('group', { name: 'Checks' })
   for (const label of ['BGP peers', 'OSPF neighbors', 'Routing table']) await checks.getByRole('checkbox', { name: label }).uncheck()
   await axeCheck(page, 'check these devices: pick')
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ path: `${process.env['NETAIRA_SHOTS']}/multi-check-pick.png` })
 
   await dlg.getByRole('button', { name: 'Take before' }).click()
   const status = dlg.getByTestId('multicheck-status')
@@ -75,6 +76,7 @@ test('check across devices: before on three devices, a shut interface on one, a 
     const retry = dlg.getByTestId('multicheck-retry')
     await expect(retry.locator('li[data-device="cw-extra"]')).toContainText(/could not connect/i)
     await axeCheck(page, 'check these devices: findings')
+    if (process.env['NETAIRA_SHOTS']) await page.screenshot({ path: `${process.env['NETAIRA_SHOTS']}/multi-check-findings.png` })
 
     // The device comes back: Retry these reads just that one, against its before.
     extra = await startSim({ device, port, hostKey })

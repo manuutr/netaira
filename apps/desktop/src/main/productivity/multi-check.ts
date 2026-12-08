@@ -19,6 +19,8 @@ export interface MultiCheckDeps {
   runner: GuardedRunner
   host: {
     get(tabId: string): AgentTab | undefined
+    /** The tab is shown in this window. */
+    ownedBy(tabId: string, owner: object): boolean
     openBackground(sessionId: string, signal?: AbortSignal): Promise<AgentTab>
     close(tabId: string): void
   }
@@ -52,10 +54,10 @@ export class MultiCheckService {
   constructor(private readonly d: MultiCheckDeps) {}
 
   /** The picked devices (deduplicated, at most 32 that can be read), the ones left out and why, and the checks their platforms have. */
-  resolve(spec: TargetSpec): MultiCheckPick {
+  resolve(spec: TargetSpec, owner: object): MultiCheckPick {
     const out = new Map<string, Session>()
     for (const tabId of spec.tabs ?? []) {
-      const tab = this.d.host.get(tabId)
+      const tab = this.d.host.ownedBy(tabId, owner) ? this.d.host.get(tabId) : undefined
       const s = tab && this.d.repo.getSession(tab.session.id)
       if (s) out.set(s.id, s)
       else if (tab) out.set(tab.session.id, tab.session)
@@ -84,8 +86,10 @@ export class MultiCheckService {
   before(req: { targets: TargetSpec; checks: CheckId[] }, owner: object): MultiCheckState {
     const prev = this.checks.get(owner)
     if (prev?.abort) throw new Error('A check is still reading: stop it first')
-    const { devices } = this.resolve(req.targets)
-    if (!devices.some((x) => !x.excluded)) throw new Error('None of the picked devices can be read in the background')
+    const { devices } = this.resolve(req.targets, owner)
+    // A device none of the chosen checks applies to is left out, not signed in to for nothing.
+    for (const x of devices) if (!x.excluded && !checkCommands(x.platform).some((c) => req.checks.includes(c.id))) x.excluded = 'none of the chosen checks apply to this platform'
+    if (!devices.some((x) => !x.excluded)) throw new Error('None of the picked devices can be read in the background with these checks')
     const check: Check = { state: { id: randomUUID(), checks: [...req.checks], devices, running: null }, snapshots: new Map(), abort: null }
     this.checks.set(owner, check)
     void this.run(owner, check, 'before', devices.filter((x) => !x.excluded))

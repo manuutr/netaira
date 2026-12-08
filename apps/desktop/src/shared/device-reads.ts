@@ -113,6 +113,8 @@ export interface CheckDiff {
   changed: RowChange[]
   /** Text mode: the lines that differ (normalised), capped. */
   lines?: { op: 'add' | 'del'; text: string }[]
+  /** Could not compare because the read after the change failed (reading again may help). */
+  afterFailed?: boolean
 }
 
 export interface ChangeReport {
@@ -210,7 +212,7 @@ export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
   if (failed(before) && failed(after))
     return { ...b, outcome: 'unavailable', mode: 'text', reason: after.reason || before.reason || `not read (${after.status})`, summary: [] }
   if (failed(after))
-    return { ...b, outcome: 'unreadable', mode: 'text', reason: `could not read after the change: ${after.reason || after.status}`, summary: [`${before.label}: could not read after the change (${after.reason || after.status})`] }
+    return { ...b, outcome: 'unreadable', mode: 'text', afterFailed: true, reason: `could not read after the change: ${after.reason || after.status}`, summary: [`${before.label}: could not read after the change (${after.reason || after.status})`] }
   if (failed(before))
     return { ...b, outcome: 'unreadable', mode: 'text', reason: `the before snapshot has no reading: ${before.reason || before.status}`, summary: [`${before.label}: not read before the change, so not compared`] }
   if (before.counts || after.counts) return compareCounts(b, before, after)
@@ -356,7 +358,7 @@ export function compareSnapshots(before: CheckRead[], after: CheckRead[]): { che
     const b = before.find((x) => x.id === a.id)
     checks.push(b ? compareCheck(b, a) : { ...base(a), outcome: 'unreadable', mode: 'text', reason: 'not in the before snapshot', summary: [] })
   }
-  for (const b of before) if (!after.some((a) => a.id === b.id)) checks.push({ ...base(b), outcome: 'unreadable', mode: 'text', reason: 'not read after the change', summary: [`${b.label}: not read after the change`] })
+  for (const b of before) if (!after.some((a) => a.id === b.id)) checks.push({ ...base(b), outcome: 'unreadable', mode: 'text', afterFailed: true, reason: 'not read after the change', summary: [`${b.label}: not read after the change`] })
   // Headline: what broke first (unreadable after, gone, changed), then what is new.
   const order: CheckOutcome[] = ['unreadable', 'changed']
   const headline = order.flatMap((o) => checks.filter((c) => c.outcome === o).flatMap((c) => c.summary.slice(0, 3)))
@@ -445,45 +447,50 @@ export function retryPhase(d: Pick<MultiCheckDevice, 'excluded' | 'status' | 'ph
   }
   if (!d.before) return undefined
   if (lost) return 'compare'
-  if (d.status === 'done' && d.report?.checks.some((c) => c.outcome === 'unreadable')) return 'compare'
+  // Only a read that failed after the change: one the before snapshot lacks can't be fixed by reading again.
+  if (d.status === 'done' && d.report?.checks.some((c) => c.outcome === 'unreadable' && c.afterFailed)) return 'compare'
   return undefined
 }
 
-/** How bad a device's comparison is, for worst-first order: gone, then changed, then new rows. */
-export function findingWeight(r: ChangeReport | undefined): [number, number, number] {
-  if (!r) return [0, 0, 0]
+/** How bad a device's comparison is, for worst-first order: could not compare, then gone, changed and new rows. */
+export function findingWeight(r: ChangeReport | undefined): [number, number, number, number] {
+  if (!r) return [0, 0, 0, 0]
+  let unreadable = 0
   let gone = 0
   let changed = 0
   let added = 0
   for (const c of r.checks) {
+    if (c.outcome === 'unreadable') unreadable++
     if (c.outcome !== 'changed') continue
     gone += c.removed.length + (c.lines?.filter((l) => l.op === 'del').length ?? 0)
     changed += c.changed.length
     added += c.added.length + (c.lines?.filter((l) => l.op === 'add').length ?? 0)
   }
-  return [gone, changed, added]
+  return [unreadable, gone, changed, added]
 }
 
+/** A compared device has findings when any check changed or could not be compared (never "no change" for what was not read). */
+export const hasFindings = (r: ChangeReport): boolean => r.checks.some((c) => c.outcome === 'changed' || c.outcome === 'unreadable')
+
 /**
- * The compared devices in the findings order: devices with findings, worst first (most gone, then
- * most changed, then most new), then devices with no change. Devices that could not be compared
- * are listed apart (Retry these), so they are left out here.
+ * The compared devices, split for the findings list: devices with findings, worst first (a check
+ * that could not be compared, then most gone, most changed, most new), and devices whose every
+ * check is no change or not available. Devices never compared (no connection, no before) are in
+ * neither: they are listed apart.
  */
-export function findingsOrder(devices: MultiCheckDevice[]): MultiCheckDevice[] {
+export function partitionFindings(devices: MultiCheckDevice[]): { findings: MultiCheckDevice[]; same: MultiCheckDevice[] } {
   const compared = devices.filter((d) => d.report && d.status === 'done' && d.phase === 'compare')
-  const changed = (d: MultiCheckDevice) => d.report!.checks.some((c) => c.outcome === 'changed')
   const w = new Map(compared.map((d) => [d.sessionId, findingWeight(d.report)]))
-  return compared
+  const findings = compared
+    .filter((d) => hasFindings(d.report!))
     .map((d, i) => ({ d, i }))
     .sort((a, b) => {
-      const ca = changed(a.d)
-      const cb = changed(b.d)
-      if (ca !== cb) return ca ? -1 : 1
       const x = w.get(a.d.sessionId)!
       const y = w.get(b.d.sessionId)!
-      return y[0] - x[0] || y[1] - x[1] || y[2] - x[2] || a.i - b.i
+      return y[0] - x[0] || y[1] - x[1] || y[2] - x[2] || y[3] - x[3] || a.i - b.i
     })
     .map(({ d }) => d)
+  return { findings, same: compared.filter((d) => !hasFindings(d.report!)) }
 }
 
 /** The renderer's view of the multi-device check channels (preload). */

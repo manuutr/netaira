@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { findingsOrder, retryPhase, type ChangeReport, type CheckDiff, type MultiCheckDevice, type MultiCheckEvent, type MultiCheckState } from '@shared/device-reads'
+import { partitionFindings, retryPhase, type ChangeReport, type CheckDiff, type MultiCheckDevice, type MultiCheckEvent, type MultiCheckState } from '@shared/device-reads'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
 import { parseSafe } from '../src/main/parse/safe'
@@ -23,7 +23,22 @@ describe('check across devices: what goes where', () => {
     const changed = dev('changed', { report: report([diff({ outcome: 'changed', changed: [{ key: 'Gi1/0/3', changes: [] }] })]) })
     const gone = dev('gone', { report: report([diff({ outcome: 'changed', removed: [['10.0.0.2']] })]) })
     const failed = dev('failed', { status: 'failed' })
-    expect(findingsOrder([quiet, added, failed, changed, gone]).map((d) => d.name)).toEqual(['gone', 'changed', 'added', 'quiet'])
+    const unread = dev('unread', { report: report([diff({ outcome: 'unreadable', afterFailed: true })]) })
+    const notThere = dev('not-there', { report: report([diff({ outcome: 'unavailable' })]) })
+    const p = partitionFindings([quiet, added, failed, changed, gone, unread, notThere])
+    expect(p.findings.map((d) => d.name)).toEqual(['unread', 'gone', 'changed', 'added'])
+    expect(p.same.map((d) => d.name)).toEqual(['quiet', 'not-there'])
+  })
+
+  it('never files a device with a check it could not compare under no change, even with a real change beside it', () => {
+    const both = dev('both', { report: report([diff({ outcome: 'unreadable', afterFailed: true, label: 'Routing table' }), diff({ id: 'bgp', label: 'BGP peers', outcome: 'changed', summary: ['BGP peer 10.0.0.2: state Established → Idle'], changed: [{ key: '10.0.0.2', changes: [] }] })]) })
+    const only = dev('only', { report: report([diff({ outcome: 'unreadable', reason: 'the before snapshot has no reading: timeout' })]) })
+    expect(partitionFindings([both, only]).findings.map((d) => d.name)).toEqual(['both', 'only'])
+    const md = multiCheckTicket({ id: 'x', checks: ['interfaces', 'bgp'], running: null, comparedAt: 1, devices: [both, only] })
+    expect(md).not.toContain('**No change**')
+    expect(md).toContain('Session: both')
+    expect(md).toContain('BGP peer 10.0.0.2: state Established → Idle')
+    expect(md).toContain('Session: only')
   })
 
   it('retries a failed before only until the first compare, and a failed compare only with a before', () => {
@@ -37,7 +52,9 @@ describe('check across devices: what goes where', () => {
     expect(retryPhase(dev('a', { phase: 'before', status: 'done', before: { ...before, checks: [{ ...before.checks[0]!, status: 'timeout' }] } }), false)).toBe('before')
     expect(retryPhase(dev('a', { phase: 'before', status: 'done', before }), false)).toBeUndefined()
     // Could not compare a check: retry; not available (no BGP on the box): not.
-    expect(retryPhase(dev('a', { before, report: report([diff({ outcome: 'unreadable' })]) }), true)).toBe('compare')
+    expect(retryPhase(dev('a', { before, report: report([diff({ outcome: 'unreadable', afterFailed: true })]) }), true)).toBe('compare')
+    // Not read before the change: reading again after it can't fix that.
+    expect(retryPhase(dev('a', { before, report: report([diff({ outcome: 'unreadable' })]) }), true)).toBeUndefined()
     expect(retryPhase(dev('a', { before, report: report([diff({ outcome: 'unavailable' })]) }), true)).toBeUndefined()
     expect(retryPhase(dev('a', { excluded: 'telnet', status: 'idle', phase: undefined }), false)).toBeUndefined()
   })
@@ -93,7 +110,7 @@ describe('check across devices on simulated switches', () => {
     const sessions = [...host.sessions, session('sw-telnet', 'iosxe', 23, { protocol: 'telnet' })]
     const svc = new MultiCheckService({
       runner: new GuardedRunner({ term: host, settings: testSettings(), audit }),
-      host: { get: (id) => host.get(id), close: (id) => host.close(id), openBackground: (id, signal) => (failing.has(id) ? Promise.reject(new Error('connection refused')) : host.openBackground(id, signal)) },
+      host: { get: (id) => host.get(id), ownedBy: () => true, close: (id) => host.close(id), openBackground: (id, signal) => (failing.has(id) ? Promise.reject(new Error('connection refused')) : host.openBackground(id, signal)) },
       repo: { listSessions: () => sessions, listFolders: () => [], getSession: (id) => sessions.find((s) => s.id === id) },
       emit: (_o, e) => events.push(e)
     })
@@ -128,8 +145,8 @@ describe('check across devices on simulated switches', () => {
       i.adminUp = true
     }
     expect(st.comparedAt).toBeDefined()
-    const order = findingsOrder(st.devices)
-    expect(order[0]!.name).toBe('sw-b')
+    const order = partitionFindings(st.devices).findings
+    expect(order.map((d) => d.name)).toEqual(['sw-b'])
     expect(order[0]!.report!.headline[0]).toMatch(/^interface Gi1\/0\/3: status connected → disabled/)
     for (const n of ['sw-a', 'sw-c']) expect(byName(st, n).report!.checks.every((c) => c.outcome === 'same' || c.outcome === 'unavailable')).toBe(true)
     expect(st.devices.filter((d) => d.retry)).toEqual([])
@@ -191,7 +208,7 @@ describe('check across devices on simulated switches', () => {
     const slow = await simHost([{ name: 'slow-a', platform: 'iosxe' }, { name: 'slow-b', platform: 'iosxe' }], { connectDelayMs: 400 })
     try {
       const audit = new AuditLog(openDb(':memory:'))
-      const svc = new MultiCheckService({ runner: new GuardedRunner({ term: slow, settings: testSettings(), audit }), host: slow, repo: { listSessions: () => slow.sessions, listFolders: () => [], getSession: (id) => slow.sessions.find((s) => s.id === id) }, emit: () => {} })
+      const svc = new MultiCheckService({ runner: new GuardedRunner({ term: slow, settings: testSettings(), audit }), host: { ...slow, ownedBy: () => true }, repo: { listSessions: () => slow.sessions, listFolders: () => [], getSession: (id) => slow.sessions.find((s) => s.id === id) }, emit: () => {} })
       const owner = {}
       svc.before({ targets: { sessions: slow.sessions.map((s) => s.id) }, checks: ['interfaces'] }, owner)
       expect(() => svc.compare(owner)).toThrow(/still reading/)
@@ -206,10 +223,20 @@ describe('check across devices on simulated switches', () => {
     }
   }, 30_000)
 
+  it('leaves out a device none of the chosen checks apply to', async () => {
+    const { svc, owner, settle, byName } = setup()
+    // SD-WAN health is FortiOS only.
+    expect(() => svc.before({ targets, checks: ['sdwan'] }, owner)).toThrow(/with these checks/)
+    svc.before({ targets: { sessions: ['sess-sw-a'] }, checks: ['interfaces'] }, owner)
+    expect(byName(await settle(), 'sw-a').status).toBe('done')
+  }, 30_000)
+
   it('refuses more than 32 devices that can be read', () => {
     const many = Array.from({ length: 33 }, (_, i) => session(`d${i}`, 'iosxe', 22))
-    const svc = new MultiCheckService({ runner: {} as GuardedRunner, host: { get: () => undefined, close: () => {}, openBackground: () => Promise.reject(new Error('x')) }, repo: { listSessions: () => many, listFolders: () => [], getSession: () => undefined }, emit: () => {} })
-    expect(() => svc.resolve({ sessions: many.map((s) => s.id) })).toThrow(/33 devices; one check reads at most 32/)
-    expect(svc.resolve({ sessions: many.slice(0, 32).map((s) => s.id) }).devices).toHaveLength(32)
+    const svc = new MultiCheckService({ runner: {} as GuardedRunner, host: { get: () => undefined, ownedBy: () => false, close: () => {}, openBackground: () => Promise.reject(new Error('x')) }, repo: { listSessions: () => many, listFolders: () => [], getSession: () => undefined }, emit: () => {} })
+    expect(() => svc.resolve({ sessions: many.map((s) => s.id) }, {})).toThrow(/33 devices; one check reads at most 32/)
+    expect(svc.resolve({ sessions: many.slice(0, 32).map((s) => s.id) }, {}).devices).toHaveLength(32)
+    // A tab of another window is not a target.
+    expect(svc.resolve({ tabs: ['tab-other'] }, {}).devices).toEqual([])
   })
 })

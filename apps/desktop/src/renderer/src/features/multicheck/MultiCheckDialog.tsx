@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, CircleSlash, Loader2, RotateCcw, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { findingsOrder, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
+import { partitionFindings, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
 import { Badge, Button, Checkbox, cn, dataText, Dialog, PlatformChip, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { notifyError } from '../../lib/connect'
@@ -169,9 +169,8 @@ function CheckView(): React.JSX.Element {
   const compared = st.comparedAt !== undefined && st.running !== 'compare'
   const retry = read.filter((d) => d.retry)
   const notCompared = compared ? read.filter((d) => !d.retry && (d.status === 'failed' || d.status === 'stopped')) : []
-  const ordered = compared ? findingsOrder(st.devices) : []
-  const changed = ordered.filter((d) => d.report!.checks.some((c) => c.outcome === 'changed') && !d.retry)
-  const same = ordered.filter((d) => !changed.includes(d) && !d.retry)
+  // A device with a check that could not be compared stays in Findings, even while it is in Retry these.
+  const { findings: changed, same } = compared ? partitionFindings(st.devices) : { findings: [], same: [] }
   const left = st.devices.filter((d) => d.excluded)
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">

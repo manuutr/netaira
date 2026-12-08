@@ -1,4 +1,4 @@
-import { findingsOrder, type ChangeReport, type CheckDiff, type MultiCheckState, type NeighborView } from '@shared/device-reads'
+import { partitionFindings, type ChangeReport, type CheckDiff, type MultiCheckState, type NeighborView } from '@shared/device-reads'
 import type { WatchState } from '../features/device/store'
 import { field, literal, outputExcerpt, scrubTerminalText } from './command-evidence'
 
@@ -62,9 +62,7 @@ export function multiCheckTicket(st: MultiCheckState, platformName: (p: string) 
   if (st.beforeAt) meta.push(`Before: ${iso(st.beforeAt)}`)
   if (st.comparedAt) meta.push(`Compared: ${iso(st.comparedAt)}`)
   const out = head('# Check across devices', meta)
-  const ordered = findingsOrder(st.devices)
-  const changed = ordered.filter((d) => d.report!.checks.some((c) => c.outcome === 'changed'))
-  const same = ordered.filter((d) => !changed.includes(d))
+  const { findings: changed, same } = partitionFindings(st.devices)
   const who = (d: (typeof st.devices)[number]) => [`Session: ${d.name}`, ...(d.report?.after.device || d.before?.device ? [`Device: ${d.report?.after.device || d.before?.device}`] : []), `Platform: ${platformName(d.platform)}`]
   out.push('**Findings**')
   if (!st.comparedAt) out.push('Not compared yet.')
@@ -74,8 +72,9 @@ export function multiCheckTicket(st: MultiCheckState, platformName: (p: string) 
     for (const c of d.report!.checks) lines.push('', ...checkLines(c))
     out.push(literal(scrubTerminalText(lines.join('\n'))))
   }
-  const retry = st.devices.filter((d) => d.retry || (!d.excluded && (d.status === 'failed' || d.status === 'stopped')))
-  if (retry.length) out.push('**Not read or not compared**', literal(scrubTerminalText(retry.map((d) => `${d.name}: ${d.reason || d.report?.checks.filter((c) => c.outcome === 'unreadable').map((c) => `${c.label}: ${c.reason ?? 'could not compare'}`).join('; ') || d.status}`).join('\n'))))
+  // Devices with no comparison: their could-not-compare checks are under Findings already.
+  const lost = st.devices.filter((d) => !d.excluded && (d.status === 'failed' || d.status === 'stopped'))
+  if (lost.length) out.push('**Not read or not compared**', literal(scrubTerminalText(lost.map((d) => `${d.name}: ${d.reason || d.status}`).join('\n'))))
   if (same.length) out.push('**No change**', literal(scrubTerminalText(same.map((d) => `${d.name}: ${d.report!.checks.map((c) => `${c.label} ${OUTCOME_TEXT[c.outcome]}`).join(', ')}`).join('\n'))))
   const left = st.devices.filter((d) => d.excluded)
   if (left.length) out.push('**Left out**', literal(scrubTerminalText(left.map((d) => `${d.name}: ${d.excluded}`).join('\n'))))
