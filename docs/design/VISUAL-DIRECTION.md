@@ -346,5 +346,6 @@ New mascots must match this set: the same soft illustrated style, line weight an
 Three directions were generated with Juice from the 1.8 workspace (`docs/design/juice-2026-12-05/`), and C was chosen. The shell keeps its inset cards from 1.8. From C we take:
 
 - **Session tab.** The connection strip shows the session name with its protocol after it in small capitals, and a 2 px accent underline on the focused pane. The underline grows from the centre on the snappy spring. Under Reduce motion it simply appears.
+- **Connect status.** "Authenticated as admin" shows for 5 s after connect, then folds away from its end in 160 ms (`.strip-status-out`, a clip, never a fade, so the words keep their contrast to the last frame). Under Reduce motion it goes at once.
 - **Progress ring.** "Getting started" shows a 16 px ring and a `2/4` count in place of pips.
 - **Cited rows.** When Aira answers about a device (or in the workspace chat, in each open terminal), the terminal rows that *start with* an address or full interface name from her answer get an accent wash and a 2 px rail just left of the text (at most 6 rows, from recent output only). It is a decoration over the canvas, never written to the buffer. Typing in the terminal or the next answer clears it. See `features/ai/cited-rows.ts`.

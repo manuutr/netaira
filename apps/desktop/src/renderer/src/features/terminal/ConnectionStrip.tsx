@@ -1,6 +1,6 @@
 import { connectionName } from '../../lib/tab-title'
 import { Clock, Columns3, Pencil, RotateCw, WrapText, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
 import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
@@ -62,6 +62,28 @@ function StripAction({ label, icon, onClick, children }: { label: string; icon: 
 
 /** How long the strip shows how the session connected ("Authenticated as admin"). */
 const STATUS_FRESH_MS = 5000
+/** The fold that takes it away (`.strip-status-out`, --dur-collapse-exit 160 ms), and a frame to spare. */
+const STATUS_EXIT_MS = 180
+
+/**
+ * "Authenticated as admin" is news for a few seconds after connect: fresh, then folding away, then
+ * gone. Timed from `connectedAt` (not the strip's once-a-second clock), so the fold is played once,
+ * whole, and a strip shown after the moment has passed never plays it.
+ */
+function useStatusPhase(connected: boolean, connectedAt: number | undefined): 'fresh' | 'leaving' | 'gone' {
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    if (!connected || !connectedAt) return
+    const timers = [STATUS_FRESH_MS, STATUS_FRESH_MS + STATUS_EXIT_MS]
+      .map((at) => at - (Date.now() - connectedAt))
+      .filter((ms) => ms > 0)
+      .map((ms) => setTimeout(redraw, ms))
+    return () => timers.forEach(clearTimeout)
+  }, [connected, connectedAt])
+  if (!connected || !connectedAt) return 'fresh'
+  const age = Date.now() - connectedAt
+  return age < STATUS_FRESH_MS ? 'fresh' : age < STATUS_FRESH_MS + STATUS_EXIT_MS ? 'leaving' : 'gone'
+}
 
 /**
  * The device's configuration mode as its prompt names it (`config-if`, `edit interfaces`): safety
@@ -165,8 +187,10 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const wait = v?.retryWait ? v.retryWait / 1000 : retry || 1
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
   // P2-2: "Authenticated as admin" is news for a few seconds after connect, then the strip is quiet
-  // (the Session popover keeps how it connected). Connecting steps always show.
-  const fresh = tab.state !== 'connected' || !v?.connectedAt || now - v.connectedAt < STATUS_FRESH_MS
+  // (the Session popover keeps how it connected). Connecting steps always show. It leaves by folding
+  // away at full strength: a fade put the words below 4.5:1 on the way out (axe, 1.9.0).
+  const statusPhase = useStatusPhase(tab.state === 'connected', v?.connectedAt)
+  const fresh = statusPhase !== 'gone'
   // P1-2: the device's own configuration mode, from its prompt, beside the session name.
   const cfgMode = tab.state === 'connected' && tab.configMode ? tab.cliMode ?? 'config' : undefined
   const finishing = useProgressFinish(connecting, tab.state === 'connected')
@@ -224,7 +248,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       ) : fresh ? <Tooltip label={steps.join(' → ')}>
         {/* Keyed by phase, not by text: each connect step fades in as it is added, and the steps
             already shown stay put (the whole line used to blank and fade back for every step). */}
-        <span key={tab.state === 'connected' ? 'connected' : 'connecting'} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">
+        <span key={tab.state === 'connected' ? 'connected' : 'connecting'} data-strip-status={statusPhase} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', statusPhase === 'leaving' ? 'strip-status-out' : fadeIn)} role="status">
           {tab.state === 'connected' || !steps.length ? status : steps.map((step, i) => <span key={i} className={i ? fadeIn : undefined}>{i ? ' › ' : ''}{step}</span>)}
         </span>
       </Tooltip> : null}

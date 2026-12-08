@@ -683,6 +683,13 @@
 /* The connection strip's session tab (design C): an accent underline under the focused pane's
    session, drawn from its centre on the snappy spring when focus arrives; gone at once when it
    leaves. Under Reduce motion it simply appears. */
+/* "Authenticated as admin" leaves (ConnectionStrip useStatusPhase): the words fold away from their
+   end, never fading, so they keep their contrast to the last frame. Reduced motion: they go at once. */
+.strip-status-out { animation: status-fold var(--dur-collapse-exit) var(--ease-in) forwards; }
+@keyframes status-fold {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 100% 0 0); }
+}
 .strip-tab::after {
   content: '';
   position: absolute;
