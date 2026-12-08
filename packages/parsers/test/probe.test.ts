@@ -97,6 +97,38 @@ VRF info: (vrf in name/id, vrf out name/id)
     expect(texts('traceroute 10.0.0.9', lossy).join(' ')).not.toMatch(/rate limiting/)
   })
 
+  it('counts a destination that drops one probe itself (IOS rate-limits unreachables)', () => {
+    const dest = `Tracing the route to 10.0.0.9
+  1 10.0.12.2 1 msec 1 msec 1 msec
+  2 10.0.23.3 * * 2 msec
+  3 10.0.0.9 4 msec * 4 msec`
+    expect(texts('traceroute 10.0.0.9', dest)).toEqual(["Hop 2 doesn't answer every probe, but later hops do: usually ICMP rate limiting on hop 2, not loss through it."])
+  })
+
+  it('says nothing when the last hop answers from another address than the target (a loopback)', () => {
+    const loopback = `Tracing the route to 10.255.0.3
+  1 10.0.0.10 1 msec 1 msec 1 msec
+  2 10.0.0.26 2 msec 1 msec 2 msec`
+    expect(readProbe('traceroute 10.255.0.3', loopback)).toBeNull()
+  })
+
+  it('a path that comes back through an address and then arrives is not a loop', () => {
+    const back = `Tracing the route to 10.0.0.9
+  1 10.0.12.2 1 msec 1 msec 1 msec
+  2 10.0.23.3 2 msec 2 msec 2 msec
+  3 10.0.12.2 3 msec 3 msec 3 msec
+  4 10.0.0.9 4 msec 4 msec 4 msec`
+    expect(readProbe('traceroute 10.0.0.9', back)).toBeNull()
+  })
+
+  it('compares IPv6 addresses without regard to case', () => {
+    const v6 = `Tracing the route to 2001:DB8::9
+  1 2001:DB8:0:12::2 1 msec 1 msec 1 msec
+  2 2001:db8::9 2 msec 2 msec 2 msec`
+    expect(parseTraceroute(v6)!.target).toBe('2001:db8::9')
+    expect(readProbe('traceroute 2001:DB8::9', v6)).toBeNull()
+  })
+
   it('reads host names and unreachable codes', () => {
     const acl = `Type escape sequence to abort.
 Tracing the route to web.lab (10.20.0.80)

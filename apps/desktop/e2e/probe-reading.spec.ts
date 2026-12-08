@@ -78,3 +78,28 @@ test('traceroute and ping blocks are read in words, without a hover, and never c
   await expect.poll(hop.termText).toMatch(/\d{2}:\d{2}:\d{2}[\s\S]*core-sw1#\s*$/)
   await expect(page.getByTestId('block-reading')).toHaveCount(0)
 })
+
+test('in a narrow pane the reading wraps beside rows with room, and the pointer passes through it', async ({ hop }) => {
+  const { page } = hop
+  await page.setViewportSize({ width: 1000, height: 800 })
+  await hop.connect('core-sw1')
+  await page.mouse.move(2, 2)
+  await page.keyboard.type('traceroute 198.51.100.7\r')
+  await expect.poll(hop.termText, { timeout: 20_000 }).toMatch(/198\.51\.100\.7 9 msec 9 msec 10 msec[\s\S]*core-sw1#\s*$/)
+  const note = page.getByRole('note', { name: 'Traceroute reading: traceroute 198.51.100.7' })
+  await expect(note).toBeVisible()
+  // Whole sentences: nothing is cut, and the note keeps clear of the output text.
+  await expect(note).toContainText('not loss through it.')
+  expect(await note.evaluate((el) => [...el.querySelectorAll('span')].every((s) => s.scrollWidth <= s.clientWidth + 1))).toBe(true)
+  const box = (await note.boundingBox())!
+  expect(box.x).toBeGreaterThan(await textRightEdge(page, box))
+
+  // The pointer on the note hovers the block under it: the toolbar shows and the note stays put.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 })
+  await expect(page.getByRole('toolbar', { name: 'Command block: traceroute 198.51.100.7' })).toBeVisible()
+  await expect(note).toBeVisible()
+  const settled = (await note.boundingBox())!
+  await page.waitForTimeout(700)
+  expect(await note.boundingBox()).toEqual(settled)
+  expect(settled.x).toBeGreaterThan(await textRightEdge(page, settled))
+})

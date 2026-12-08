@@ -140,11 +140,11 @@ function readProbes(rest: string, hop: TraceHop, current: string | undefined): s
     }
     const paren = PAREN_ADDR.exec(tok)
     if (paren && isAddr(paren[1]!)) {
-      addr = paren[1]
+      addr = paren[1]!.toLowerCase()
       continue
     }
     if (isAddr(tok)) {
-      addr = tok
+      addr = tok.toLowerCase()
       // `10.0.12.2 (10.0.12.2)`: the parenthesised copy is the same address.
       if (t[i + 1] && PAREN_ADDR.test(t[i + 1]!)) i++
       continue
@@ -166,7 +166,7 @@ export function parseTraceroute(text: string, command = ''): Trace | null {
     const unix = ios ? null : UNIX_HEADER.exec(line)
     if (ios || unix) {
       const t = ios ? (ios[2]?.replace(/\)$/, '') ?? ios[1]!) : unix![2]!
-      target = isAddr(t) ? t : target
+      target = isAddr(t) ? t.toLowerCase() : target
       continue
     }
     const h = HOP_LINE.exec(line)
@@ -187,7 +187,7 @@ export function parseTraceroute(text: string, command = ''): Trace | null {
   const real = hops.filter((x) => x.probes.length)
   if (!real.length) return null
   real.sort((a, b) => a.n - b.n)
-  return { target: target ?? commandTarget(command), hops: real }
+  return { target: target ?? commandTarget(command)?.toLowerCase(), hops: real }
 }
 
 const UNREACHABLE: Record<string, string> = {
@@ -205,8 +205,8 @@ const UNREACHABLE: Record<string, string> = {
 }
 
 const answered = (p: TraceProbe): boolean => p.rtt !== undefined || p.flag !== undefined
-/** Every probe came back with a time and no error code. */
-const clean = (h: TraceHop): boolean => h.probes.length > 0 && h.probes.every((p) => p.rtt !== undefined && !p.flag)
+/** The share of a hop's probes that timed out. */
+const lossOf = (h: TraceHop): number => (h.probes.length ? h.probes.filter((p) => p.timeout).length / h.probes.length : 0)
 
 function list(items: string[]): string {
   if (items.length <= 1) return items[0] ?? ''
@@ -220,14 +220,15 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 export function traceFindings(trace: Trace): ProbeFinding[] {
   const out: ProbeFinding[] = []
   const { hops, target } = trace
+  const reached = !!target && hops.some((h) => h.probes.some((p) => p.addr === target && p.rtt !== undefined && !p.flag))
 
-  // A routing loop: one address at two hops with another address between them.
+  // A routing loop: one address at two hops with another address between them, and no arrival.
   const firstAt = new Map<string, number>()
   const loopAddrs = new Set<string>()
   hops.forEach((h, i) => {
     for (const a of h.addrs) {
       const seen = firstAt.get(a)
-      if (seen !== undefined && i - seen >= 2) loopAddrs.add(a)
+      if (seen !== undefined && i - seen >= 2 && !reached) loopAddrs.add(a)
       if (seen === undefined) firstAt.set(a, i)
     }
   })
@@ -236,8 +237,8 @@ export function traceFindings(trace: Trace): ProbeFinding[] {
     out.push({ kind: 'loop', tone: 'danger', text: `Routing loop: hops ${looped[0]!.n} to ${looped.at(-1)!.n} repeat ${list([...loopAddrs])}.` })
   }
 
-  // Where answers stop.
-  const reached = !!target && hops.some((h) => h.probes.some((p) => p.addr === target && p.rtt !== undefined && !p.flag))
+  // Where answers stop. Only silent hops at the end say so: a trace whose last hop answers from
+  // another address than the target (a router's loopback answered from its interface) is not cut.
   const lastAnswer = [...hops].reverse().find((h) => h.probes.some((p) => p.rtt !== undefined))
   const flagged = hops.find((h) => h.probes.some((p) => p.flag !== undefined))
   if (flagged) {
@@ -248,15 +249,17 @@ export function traceFindings(trace: Trace): ProbeFinding[] {
   if (!reached && !loopAddrs.size && !flagged) {
     if (!lastAnswer) out.push({ kind: 'stop', tone: 'danger', text: 'No hop answers.' })
     else if (hops.at(-1)!.n > lastAnswer.n) out.push({ kind: 'stop', tone: 'warn', text: `No answer after ${hopName(lastAnswer)}.` })
-    else if (target) out.push({ kind: 'stop', tone: 'warn', text: `The trace ends at ${hopName(lastAnswer)} without reaching ${target}.` })
   }
 
-  // A middle hop with timeouts while a later hop answers every probe: the hop rate-limits ICMP.
+  // A middle hop with timeouts while a later hop loses fewer probes: loss through a hop would show
+  // at every hop after it, so the hop only rate-limits its own ICMP. (The destination often drops
+  // one probe itself: IOS rate-limits unreachables, so `4 msec * 4 msec` still counts as fewer.)
   const partial: TraceHop[] = []
   const silent: TraceHop[] = []
   hops.forEach((h, i) => {
-    if (!h.probes.some((p) => p.timeout)) return
-    if (!hops.slice(i + 1).some(clean)) return
+    const loss = lossOf(h)
+    if (!loss) return
+    if (!hops.slice(i + 1).some((later) => later.probes.some((p) => p.rtt !== undefined) && lossOf(later) < loss)) return
     ;(h.probes.some(answered) ? partial : silent).push(h)
   })
   if (partial.length) {
