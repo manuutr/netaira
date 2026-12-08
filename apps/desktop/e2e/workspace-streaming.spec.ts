@@ -70,7 +70,10 @@ test('the workspace chat streams its answer: the field leaves on the first words
   await page.waitForTimeout(400)
   expect(await log.evaluate((el) => el.scrollTop)).toBe(top)
   if (shots) await page.screenshot({ path: join(shots, 'workspace-stream-jump.png') })
-  await jump.click()
+  // Clicked where it is drawn (a locator click scrolls the sticky pill into view first, which moves
+  // the log under it while text streams).
+  const pill = (await jump.boundingBox())!
+  await page.mouse.click(pill.x + pill.width / 2, pill.y + pill.height / 2)
   await expect(jump).toHaveCount(0)
   await expect.poll(() => gap(log)).toBeLessThan(48)
   await expect(answers.nth(1)).toContainText('should come up', { timeout: 20_000 })
