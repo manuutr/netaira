@@ -436,6 +436,10 @@
   from { opacity: 0; transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
+/* Not inherited: design/exit-from.ts writes them each frame of an entrance, and that must neither
+   restyle the surface's subtree nor reach a descendant's own exit. */
+@property --exit-o { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --exit-t { syntax: '*'; inherits: false; }
 /* Exits start where the surface is drawn: closed mid-entrance, it leaves from there, never from a
    flash to full (design/exit-from.ts sets --exit-o / --exit-t while an entrance runs). */
 @keyframes popover-out {
