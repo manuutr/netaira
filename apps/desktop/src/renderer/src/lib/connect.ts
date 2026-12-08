@@ -77,7 +77,7 @@ export async function quickConnect(target: QuickTarget): Promise<Session | undef
 export async function createQuickSession(target: QuickTarget): Promise<Session | undefined> {
   let t = target
   if (t.protocol === 'ssh' && !t.username) {
-    const user = (await askText(`Username for ${t.label}`, '', { description: 'Add it next time as user@host.' }))?.trim()
+    const user = (await askText(`Username for ${t.label}`, '', { description: 'Add it next time as user@host.', action: 'Connect' }))?.trim()
     if (!user) return undefined
     t = { ...t, username: user, label: `${user}@${t.label}` }
   }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
-import { ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
+import { Check, ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
 import { hostPath, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
 import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
 import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
@@ -9,7 +9,7 @@ import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { changeReportTicket, findHostTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
-import { toast } from '../../lib/notify'
+import { useCopied } from '../../lib/copied'
 import { activeTab, sessionById, useUi } from '../../store'
 import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
@@ -31,10 +31,12 @@ const VIEWS_MIN_PX = 330
 
 /** Copy Markdown for a ticket (local clipboard only). */
 function CopyTicket({ text, what }: { text: () => string; what: string }) {
+  // Confirmed in place: the icon turns into a check for a moment (same width, nothing shifts).
+  const [copied, markCopied] = useCopied()
   return (
     <Tooltip label={`Copy ${what} for a ticket (Markdown, secrets masked)`}>
-      <Button size="sm" variant="ghost" aria-label={`Copy ${what} for ticket`} onClick={() => void writeClipboard(text()).then(() => toast('Copied for ticket', { description: what }), (e: unknown) => notifyError('Could not copy', e))}>
-        <ClipboardCopy /> Copy
+      <Button size="sm" variant="ghost" aria-label={`Copy ${what} for ticket`} onClick={() => void writeClipboard(text()).then(markCopied, (e: unknown) => notifyError('Could not copy', e))}>
+        <span key={copied ? 'done' : 'copy'} className={cn('hop-swap inline-flex', copied && 'text-ok')}>{copied ? <Check /> : <ClipboardCopy />}</span> Copy
       </Button>
     </Tooltip>
   )
@@ -127,13 +129,18 @@ export function DevicePanel(): React.JSX.Element {
 }
 
 function Status({ tabId }: { tabId: string }) {
-  const busy = useDevice((s) => (s.busy?.tabId === tabId ? s.busy.what : ''))
+  // One read at a time across tabs: a read on another tab (often its Neighbors, read when the panel
+  // opened there) is shown here too, named, so a disabled Start or Find has its reason on screen.
+  const owner = useDevice((s) => s.busy?.tabId)
+  const what = useDevice((s) => s.busy?.what ?? '')
+  const other = useUi((s) => (owner && owner !== tabId ? sessionById(s, s.tabs.find((t) => t.tabId === owner)?.sessionId ?? '')?.name : undefined))
+  const busy = owner ? (other ? `${other}: ${what}` : what) : ''
   const error = useDevice((s) => s.errors[tabId])
   return (
     <>
       <div className={cn('flex items-center gap-2', !busy && 'sr-only')}>
         <div role="status" className="min-w-0 flex-1 text-xs text-fg-muted">{busy}</div>
-        {busy && <Button size="sm" variant="ghost" onClick={() => stopRead(tabId)}>Stop</Button>}
+        {owner && <Button size="sm" variant="ghost" onClick={() => stopRead(owner)}>Stop</Button>}
       </div>
       {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-md bg-danger-soft px-2.5 py-1.5 text-xs text-danger">{error}</div>}
     </>
