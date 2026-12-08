@@ -7,7 +7,7 @@ import { useSummon } from '../summon/store'
 import { canShow, claim, dismiss, hintsEnabled, release, subscribeHints, used } from '../../lib/hints'
 import { visibleSelection } from '../../lib/selection-lines'
 import { askable, type BlockController } from '../blocks/controller'
-import { selectionChipAt, selectionQualifies } from './anchor'
+import { selectionChipAt, selectionEnd, selectionQualifies } from './anchor'
 import { ChipButton, ChipDot, ChipSurface, gridOf, useChipSize, useEscape, useFollowGrid } from './chip'
 
 /** How long the selection must hold still (no mouse button down) before the chip appears. */
@@ -52,7 +52,8 @@ export function SelectionChip({ ctl, onShown }: { ctl: BlockController; onShown:
       if (!selectionQualifies(term.getSelection(), pos, lineLength) || !pos) return
       if (!canShow(tabId, 'selection', lastKeyAt) || !claim(tabId, 'selection')) return
       shown.current = true
-      setSel({ key: ++seq, endY: pos.end.y, endX: pos.end.x })
+      const end = selectionEnd(pos, lineLength)
+      setSel({ key: ++seq, endY: end.y, endX: end.x })
     }
     const arm = () => {
       clearTimeout(timer)

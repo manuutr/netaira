@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { canShow, claim, dismiss, hintsEnabled, quietAt, release, resetHints, setHintsEnabled, TYPING_QUIET_MS, used } from '../src/renderer/src/lib/hints'
-import { errorChipAt, selectionChipAt, selectionQualifies, viewRow, type Grid } from '../src/renderer/src/features/inline/anchor'
+import { errorChipAt, selectionChipAt, selectionEnd, selectionQualifies, viewRow, type Grid } from '../src/renderer/src/features/inline/anchor'
 
 /** docs/design/LIVENESS-AI.md features 7–9: the hint governor and where the inline chips sit. */
 describe('hint governor', () => {
@@ -100,6 +100,21 @@ describe('inline chip anchors', () => {
     // Never past the right edge of the pane.
     expect(selectionChipAt(g, 110, 79, 104, 22)!.left).toBe(700 - 104 - 4)
     expect(selectionChipAt(g, 50, 0, 104, 22)).toBeNull()
+  })
+})
+
+describe('where the selection chip anchors', () => {
+  const lengths: Record<number, number> = { 10: 40, 11: 60, 12: 0 }
+  const len = (y: number) => lengths[y] ?? 0
+  it('under the last selected character, not out at the pane edge after a drag past the text', () => {
+    expect(selectionEnd({ start: { x: 0, y: 10 }, end: { x: 120, y: 11 } }, len)).toEqual({ y: 11, x: 60 })
+    expect(selectionEnd({ start: { x: 0, y: 10 }, end: { x: 30, y: 11 } }, len)).toEqual({ y: 11, x: 30 })
+  })
+  it('a whole line ending at column 0 of the next row anchors on the line itself', () => {
+    expect(selectionEnd({ start: { x: 0, y: 10 }, end: { x: 0, y: 11 } }, len)).toEqual({ y: 10, x: 40 })
+  })
+  it('never before where the selection starts on its row', () => {
+    expect(selectionEnd({ start: { x: 50, y: 12 }, end: { x: 70, y: 12 } }, len)).toEqual({ y: 12, x: 50 })
   })
 })
 
