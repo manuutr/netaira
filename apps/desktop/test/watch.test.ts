@@ -90,6 +90,38 @@ describe('watch a show command', () => {
     host.close(tabId)
   }, 30_000)
 
+  it('show interfaces: rates from the counter difference between two reads; a filtered one gives a hint instead', async () => {
+    const { events, watch, owner, tabId, next, first } = await setup()
+    const i = host.sims[0]!.device.interfaces.find((x) => x.short === 'Gi1/0/5')!
+    Object.assign(i, { crcRate: 600 })
+    try {
+      const info = await watch.start({ tabId, command: 'show interfaces', intervalSec: 5 }, owner)
+      await first()
+      expect(events[0]!.rates).toMatchObject({ state: 'waiting' })
+      await new Promise((r) => setTimeout(r, 300))
+      await next()
+      const v = events.at(-1)!.rates!
+      expect(v.state).toBe('ok')
+      expect(v.intervalSec).toBeGreaterThan(0)
+      const up = v.rows.find((r) => r.name === 'GigabitEthernet1/0/1')!
+      expect(up.state).toBe('ok')
+      expect(up.inBps).toBeGreaterThan(0)
+      // Admin down: no traffic, no errors.
+      expect(v.rows.find((r) => r.name === 'GigabitEthernet1/0/2')).toMatchObject({ state: 'ok', inBps: 0, outBps: 0 })
+      expect(v.rows.find((r) => r.name === 'GigabitEthernet1/0/5')!.inErrors).toBeGreaterThan(0)
+      watch.stop(info.id, owner)
+      await watch.start({ tabId, command: 'show interfaces | include errors', intervalSec: 5 }, owner)
+      const n = events.length
+      await expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(n)
+      expect(events.at(-1)!.rates).toBeUndefined()
+      expect(events.at(-1)!.ratesHint).toMatch(/unfiltered/)
+      watch.stopFor(owner)
+    } finally {
+      Object.assign(i, { crcRate: undefined })
+    }
+    host.close(tabId)
+  }, 30_000)
+
   it('refuses anything but a read before connecting, one watch per tab, and stops with its window', async () => {
     const { watch, owner, tabId, events } = await setup()
     const opened = host.opened.length

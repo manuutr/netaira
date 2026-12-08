@@ -1,0 +1,63 @@
+Ethernet1 is up, line protocol is up (connected)
+  Hardware is Ethernet, address is 5000.0072.8b31 (bia 5000.0072.8b31)
+  Description: to core-sw1 Gi1/0/48
+  Ethernet MTU 9214 bytes , BW 10000000 kbit
+  Full-duplex, 10Gb/s, auto negotiation: off, uni-link: n/a
+  Up 41 days, 7 hours, 9 minutes, 22 seconds
+  Loopback Mode : None
+  2 link status changes since last clear
+  Last clearing of "show interface" counters never
+  5 minutes input rate 1.23 Gbps (12.4% with framing overhead), 152310 packets/sec
+  5 minutes output rate 845 Mbps (8.5% with framing overhead), 101233 packets/sec
+     612003118230 packets input, 531220098871231 bytes
+     Received 22011 broadcasts, 1201181 multicast
+     0 runts, 0 giants
+     0 input errors, 0 CRC, 0 alignment, 0 symbol, 203 input discards
+     0 PAUSE input
+     402213887123 packets output, 360112443988120 bytes
+     Sent 4011 broadcasts, 2203381 multicast
+     0 output errors, 0 collisions
+     0 late collision, 0 deferred, 0 output discards
+     0 PAUSE output
+Ethernet2 is down, line protocol is notpresent (notconnect)
+  Hardware is Ethernet, address is 5000.0072.8b32 (bia 5000.0072.8b32)
+  Ethernet MTU 9214 bytes , BW 10000000 kbit
+  Full-duplex, 10Gb/s, auto negotiation: off, uni-link: n/a
+  Down 41 days, 7 hours, 9 minutes, 30 seconds
+  Loopback Mode : None
+  0 link status changes since last clear
+  Last clearing of "show interface" counters never
+  5 minutes input rate 0 bps (0.0% with framing overhead), 0 packets/sec
+  5 minutes output rate 0 bps (0.0% with framing overhead), 0 packets/sec
+     0 packets input, 0 bytes
+     Received 0 broadcasts, 0 multicast
+     0 runts, 0 giants
+     0 input errors, 0 CRC, 0 alignment, 0 symbol, 0 input discards
+     0 PAUSE input
+     0 packets output, 0 bytes
+     Sent 0 broadcasts, 0 multicast
+     0 output errors, 0 collisions
+     0 late collision, 0 deferred, 0 output discards
+     0 PAUSE output
+Management1 is up, line protocol is up (connected)
+  Hardware is Ethernet, address is 5000.0072.8b30 (bia 5000.0072.8b30)
+  Internet address is 192.168.99.41/24
+  Broadcast address is 255.255.255.255
+  IP MTU 1500 bytes , BW 1000000 kbit
+  Full-duplex, 1Gb/s, auto negotiation: on, uni-link: n/a
+  Up 41 days, 7 hours, 10 minutes, 1 second
+  Loopback Mode : None
+  1 link status changes since last clear
+  Last clearing of "show interface" counters never
+  5 minutes input rate 2.31 kbps (0.0% with framing overhead), 3 packets/sec
+  5 minutes output rate 1.10 kbps (0.0% with framing overhead), 1 packets/sec
+     1220394 packets input, 112309882 bytes
+     Received 3381 broadcasts, 0 multicast
+     0 runts, 0 giants
+     0 input errors, 0 CRC, 0 alignment, 0 symbol, 0 input discards
+     0 PAUSE input
+     701223 packets output, 81120334 bytes
+     Sent 2 broadcasts, 0 multicast
+     0 output errors, 0 collisions
+     0 late collision, 0 deferred, 0 output discards
+     0 PAUSE output

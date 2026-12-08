@@ -1,0 +1,100 @@
+Ethernet1/1 is up
+admin state is up, Dedicated Interface
+  Hardware: 100/1000/10000/25000 Ethernet, address: 00de.fb12.3401 (bia 00de.fb12.3401)
+  Description: to leaf-102 Eth1/49
+  MTU 9216 bytes, BW 25000000 Kbit , DLY 10 usec
+  reliability 255/255, txload 3/255, rxload 7/255
+  Encapsulation ARPA, medium is broadcast
+  Port mode is trunk
+  full-duplex, 25 Gb/s, media type is 25G
+  Beacon is turned off
+  Auto-Negotiation is turned on  FEC mode is Auto
+  Input flow-control is off, output flow-control is off
+  Auto-mdix is turned off
+  Rate mode is dedicated
+  Switchport monitor is off
+  EtherType is 0x8100
+  EEE (efficient-ethernet) : n/a
+  Last link flapped 12week(s) 3day(s)
+  Last clearing of "show interface" counters never
+  1 interface resets
+  Load-Interval #1: 30 seconds
+    30 seconds input rate 702114560 bits/sec, 81233 packets/sec
+    30 seconds output rate 301446720 bits/sec, 40121 packets/sec
+    input rate 702.11 Mbps, 81.23 Kpps; output rate 301.45 Mbps, 40.12 Kpps
+  Load-Interval #2: 5 minute (300 seconds)
+    300 seconds input rate 688103424 bits/sec, 79982 packets/sec
+    300 seconds output rate 299010112 bits/sec, 39871 packets/sec
+    input rate 688.10 Mbps, 79.98 Kpps; output rate 299.01 Mbps, 39.87 Kpps
+  RX
+    912003112874 unicast packets  1203398 multicast packets  44121 broadcast packets
+    912004360393 input packets  1001233098887124 bytes
+    412011 jumbo packets  0 storm suppression bytes
+    0 runts  0 giants  0 CRC  0 no buffer
+    0 input error  0 short frame  0 overrun   0 underrun  0 ignored
+    0 watchdog  0 bad etype drop  0 bad proto drop  0 if down drop
+    0 input with dribble  12 input discard
+    0 Rx pause
+  TX
+    401223998812 unicast packets  2201193 multicast packets  12203 broadcast packets
+    401226212208 output packets  401002338120998 bytes
+    20112 jumbo packets
+    0 output error  0 collision  0 deferred  0 late collision
+    0 lost carrier  0 no carrier  0 babble  0 output discard
+    0 Tx pause
+
+Ethernet1/2 is down (Link not connected)
+admin state is up, Dedicated Interface
+  Hardware: 100/1000/10000/25000 Ethernet, address: 00de.fb12.3402 (bia 00de.fb12.3402)
+  MTU 1500 bytes, BW 25000000 Kbit , DLY 10 usec
+  reliability 255/255, txload 1/255, rxload 1/255
+  Encapsulation ARPA, medium is broadcast
+  Port mode is access
+  auto-duplex, auto-speed
+  Last link flapped never
+  Last clearing of "show interface" counters never
+  0 interface resets
+  Load-Interval #1: 30 seconds
+    30 seconds input rate 0 bits/sec, 0 packets/sec
+    30 seconds output rate 0 bits/sec, 0 packets/sec
+    input rate 0 bps, 0 pps; output rate 0 bps, 0 pps
+  Load-Interval #2: 5 minute (300 seconds)
+    300 seconds input rate 0 bits/sec, 0 packets/sec
+    300 seconds output rate 0 bits/sec, 0 packets/sec
+    input rate 0 bps, 0 pps; output rate 0 bps, 0 pps
+  RX
+    0 unicast packets  0 multicast packets  0 broadcast packets
+    0 input packets  0 bytes
+    0 jumbo packets  0 storm suppression bytes
+    0 runts  0 giants  0 CRC  0 no buffer
+    0 input error  0 short frame  0 overrun   0 underrun  0 ignored
+    0 watchdog  0 bad etype drop  0 bad proto drop  0 if down drop
+    0 input with dribble  0 input discard
+    0 Rx pause
+  TX
+    0 unicast packets  0 multicast packets  0 broadcast packets
+    0 output packets  0 bytes
+    0 jumbo packets
+    0 output error  0 collision  0 deferred  0 late collision
+    0 lost carrier  0 no carrier  0 babble  0 output discard
+    0 Tx pause
+
+mgmt0 is up
+admin state is up,
+  Hardware: GigabitEthernet, address: 00de.fb12.3400 (bia 00de.fb12.3400)
+  Internet Address is 192.168.99.31/24
+  MTU 1500 bytes, BW 1000000 Kbit, DLY 10 usec
+  reliability 255/255, txload 1/255, rxload 1/255
+  Encapsulation ARPA, medium is broadcast
+  full-duplex, 1000 Mb/s
+  Auto-Negotiation is turned on
+  Auto-mdix is turned off
+  EtherType is 0x0000
+  1 minute input rate 3528 bits/sec, 4 packets/sec
+  1 minute output rate 2112 bits/sec, 1 packets/sec
+  Rx
+    2203381 input packets 1119021 unicast packets 1081102 multicast packets
+    3158 broadcast packets 231120938 bytes
+  Tx
+    1182234 output packets 1110238 unicast packets 72001 multicast packets
+    5 broadcast packets 140223881 bytes

@@ -1,0 +1,71 @@
+Tue Dec  8 10:14:02.118 UTC
+TenGigE0/0/0/0 is up, line protocol is up
+  Interface state transitions: 3
+  Hardware is TenGigE, address is 008a.96c1.4a00 (bia 008a.96c1.4a00)
+  Layer 1 Transport Mode is LAN
+  Description: to pe2 Te0/0/0/0
+  Internet address is 10.1.12.1/31
+  MTU 9216 bytes, BW 10000000 Kbit (Max: 10000000 Kbit)
+     reliability 255/255, txload 24/255, rxload 51/255
+  Encapsulation ARPA,
+  Full-duplex, 10000Mb/s, link type is force-up
+  output flow control is off, input flow control is off
+  Carrier delay (up) is 10 msec
+  loopback not set,
+  Last link flapped 6w2d
+  ARP type ARPA, ARP timeout 04:00:00
+  Last input 00:00:00, output 00:00:00
+  Last clearing of "show interface" counters never
+  5 minute input rate 2003118000 bits/sec, 201133 packets/sec
+  5 minute output rate 951220000 bits/sec, 110211 packets/sec
+     3398812220013 packets input, 3341002238112093 bytes, 1182 total input drops
+     0 drops for unrecognized upper-level protocol
+     Received 12 broadcast packets, 8821334 multicast packets
+              0 runts, 0 giants, 0 throttles, 0 parity
+     41 input errors, 41 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort
+     1820112993412 packets output, 1612003881920334 bytes, 0 total output drops
+     Output 3 broadcast packets, 4410229 multicast packets
+     0 output errors, 0 underruns, 0 applique, 0 resets
+     0 output buffer failures, 0 output buffers swapped out
+     3 carrier transitions
+
+Bundle-Ether1 is up, line protocol is up
+  Interface state transitions: 1
+  Hardware is Aggregated Ethernet interface(s), address is 008a.96c1.4a10
+  Description: to pe3
+  Internet address is 10.1.13.1/31
+  MTU 9216 bytes, BW 20000000 Kbit (Max: 20000000 Kbit)
+     reliability 255/255, txload 0/255, rxload 0/255
+  Encapsulation ARPA,
+  Full-duplex, 20000Mb/s
+  loopback not set,
+  ARP type ARPA, ARP timeout 04:00:00
+    No. of members in this bundle: 2
+      TenGigE0/0/0/2               Full-duplex  10000Mb/s    Active
+      TenGigE0/0/0/3               Full-duplex  10000Mb/s    Active
+  Last input 00:00:00, output 00:00:00
+  Last clearing of "show interface" counters never
+  5 minute input rate 11000 bits/sec, 12 packets/sec
+  5 minute output rate 9000 bits/sec, 10 packets/sec
+     220113 packets input, 22111038 bytes, 0 total input drops
+     0 drops for unrecognized upper-level protocol
+     Received 0 broadcast packets, 3302 multicast packets
+              0 runts, 0 giants, 0 throttles, 0 parity
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort
+     198223 packets output, 19022113 bytes, 0 total output drops
+     Output 0 broadcast packets, 3301 multicast packets
+     0 output errors, 0 underruns, 0 applique, 0 resets
+     0 output buffer failures, 0 output buffers swapped out
+     0 carrier transitions
+
+Loopback0 is up, line protocol is up
+  Interface state transitions: 1
+  Hardware is Loopback interface(s)
+  Internet address is 10.255.0.21/32
+  MTU 1500 bytes, BW 0 Kbit
+     reliability Unknown, txload Unknown, rxload Unknown
+  Encapsulation Loopback,  loopback not set,
+  Last link flapped 6w2d
+  Last input Unknown, output Unknown
+  Last clearing of "show interface" counters Unknown
+  Input/output data rate is disabled.
