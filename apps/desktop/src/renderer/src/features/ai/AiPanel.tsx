@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../../design/theme'
 import { missingOllamaModel } from '@shared/ollama'
 import { silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
-import { Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
+import { AiField, Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
 import { activeTab, sessionById, useUi } from '../../store'
 import { PlatformNotice } from '../sessions/PlatformNotice'
 import { openSettings } from '../../lib/settings-nav'
@@ -287,6 +287,12 @@ export function AiPanel(): React.JSX.Element {
             )}
             {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
                 answer"), its own timer and the stop hint. Waiting for you: a link to the card and no timer. */}
+            {/* While the model thinks and no words have arrived, the field marks where the answer forms
+                (decorative: the status line under it stays the one run status). Not while a command
+                runs, a card waits for the engineer, a change applies or the provider is silent. */}
+            {running && phase === 'Thinking' && !applying && !silence && (
+              <AiField testId="ai-answer-field" className="aspect-[16/9] max-h-36 w-full [--field-bg:var(--c-surface)]" />
+            )}
             {running && (
               <LiveStatus
                 className="step-timeline-tail"

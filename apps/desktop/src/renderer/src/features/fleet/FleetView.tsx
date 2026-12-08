@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { askConfirm, confirmOpen } from '../../lib/confirm'
 import type { FleetReport, LaneStatus } from '@shared/fleet'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
-import { Button, cn, Dialog, EmptyState, Kbd, Segmented, Select, Tooltip, PlatformChip, uiNum, dataText, CheckMark } from '../../design'
+import { AiField, Button, cn, Dialog, EmptyState, Kbd, Segmented, Select, Tooltip, PlatformChip, uiNum, dataText, CheckMark } from '../../design'
 import { Divider } from '../../design/Divider'
 import { panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { notifyError } from '../../lib/connect'
@@ -638,7 +638,8 @@ function RunStep(): React.JSX.Element {
         <aside aria-label="Answer" data-testid="fleet-answer-col" className="flex h-full min-h-0 flex-col">
           <div className="flex h-8 shrink-0 items-center border-b border-line px-3 text-xs font-medium text-fg-muted">Answer</div>
           <div ref={answerLog} data-testid="fleet-answer" className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
-            {answer ? live ? <StreamingAnswer text={answer} /> : <Markdown text={answer} /> : !live && <span className="text-fg-subtle">No answer.</span>}
+            {/* Until the first words, the reserved column shows where the merged answer is forming. */}
+            {answer ? live ? <StreamingAnswer text={answer} /> : <Markdown text={answer} /> : live ? <AiField testId="fleet-answer-field" className="mb-2 aspect-[4/3] max-h-64 w-full [--field-bg:var(--c-overlay)]" /> : <span className="text-fg-subtle">No answer.</span>}
             {live && (
               <LiveStatus
                 testId="fleet-status-line"
