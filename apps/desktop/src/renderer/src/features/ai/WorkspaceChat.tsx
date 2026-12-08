@@ -11,6 +11,7 @@ import { ChatLiveProgress } from './ChatLiveProgress'
 import { useStickToBottom } from './useStickToBottom'
 import { JumpToLatest } from './JumpToLatest'
 import { Markdown } from './Markdown'
+import { StreamingAnswer } from './StreamingAnswer'
 import { usePersonas } from './personas'
 import { ModelPill } from './ModelMenu'
 import { staggerIn } from './motion'
@@ -96,7 +97,25 @@ export function WorkspaceChat() {
     input.current?.focus()
   }
   const example = sessions.find((s) => /core/i.test(s.name)) ?? sessions[0]
-  return <section aria-label="Workspace conversation" className="flex min-h-0 flex-1 flex-col">
+  const section = useRef<HTMLElement>(null)
+  // Esc stops the question from anywhere in the conversation, including after a click on the answer
+  // (which leaves focus on the page itself). Not from another field, a dialog or a terminal: the
+  // composer handles its own.
+  const stoppable = !!pendingId && !waitingForModel
+  useEffect(() => {
+    if (!stoppable) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      const t = e.target as HTMLElement
+      if (t !== document.body && !section.current?.contains(t)) return
+      if (t.closest('input, select, textarea, [contenteditable="true"]')) return
+      e.preventDefault()
+      void stopWorkspaceQuestion()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [stoppable])
+  return <section ref={section} aria-label="Workspace conversation" className="flex min-h-0 flex-1 flex-col">
     <div ref={log} role="log" data-vt-thread="" aria-label="Workspace messages" aria-live="polite" className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto py-3', AI_INSET)}>
       {!turns.length && <div className="space-y-3 pt-1">
         <AiraGreeting>What are you troubleshooting?</AiraGreeting>
@@ -120,16 +139,19 @@ export function WorkspaceChat() {
           </div>
         )}
         <p className="selectable whitespace-pre-wrap break-words text-sm text-fg">{turn.question}</p>
-        {turn.reply && <div className="space-y-2 pt-1 animate-evidence-in">
+        {/* One element from the first streamed words to the reply, so the end of the answer moves no
+            line and replays no entrance. A stopped answer keeps its words. */}
+        {(turn.reply || turn.streamed) && <div data-testid="workspace-answer" className="space-y-2 pt-1 animate-evidence-in">
           {/* The header names the persona; a reply names it only when another persona gave it. */}
           {turn.persona && turn.persona.name !== persona.name && <div data-persona-label="" className="text-2xs font-medium text-fg-subtle">{turn.persona.name}</div>}
-          <Markdown text={turn.reply.text} citeIn={tabIds} />
-          {turn.reply.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
+          {turn.reply ? <Markdown text={turn.reply.text} citeIn={tabIds} />
+            : turn.id === pendingId ? <StreamingAnswer text={turn.streamed!} /> : <Markdown text={turn.streamed!} />}
+          {turn.reply?.devices.map((device) => <RecommendedDevice key={device.sessionId} turn={turn} device={device} />)}
         </div>}
         {turn.error && <p role="alert" className="text-xs text-fg-muted">{turn.error} <button type="button" className="text-accent hover:underline" onClick={() => { editWorkspaceQuestion(turn); focusInput() }}>Edit question</button></p>}
         {turn.id === pendingId && (waitingForModel
           ? <p role="status" className="text-xs text-fg-muted">Waiting for a model connection.</p>
-          : <ChatLiveProgress key={pendingId} subscribe={window.netaira.workspaceChat.onProgress} hint="Esc to stop" />)}
+          : <ChatLiveProgress key={pendingId} subscribe={window.netaira.workspaceChat.onProgress} hint="Esc to stop" answering={!!turn.streamed} />)}
       </div>)}
       <JumpToLatest show={behind} onJump={toLatest} />
     </div>

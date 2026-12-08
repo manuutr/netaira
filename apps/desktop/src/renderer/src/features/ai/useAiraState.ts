@@ -88,8 +88,10 @@ export function useWorkspaceAiraState(): AiraState {
   const listening = useSignals((s) => s.listening)
   const provider = useProviderProblem()
   const pending = useWorkspaceChat((s) => !!s.pendingId && !s.waitingForModel)
+  // Words of the answer have arrived: writing, as in a device conversation (runPhase).
+  const writing = useWorkspaceChat((s) => !!s.pendingId && !!s.turns.find((t) => t.id === s.pendingId)?.streamed)
   const last = useWorkspaceChat((s) => s.turns.at(-1))
   const answered = !pending && last?.reply ? last.id : null
   const blip = useBlip(answered)
-  return deriveAiraState({ configured, provider, readOnly, phase: pending ? 'thinking' : null, listening, failed: !pending && !!last?.error, succeeded: blip })
+  return deriveAiraState({ configured, provider, readOnly, phase: pending ? (writing ? 'writing' : 'thinking') : null, listening, failed: !pending && !!last?.error, succeeded: blip })
 }

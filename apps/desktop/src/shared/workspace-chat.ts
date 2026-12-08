@@ -19,7 +19,11 @@ export interface WorkspaceChatReply {
  * A one-shot chat's live progress (workspace and capture conversations): reasoning text as it
  * streams, the answer starting, and a heartbeat while the provider sends anything.
  */
-export type ChatProgress = { kind: 'thinking'; text: string } | { kind: 'writing' } | { kind: 'activity' }
+/**
+ * A one-shot chat's live progress. `answer` (workspace chat only): the whole answer so far, as it
+ * will be shown (names, redaction, no devices footer); each one replaces the last.
+ */
+export type ChatProgress = { kind: 'thinking'; text: string } | { kind: 'writing' } | { kind: 'activity' } | { kind: 'answer'; text: string }
 
 export interface WorkspaceChatApi {
   /** `images`: at most 4, as in a device question (shared/images.ts). */

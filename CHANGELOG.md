@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The workspace chat streams its answer.** Ask Aira with no device (or from the launcher) and the answer is written as it arrives, formatted from the first words, as in a device conversation. The field marks where it forms and steps aside for the first words; the view follows the bottom unless you scrolled up (**Jump to latest**). Esc stops it from the composer or the conversation and keeps the words so far. What you see while it streams is masked as the finished answer is: saved names shown as yours, secrets redacted over the whole text so far, and the device suggestions block never shown.
+
 ## 1.9.0 · 2026-12-08
 
 - **Watch shows rates from counters.** Watch `show interfaces` and the device panel shows **Rates**: per interface, bits and packets per second in and out, and the input errors, CRC, output errors and drops added since the read before, over the measured time between Netaira's two reads (not the device's 5-minute average). The busiest port is first; sort by In, Out or Errors. A port whose errors rose is amber and names the counters. A cleared or wrapped counter shows "counters cleared" for that read, never a negative or a spike. IOS, IOS-XE, IOS-XR, NX-OS, EOS and Junos (`show interfaces extensive`); built from vendor documentation and the simulator, not yet checked on a real device. See [Device panel](docs/guide/device-panel.md#rates).

@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session, Settings } from '@shared/types'
-import type { WorkspaceChatReply } from '@shared/workspace-chat'
+import type { ChatProgress, WorkspaceChatReply } from '@shared/workspace-chat'
 
 const device = { sessionId: 'core', name: 'Core', reason: 'Saved core switch.', question: 'Check interface status.' }
 const reply: WorkspaceChatReply = { text: 'Start at Core.', devices: [device] }
 const ask = vi.fn(async () => reply)
 const run = vi.fn(async () => ({ runId: 'run' }))
 const close = vi.fn(async () => {})
+const cancel = vi.fn(async () => {})
+let progress: (e: ChatProgress) => void = () => {}
+const onProgress = (cb: typeof progress) => { progress = cb; return () => {} }
 vi.stubGlobal('window', {
-  netaira: { agent: { run, onEvent: () => () => {} }, workspaceChat: { ask }, term: { close } },
+  netaira: { agent: { run, onEvent: () => () => {} }, workspaceChat: { ask, cancel, onProgress }, term: { close } },
   addEventListener: () => {}
 })
 
@@ -103,5 +106,32 @@ describe('workspace chat and device handoffs', () => {
     expect(run).not.toHaveBeenCalled()
     confirmHandoff(currentTab())
     expect(run).toHaveBeenCalledTimes(1)
+  })
+
+  it('streams the answer onto the pending turn, then the reply replaces it', async () => {
+    let answer!: (r: WorkspaceChatReply) => void
+    ask.mockImplementationOnce(() => new Promise((r) => (answer = r)))
+    askWorkspace('Why is the uplink down?')
+    const id = useWorkspaceChat.getState().pendingId!
+    progress({ kind: 'writing' })
+    progress({ kind: 'answer', text: 'Start' })
+    progress({ kind: 'answer', text: 'Start at Core' })
+    expect(useWorkspaceChat.getState().turns.at(-1)).toMatchObject({ id, streamed: 'Start at Core' })
+    answer(reply)
+    await vi.waitFor(() => expect(useWorkspaceChat.getState().pendingId).toBeNull())
+    const turn = useWorkspaceChat.getState().turns.at(-1)!
+    expect(turn.reply).toEqual(reply)
+    expect(turn.streamed).toBeUndefined()
+  })
+
+  it('keeps the words of a stopped answer and takes none after the stop', async () => {
+    ask.mockImplementationOnce(() => new Promise(() => {}))
+    askWorkspace('Why is the uplink down?')
+    progress({ kind: 'answer', text: 'The uplink is' })
+    await stopWorkspaceQuestion()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    progress({ kind: 'answer', text: 'The uplink is down' })
+    expect(useWorkspaceChat.getState().turns.at(-1)).toMatchObject({ streamed: 'The uplink is', error: 'Question stopped.' })
+    expect(useWorkspaceChat.getState().pendingId).toBeNull()
   })
 })
