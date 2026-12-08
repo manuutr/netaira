@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseInline, parseMarkdown, splitRow } from '../src/renderer/src/features/ai/markdown-parse'
+import { parseInline, parseMarkdown, splitRow, streamingText } from '../src/renderer/src/features/ai/markdown-parse'
 
 describe('assistant markdown', () => {
   it('renders the GFM table the assistant actually sends', () => {
@@ -58,5 +58,52 @@ describe('assistant markdown', () => {
     expect(parseMarkdown('3. c\n4. d')[0]).toMatchObject({ t: 'ol', start: 3 })
     expect(parseMarkdown('> careful\n> really').map((b) => b.t)).toEqual(['quote'])
     expect(parseMarkdown('a\n\n---\n\nb').map((b) => b.t)).toEqual(['p', 'hr', 'p'])
+  })
+})
+
+describe('streamingText (a reply as it streams)', () => {
+  const answer = `The uplink **Gi1/0/2** is administratively down, so BGP to 10.0.0.2 stays Idle.
+
+## What I checked
+
+- \`show ip bgp summary\`: neighbor 10.0.0.2 is **Idle** for 00:41:12.
+- \`show interfaces status\`: Gi1/0/2 is *disabled*.
+
+1. First step
+2. Second step
+
+| Neighbor | State |
+|---|---|
+| 10.0.0.2 | Idle |
+| 10.0.0.6 | Established |
+
+\`\`\`cli
+interface GigabitEthernet1/0/2
+ no shutdown
+\`\`\`
+
+After that the session should reach Established. Watch it with \`show ip bgp summary\`.`
+  const prefixes = (s: string) => [...s.matchAll(/\s+|$/g)].map((m) => s.slice(0, m.index! + m[0].length)).concat([...s].map((_, i) => s.slice(0, i + 1)))
+  const final = parseMarkdown(answer)
+
+  it('never changes a block above the one being written', () => {
+    for (const p of prefixes(answer)) {
+      const blocks = parseMarkdown(streamingText(p))
+      blocks.slice(0, -1).forEach((b, i) => expect(b, JSON.stringify(p.slice(-40))).toEqual(final[i]))
+    }
+  })
+
+  it('never shows a half-typed marker as text', () => {
+    const literal = (b: unknown): string => JSON.stringify(b)
+    for (const p of prefixes(answer)) {
+      const shown = parseMarkdown(streamingText(p))
+      const last = shown.at(-1)
+      if (!last || last.t === 'code') continue
+      expect(literal(last), JSON.stringify(p.slice(-40))).not.toMatch(/\*\*|`|"##|^"[-#]|"\|/)
+    }
+  })
+
+  it('is the whole text once complete', () => {
+    expect(parseMarkdown(streamingText(answer))).toEqual(final)
   })
 })

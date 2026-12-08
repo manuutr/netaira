@@ -14,10 +14,12 @@ test('watch show interfaces: rates from counters between two reads, the port tak
   // Without a stored credential (no keychain in CI) the background connection fails: watch in the tab.
   const rates = panel.getByRole('region', { name: 'Rates' })
   const inTab = panel.getByRole('button', { name: 'Watch in this tab' })
-  await expect(rates.or(inTab)).toBeVisible({ timeout: 15_000 })
+  await expect(panel.getByLabel('Latest output').or(inTab)).toBeVisible({ timeout: 15_000 })
   if (await inTab.isVisible()) await inTab.click()
-  // The first read has nothing to compare with.
-  await expect(rates).toContainText('Waiting for a second read', { timeout: 15_000 })
+  // The first read has nothing to compare with: the output, and "waiting" said once (under Changes), no Rates switch yet.
+  await expect(panel.getByLabel('Latest output')).toContainText('packets input', { timeout: 15_000 })
+  await expect(panel.getByText('Waiting for a second read.')).toHaveCount(1)
+  await expect(panel.getByRole('radio', { name: 'Rates' })).toHaveCount(0)
   // The second read: rates over the measured interval.
   await expect(rates).toContainText(/Over \d+(\.\d)? s between the last two reads, busiest first/, { timeout: 20_000 })
   const row = (name: string) => rates.getByRole('row').filter({ has: page.getByRole('cell', { name, exact: true }) })

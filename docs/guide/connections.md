@@ -25,7 +25,7 @@ A credential profile (see [Sessions › Credentials](sessions.md#credential-prof
 - the **SSH agent**: OpenSSH agent, Pageant or 1Password;
 - **ask every time**.
 
-**Use my SSH agent** (on the SSH tab) tries the agent before passwords. Keyboard-interactive authentication is always tried as well, so servers that ask for a one-time code or a second factor (MFA) prompt you in an in-app dialog. A wrong password says how many attempts are left ("Wrong password (attempt 2 of 3)").
+**Use my SSH agent** (on the SSH tab) tries the agent before passwords. Keyboard-interactive authentication is always tried as well, so servers that ask for a one-time code or a second factor (MFA) prompt you in an in-app dialog. The dialog stays open while the device checks your answer ("Signing in…"); a wrong password is asked again in the same dialog, with how many attempts are left ("Wrong password. Try again (attempt 2 of 3).").
 
 ### Jump hosts
 

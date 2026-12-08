@@ -158,7 +158,7 @@
 }
 [data-reduce-motion] .hop-xfade-in { animation: rm-fade-in var(--dur-fast) linear !important; }
 [data-reduce-motion] .hop-xfade-out { animation: rm-fade-out var(--dur-fast) linear forwards !important; }
-@keyframes rm-fade-out { to { opacity: 0; } }
+@keyframes rm-fade-out { from { opacity: var(--exit-o, 1); } to { opacity: 0; } }
 
 /* An inset panel (AppShell): rounded, clipped, its edge a ring drawn above the contents. */
 .panel-card {
@@ -322,7 +322,8 @@
 }
 [data-reduce-motion] .status-spinner :is(.spinner-arc, .spinner-track) { display: none; }
 [data-reduce-motion] .status-spinner .spinner-half { display: inline; }
-.connection-drop { animation: disconnect var(--dur-base) var(--ease-out); }
+/* A dropped connection: the dot turns red (its colour transition); it does not shake. */
+.connection-drop { transition: background-color var(--dur-base) var(--ease-out); }
 .activity-blip {
   position: absolute;
   right: -2px;
@@ -338,7 +339,6 @@
 .syslog-sweep { pointer-events: none; background: var(--c-danger-soft); animation: activity var(--dur-slow) var(--ease-out) both; }
 .metric-value { animation: roll-value var(--dur-fast) var(--ease-out); }
 .metric-value[data-roll=down] { animation-name: roll-value-down; }
-@keyframes disconnect { 25%, 75% { transform: translateX(-1px); } 50% { transform: translateX(2px); } }
 @keyframes activity { from { opacity: 1; } to { opacity: 0; } }
 @keyframes roll-value { from { opacity: .45; transform: translateY(2px); } }
 @keyframes roll-value-down { from { opacity: .45; transform: translateY(-2px); } }
@@ -436,18 +436,29 @@
   from { opacity: 0; transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.97); }
   to { opacity: 1; transform: none; }
 }
+/* Not inherited: design/exit-from.ts writes them each frame of an entrance, and that must neither
+   restyle the surface's subtree nor reach a descendant's own exit. */
+@property --exit-o { syntax: '<number>'; inherits: false; initial-value: 1; }
+@property --exit-t { syntax: '*'; inherits: false; }
+/* Exits start where the surface is drawn: closed mid-entrance, it leaves from there, never from a
+   flash to full (design/exit-from.ts sets --exit-o / --exit-t while an entrance runs). */
 @keyframes popover-out {
-  from { opacity: 1; transform: none; }
+  from { opacity: var(--exit-o, 1); transform: var(--exit-t, none); }
   to { opacity: 0; transform: scale(0.98); }
 }
-/* Dialogs grow from their centre; the palette is faster and smaller (opened dozens of times a day). */
-/* Entering surfaces materialize: they arrive 2 px soft and sharpen as they land (Apple's material arrival). */
+/* Dialogs grow from their centre; the palette is faster and smaller (opened dozens of times a day).
+   A dialog's scale rides the sheet spring, but it materializes (fades in from 2 px soft) in 150 ms
+   with `materialize`: on the spring's 533 ms the view behind ghosted through it for a third of a second. */
 @keyframes dialog-in {
-  from { opacity: 0; transform: scale(0.97); filter: blur(2px); }
-  to { opacity: 1; transform: none; }
+  from { transform: scale(0.97); }
+  to { transform: none; }
+}
+@keyframes materialize {
+  from { opacity: 0; filter: blur(2px); }
+  to { opacity: 1; filter: none; }
 }
 @keyframes dialog-out {
-  from { opacity: 1; transform: none; }
+  from { opacity: var(--exit-o, 1); transform: var(--exit-t, none); }
   to { opacity: 0; transform: scale(0.98); }
 }
 @keyframes palette-in {
@@ -526,7 +537,7 @@
 [role=switch][aria-checked=true] .switch-thumb { transform-origin: right; }
 [role=switch]:enabled:active .switch-thumb { scale: 1.16 .92; }
 [data-sonner-toast][data-mounted=true]:is([data-type=success], [data-type=error], [data-type=info], [data-type=warning]) [data-icon] {
-  animation: toast-ack var(--dur-base) var(--ease-out);
+  animation: toast-ack var(--spring-snappy-duration) var(--spring-snappy);
 }
 /*
  * Toasts: a floating card on the overlay surface, 8 px radius, the shadow ring as the only edge,
@@ -547,10 +558,10 @@
 [data-sonner-toaster] [data-sonner-toast][data-removed=true][data-front=false][data-swipe-out=false][data-expanded=false] { transition-duration: var(--dur-exit); }
 /* The stack steps aside from an open popover or dialog (lib/toast-avoid.ts): a translate on Sonner's list, on the smooth spring. */
 [data-sonner-toaster] { translate: var(--toast-avoid-x, 0) var(--toast-avoid-y, 0); transition: translate var(--spring-smooth-duration) var(--spring-smooth); }
+/* The toast's icon settles in on the snappy spring; no bounce (only the release spring overshoots). */
 @keyframes toast-ack {
   from { transform: scale(.72); opacity: .4; }
-  65% { transform: scale(1.08); }
-  to { transform: scale(1); opacity: 1; }
+  to { transform: none; opacity: 1; }
 }
 @media (prefers-reduced-motion: reduce) { [role=switch]:enabled:active .switch-thumb { scale: 1; } }
 [data-reduce-motion] [role=switch]:enabled:active .switch-thumb { scale: 1; }
@@ -561,23 +572,24 @@
    no room. In the components layer, so a utility (max-[1000px]:hidden) can still hide a group. */
 @layer components {
   /*
-   * Press feedback (design/Button.tsx and any pressable): colour eases in 120 ms; the press scales
+   * Press feedback (design/Button.tsx and any pressable): colour eases out in 120 ms (an ease-in-out
+   * spent its first 40 ms barely moving, so a hover read as late); the press scales
    * to .97 in 100 ms ease-out and springs back on the snappy spring. .hop-press-flat (destructive)
    * never scales, it only darkens. In the components layer, so a utility can still override.
    */
   .hop-press {
     transition:
-      background-color var(--dur-fast) var(--ease-std),
-      color var(--dur-fast) var(--ease-std),
-      border-color var(--dur-fast) var(--ease-std),
-      opacity var(--dur-fast) var(--ease-std),
-      filter var(--dur-fast) var(--ease-std),
+      background-color var(--dur-fast) var(--ease-out),
+      color var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      opacity var(--dur-fast) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out),
       scale var(--spring-snappy-duration) var(--spring-snappy);
   }
   .hop-press:not(:disabled, .hop-press-flat):active {
     scale: 0.97;
     transition-duration: var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-fast), var(--dur-press);
-    transition-timing-function: var(--ease-std), var(--ease-std), var(--ease-std), var(--ease-std), var(--ease-std), var(--ease-out);
+    transition-timing-function: var(--ease-out);
   }
   @media (prefers-reduced-motion: reduce) {
     .hop-press:not(:disabled, .hop-press-flat):active { scale: none; }

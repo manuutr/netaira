@@ -124,7 +124,7 @@ test('the tab indicator slides on the smooth spring and settles on the selected 
   }
 })
 
-test('the assistant dock opens as one clipped spring motion and, toggled mid-way, turns back from where it is', async ({ hop }) => {
+test('the assistant dock slides in as one spring motion pushing the terminal and, toggled mid-way, turns back from where it is', async ({ hop }) => {
   const { page } = hop
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const dock = page.locator('.assistant-dock')
@@ -161,7 +161,8 @@ test('the assistant dock opens as one clipped spring motion and, toggled mid-way
     }
   })
   const moves = () => page.evaluate(() => (window as unknown as { __dock: Move[] }).__dock)
-  const hiddenAt = (m: Move) => Number(/inset\(0 0 0 ([\d.]+)%/.exec(String(m.first['clipPath']))?.[1])
+  // How far off its place the card starts, in % of its width (panelFrame: calc(X% + Ypx)).
+  const hiddenAt = (m: Move) => Number(/calc\(([\d.-]+)%/.exec(String(m.first['transform']))?.[1])
   // Open, close while held at 150 ms, reopen while the close is held at 100 ms.
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(1)
@@ -170,24 +171,23 @@ test('the assistant dock opens as one clipped spring motion and, toggled mid-way
   await page.keyboard.press(`${MOD}+I`)
   await expect.poll(async () => (await moves()).length).toBe(3)
   const [opening, closing, reopening] = await moves()
-  // Opening: the new image, clipped from the window side, on the smooth spring.
+  // Opening: the new image, from just past the window edge, on the smooth spring.
   expect(opening!.target).toBe('::view-transition-new(hop-dock)')
-  expect(String(opening!.first['clipPath'])).toBe('inset(0 0 0 100% round 8px)')
+  expect(String(opening!.first['transform'])).toBe('translateX(calc(100.000% + 8.000px))')
   expect(opening!.duration).toBe(550)
-  // Closing mid-way: the old image starts exactly as open as the reveal was (the eased reveal, past
-  // half way at 150 ms of a 550 ms spring), not fully open.
+  // Closing mid-way: the live panel was held where it was on screen and captured there, so the old
+  // image starts in place (offset 0), not snapped fully open or closed.
   expect(closing!.target).toBe('::view-transition-old(hop-dock)')
   const openAtClose = opening!.progress
-  expect(hiddenAt(closing!)).toBeCloseTo((1 - openAtClose) * 100, 3)
-  expect(hiddenAt(closing!)).toBeGreaterThan(0)
-  expect(hiddenAt(closing!)).toBeLessThan(60)
+  expect(openAtClose).toBeGreaterThan(0.4)
+  expect(hiddenAt(closing!)).toBe(0)
   // Reopening mid-close: the live panel slides back from where it was, with no new snapshot.
   expect(reopening!.target).toBe('live')
   expect(hiddenAt(reopening!)).toBeCloseTo((1 - openAtClose * (1 - closing!.progress)) * 100, 3)
-  expect(hiddenAt(reopening!)).toBeGreaterThan(hiddenAt(closing!))
+  expect(hiddenAt(reopening!)).toBeGreaterThan((1 - openAtClose) * 100)
   expect(hiddenAt(reopening!)).toBeLessThan(100)
   await expect(dock).toHaveAttribute('data-shown', 'true')
-  await expect.poll(() => dock.evaluate((el) => (el as HTMLElement).style.clipPath + '|' + el.getAnimations().length)).toBe('|0')
+  await expect.poll(() => dock.evaluate((el) => (el as HTMLElement).style.transform + '|' + el.getAnimations().length)).toBe('|0')
 })
 
 test('the preload marks the OS on <html> before the app runs (the font stack follows it)', async ({ hop }) => {

@@ -112,6 +112,8 @@ export function fadeOutCopy(surface: Element | null): void {
   if (!(surface instanceof HTMLElement) || !surface.isConnected) return
   const box = surface.getBoundingClientRect()
   if (!box.width || !box.height) return
+  // Still arriving: fade from what is drawn, not from full.
+  const drawn = getComputedStyle(surface).opacity
   const copy = surface.cloneNode(true) as HTMLElement
   copy.inert = true
   copy.setAttribute('aria-hidden', 'true')
@@ -129,7 +131,7 @@ export function fadeOutCopy(surface: Element | null): void {
   document.body.append(copy)
   // Reduce motion: a fade only.
   const still = reducedMotion()
-  const exit = copy.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: still ? 'none' : 'scale(0.98)' }], {
+  const exit = copy.animate([{ opacity: drawn, transform: 'none' }, { opacity: 0, transform: still ? 'none' : 'scale(0.98)' }], {
     duration: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--dur-exit')) || 120,
     easing: 'cubic-bezier(0.4, 0, 1, 1)'
   })

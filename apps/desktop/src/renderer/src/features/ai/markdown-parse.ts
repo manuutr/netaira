@@ -211,3 +211,48 @@ function parseLines(lines: string[]): Block[] {
   }
   return blocks
 }
+
+/** A last line that is only the start of a block (a heading's #, a bullet, a fence still being typed). */
+const BARE_MARKER = /(^|\n)[ \t]*(#{1,6}|[-*+]|\d+[.)]?|`{1,3}|~{1,3}|>)[ \t]*$/
+
+/**
+ * A streaming answer as it should be drawn now: the received text minus a half-typed tail that
+ * would show as Markdown syntax for a moment and then change shape (a bare `##` or `-`, an opening
+ * `**` or backtick whose closer has not arrived). Everything before the last line is left alone,
+ * so the blocks already on screen never change; inside an open code fence nothing is trimmed.
+ */
+export function streamingText(text: string): string {
+  let s = text.replace(/\r\n?/g, '\n')
+  const marker = BARE_MARKER.exec(s)
+  if (marker) s = s.slice(0, marker.index + marker[1]!.length)
+  const nl = s.lastIndexOf('\n')
+  const fences = s.slice(0, nl + 1).split('\n').filter((l) => FENCE.test(l)).length
+  if (fences % 2 === 1) return s
+  const head = s.slice(0, nl + 1)
+  let last = s.slice(nl + 1)
+  if (FENCE.test(last)) return head
+  // An unclosed inline code span first (its content is literal), then an unclosed bold.
+  const ticks = last.split('`').length - 1
+  if (ticks % 2 === 1) last = last.slice(0, last.lastIndexOf('`'))
+  else {
+    const outside = last.replace(/`[^`]*`/g, (m) => ' '.repeat(m.length))
+    const stars = outside.split('**').length - 1
+    if (stars % 2 === 1) last = last.slice(0, outside.lastIndexOf('**'))
+  }
+  // What is left of the line may be only its marker now ("- " before a code span).
+  let out = head + last.trimEnd()
+  const bare = BARE_MARKER.exec(out)
+  if (bare) out = out.slice(0, bare.index + bare[1]!.length)
+  return withoutTableHead(out)
+}
+
+/** A table whose delimiter row has not arrived would show its header as a line of pipes: hold it back. */
+function withoutTableHead(text: string): string {
+  const lines = text.trimEnd().split('\n')
+  let start = lines.length
+  while (start > 0 && lines[start - 1]!.trimStart().startsWith('|')) start--
+  if (start === lines.length) return text
+  const delim = lines[start + 1]
+  if (delim !== undefined && DELIM.test(delim) && delim.includes('-')) return text
+  return lines.slice(0, start).join('\n').trimEnd()
+}

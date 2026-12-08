@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { providerName } from '@shared/providers'
 import type { ChatProgress } from '@shared/workspace-chat'
 import { useUi } from '../../store'
+import { AiField } from '../../design'
 import { LiveStatus } from './LiveStatus'
 import { ThinkingBlock } from './RunProgress'
 import { silenceText, watchSilence } from './status'
@@ -61,6 +62,8 @@ export function ChatLiveProgress({
       {/* F19: the status line is the one run status; a Thinking block appears only with reasoning to show. */}
       {model && run.thinking && <ThinkingBlock text={run.thinking} live={thinking} />}
       <LiveStatus verb={quiet !== null && model ? silenceText(providerName(provider ?? ''), quiet) : phase} since={since} hint={hint} />
+      {/* Where the reply will appear, under the status line (as in Aira's panel); gone when the reply lands. */}
+      {model && quiet === null && <AiField testId="chat-answer-field" className="w-full" />}
     </div>
   )
 }

@@ -639,7 +639,7 @@ function RunStep(): React.JSX.Element {
           <div className="flex h-8 shrink-0 items-center border-b border-line px-3 text-xs font-medium text-fg-muted">Answer</div>
           <div ref={answerLog} data-testid="fleet-answer" className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
             {/* Until the first words, the reserved column shows where the merged answer is forming. */}
-            {answer ? live ? <StreamingAnswer text={answer} /> : <Markdown text={answer} /> : live ? <AiField testId="fleet-answer-field" className="mb-2 aspect-[4/3] max-h-64 w-full [--field-bg:var(--c-overlay)]" /> : <span className="text-fg-subtle">No answer.</span>}
+            {answer ? live ? <StreamingAnswer text={answer} /> : <Markdown text={answer} /> : !live && <span className="text-fg-subtle">No answer.</span>}
             {live && (
               <LiveStatus
                 testId="fleet-status-line"
@@ -647,6 +647,7 @@ function RunStep(): React.JSX.Element {
                 since={startedAt || Date.now()}
               />
             )}
+            {live && !answer && <AiField testId="fleet-answer-field" className="mt-2 w-full max-w-xl" />}
             {notes.map((n, i) => (
               <div key={i} className="mt-2 text-xs text-warn">
                 {n}

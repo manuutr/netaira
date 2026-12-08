@@ -8,6 +8,7 @@ import { applyMotion, applyTheme, getThemePref } from './design/theme'
 import { MAX_VISIBLE } from './lib/notify'
 import { installFlushHandler } from './lib/save-queue'
 import { startCitedRows } from './features/ai/cited-rows'
+import { installExitFrom } from './design/exit-from'
 import './styles.css'
 
 applyMotion(localStorage.getItem('hopline.reduceMotion') === 'true')
@@ -16,6 +17,8 @@ applyTheme(getThemePref(), false)
 installFlushHandler()
 // Aira's answers point at their evidence: the terminal rows they name get a quiet tint.
 startCitedRows()
+// Overlays closed mid-entrance leave from where they are drawn.
+installExitFrom()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

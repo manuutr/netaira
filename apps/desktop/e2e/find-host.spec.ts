@@ -110,6 +110,15 @@ test('find host: from the palette, ARP then MAC table then LLDP across two hops 
   expect(md).toContain('    core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth1/5 (VLAN 30)')
   expect(md).toContain('    $ show mac address-table address aabb.cc00.0230')
 
+  // Not in the ARP table: the reason, no lone device row pretending to be a path.
+  await panel.getByLabel('IP or MAC address').fill('10.10.30.99')
+  await panel.getByRole('button', { name: 'Find', exact: true }).click()
+  await expect(result).toHaveAttribute('data-state', 'stopped')
+  await expect(result.getByTestId('host-path')).toHaveCount(0)
+  await expect(result.getByRole('list', { name: 'Devices on the way' })).toHaveCount(0)
+  await result.getByText('Commands on').click()
+  await expect(result.getByRole('list', { name: 'Reads on core-sw1' })).toContainText('show ip arp 10.10.30.99')
+
   // A bad address is refused before anything is sent.
   await panel.getByLabel('IP or MAC address').fill('10.10.30')
   await panel.getByRole('button', { name: 'Find', exact: true }).click()

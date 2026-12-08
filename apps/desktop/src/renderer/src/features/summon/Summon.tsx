@@ -28,7 +28,7 @@ import { attachImages, isImageFile } from '../ai/images'
 import { useStickToBottom } from '../ai/useStickToBottom'
 import { askWorkspace, selectDeviceChat, showWorkspaceChat, stopWorkspaceQuestion, useWorkspaceChat } from '../ai/workspace-chat'
 import { deriveChips, removeLastChip, type Chip } from './chips'
-import { cardCommands, withoutCliFences } from './commands'
+import { cardCommands, withoutCliFences, withoutCliFencesLive } from './commands'
 import { TAP_IDLE, tapStep, type TapEvent, type TapKey } from './doubletap'
 import { doubleTapEnabled } from './prefs'
 import { closeSummon, markAsked, openSummon, refreshLast, useSummon } from './store'
@@ -425,7 +425,12 @@ function SummonBar(): React.JSX.Element | null {
             </div>
             <div className="px-2 empty:hidden [&>p]:mb-1"><ImageStatus draftKey={imgKey} /></div>
             <div aria-hidden className="flex h-6 items-center gap-1.5 border-t border-line px-3 text-2xs text-fg-subtle">
-              {busy ? (
+              {busy && (pendingCard || applying) ? (
+                // The run waits on the card (or applies it): Esc steps out of the way; an applying change stops from its card.
+                <>
+                  <Kbd keys="Escape" /> close{!applying && <><span>·</span> <Kbd keys="Mod+." /> stop</>}
+                </>
+              ) : busy ? (
                 <>
                   <Kbd keys="Escape" /> or <Kbd keys="Mod+." /> stop
                 </>
@@ -547,7 +552,7 @@ function SummonCard({
                 const live = running && i === entries.length - 1
                 return (
                   <div key={e.id} data-entry="assistant" data-testid="summon-answer">
-                    {live ? <StreamingAnswer text={e.text} /> : <Markdown text={e.id === answer?.id ? withoutCliFences(e.text) : e.text} />}
+                    {live ? <StreamingAnswer text={withoutCliFencesLive(e.text)} /> : <Markdown text={e.id === answer?.id ? withoutCliFences(e.text) : e.text} />}
                   </div>
                 )
               }
@@ -601,10 +606,10 @@ function SummonCard({
             className="border-t border-line px-3"
             verb={liveVerb(entries, sessionName)}
             since={thread?.run?.at ?? Date.now()}
-            hint={applying || pendingCard ? undefined : 'Esc to stop'}
           />
         )}
-        {wsBusy && <LiveStatus testId="summon-status" className="border-t border-line px-3" verb="Thinking" since={wsAt} hint="Esc to stop" />}
+        {/* The keys to stop are on the bar's key row (one place), not again on the status line. */}
+        {wsBusy && <LiveStatus testId="summon-status" className="border-t border-line px-3" verb="Thinking" since={wsAt} />}
         {rows.length > 0 && (
           <ul aria-label="Suggested commands" className="border-t border-line px-1.5 py-1">
             {rows.map((r) => {

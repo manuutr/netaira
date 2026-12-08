@@ -389,7 +389,7 @@ export function SettingsDialog(): React.JSX.Element {
               aria-selected={!searching && tab === id}
               tabIndex={tab === id ? 0 : -1}
               onClick={() => (setQ(''), go(id))}
-              className={cn('flex h-7 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
+              className={cn('flex h-7 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
             >
               <Icon aria-hidden className={cn('size-4 shrink-0', !searching && tab === id && 'text-accent')} />{label}
             </button>
@@ -437,7 +437,7 @@ export function SettingsDialog(): React.JSX.Element {
           data-settings-page={tab}
           data-setting-tips={tips ? 'shown' : 'hidden'}
           aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]}
-          className={cn('min-w-0 flex-1 overflow-auto px-6 py-4', settled.current && 'animate-section-in')}
+          className={cn('min-w-0 flex-1 overflow-auto px-6 py-4', settled.current && 'animate-workspace-in')}
           // A typed field commits when it loses focus, or on Enter (not in a multi-line field).
           onBlur={(e) => draftField(e.target) && flush()}
           onKeyDown={(e) => {

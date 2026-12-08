@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
+import { springEasing } from './spring'
 import { layoutMotionOptions, reducedMotion } from './theme'
 
 /**
@@ -41,7 +42,9 @@ export function FocusFrame({ selector, identity, rail = false }: { selector: str
       Object.assign(el.style, { left: box.x + 'px', top: box.y + 'px', width: width + 'px', height: height + 'px' })
       if (animate && old && width && height && !reducedMotion()) {
         const transform = `translate(${old.x - box.x}px,${old.y - box.y}px) scale(${rail ? 1 : old.width / width},${old.height / height})`
-        animation = el.animate([{ transform }, { transform: 'none' }], layoutMotionOptions(el, '--ease-out'))
+        // The session rail moves with the same click's other selection (the open-connections fill
+        // and the tab indicator ride the smooth spring), so the two never travel at different speeds.
+        animation = el.animate([{ transform }, { transform: 'none' }], rail ? springEasing('smooth') : layoutMotionOptions(el, '--ease-out'))
       }
       previous.current = box
     }

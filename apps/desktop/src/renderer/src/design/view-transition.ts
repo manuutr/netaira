@@ -71,6 +71,9 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
   // Closing a panel that is still sliding in: hold the live panel at its current reveal until the
   // old state is captured, so the frames before the new transition starts don't show it fully open.
   const held = panels ? holdPanels(panels) : new Set<string>()
+  // The terminal area's box before the move: the panels push it on the same spring.
+  const mainBefore = panels ? mainRect() : null
+  let mainAfter: DOMRect | null = null
   root.dataset.vt = kind
   root.dataset.vtPhase = 'old'
   options.before?.()
@@ -83,7 +86,10 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
       flushSync(() => { for (const u of updates.splice(0)) u() })
       root.dataset.vtPhase = 'new'
       releasePanels(held)
-      if (panels) shownAfter = shownPanels()
+      if (panels) {
+        shownAfter = shownPanels()
+        mainAfter = mainRect()
+      }
       options.after?.()
     } finally {
       depth--
@@ -92,7 +98,10 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
   const transition = document.startViewTransition(run)
   if (panels) panelsRunning = transition
   transition.ready.then(() => {
-    if (panels) movePanels(panels, shownAfter, held)
+    if (panels) {
+      const timing = movePanels(panels, shownAfter, held)
+      if (timing && mainBefore && mainAfter) pushMain(mainBefore, mainAfter, timing)
+    }
     options.ready?.(transition)
   }, () => {})
   void transition.finished.catch(() => {}).finally(() => {
@@ -102,16 +111,18 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
     if (seq !== id) return
     delete root.dataset.vt
     delete root.dataset.vtPhase
+    delete root.dataset.vtMain
   })
   return transition
 }
 
 /*
- * Side panels (the assistant dock and the session sidebar) open and close as one motion: the card's
- * edge sweeps in from the window side, its contents riding 24 px behind the edge, so nothing ever
- * shows outside the card. The panel already has its final width (the terminal refits once); only
- * its image moves, on the smooth spring (out on the snappy one). Toggling again mid-way reverses
- * from where the panel is on screen, not from the end. Reduced motion: a 120 ms cross-fade.
+ * Side panels (the assistant dock and the session sidebar) open and close as one motion: the whole
+ * card slides in from the window side and pushes the terminal area aside on the same spring, edge to
+ * edge, so no empty space ever opens between them (pushMain). The terminal refits once, at the end
+ * of an opening (its old image rides the push) or at the start of a closing (the card slides off
+ * it). Smooth spring in, snappy out. Toggling again mid-way reverses from where the panel is on
+ * screen, not from the end. Reduced motion: a 120 ms cross-fade.
  */
 const PANELS = [
   { name: 'hop-dock', element: '.assistant-dock', side: 'right' },
@@ -144,11 +155,38 @@ function closingPanel(): boolean {
   return [...live.values()].some((r) => r.to === 0 && r.animation.playState === 'running')
 }
 
-function panelFrame(side: 'left' | 'right', open: number): Keyframe {
-  const hidden = Math.min(100, Math.max(0, (1 - open) * 100))
-  const clip = side === 'right' ? `inset(0 0 0 ${hidden}% round 8px)` : `inset(0 ${hidden}% 0 0 round 8px)`
-  const shift = (1 - open) * 24 * (side === 'right' ? 1 : -1)
-  return { clipPath: clip, transform: `translateX(${shift}px)`, opacity: Math.min(1, Math.max(0, open * 1.6)) }
+/** How far the card sits off its place toward the window side, as a share of (its width + the gap). */
+export function panelFrame(side: 'left' | 'right', open: number): Keyframe {
+  const off = Math.min(1, Math.max(0, 1 - open))
+  const sign = side === 'right' ? 1 : -1
+  return { transform: `translateX(calc(${(sign * off * 100).toFixed(3)}% + ${(sign * off * GAP).toFixed(3)}px))` }
+}
+
+/** The gap between the card and the window edge it slides past (the shell's inset). */
+const GAP = 8
+
+function mainRect(): DOMRect | null {
+  return document.querySelector<HTMLElement>('[data-vt-main]')?.getBoundingClientRect() ?? null
+}
+
+/**
+ * The terminal area follows the panels: its group moves and resizes from the old box to the new on
+ * the panels' spring, clipped, with the terminal drawn unscaled from its top left. Opening shows the
+ * old (wider) terminal under the arriving card; closing shows the new (wider) one being uncovered.
+ */
+function pushMain(before: DOMRect, after: DOMRect, timing: { duration: number; easing: string; opening: boolean }): void {
+  if (Math.abs(before.width - after.width) < 1 && Math.abs(before.left - after.left) < 1) return
+  const root = document.documentElement
+  if (timing.opening) root.dataset.vtMain = 'old'
+  const push = root.animate(
+    [
+      { translate: `${before.left - after.left}px ${before.top - after.top}px`, width: `${before.width}px`, height: `${before.height}px` },
+      { translate: '0px 0px', width: `${after.width}px`, height: `${after.height}px` }
+    ],
+    { duration: timing.duration, easing: timing.easing, fill: 'both', pseudoElement: '::view-transition-group(hop-main)' }
+  )
+  // A filling animation on root would still apply to the next transition's group: end it with this one.
+  void push.finished.then(() => push.cancel(), () => {})
 }
 
 /** Pin each shown, part-open panel's live element at its current reveal (inline clip-path). */
@@ -159,14 +197,14 @@ function holdPanels(now: Record<string, number>): Set<string> {
     const el = document.querySelector<HTMLElement>(shownSelector(p))
     if (!el || f <= 0 || f >= 1) continue
     for (const a of el.getAnimations()) if (a.id === 'hop-panel-live') a.cancel()
-    el.style.clipPath = String(panelFrame(p.side, f).clipPath)
+    el.style.transform = String(panelFrame(p.side, f).transform)
     held.add(p.name)
   }
   return held
 }
 
 function releasePanels(held: Set<string>): void {
-  for (const p of PANELS) if (held.has(p.name)) document.querySelector<HTMLElement>(p.element)?.style.removeProperty('clip-path')
+  for (const p of PANELS) if (held.has(p.name)) document.querySelector<HTMLElement>(p.element)?.style.removeProperty('transform')
 }
 
 /** Slide the live panel elements that just reopened from where they were (no View Transition). */
@@ -176,14 +214,16 @@ function slideLive(before: Record<string, number>): void {
     const el = document.querySelector<HTMLElement>(shownSelector(p))
     const from = before[p.name] ?? 0
     if (!el || from >= 1) continue
-    const animation = el.animate([{ ...panelFrame(p.side, from), opacity: 1 }, { ...panelFrame(p.side, 1), opacity: 1 }], { duration, easing, id: 'hop-panel-live' })
+    const animation = el.animate([panelFrame(p.side, from), panelFrame(p.side, 1)], { duration, easing, id: 'hop-panel-live' })
     live.set(p.name, { animation, from, to: 1 })
     void animation.finished.then(() => { if (live.get(p.name)?.animation === animation) live.delete(p.name) }, () => {})
   }
 }
 
-function movePanels(before: Record<string, number>, after: Record<string, boolean>, held: Set<string>): void {
+/** Draws each panel's move; returns the spring used (for the push), or null when nothing slid. */
+function movePanels(before: Record<string, number>, after: Record<string, boolean>, held: Set<string>): { duration: number; easing: string; opening: boolean } | null {
   const reduce = reducedMotion()
+  let timing: { duration: number; easing: string; opening: boolean } | null = null
   const root = document.documentElement
   for (const p of PANELS) {
     const from = before[p.name] ?? 0
@@ -199,12 +239,15 @@ function movePanels(before: Record<string, number>, after: Record<string, boolea
       // Closing leaves faster than it came (exits are short): the snappy spring. A held panel was
       // captured as it looked (clipped, unshifted, opaque), so it starts from exactly that.
       const { easing, duration } = springEasing(to ? 'smooth' : 'snappy')
-      const start = held.has(p.name) ? { ...panelFrame(p.side, from), transform: 'translateX(0px)', opacity: 1 } : panelFrame(p.side, from)
+      // A held panel was captured where it was on screen, so its image starts in place.
+      const start = held.has(p.name) ? panelFrame(p.side, 1) : panelFrame(p.side, from)
       animation = root.animate([start, panelFrame(p.side, to)], { duration, easing, fill: 'both', pseudoElement })
+      if (!timing || to) timing = { duration, easing, opening: !!to }
     }
     live.set(p.name, { animation, from, to })
     void animation.finished.then(() => { if (live.get(p.name)?.animation === animation) live.delete(p.name) }, () => {})
   }
+  return timing
 }
 
 /** Read a duration token in milliseconds (minifiers may write 200ms as .2s). */

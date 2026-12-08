@@ -110,6 +110,10 @@ test('workspace chat shows the phase and its timer while a model without reasoni
   await expect(log.getByTestId('ai-status')).toContainText(/Thinking\s*·\s*\d+\.\ds/)
   // One run status (UX audit F19): no empty Thinking block beside it while no reasoning arrived.
   await expect(log.getByTestId('ai-thinking')).toHaveCount(0)
+  // The field marks where the reply will appear, under the status line, and goes when it lands.
+  await expect(log.getByTestId('chat-answer-field')).toBeVisible()
+  if (process.env.FIELD_SHOTS) await log.screenshot({ path: `${process.env.FIELD_SHOTS}/workspace.png` })
   await expect(log).toContainText('Start with the access switch uplink.')
   await expect(log.getByTestId('ai-status')).toHaveCount(0)
+  await expect(log.getByTestId('chat-answer-field')).toHaveCount(0)
 })

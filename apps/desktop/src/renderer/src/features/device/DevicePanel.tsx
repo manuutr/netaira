@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
-import { ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
+import { Check, ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
 import { hostPath, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
 import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
 import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
@@ -9,7 +9,7 @@ import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { changeReportTicket, findHostTicket, neighborsTicket, watchTicket } from '../../lib/device-ticket'
-import { toast } from '../../lib/notify'
+import { useCopied } from '../../lib/copied'
 import { activeTab, sessionById, useUi } from '../../store'
 import { askAbout } from '../ai/store'
 import { NeighborDiagram } from './NeighborDiagram'
@@ -31,10 +31,12 @@ const VIEWS_MIN_PX = 330
 
 /** Copy Markdown for a ticket (local clipboard only). */
 function CopyTicket({ text, what }: { text: () => string; what: string }) {
+  // Confirmed in place: the icon turns into a check for a moment (same width, nothing shifts).
+  const [copied, markCopied] = useCopied()
   return (
     <Tooltip label={`Copy ${what} for a ticket (Markdown, secrets masked)`}>
-      <Button size="sm" variant="ghost" aria-label={`Copy ${what} for ticket`} onClick={() => void writeClipboard(text()).then(() => toast('Copied for ticket', { description: what }), (e: unknown) => notifyError('Could not copy', e))}>
-        <ClipboardCopy /> Copy
+      <Button size="sm" variant="ghost" aria-label={`Copy ${what} for ticket`} onClick={() => void writeClipboard(text()).then(markCopied, (e: unknown) => notifyError('Could not copy', e))}>
+        <span key={copied ? 'done' : 'copy'} className={cn('hop-swap inline-flex', copied && 'text-ok')}>{copied ? <Check /> : <ClipboardCopy />}</span> Copy
       </Button>
     </Tooltip>
   )
@@ -127,13 +129,18 @@ export function DevicePanel(): React.JSX.Element {
 }
 
 function Status({ tabId }: { tabId: string }) {
-  const busy = useDevice((s) => (s.busy?.tabId === tabId ? s.busy.what : ''))
+  // One read at a time across tabs: a read on another tab (often its Neighbors, read when the panel
+  // opened there) is shown here too, named, so a disabled Start or Find has its reason on screen.
+  const owner = useDevice((s) => s.busy?.tabId)
+  const what = useDevice((s) => s.busy?.what ?? '')
+  const other = useUi((s) => (owner && owner !== tabId ? sessionById(s, s.tabs.find((t) => t.tabId === owner)?.sessionId ?? '')?.name : undefined))
+  const busy = owner ? (other ? `${other}: ${what}` : what) : ''
   const error = useDevice((s) => s.errors[tabId])
   return (
     <>
       <div className={cn('flex items-center gap-2', !busy && 'sr-only')}>
         <div role="status" className="min-w-0 flex-1 text-xs text-fg-muted">{busy}</div>
-        {busy && <Button size="sm" variant="ghost" onClick={() => stopRead(tabId)}>Stop</Button>}
+        {owner && <Button size="sm" variant="ghost" onClick={() => stopRead(owner)}>Stop</Button>}
       </div>
       {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-md bg-danger-soft px-2.5 py-1.5 text-xs text-danger">{error}</div>}
     </>
@@ -397,6 +404,7 @@ const every = (sec: number) => (sec < 60 ? `${sec} s` : `${sec / 60} min`)
 function Watch({ tabId, session }: { tabId: string; session: string }) {
   const w = useDevice((s) => s.watches[tabId])
   const busy = useDevice((s) => !!s.busy)
+  const starting = useDevice((s) => s.busy?.tabId === tabId && s.busy.what.startsWith('Starting the watch'))
   const error = useDevice((s) => s.errors[tabId])
   const [command, setCommand] = useState('')
   const [interval, setIntervalSec] = useState<number>(10)
@@ -429,7 +437,7 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
             <Button type="submit" variant="primary" size="sm">Start watching</Button>
           </Tooltip>
         ) : (
-          <Button type="submit" variant="primary" size="sm" disabled disabledReason={busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>Start watching</Button>
+          <Button type="submit" variant="primary" size="sm" disabled disabledReason={starting ? 'Connecting for the first read' : busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>{starting ? 'Starting…' : 'Start watching'}</Button>
         )}
         {error && /background connection/.test(error) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
       </div>
@@ -453,7 +461,8 @@ function WatchView({ w, tabId, session }: { w: WatchState; tabId: string; sessio
   const left = last ? Math.min(w.info.intervalSec, Math.ceil((last.at + interval - Math.max(now, last.at)) / 1000)) : 0
   const explain = () => askAbout({ tabId, text: askText(watchChangesText(w, changes, rows)), intent: 'summarize', subject: `watch of ${w.info.command}` })
   // Rates (E4): shown in place of the output once a read parses as interface counters; Output is one click away.
-  const rates = lastOk?.rates
+  // Until a second read there are no rates: the output shows, and Changes says it waits (said once).
+  const rates = lastOk?.rates?.state === 'ok' ? lastOk.rates : undefined
   const [show, setShow] = useState<'rates' | 'output'>('rates')
   return (
     <div className="space-y-3">
@@ -694,9 +703,19 @@ function FindResult({ v, tabId, session }: { v: FindHostView; tabId: string; ses
           <Button size="sm" disabled={busy} onClick={() => void followHost(tabId)}>Follow to {v.next.name}</Button>
         </Tooltip>
       )}
-      <ol aria-label="Devices on the way" className="space-y-1">
-        {v.hops.map((h, i) => <HopRow key={`${h.sessionId}-${i}`} h={h} />)}
-      </ol>
+      {path ? (
+        <ol aria-label="Devices on the way" className="space-y-1">
+          {v.hops.map((h, i) => <HopRow key={`${h.sessionId}-${i}`} h={h} />)}
+        </ol>
+      ) : (
+        // Stopped before any port: no path to draw, only what was read and why it stopped.
+        v.hops.map((h, i) => (
+          <details key={`${h.sessionId}-${i}`} className="group">
+            <summary className="cursor-default list-none rounded-sm px-1 py-0.5 text-xs text-fg-subtle hover:bg-hover">Commands on <span className={dataText}>{h.device}</span></summary>
+            <Reads h={h} />
+          </details>
+        ))
+      )}
     </section>
   )
 }
@@ -708,20 +727,27 @@ function HopRow({ h }: { h: FindHostHop }) {
       <details className="group rounded-md">
         <summary className={cn('flex min-w-0 cursor-default list-none items-baseline gap-2 rounded-sm px-1 py-0.5 hover:bg-hover', dataText)}>
           <span className="shrink-0 text-sm text-fg">{h.device}</span>
-          <span className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={h.members?.length ? `${h.port}: ${h.members.join(', ')}` : h.port}>{where || '—'}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={h.members?.length ? `${h.port}: ${h.members.join(', ')}` : h.port}>{where}</span>
           {h.neighbor && <span className="min-w-0 max-w-[45%] truncate font-sans text-xs text-fg-subtle" title={h.neighbor.name}>{h.neighbor.session ? `to ${h.neighbor.session.name}` : h.neighbor.name}</span>}
         </summary>
-        <ul aria-label={`Reads on ${h.device}`} className={cn('space-y-1 pt-1 pl-1 text-xs', dataText)}>
-          {h.members?.length ? <li className="text-fg-subtle">{h.port}: {h.members.join(', ')}</li> : null}
-          {h.evidence.map((e, i) => (
-            <li key={i} className="min-w-0">
-              <div className="truncate text-fg-subtle" title={e.command}>{e.command}{e.status !== 'ok' && <span className="text-warn"> · {e.status}{e.reason ? `: ${e.reason}` : ''}</span>}</div>
-              {e.line && <div className="selectable truncate text-fg-muted" title={e.line}>{e.line}</div>}
-            </li>
-          ))}
-        </ul>
+        <Reads h={h} />
       </details>
     </li>
+  )
+}
+
+/** The commands a device ran for the search, each with the line that answered. */
+function Reads({ h }: { h: FindHostHop }) {
+  return (
+    <ul aria-label={`Reads on ${h.device}`} className={cn('space-y-1 pt-1 pl-1 text-xs', dataText)}>
+      {h.members?.length ? <li className="text-fg-subtle">{h.port}: {h.members.join(', ')}</li> : null}
+      {h.evidence.map((e, i) => (
+        <li key={i} className="min-w-0">
+          <div className="truncate text-fg-subtle" title={e.command}>{e.command}{e.status !== 'ok' && <span className="text-warn"> · {e.status}{e.reason ? `: ${e.reason}` : ''}</span>}</div>
+          {e.line && <div className="selectable truncate text-fg-muted" title={e.line}>{e.line}</div>}
+        </li>
+      ))}
+    </ul>
   )
 }
 

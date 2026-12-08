@@ -105,7 +105,7 @@ export async function fakeAnthropic(opts: { answer?: string; /** The first n mes
 }
 
 /** `delayMs`: answer that much later (a slow model; a lane that stays busy until it is stopped). */
-export type OllamaTurn = ({ text: string } | { tools: { name: string; arguments: unknown }[] }) & { delayMs?: number; /** Streamed in `message.thinking` before the answer. */ thinking?: string }
+export type OllamaTurn = ({ text: string } | { tools: { name: string; arguments: unknown }[] }) & { delayMs?: number; /** Streamed in `message.thinking` before the answer. */ thinking?: string; /** Pause between streamed words, like a real model (default: none). */ tokenMs?: number }
 
 /** An /api/chat request body as the Ollama adapter sends it. */
 export interface OllamaChatBody {
@@ -173,10 +173,22 @@ function stream(res: import('node:http').ServerResponse, model: string | undefin
   // Like Ollama: the final line carries the token counts (the run budget and the egress log read them).
   const evalCount = Math.ceil(JSON.stringify(lines).length / 8)
   lines.push({ model, message: { role: 'assistant', content: '' }, done: true, done_reason: 'stop', prompt_eval_count: promptTokens, eval_count: evalCount })
-  for (const l of lines) {
+  const write = (l: object) => {
     const s = JSON.stringify(l) + '\n'
     res.write(s.slice(0, 7))
     res.write(s.slice(7))
   }
-  res.end()
+  if (!turn.tokenMs) {
+    for (const l of lines) write(l)
+    res.end()
+    return
+  }
+  let i = 0
+  const next = () => {
+    if (res.destroyed) return
+    if (i >= lines.length) return void res.end()
+    write(lines[i++]!)
+    setTimeout(next, turn.tokenMs)
+  }
+  next()
 }

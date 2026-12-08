@@ -25,6 +25,7 @@ import { LiveStatus, RunSummary } from './LiveStatus'
 import { groupSteps, StepTimeline } from './StepTimeline'
 import { isWaitingVerb, liveVerb, runSummary } from './status'
 import { useStickToBottom } from './useStickToBottom'
+import { JumpToLatest } from './JumpToLatest'
 import { UserText } from './UserText'
 import { PersonaMenu } from './PersonaMenu'
 import { usePersonas } from './personas'
@@ -50,9 +51,15 @@ function waitingVerb(verb: string, provider: string | undefined, run: readonly E
 /** Main's "nothing connected" error (a race with the renderer's queue): a neutral row, not a danger card. */
 const isNoProvider = (text: string) => /No AI provider is connected/.test(text)
 
-export function AiPanel(): React.JSX.Element {
+/**
+ * `shown` is whether the dock is open on screen (AppShell's, which lags the store until the panel
+ * transition captures the old state): what the panel renders follows it, so a closing panel slides
+ * out as it looked, not already emptied.
+ */
+export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element {
   const tab = useUi(activeTab)
   const { settings, sessions, quick, aiOpen } = useUi()
+  const onScreen = shown ?? aiOpen
   const thread = useAi((s) => (tab ? s.byTab[tab.tabId] : undefined))
   const persona = usePersonas().active
   const clear = useAi((s) => s.clear)
@@ -91,7 +98,7 @@ export function AiPanel(): React.JSX.Element {
   // Follow the conversation while the reader is at the bottom; asking something (or coming back to
   // this conversation) goes back to the bottom. A reply never moves a view scrolled up to read.
   const lastUser = entries.findLast((e) => e.kind === 'user')?.id
-  useStickToBottom(scroller, `${conversation}:${tab?.tabId}:${aiOpen}:${lastUser}`)
+  const { behind, toLatest } = useStickToBottom(scroller, `${conversation}:${tab?.tabId}:${aiOpen}:${lastUser}`)
   // Esc stops the run from anywhere in the conversation (not from a card's own fields, and not
   // while an approved change is being applied: that stops through its card).
   const applying = entries.some((e) => e.kind === 'proposal' && e.change?.phase === 'applying')
@@ -107,6 +114,9 @@ export function AiPanel(): React.JSX.Element {
   // F19: while a card waits for the engineer the timer stops (the run's time so far) and the line
   // links to the card.
   const waitingForYou = isWaitingVerb(phase)
+  // The last entry is an answer whose words are streaming in: the field steps aside for them.
+  const lastEntry = entries.at(-1)
+  const answerStreaming = lastEntry?.kind === 'assistant' && !!lastEntry.text
   const showCard = () => {
     const cards = scroller.current?.querySelectorAll<HTMLElement>('[data-proposal-id]')
     const target = cards?.[cards.length - 1]
@@ -218,7 +228,7 @@ export function AiPanel(): React.JSX.Element {
           <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className={cn('flex-1 space-y-2.5 overflow-y-auto py-3', AI_INSET)}>
             {entries.length === 0 && (
               <div className="space-y-3 pt-1 animate-fade-in">
-                {aiOpen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
+                {onScreen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
               </div>
             )}
 
@@ -287,12 +297,6 @@ export function AiPanel(): React.JSX.Element {
             )}
             {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
                 answer"), its own timer and the stop hint. Waiting for you: a link to the card and no timer. */}
-            {/* While the model thinks and no words have arrived, the field marks where the answer forms
-                (decorative: the status line under it stays the one run status). Not while a command
-                runs, a card waits for the engineer, a change applies or the provider is silent. */}
-            {running && phase === 'Thinking' && !applying && !silence && (
-              <AiField testId="ai-answer-field" className="aspect-[16/9] max-h-36 w-full [--field-bg:var(--c-surface)]" />
-            )}
             {running && (
               <LiveStatus
                 className="step-timeline-tail"
@@ -303,7 +307,16 @@ export function AiPanel(): React.JSX.Element {
                 hint={applying || waitingForYou ? undefined : 'Esc to stop'}
               />
             )}
+            {/* Under the status line, as an image generator shows its canvas: for the whole run until
+                words of an answer stream in (her reads included), the field marks where the answer forms.
+                Decorative: the status line stays the one run status. Not while a card waits for the
+                engineer, a change applies or the provider is silent. */}
+            {running && !waitingForYou && !applying && !silence && !answerStreaming && (
+              <AiField testId="ai-answer-field" className="w-full" />
+            )}
             {!running && lastRun && entries.at(-1)?.id === lastRun.entryId && <RunSummary text={runSummary(lastRun.ms, lastRun.steps, lastRun.model)} />}
+            {/* While a card waits, the status line's Show card is the way down; no second pointer. */}
+            <JumpToLatest show={behind && !waitingForYou} onJump={toLatest} />
           </div>
 
           <PlatformNotice tab={tab} />
@@ -311,7 +324,7 @@ export function AiPanel(): React.JSX.Element {
           <DeviceFindings tabId={tab.tabId} sessionName={session.name} />
           <div className={cn('border-t border-line py-2', AI_INSET)}>
             {notConfigured ? (
-              <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && aiOpen} />
+              <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
             ) : (
               <div onKeyDown={stopOnEsc}>
                 <AssistantComposer key={tab.tabId} tabId={tab.tabId} sessionName={session.name} running={running} />

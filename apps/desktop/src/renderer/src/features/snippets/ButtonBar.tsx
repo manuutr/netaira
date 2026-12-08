@@ -87,7 +87,7 @@ export function ButtonBar(): React.JSX.Element | null {
                   onDragEnd={() => setDrag(null)}
                   onDrop={onDrop(s.id)}
                   className={cn(
-                    'relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-fg-muted transition-[background-color,color,border-color,scale] duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:border-line-strong hover:bg-hover hover:text-fg active:scale-[0.97] active:bg-active active:duration-[var(--dur-press)] active:ease-[var(--ease-out-quint)] aria-disabled:active:scale-100 aria-disabled:text-fg-subtle [&_svg]:size-3',
+                    'relative flex h-6 shrink-0 items-center gap-1.5 rounded-md border border-line px-2 text-xs text-fg-muted transition-[background-color,color,border-color,scale] duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:border-line-strong hover:bg-hover hover:text-fg active:scale-[0.97] active:bg-active active:duration-[var(--dur-press)] active:ease-[var(--ease-out-quint)] aria-disabled:active:scale-100 aria-disabled:text-fg-subtle [&_svg]:size-3',
                     drag?.id === s.id && 'opacity-50',
                     drag?.over === s.id && drag.id !== s.id && 'before:absolute before:-left-[3px] before:inset-y-0.5 before:w-0.5 before:rounded-full before:bg-accent'
                   )}
