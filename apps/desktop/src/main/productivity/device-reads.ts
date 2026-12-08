@@ -1,12 +1,12 @@
 import { EQUIVALENTS, type PlatformId } from '@netaira/cli-model'
 import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type FindHostEvidence, type FindHostHop, type FindHostView, type NeighborLink, type NeighborMatchBy, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
 import type { Session, SessionPlatform } from '@shared/types'
-import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
+import { matchSession, normaliseName, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
 import { exclusion, nearSeed, type ScopeRepo } from '../fleet/scope'
 import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findMac, isChannel, macHex, parseTarget, sviVlan } from './find-host'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
-import { sameHost } from '@shared/cli'
+import { bindingHostname, sameHost, unbindablePrompt } from '@shared/cli'
 
 /**
  * Live reads around the open session, for the person at the keyboard:
@@ -392,6 +392,11 @@ interface Walk {
   mac?: string
   vlan?: string
   pending?: Session
+  /**
+   * Who the previous hop's CDP/LLDP says is on the port: the pending switch must answer with this
+   * name before anything is read on it (its saved address may now reach another device).
+   */
+  expect?: { name: string; shown: string; where: string }
 }
 
 /** Truncated output (the 64 KB tail is kept) can never answer "not here". */
@@ -517,12 +522,15 @@ export class DeviceReads {
     walk.view.reason = reason
     walk.view.next = undefined
     walk.pending = undefined
+    walk.expect = undefined
   }
 
   /** Connect to the pending saved switch in the background and read it. */
   private async step(walk: Walk, tabId: string): Promise<void> {
     const s = walk.pending!
+    const expect = walk.expect
     walk.pending = undefined
+    walk.expect = undefined
     walk.view.next = undefined
     walk.visited.add(s.id)
     const signal = this.busy.get(tabId)?.signal
@@ -539,10 +547,27 @@ export class DeviceReads {
     const run = this.runOn(id, true, s, 'find-host', `find host ${walk.view.query}`, signal)
     try {
       if (!at || at.mode === 'config') return this.end(walk, 'stopped', `${s.name} did not reach the exec prompt.`)
+      const wrong = expect ? this.notExpected(s, at.hostname, expect) : `Netaira does not know which device ${s.name} should be; find the host again.`
+      if (wrong) return this.end(walk, 'stopped', wrong)
       await this.hop(walk, { hostname: at.hostname, run, close: () => {} }, s, false)
     } finally {
       this.d.host.close(id)
     }
+  }
+
+  /**
+   * Why the switch a saved session reached is not the neighbour the previous hop reported, or null
+   * when its prompt shows that name. The advertised name decides (the session name is a label the
+   * engineer chose, and a session matched by address may be named anything); compared the way
+   * Neighbors matches names (no domain, no "(serial)", any case). A prompt with no usable name fails
+   * closed: nothing is read on a device Netaira can't tell apart.
+   */
+  private notExpected(s: Session, prompt: string, expect: NonNullable<Walk['expect']>): string | null {
+    const shown = bindingHostname(s.platform, prompt)
+    if (unbindablePrompt(s.platform, prompt)) return `${expect.where} leads to ${expect.shown}, but the prompt of ${s.name} shows no hostname to check that against, so Netaira did not read it.`
+    if (normaliseName(shown) === expect.name) return null
+    const said = cleanLine(shown).slice(0, 64)
+    return `${expect.where} leads to ${expect.shown}, but saved session ${s.name} reached "${said}". Netaira did not read it: check the session's address, or connect to ${expect.shown} and find the host from there.`
   }
 
   /** Read one device: ARP (first device, IP lookups), the MAC table, port-channel members, the neighbour on the port. */
@@ -637,6 +662,7 @@ export class DeviceReads {
     const { l, m: to } = matched[0]!
     h.neighbor = { ...shown(l), session: { id: to!.session.id, name: to!.session.name, by: to!.by } }
     this.offer(walk, to!.session, to!.by, where)
+    if (walk.pending) walk.expect = { name: l.name, shown: l.shown, where }
   }
 
   /**

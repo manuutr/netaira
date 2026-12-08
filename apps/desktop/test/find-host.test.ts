@@ -191,6 +191,25 @@ describe('find host on simulated switches: core-sw1 (IOS-XE) → dist-eos1 (EOS)
     expect(hostPath(v)).toBe('core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth1/5 (VLAN 30)')
   }, 60_000)
 
+  it('reads nothing on a saved switch whose prompt is not the neighbour the previous hop reported', async () => {
+    const { audit, reads, start } = await setup()
+    const leaf = host.sims[2]!.device
+    // The saved address of leaf1 now reaches another switch; dist-eos1's LLDP still says leaf1 is on Et48.
+    leaf.hostname = 'leaf9'
+    try {
+      const v = await reads.findHost(await start('core-sw1'), '10.10.30.57', true)
+      expect(v.state).toBe('stopped')
+      expect(v.reason).toBe('dist-eos1 Et45 (VLAN 30) leads to leaf1, but saved session leaf1 reached "leaf9". Netaira did not read it: check the session\'s address, or connect to leaf1 and find the host from there.')
+      expect(v.hops.map((h) => h.device)).toEqual(['core-sw1', 'dist-eos1'])
+      expect(audit.list().filter((r) => r.sessionName === 'leaf1')).toEqual([])
+      // The same name with a domain or in another case is the same device.
+      leaf.hostname = 'LEAF1.lab.example'
+      expect((await reads.findHost(await start('core-sw1'), '10.10.30.57', true)).state).toBe('found')
+    } finally {
+      leaf.hostname = 'leaf1'
+    }
+  }, 60_000)
+
   it('calls a port an access port only on whole neighbor tables, and names a table it could not read', async () => {
     const { reads, start } = await setup()
     const tabId = await start('core-sw1')
