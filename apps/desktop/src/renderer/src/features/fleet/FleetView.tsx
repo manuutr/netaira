@@ -16,6 +16,8 @@ import { Elapsed, LiveStatus } from '../ai/LiveStatus'
 import { StepRow } from '../ai/StepRow'
 import { StreamingAnswer } from '../ai/StreamingAnswer'
 import { useStickToBottom } from '../ai/useStickToBottom'
+import { JumpToLatest } from '../ai/JumpToLatest'
+import { usePhaseSince } from '../ai/RunProgress'
 import { impliedSessions, isRunning, newInvestigation, pickedCount, resolveScope, startRun, stopLane, stopRun, subscribeFleet, toggleSelected, useFleet, type Lane, type Picked } from './store'
 import { reducedMotion } from '../terminal/theme'
 import { fixMention } from './mentions'
@@ -573,9 +575,12 @@ const answerHandle =
 function RunStep(): React.JSX.Element {
   const { lanes, answer, notes, status, error, startedAt, runId } = useFleet()
   const answerLog = useRef<HTMLDivElement>(null)
-  useStickToBottom(answerLog, runId)
+  const { behind, toLatest } = useStickToBottom(answerLog, runId)
   const live = isRunning({ status })
   const waitingOn = lanes.filter((l) => !l.excluded && ACTIVE.includes(l.status)).length
+  // F19: the header carries the run's clock; the answer's status line counts its own phase (waiting,
+  // merging, writing), as the device conversation's does, so the two never show the same time twice.
+  const phaseSince = usePhaseSince(waitingOn ? 'waiting' : answer ? 'writing' : 'merging', startedAt || 0)
   const running = lanes.filter((l) => !l.excluded)
   const strip = useRef<HTMLDivElement>(null)
   const group = useRef<GroupImperativeHandle | null>(null)
@@ -644,7 +649,7 @@ function RunStep(): React.JSX.Element {
               <LiveStatus
                 testId="fleet-status-line"
                 verb={waitingOn ? `Waiting for ${waitingOn} device${waitingOn === 1 ? '' : 's'}` : answer ? 'Writing' : 'Merging the reports'}
-                since={startedAt || Date.now()}
+                since={phaseSince || Date.now()}
               />
             )}
             {live && !answer && <AiField testId="fleet-answer-field" className="mt-2 w-full max-w-xl" />}
@@ -655,6 +660,7 @@ function RunStep(): React.JSX.Element {
             ))}
             {error && status === 'error' && <div className="mt-2 text-xs text-danger">{error}</div>}
             <div className="mt-3 text-2xs text-fg-subtle">Findings come from read-only commands. Device text in reports is treated as untrusted data. Nothing was changed.</div>
+            <JumpToLatest show={behind} onJump={toLatest} />
           </div>
         </aside>
         </Panel>

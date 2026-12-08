@@ -4,6 +4,7 @@
 
 - **The workspace chat streams its answer.** Ask Aira with no device (or from the launcher) and the answer is written as it arrives, formatted from the first words, as in a device conversation. The field marks where it forms and steps aside for the first words; the view follows the bottom unless you scrolled up (**Jump to latest**). Esc stops it from the composer or the conversation and keeps the words so far. What you see while it streams is masked as the finished answer is: saved names shown as yours, secrets redacted over the whole text so far, and the device suggestions block never shown.
 - **The selection chip sits by what you selected.** Dragging past the end of the text (or selecting whole lines) put **Ask · Explain** out at the pane's right edge or a row too low; it now sits under the last selected character.
+- **Fleet answer: one run clock.** The answer column's status line counted the whole run again beside the header's clock; it now counts its own phase (waiting for devices, merging the reports, writing), as a device conversation does. Scrolled up while the merged answer streams, **Jump to latest** appears.
 
 ## 1.9.0 · 2026-12-08
 
