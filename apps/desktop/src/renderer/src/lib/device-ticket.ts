@@ -1,10 +1,10 @@
-import { partitionFindings, type ChangeReport, type CheckDiff, type MultiCheckState, type NeighborView } from '@shared/device-reads'
+import { hostPath, partitionFindings, type ChangeReport, type CheckDiff, type FindHostView, type MultiCheckState, type NeighborView } from '@shared/device-reads'
 import type { WatchState } from '../features/device/store'
 import { field, literal, outputExcerpt, scrubTerminalText } from './command-evidence'
 import { ratesText } from '@shared/interface-rates'
 
 /**
- * Markdown for a ticket from the device panel: the change check, the neighbor list, a watch.
+ * Markdown for a ticket from the device panel: the change check, the neighbor list, a watch, a host found.
  * Same rules as "Copy for ticket" on a command block: metadata and device text sit in indented
  * code blocks (literal, so device-provided strings never become Markdown), secrets are masked again.
  */
@@ -81,5 +81,23 @@ export function multiCheckTicket(st: MultiCheckState, platformName: (p: string) 
   if (same.length) out.push('**No change**', literal(scrubTerminalText(same.map((d) => `${d.name}: ${d.report!.checks.map((c) => `${c.label} ${OUTCOME_TEXT[c.outcome]}`).join(', ')}`).join('\n'))))
   const left = st.devices.filter((d) => d.excluded)
   if (left.length) out.push('**Left out**', literal(scrubTerminalText(left.map((d) => `${d.name}: ${d.excluded}`).join('\n'))))
+  return out.join('\n\n') + '\n'
+}
+
+/** The path to a host, the result, and per device the commands that answered with their lines. */
+export function findHostTicket(v: FindHostView, session: string): string {
+  const out = head('# Find host', [`Looked up: ${v.query}`, ...(v.ip && v.mac ? [`MAC: ${v.mac}`] : []), `From: ${v.hops[0]?.device ?? session}`, `Read: ${iso(v.at)}`])
+  const path = hostPath(v)
+  out.push('**Path**', path ? literal(scrubTerminalText(path)) : 'No port found.')
+  out.push('**Result**', literal(scrubTerminalText(v.reason)))
+  for (const h of v.hops) {
+    const where = [h.port && `port ${h.port}${h.members?.length ? ` (${h.members.join(', ')})` : ''}`, h.vlan && `VLAN ${h.vlan}`, h.neighbor && `neighbor ${h.neighbor.name}${h.neighbor.port ? ` ${h.neighbor.port}` : ''}`].filter(Boolean).join(', ')
+    const lines = [`${h.device} (${h.platform})${where ? `: ${where}` : ''}`]
+    for (const e of h.evidence) {
+      lines.push(`$ ${e.command}${e.status === 'ok' ? '' : `  [${e.status}${e.reason ? `: ${e.reason}` : ''}]`}`)
+      if (e.line) lines.push(`  ${e.line}`)
+    }
+    out.push(literal(scrubTerminalText(lines.join('\n'))))
+  }
   return out.join('\n\n') + '\n'
 }

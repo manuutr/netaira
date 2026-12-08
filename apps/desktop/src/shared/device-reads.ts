@@ -367,8 +367,69 @@ export function compareSnapshots(before: CheckRead[], after: CheckRead[]): { che
 }
 
 /** The renderer's view of these channels (preload). */
+// ------------------------------------------------------------------ find host
+
+/** One read of a Find host hop, and the line of its output that answered (device text, cleaned and capped). */
+export interface FindHostEvidence {
+  command: string
+  status: RunStatus
+  reason?: string
+  line?: string
+}
+
+/** One device on the way to the host. */
+export interface FindHostHop {
+  sessionId: string
+  /** The saved session's name (the engineer's own label, not device text). */
+  device: string
+  platform: string
+  /** Where the MAC is learned on this device. */
+  port?: string
+  /** The port is a port-channel: its member ports. */
+  members?: string[]
+  vlan?: string
+  /** The CDP/LLDP neighbour on that port (name and port are device text, cleaned and capped). */
+  neighbor?: { name: string; port?: string; session?: { id: string; name: string; by: NeighborMatchBy } }
+  evidence: FindHostEvidence[]
+}
+
+/**
+ * - `found`: the MAC is learned on a port with no CDP/LLDP neighbour (an access port);
+ * - `behind`: the port's neighbour is not a saved session (an AP, a phone, a switch Netaira doesn't know);
+ * - `next`: the port leads to a saved switch, waiting for Follow;
+ * - `stopped`: not found, a read failed, a rule stopped the walk, or Stop.
+ */
+export type FindHostState = 'found' | 'behind' | 'next' | 'stopped'
+
+export interface FindHostView {
+  tabId: string
+  /** What was looked up, as normalised (`10.10.30.57`, `aabb.cc00.0230`). */
+  query: string
+  ip?: string
+  mac?: string
+  hops: FindHostHop[]
+  state: FindHostState
+  /** One sentence: where it ended and why. */
+  reason: string
+  /** `next`: the saved switch to follow; `auto` when Follow saved switches may follow it by itself. */
+  next?: { name: string; by: NeighborMatchBy; auto: boolean }
+  at: number
+}
+
+/** `core-sw1 Gi1/0/48 → dist-2 Te1/1/1 → acc-3F Gi1/0/17 (VLAN 30)`: each device and the port the MAC is learned on. */
+export function hostPath(v: Pick<FindHostView, 'hops'>): string {
+  const hops = v.hops.filter((h) => h.port)
+  const vlan = hops.at(-1)?.vlan
+  const path = hops.map((h) => `${h.device} ${h.port}${h.members?.length ? ` (${h.members.join(', ')})` : ''}`).join(' → ')
+  return path && vlan ? `${path} (VLAN ${vlan})` : path
+}
+
 export interface DeviceReadsApi {
   neighbors(tabId: string): Promise<NeighborView>
+  /** Find a host by IPv4 or MAC address from the tab's device; `follow`: follow saved switches by itself. */
+  findHost(tabId: string, query: string, follow: boolean): Promise<FindHostView>
+  /** Follow the walk to the saved switch it stopped at (FindHostView.next). */
+  followHost(tabId: string, follow: boolean): Promise<FindHostView>
   checkPlan(tabId: string): Promise<{ platform: string; checks: { id: CheckId; label: string; command: string }[]; before: SnapshotSummary | null }>
   checkBefore(tabId: string, checks?: CheckId[]): Promise<SnapshotSummary>
   /** Stop the read running on the tab. */

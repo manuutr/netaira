@@ -310,7 +310,7 @@ export class IosPersonality extends CiscoBase {
     S('ip route', 'IP routing table', (c) => R.showIpRoute(d, c.args['vrf']), {
       children: [kw('vrf', 'Display routes from a VPN Routing/Forwarding instance', { children: [prm(vrfP, 'VPN Routing/Forwarding instance name', { name: 'vrf', run: (c) => R.showIpRoute(d, c.args['vrf']), children: routeTail('vrf') })] }), ...routeTail()]
     })
-    S('ip arp', 'IP ARP table', () => R.showArp(d), { children: [kw('vrf', 'Specify VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: (c) => R.showArp(d, c.args['vrf']) })] })] })
+    S('ip arp', 'IP ARP table', () => R.showArp(d), { children: [kw('vrf', 'Specify VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: (c) => R.showArp(d, c.args['vrf']) })] }), prm({ kind: 'ipv4', label: 'A.B.C.D' }, 'IP address or IP network to be displayed', { name: 'ip', run: (c) => R.showArp(d, undefined, c.args['ip']) })] })
     S('arp', 'ARP table', () => R.showArp(d))
     S('ip ospf neighbor', 'Neighbor list', () => R.showOspfNeighbor(d))
     S('ip ospf interface brief', 'Brief summary of OSPF interface information', () => R.showOspfIntBrief(d))

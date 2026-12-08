@@ -25,7 +25,7 @@ import { checkProposal, runConfig, type CheckedProposal } from '../agent/config-
  *   bgp *`); needs confirmation, a disruptive one the typed hostname.
  * - config: configuration lines, wrapped for the platform (configure terminal … end, commit …).
  */
-export type Source = 'snippet' | 'multi' | 'capture' | 'neighbors' | 'change-check' | 'watch'
+export type Source = 'snippet' | 'multi' | 'capture' | 'neighbors' | 'change-check' | 'watch' | 'find-host'
 export type Shape = 'read' | 'exec' | 'config'
 
 export const MAX_LINES = 50

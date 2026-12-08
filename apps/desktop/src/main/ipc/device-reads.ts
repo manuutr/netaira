@@ -7,6 +7,9 @@ import { Targets, type Owns } from './productivity'
 
 const tabId = z.string().min(1).max(64)
 const Tab = z.strictObject({ tabId })
+/** An IPv4 or MAC address as typed (main checks it strictly and builds every command itself). */
+const Find = z.strictObject({ tabId, query: z.string().trim().min(1).max(64), follow: z.boolean() })
+const Follow = z.strictObject({ tabId, follow: z.boolean() })
 /** Which checks to take (ids, not commands): main maps them to the platform's commands. */
 const CheckIds = z.array(z.enum(['interfaces', 'bgp', 'ospf', 'routes', 'ha', 'vpn', 'sdwan'])).min(1).max(7)
 const Before = z.strictObject({ tabId, checks: CheckIds.optional() })
@@ -22,6 +25,8 @@ export function deviceReadHandlers(reads: DeviceReads, owns: Owns): Record<strin
   }
   return {
     'device:neighbors': h(Tab, ({ tabId }, e) => reads.neighbors(mine(tabId, e.sender))),
+    'device:findHost': h(Find, ({ tabId, query, follow }, e) => reads.findHost(mine(tabId, e.sender), query, follow)),
+    'device:followHost': h(Follow, ({ tabId, follow }, e) => reads.followHost(mine(tabId, e.sender), follow)),
     'device:checkPlan': h(Tab, ({ tabId }, e) => reads.plan(mine(tabId, e.sender))),
     'device:checkBefore': h(Before, ({ tabId, checks }, e) => reads.before(mine(tabId, e.sender), checks)),
     'device:checkAfter': h(Tab, ({ tabId }, e) => reads.after(mine(tabId, e.sender))),

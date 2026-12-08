@@ -10,5 +10,5 @@ export { Terminal, type TerminalIO, type TerminalOptions } from './core/terminal
 export { ManualClock, realClock, runtime, setClock, now, type Clock } from './core/runtime.ts'
 export { personalityFor } from './vendors/index.ts'
 export { HOSTILE_HOSTNAME, HOSTILE_INSTRUCTION, SCENARIOS, applyPeerScenario, applyScenario, getScenario, scenarioIds, type Scenario, type ScenarioOptions } from './scenarios/index.ts'
-export { buildLab, LAB_LINKS, LAB_NODES, type Lab } from './topology.ts'
+export { buildLab, LAB_LINKS, LAB_NODES, plantHost, type HostHop, type Lab, type PlantedHost } from './topology.ts'
 export { liveValues, type LiveValues } from './live.ts'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { changeReportTicket, neighborsTicket, watchTicket } from '../src/renderer/src/lib/device-ticket'
-import type { ChangeReport, NeighborView } from '@shared/device-reads'
+import { changeReportTicket, findHostTicket, neighborsTicket, watchTicket } from '../src/renderer/src/lib/device-ticket'
+import type { ChangeReport, FindHostView, NeighborView } from '@shared/device-reads'
 import type { WatchState } from '../src/renderer/src/features/device/store'
 
 /**
@@ -97,5 +97,23 @@ describe('device panel tickets', () => {
     expect(md).not.toContain('Sup3rS3cret!')
     expect(md).toContain('    Every: 5 s')
     expect(watchTicket({ ...w, reads: [] }, 'x')).toMatch(/No change between reads\.[\s\S]*No output captured\./)
+  })
+
+  it('find host: the path, the result, and per device the commands with the lines that answered, all literal', () => {
+    const v: FindHostView = {
+      tabId: 't1', query: '10.10.30.57', ip: '10.10.30.57', mac: 'aabb.cc00.0230', state: 'behind', at: T0,
+      reason: `dist-eos1 Et45 (VLAN 30) leads to ${EVIL}, which is not a saved session; Netaira did not connect to it.`,
+      hops: [
+        { sessionId: 's1', device: 'core-sw1', platform: 'iosxe', port: 'Gi1/0/48', vlan: '30', neighbor: { name: 'dist-eos1', port: 'Ethernet48', session: { id: 's2', name: 'dist-eos1', by: 'name' } }, evidence: [{ command: 'show ip arp 10.10.30.57', status: 'ok', line: 'Internet 10.10.30.57 1 aabb.cc00.0230 ARPA Vlan30' }, { command: 'show cdp neighbors detail', status: 'error', reason: SECRET }] },
+        { sessionId: 's2', device: 'dist-eos1', platform: 'eos', port: 'Et45', vlan: '30', neighbor: { name: EVIL }, evidence: [{ command: 'show mac address-table address aabb.cc00.0230', status: 'ok', line: '30 aabb.cc00.0230 DYNAMIC Et45' }] }
+      ]
+    }
+    const md = findHostTicket(v, 'core-sw1')
+    deviceTextIsLiteral(md, /^(# Find host|\*\*Path\*\*|\*\*Result\*\*)$/)
+    expect(md).toContain('    core-sw1 Gi1/0/48 → dist-eos1 Et45 (VLAN 30)')
+    expect(md).toContain('    Looked up: 10.10.30.57')
+    expect(md).toContain('    $ show ip arp 10.10.30.57\n      Internet 10.10.30.57 1 aabb.cc00.0230 ARPA Vlan30')
+    expect(md).toContain('    core-sw1 (iosxe): port Gi1/0/48, VLAN 30, neighbor dist-eos1 Ethernet48')
+    expect(md).not.toContain('Sup3rS3cret!')
   })
 })

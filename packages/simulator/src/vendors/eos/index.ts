@@ -380,8 +380,9 @@ export class EosPersonality extends CiscoBase {
     S('ip ospf', 'OSPF information', () => (d.ospf ? `OSPF instance ${d.ospf.process} with ID ${d.ospf.routerId ?? d.routerId}, VRF default\nSupports opaque LSA\nMaximum number of LSA allowed 12000\nNumber of areas in this instance is 1` : ''))
     S('ip ospf neighbor', 'Neighbor information', () => R.showOspfNeighbor(d))
     S('ip ospf interface brief', 'Summary of OSPF interfaces', () => R.showOspfIntBrief(d))
-    const arpRun = (c: Ctx): string => R.showArp(d, c.args['vrf'])
-    S('ip arp', 'ARP table', arpRun, { children: [kw('vrf', 'VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: arpRun })] })] })
+    const arpRun = (c: Ctx): string => R.showArp(d, c.args['vrf'], c.args['ip'])
+    const arpVrf = (): Node => kw('vrf', 'VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: arpRun })] })
+    S('ip arp', 'ARP table', arpRun, { children: [arpVrf(), prm({ kind: 'ipv4', label: 'A.B.C.D' }, 'ARP entry for this IP address', { name: 'ip', run: arpRun, children: [arpVrf()] })] })
     S('arp', 'ARP table', arpRun, { children: [kw('vrf', 'VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: arpRun })] })] })
     const aclP: Param = { kind: 'word', label: 'WORD', values: () => d.acls.map((a) => a.name) }
     S('ip access-lists', 'IP access lists', () => R.showAccessLists(d), { children: [prm(aclP, 'Access list name', { name: 'acl', run: (c) => R.showAccessLists(d, c.args['acl']) })] })
