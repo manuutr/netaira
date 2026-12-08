@@ -694,9 +694,19 @@ function FindResult({ v, tabId, session }: { v: FindHostView; tabId: string; ses
           <Button size="sm" disabled={busy} onClick={() => void followHost(tabId)}>Follow to {v.next.name}</Button>
         </Tooltip>
       )}
-      <ol aria-label="Devices on the way" className="space-y-1">
-        {v.hops.map((h, i) => <HopRow key={`${h.sessionId}-${i}`} h={h} />)}
-      </ol>
+      {path ? (
+        <ol aria-label="Devices on the way" className="space-y-1">
+          {v.hops.map((h, i) => <HopRow key={`${h.sessionId}-${i}`} h={h} />)}
+        </ol>
+      ) : (
+        // Stopped before any port: no path to draw, only what was read and why it stopped.
+        v.hops.map((h, i) => (
+          <details key={`${h.sessionId}-${i}`} className="group">
+            <summary className="cursor-default list-none rounded-sm px-1 py-0.5 text-xs text-fg-subtle hover:bg-hover">Commands on <span className={dataText}>{h.device}</span></summary>
+            <Reads h={h} />
+          </details>
+        ))
+      )}
     </section>
   )
 }
@@ -708,20 +718,27 @@ function HopRow({ h }: { h: FindHostHop }) {
       <details className="group rounded-md">
         <summary className={cn('flex min-w-0 cursor-default list-none items-baseline gap-2 rounded-sm px-1 py-0.5 hover:bg-hover', dataText)}>
           <span className="shrink-0 text-sm text-fg">{h.device}</span>
-          <span className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={h.members?.length ? `${h.port}: ${h.members.join(', ')}` : h.port}>{where || '—'}</span>
+          <span className="min-w-0 flex-1 truncate text-xs text-fg-muted" title={h.members?.length ? `${h.port}: ${h.members.join(', ')}` : h.port}>{where}</span>
           {h.neighbor && <span className="min-w-0 max-w-[45%] truncate font-sans text-xs text-fg-subtle" title={h.neighbor.name}>{h.neighbor.session ? `to ${h.neighbor.session.name}` : h.neighbor.name}</span>}
         </summary>
-        <ul aria-label={`Reads on ${h.device}`} className={cn('space-y-1 pt-1 pl-1 text-xs', dataText)}>
-          {h.members?.length ? <li className="text-fg-subtle">{h.port}: {h.members.join(', ')}</li> : null}
-          {h.evidence.map((e, i) => (
-            <li key={i} className="min-w-0">
-              <div className="truncate text-fg-subtle" title={e.command}>{e.command}{e.status !== 'ok' && <span className="text-warn"> · {e.status}{e.reason ? `: ${e.reason}` : ''}</span>}</div>
-              {e.line && <div className="selectable truncate text-fg-muted" title={e.line}>{e.line}</div>}
-            </li>
-          ))}
-        </ul>
+        <Reads h={h} />
       </details>
     </li>
+  )
+}
+
+/** The commands a device ran for the search, each with the line that answered. */
+function Reads({ h }: { h: FindHostHop }) {
+  return (
+    <ul aria-label={`Reads on ${h.device}`} className={cn('space-y-1 pt-1 pl-1 text-xs', dataText)}>
+      {h.members?.length ? <li className="text-fg-subtle">{h.port}: {h.members.join(', ')}</li> : null}
+      {h.evidence.map((e, i) => (
+        <li key={i} className="min-w-0">
+          <div className="truncate text-fg-subtle" title={e.command}>{e.command}{e.status !== 'ok' && <span className="text-warn"> · {e.status}{e.reason ? `: ${e.reason}` : ''}</span>}</div>
+          {e.line && <div className="selectable truncate text-fg-muted" title={e.line}>{e.line}</div>}
+        </li>
+      ))}
+    </ul>
   )
 }
 
