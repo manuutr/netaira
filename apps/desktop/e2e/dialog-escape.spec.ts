@@ -1,4 +1,4 @@
-import { expect, sessionMenuItem, test, treeRow } from './fixtures'
+import { expect, MOD, sessionMenuItem, test, treeRow } from './fixtures'
 
 /**
  * An Escape the moment a dialog's first field takes focus closes it. Radix only acts on Escape once
@@ -33,4 +33,42 @@ test('Escape the moment a dialog gets focus closes it; a later Escape still does
   await expect(tags).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(tags).toBeHidden()
+})
+
+/**
+ * The same gap in a non-modal popover (docs/BACKLOG.md): the model menu's filter has autoFocus, so
+ * it has focus before Radix's layer handles Escape. design/Popover.tsx closes it early too.
+ */
+test('Escape the moment a popover field gets focus closes it (the model menu)', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await setup.getByRole('radio', { name: 'Ollama' }).click()
+  await setup.getByLabel('Ollama server').fill(hop.llm.ollama.url)
+  await expect(setup.getByRole('combobox', { name: 'Ollama model' })).toHaveText(/qwen3:8b/)
+  await setup.getByRole('button', { name: 'Connect' }).click()
+  const pill = page.getByTestId('model-pill')
+  await expect(pill).toBeVisible()
+  await page.evaluate(() => {
+    const on = (e: FocusEvent) => {
+      const t = e.target as HTMLElement
+      if (!t.closest('[role=dialog][aria-label="Switch model"]')) return
+      document.removeEventListener('focusin', on, true)
+      ;(window as unknown as { __escAt?: string }).__escAt = t.getAttribute('aria-label') ?? t.tagName
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    }
+    document.addEventListener('focusin', on, true)
+  })
+  await pill.click()
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __escAt?: string }).__escAt)).toBe('Find a model')
+  const menu = page.getByRole('dialog', { name: 'Switch model' })
+  await expect(menu).toHaveCount(0)
+
+  // The ordinary case.
+  await pill.click()
+  const find = menu.getByRole('combobox', { name: 'Find a model' })
+  await expect(find).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
 })
