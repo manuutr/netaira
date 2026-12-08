@@ -3,7 +3,7 @@ import type { AgentSuggestion } from '@shared/types'
 import { CLI_FENCE, extractCommandBlocks } from '@shared/cli-extract'
 import { deriveChips, LAST_MAX, removeLastChip, type ChipInput } from '../src/renderer/src/features/summon/chips'
 import { DOUBLE_TAP_MS, TAP_IDLE, tapStep, type TapEvent, type TapKey, type TapState } from '../src/renderer/src/features/summon/doubletap'
-import { cardCommands, MAX_ROWS, withoutCliFences } from '../src/renderer/src/features/summon/commands'
+import { cardCommands, MAX_ROWS, withoutCliFences, withoutCliFencesLive } from '../src/renderer/src/features/summon/commands'
 
 /** docs/design/SUMMON.md: Ask Netaira's context chips, its double-tap trigger and its command rows. */
 
@@ -187,5 +187,14 @@ describe('summon command rows', () => {
     expect(shown).not.toContain('router bgp')
     expect(shown).toContain('The neighbor is down.')
     expect(shown).toContain('Neighbor V AS')
+  })
+
+  it('while streaming, an open ```cli fence stays out of the card too', () => {
+    const intro = 'The neighbor is down.\n\n'
+    expect(withoutCliFencesLive(intro + '```')).toBe('The neighbor is down.')
+    expect(withoutCliFencesLive(intro + '```cl')).toBe('The neighbor is down.')
+    expect(withoutCliFencesLive(intro + '```cli\nrouter bgp 65001\n nei')).toBe('The neighbor is down.')
+    expect(withoutCliFencesLive(intro + '```\nNeighbor V AS')).toContain('Neighbor V AS')
+    expect(withoutCliFencesLive(answer)).toBe(withoutCliFences(answer))
   })
 })
