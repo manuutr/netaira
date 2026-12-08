@@ -9,7 +9,7 @@
  * ends they are removed, so an exit from rest starts at rest.
  */
 const SURFACE = '.hop-pop, .hop-fade'
-const ENTRANCES = new Set(['popover-in', 'dialog-in', 'palette-in', 'materialize', 'fade-in', 'rm-fade-in'])
+const ENTRANCES = new Set(['popover-in', 'dialog-in', 'palette-in', 'surface-in', 'fade-in', 'rm-fade-in'])
 
 const arriving = new Set<HTMLElement>()
 let frame = 0

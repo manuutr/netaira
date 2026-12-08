@@ -447,11 +447,25 @@
   to { opacity: 0; transform: scale(0.98); }
 }
 /* Dialogs grow from their centre; the palette is faster and smaller (opened dozens of times a day).
-   A dialog's scale rides the sheet spring, but it materializes (fades in from 2 px soft) in 150 ms
-   with `materialize`: on the spring's 533 ms the view behind ghosted through it for a third of a second. */
+   A dialog's scale rides the sheet spring. The panel is opaque within 100 ms (`surface-in`), and its
+   words materialize after it (`.hop-dialog > *`: from 2 px soft, 150 ms, slow to start): when panel
+   and words faded together, the terminal text behind showed through beside the dialog's own for two
+   frames and read as doubled (1.9.1). */
 @keyframes dialog-in {
   from { transform: scale(0.97); }
   to { transform: none; }
+}
+@keyframes surface-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.hop-dialog > * { animation: materialize var(--dur-popover) var(--ease-in-out) both; }
+/* Leaving, the words go first (100 ms) and the panel after them (dialog-out, 140 ms). A filter, so it
+   multiplies with wherever `materialize` has got to: closed mid-entrance, nothing jumps. */
+.hop-dialog[data-state=closed] > * { animation: materialize var(--dur-popover) var(--ease-in-out) both, words-out var(--dur-popover-exit) var(--ease-out) forwards; }
+@keyframes words-out {
+  from { filter: opacity(1); }
+  to { filter: opacity(0); }
 }
 @keyframes materialize {
   from { opacity: 0; filter: blur(2px); }

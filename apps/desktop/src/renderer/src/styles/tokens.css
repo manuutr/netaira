@@ -135,8 +135,9 @@
   --c-danger-fg: #ffffff;
 
   --c-ring: rgb(10 108 96 / 0.55);
-  /* modal scrim: a light veil in light (a heavy one turned the light theme grey), deeper in dark */
-  --c-scrim: rgb(20 22 26 / 0.25);
+  /* modal scrim: a veil in light (much heavier turns the light theme grey), deeper in dark; 25 % and
+     50 % barely dimmed the app behind Settings (1.9.1) */
+  --c-scrim: rgb(20 22 26 / 0.32);
   /*
    * Elevation (VISUAL-DIRECTION.md, "Elevation"): one edge per surface, the ring shadow, never a
    * border on top of it. e3 menus, popovers, tooltips · e4 dialogs, sheets, palette · e5 toasts.
@@ -226,7 +227,7 @@
   --c-danger-fg: #1a0606;
 
   --c-ring: rgb(94 201 182 / 0.6);
-  --c-scrim: rgb(0 0 0 / 0.5);
+  --c-scrim: rgb(0 0 0 / 0.6);
   /* dark adds a 1 px inset top highlight: an edge, not a glow */
   --shadow-e3: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--edge-ring), 0 4px 12px rgb(0 0 0 / 0.16), 0 12px 32px -8px rgb(0 0 0 / 0.24);
   --shadow-e4: inset 0 1px 0 rgb(255 255 255 / 0.06), var(--edge-ring), 0 24px 64px -12px rgb(0 0 0 / 0.45);
@@ -484,7 +485,7 @@
   --animate-popover-in: popover-in var(--dur-popover) var(--ease-out-quint);
   --animate-popover-out: popover-out var(--dur-popover-exit) var(--ease-in) forwards;
   /* the scale on the sheet spring; the fade (and the 2 px soften) in 150 ms, so nothing ghosts through */
-  --animate-dialog-in: dialog-in var(--spring-sheet-duration) var(--spring-sheet), materialize var(--dur-popover) var(--ease-out-quint);
+  --animate-dialog-in: dialog-in var(--spring-sheet-duration) var(--spring-sheet), surface-in var(--dur-press) var(--ease-out-quint);
   --animate-dialog-out: dialog-out var(--dur-dialog-exit) var(--ease-in) forwards;
   --animate-palette-in: palette-in var(--dur-fast) var(--ease-out-quint);
   --animate-palette-out: fade-out var(--dur-exit) var(--ease-in) forwards;

@@ -25,7 +25,7 @@ Every token lives in one file, `apps/desktop/src/renderer/src/styles/tokens.css`
 | `raised` | `#1a1b1e` | `#ffffff` | Inputs, code wells, hovered tabs |
 | `overlay` | `#1d1e21` | `#ffffff` | Menus, popovers, tooltips, toasts, palette, dialogs |
 | `float` | `#26272b` | `#f0f0f2` | A layer above an overlay |
-| `scrim` | black 50 % | ink 25 % | Behind modal dialogs and the palette |
+| `scrim` | black 60 % | ink 32 % | Behind modal dialogs and the palette |
 | `fg` | `#e6e7ea` | `#17181b` | Primary text |
 | `fg-muted` | `#a4a7ae` | `#4f535a` | Secondary text |
 | `fg-subtle` | `#969aa3` | `#61656d` | Hints, metadata (still ≥ 4.5:1 on every surface, hovered, selected and accent-tinted rows included) |
@@ -99,7 +99,7 @@ Each surface has one edge: a hairline or a ring shadow, never both, and never a 
 | e1 | `panel-card` | Inset panels | No shadow; the gaps divide them |
 | e2 | `border-line` | Cards inside a panel | A 1 px `line` hairline |
 | e3 | `shadow-e3` | Menus, popovers, tooltips, hints, the terminal pill | `line-strong` ring, `0 4px 12px` and `0 12px 32px -8px` drops. Dark adds a 1 px inset top highlight (white 6 %) |
-| e4 | `shadow-e4` | Dialogs, sheets, the palette | Ring and a `0 24px 64px -12px` drop (45 % black in dark). The scrim is 50 % black in dark and 25 % ink in light |
+| e4 | `shadow-e4` | Dialogs, sheets, the palette | Ring and a `0 24px 64px -12px` drop (45 % black in dark). The scrim is 60 % black in dark and 32 % ink in light |
 | e5 | `shadow-e5` | Toasts | e3 plus a `0 8px 24px` drop |
 
 - **The ring** (`--edge-ring`) is 0.5 px `line-strong` on 2x screens and 1 px at 1x, where half a pixel disappears. In high contrast it is a solid 1 px.
@@ -186,7 +186,7 @@ The motion tokens are durations for colour and fades, and springs for anything t
 | Hover | 120 ms ease-out (never ease-in-out: its first 40 ms barely move, so a hover reads as late) |
 | Menu highlight | The bar slides 120 ms; Home, End and typeahead jumps are instant |
 | Popover (`.hop-pop`) | 150 ms in: opacity, scale 0.97 → 1 and a 4 px slide from the side it opens on, from the Radix origin. 100 ms out. Never from scale 0 |
-| Dialog | Scale 0.97 → 1 on the sheet spring; the fade (and the 2 px soften) in 150 ms, so the view behind never ghosts through; 140 ms out; the scrim fades in 150 ms |
+| Dialog | Scale 0.97 → 1 on the sheet spring. The panel is opaque within 100 ms and its words materialize after it (150 ms from 2 px soft, slow to start), so the view behind never shows beside the dialog's own text. Out, the words go in 100 ms and the panel in 140 ms. The scrim fades in 150 ms |
 | Palette | 120 ms fade plus scale 0.98 → 1 (opened dozens of times a day), its rows with it (no per-row stagger); the same fade out |
 | Toast | In and reflow on the smooth spring, 120 ms out |
 | Dock and sidebar | One motion: the card's edge sweeps in from the window side, clipped to the card, its contents riding 24 px behind the edge. The smooth spring in, the snappy one out. The panel takes its final width at once, so the terminal refits once and never loses a row |
@@ -296,7 +296,7 @@ The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is
 - **Selection is a fill (1.8).** Lists show the current item as a fill (sidebar, session overview), never a leading rail. A leading bar means something else: a session's colour tag, or a block quote.
 - **On/off settings are switches (1.8).** A setting that is on or off is a switch, never a button that disables itself beside a state word.
 - **Tips (1.8).** A one-time note reads as a tip: an icon, the point as a title, one line of detail, a close button, on a tinted inset.
-- **Materialize (1.8).** Dialogs and the palette arrive 2 px soft and sharpen as they land. Popovers don't (glass popovers keep their backdrop untouched).
+- **Materialize (1.8).** Dialogs and the palette arrive 2 px soft and sharpen as they land (a dialog's words, not its panel, since 1.9.1). Popovers don't (glass popovers keep their backdrop untouched).
 
 ## Mascots (persona avatars)
 
