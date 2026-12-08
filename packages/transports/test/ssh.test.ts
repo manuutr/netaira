@@ -6,7 +6,7 @@ import ssh2 from 'ssh2'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { generateEd25519, makeIosDevice, startSim, type RunningSim, type SimOptions } from '../../simulator/src/index.ts'
 import { legacyStats } from '../src/legacy/index.ts'
-import { SSH_LOGOUT_REASON, SshTransport, sshFingerprint, type SshAuth, type SshHop, type SshTransportOptions } from '../src/ssh.ts'
+import { SSH_LOGOUT_REASON, SshTransport, hopWhere, sshFingerprint, type SshAuth, type SshHop, type SshTransportOptions } from '../src/ssh.ts'
 import { TransportError, type HostKeyVerifier, type Prompter } from '../src/types.ts'
 import { generateDsaHostKey } from './fixtures/dsa.ts'
 
@@ -369,6 +369,15 @@ describe('SshTransport host keys and errors', () => {
     const err = await rejection(t.connect())
     expect(err.code).toBe('refused')
     expect(err.permanent).toBe(false)
+  })
+
+  it('names the address once when the label already says it (a quick connect)', async () => {
+    const port = await freePort()
+    const { t } = transport(port, { label: `admin@127.0.0.1:${port}`, auth: { type: 'password', password: 'x' } })
+    expect((await rejection(t.connect())).message).toBe(`admin@127.0.0.1:${port}: connection refused`)
+    expect(hopWhere({ label: 'core1', host: '10.0.0.1', port: 22 })).toBe('core1 (10.0.0.1:22)')
+    expect(hopWhere({ label: 'admin@10.0.0.1', host: '10.0.0.1', port: 22 })).toBe('admin@10.0.0.1:22')
+    expect(hopWhere({ label: '10.0.0.1', host: '10.0.0.1', port: 2222 })).toBe('10.0.0.1:2222')
   })
 
   it('maps DNS failure to "unreachable"', async () => {

@@ -196,9 +196,21 @@ export function mapSshError(e: SshError, where: string, authStarted = false): Tr
   return new TransportError(c, `${where}: ${text}`, e)
 }
 
+/**
+ * A hop as messages name it: its label and address ("core1 (10.0.0.1:22)"), the address once when
+ * the label already says it (a quick connect is labelled "admin@10.0.0.1:2222"; "admin@10.0.0.1"
+ * becomes "admin@10.0.0.1:22").
+ */
+export function hopWhere(hop: { label: string; host: string; port: number }): string {
+  const address = `${hop.host}:${hop.port}`
+  if (hop.label.includes(address)) return hop.label
+  if (hop.label === hop.host || hop.label.endsWith('@' + hop.host)) return `${hop.label}:${hop.port}`
+  return `${hop.label} (${address})`
+}
+
 /** Map a failed `forwardOut` on jump `via` while reaching `to`. */
 function mapForwardError(e: SshError, via: Hop, to: Hop): TransportError {
-  const where = `${to.label} (${to.host}:${to.port}) via ${via.label}`
+  const where = `${hopWhere(to)} via ${via.label}`
   const msg = e.message || ''
   if (e.reason === 1) return new TransportError('refused', `${where}: jump host refused to open a tunnel (administratively prohibited; is TCP forwarding disabled?)`, e)
   if (e.reason === 3) return new TransportError('protocol', `${where}: jump host does not support direct-tcpip`, e)
@@ -501,7 +513,7 @@ export class SshTransport extends EventEmitter implements Transport {
     return new Promise((resolve, reject) => {
       const timer =
         ms > 0
-          ? setTimeout(() => reject(new TransportError('timeout', `${to.label} (${to.host}:${to.port}) via ${via.label}: timed out opening tunnel`)), ms)
+          ? setTimeout(() => reject(new TransportError('timeout', `${hopWhere(to)} via ${via.label}: timed out opening tunnel`)), ms)
           : undefined
       client.forwardOut('127.0.0.1', 0, to.host, to.port, (err, channel) => {
         clearTimeout(timer)
@@ -512,7 +524,7 @@ export class SshTransport extends EventEmitter implements Transport {
   }
 
   private connectHop(hop: Hop, sock: Duplex | undefined): Promise<Client> {
-    const where = `${hop.label} (${hop.host}:${hop.port})`
+    const where = hopWhere(hop)
     const prompter = this.opts.prompter
     return new Promise<Client>((resolve, reject) => {
       const client = new ssh2.Client()
