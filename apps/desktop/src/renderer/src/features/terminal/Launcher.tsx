@@ -70,7 +70,7 @@ export function Launcher({
   // Drawn like the terminal it stands in for: top-left, on the terminal's own background, no card.
   return (
     <div className="@container/launcher flex h-full w-full overflow-auto bg-term" data-launcher="">
-      <div className={cn('mx-auto w-full max-w-[680px] animate-workspace-in', compact ? 'px-3 pt-3' : privacyFirst ? 'px-6 py-6' : 'px-6 pt-[clamp(24px,7vh,60px)] pb-4')}>
+      <div className={cn('mx-auto w-full max-w-[680px]', compact ? 'px-3 pt-3' : privacyFirst ? 'px-6 py-6' : 'px-6 pt-[clamp(24px,7vh,60px)] pb-4')}>
         {privacyFirst && <FirstRun lead />}
         {!compact && (
           <div className="mb-4">
