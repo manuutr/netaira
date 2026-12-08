@@ -50,6 +50,8 @@ test('Escape the moment a popover field gets focus closes it (the model menu)', 
   await setup.getByRole('button', { name: 'Connect' }).click()
   const pill = page.getByTestId('model-pill')
   await expect(pill).toBeVisible()
+  // Well after the composer mounted: the early window must start when the menu opens, not before.
+  await page.waitForTimeout(400)
   await page.evaluate(() => {
     const on = (e: FocusEvent) => {
       const t = e.target as HTMLElement

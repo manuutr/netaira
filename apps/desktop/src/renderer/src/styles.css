@@ -464,10 +464,10 @@
   from { opacity: var(--enter-o, 0); }
   to { opacity: 1; }
 }
-.hop-dialog > * { animation: materialize var(--dur-popover) var(--ease-in-out) both; }
+.hop-dialog > * { animation: materialize var(--dur-popover) var(--ease-in-out); }
 /* Leaving, the words go first (100 ms) and the panel after them (dialog-out, 140 ms). A filter, so it
    multiplies with wherever `materialize` has got to: closed mid-entrance, nothing jumps. */
-.hop-dialog[data-state=closed] > * { animation: materialize var(--dur-popover) var(--ease-in-out) both, words-out var(--dur-popover-exit) var(--ease-out) forwards; }
+.hop-dialog[data-state=closed] > * { animation: materialize var(--dur-popover) var(--ease-in-out), words-out var(--dur-popover-exit) var(--ease-out) forwards; }
 @keyframes words-out {
   from { filter: opacity(1); }
   to { filter: opacity(0); }

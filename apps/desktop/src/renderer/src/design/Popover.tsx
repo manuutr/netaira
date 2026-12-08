@@ -1,5 +1,5 @@
 import { Popover as P } from 'radix-ui'
-import { createContext, forwardRef, useCallback, useContext, useState, type ComponentPropsWithoutRef, type ElementRef } from 'react'
+import { createContext, forwardRef, useCallback, useContext, useMemo, useState, type ComponentPropsWithoutRef, type ElementRef } from 'react'
 import { cn } from './cn'
 import { useEarlyEscape } from './early-escape'
 import { useToastObstacle } from '../lib/toast-avoid'
@@ -7,8 +7,8 @@ import { useToastObstacle } from '../lib/toast-avoid'
 /** The floating surface shared by menus and popovers: overlay, 8 px radius, the shadow ring as its edge. */
 export const popoverContent = 'hop-pop z-[var(--z-popover)] rounded-lg bg-overlay p-3 text-sm text-fg shadow-e3 outline-none'
 
-/** How the content closes its own popover: the same path as Radix's Escape (onOpenChange(false)). */
-const CloseContext = createContext<() => void>(() => {})
+/** Whether the popover is open, and how the content closes it: the same path as Radix's Escape (onOpenChange(false)). */
+const OpenContext = createContext<{ open: boolean; close: () => void }>({ open: false, close: () => {} })
 
 /**
  * Radix's Popover root, controlled or not as before. It only adds a way for the content to close
@@ -22,10 +22,11 @@ export function Popover({ open: controlled, defaultOpen, onOpenChange, ...props 
     onOpenChange?.(next)
   }, [controlled, onOpenChange])
   const close = useCallback(() => change(false), [change])
+  const value = useMemo(() => ({ open, close }), [open, close])
   return (
-    <CloseContext.Provider value={close}>
+    <OpenContext.Provider value={value}>
       <P.Root {...props} open={open} onOpenChange={change} />
-    </CloseContext.Provider>
+    </OpenContext.Provider>
   )
 }
 export const PopoverTrigger = P.Trigger
@@ -43,8 +44,9 @@ export const PopoverContent = forwardRef<ElementRef<typeof P.Content>, Component
 ) {
   // Toasts move aside while it is open, so they never cover its actions (lib/toast-avoid).
   const surface = useToastObstacle(ref)
-  // Mounted means open (Radix mounts the content only then); the early window starts here.
-  const escape = useEarlyEscape(true, useContext(CloseContext), onEscapeKeyDown)
+  // The early window starts when the popover opens (this component mounts with its parent, before).
+  const { open, close } = useContext(OpenContext)
+  const escape = useEarlyEscape(open, close, onEscapeKeyDown)
   return (
     <P.Portal>
       <P.Content
