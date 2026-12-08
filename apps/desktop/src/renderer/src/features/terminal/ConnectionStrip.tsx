@@ -167,6 +167,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   // P2-2: "Authenticated as admin" is news for a few seconds after connect, then the strip is quiet
   // (the Session popover keeps how it connected). Connecting steps always show.
   const fresh = tab.state !== 'connected' || !v?.connectedAt || now - v.connectedAt < STATUS_FRESH_MS
+  // For the next second (one tick of the clock) the words fade out rather than vanish.
+  const fading = !fresh && !!v?.connectedAt && now - v.connectedAt < STATUS_FRESH_MS + 1000
   // P1-2: the device's own configuration mode, from its prompt, beside the session name.
   const cfgMode = tab.state === 'connected' && tab.configMode ? tab.cliMode ?? 'config' : undefined
   const finishing = useProgressFinish(connecting, tab.state === 'connected')
@@ -221,10 +223,10 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       </> : aira ? (
         // While Aira acts here, her words are the strip's status: one slot, cut at its end, never under the icons.
         <AgentAtWheel activity={aira} />
-      ) : fresh ? <Tooltip label={steps.join(' → ')}>
+      ) : fresh || fading ? <Tooltip label={steps.join(' → ')}>
         {/* Keyed by phase, not by text: each connect step fades in as it is added, and the steps
             already shown stay put (the whole line used to blank and fade back for every step). */}
-        <span key={tab.state === 'connected' ? 'connected' : 'connecting'} className={cn('hidden min-w-0 truncate @min-[300px]/strip:block', fadeIn)} role="status">
+        <span key={tab.state === 'connected' ? 'connected' : 'connecting'} className={cn('hidden min-w-0 truncate transition-opacity duration-[var(--dur-exit)] ease-[var(--ease-in)] @min-[300px]/strip:block', fadeIn, fading && 'opacity-0')} role="status">
           {tab.state === 'connected' || !steps.length ? status : steps.map((step, i) => <span key={i} className={i ? fadeIn : undefined}>{i ? ' › ' : ''}{step}</span>)}
         </span>
       </Tooltip> : null}
