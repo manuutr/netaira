@@ -30,8 +30,10 @@ import {
   ShieldCheck,
   X,
   Zap,
-  ClipboardList
+  ClipboardList,
+  AlarmClock
 } from 'lucide-react'
+import { useChangeWindow } from '../terminal/change-window'
 import { toast } from '../../lib/notify'
 import { toggleTheme } from '../../design/theme'
 import { registerActions, type Action } from '../../lib/actions'
@@ -364,6 +366,19 @@ export const BUILTIN_ACTIONS: Action[] = [
     run: () => {
       const t = activeTab(ui())
       if (t) ui().set({ planFor: t.tabId })
+    }
+  },
+  {
+    // E6: a reminder of when to decide, so a rollback still fits in the window. Nothing is enforced.
+    id: 'session.changeWindow',
+    title: () => (useChangeWindow.getState().byTab[activeTab(ui())?.tabId ?? ''] ? 'Change or clear the change window…' : 'Set a change window…'),
+    category: 'Sessions',
+    icon: AlarmClock,
+    keywords: 'change window maintenance decide by rollback deadline clock reminder',
+    when: () => !!activeTab(ui()),
+    run: () => {
+      const t = activeTab(ui())
+      if (t) useChangeWindow.getState().edit(t.tabId)
     }
   },
   { id: 'egress.open', title: 'What left this machine', category: 'App', icon: ScrollText, keywords: 'egress sent requests prompts provider log trust privacy', run: () => useTrust.getState().openEgress(true) },

@@ -417,7 +417,8 @@ const api: NetairaApi = {
   app: {
     command: (id) => inv('app:command', id),
     info: () => inv('app:info'),
-    saveOutput: (name, text) => inv('app:saveOutput', { name, text })
+    saveOutput: (name, text) => inv('app:saveOutput', { name, text }),
+    saveChangeRecord: (name, text) => inv('app:saveChangeRecord', { name, text })
   },
   settings: {
     get: () => inv('settings:get'),

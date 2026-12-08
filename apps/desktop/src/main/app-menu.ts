@@ -149,13 +149,16 @@ export function setupAppMenu(opts: { firstRecent?: string; confirm: ConfirmLink;
     },
     command: (id, sender) => runMainCommand(id, sender, opts.logDir, opts.confirm),
     info: appInfo,
-    savePath: async (name) => {
+    savePath: async (name, kind) => {
       const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-      const o = { title: 'Save output as', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Text', extensions: ['txt', 'log'] }] }
+      const o =
+        kind === 'change-record'
+          ? { title: 'Save change record', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Markdown', extensions: ['md'] }] }
+          : { title: 'Save output as', defaultPath: join(app.getPath('documents'), name), filters: [{ name: 'Text', extensions: ['txt', 'log'] }] }
       const r = await (win ? dialog.showSaveDialog(win, o) : dialog.showSaveDialog(o))
       return r.canceled ? null : (r.filePath ?? null)
     },
-    // Terminal output can hold device secrets: the file is readable by this user only.
+    // Terminal output and change records can hold device details: the file is readable by this user only.
     write: (path, text) => writePrivateFile(path, text)
   })
   installMenu()

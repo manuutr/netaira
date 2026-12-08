@@ -1,5 +1,5 @@
 import { connectionName } from '../../lib/tab-title'
-import { Columns3, Pencil, RotateCw, WrapText, X } from 'lucide-react'
+import { Clock, Columns3, Pencil, RotateCw, WrapText, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
@@ -13,6 +13,7 @@ import { AgentAtWheel, RunTimer } from '../liveness/RunTimer'
 import { useAiraActivity } from '../ai/useAiraState'
 import { ConnectionDetails } from '../layout/ConnectionDetails'
 import { elapsed, fmtTime } from '../../lib/time'
+import { decideBy, useChangeWindow, windowTone } from './change-window'
 
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
@@ -78,6 +79,34 @@ export const UNSAVED_HINT = 'Running config differs from startup: it is lost if 
 export function UnsavedChip() {
   return <Tooltip label={UNSAVED_HINT}>
     <span data-unsaved role="status" aria-label="Unsaved: running config differs from startup" className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40">unsaved</span>
+  </Tooltip>
+}
+
+/**
+ * The change window clock (E6): "Decide by 21:15", the window's end minus the rollback time. Quiet
+ * until 10 minutes before (warn), danger once passed. A reminder only; a click changes or clears it.
+ * Below 420 px of strip only the time shows (the name and tooltip keep the words).
+ */
+export function DecideBy({ tabId }: { tabId: string }) {
+  const w = useChangeWindow((s) => s.byTab[tabId])
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!w) return
+    setNow(Date.now())
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [w])
+  if (!w) return null
+  const tone = windowTone(w, now)
+  const at = fmtTime(decideBy(w))
+  const hint = `${tone === 'danger' ? 'The decide-by time has passed. ' : ''}The change window ends at ${fmtTime(w.end)}, and a rollback takes ${w.rollbackMin} min. A reminder only: nothing is blocked.`
+  return <Tooltip label={hint} side="bottom">
+    <button type="button" data-decide-by data-tone={tone} aria-label={`Decide by ${at}. ${hint} Change or clear the window`} onClick={() => useChangeWindow.getState().edit(tabId)}
+      className={cn('inline-flex h-4 shrink-0 items-center gap-1 rounded-sm px-1 text-2xs font-medium leading-4 transition-colors duration-[var(--dur-fast)]', uiNum,
+        tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'warn' ? 'bg-warn-soft text-warn-ink' : 'text-fg-muted hover:bg-hover hover:text-fg')}>
+      <Clock aria-hidden className="size-3" />
+      <span className="@max-[420px]/strip:hidden">Decide by</span> {at}
+    </button>
   </Tooltip>
 }
 
@@ -160,6 +189,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
         {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
       </span>
+      {/* The window keeps running while the session is down: the reminder stays. */}
+      <DecideBy tabId={tab.tabId} />
       {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
       {!gaveUp && <>
         {/* P2-16: below 500 px of strip the three actions fold to icons (same names, tooltips), so the headline keeps its room. */}
@@ -180,6 +211,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       </Tooltip>}
       {cfgMode && <ConfigModeChip mode={cfgMode} />}
       {tab.unsaved && tab.state === 'connected' && <UnsavedChip />}
+      <DecideBy tabId={tab.tabId} />
       {paste && tab.state === 'connected' ? <>
         <span className="min-w-0 truncate text-fg" role="status" data-paste-progress>Pasting · {paste.sent} of {paste.total} lines sent</span>
         <span aria-hidden className="h-0.5 w-16 shrink-0 overflow-hidden rounded-full bg-line"><span className="block h-full bg-accent transition-[width] duration-[var(--dur-fast)]" style={{ width: `${Math.round(100 * paste.sent / Math.max(1, paste.total))}%` }} /></span>

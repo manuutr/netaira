@@ -122,6 +122,15 @@ export class AuditLog {
     })()
   }
 
+  /**
+   * The id of the newest row (0 when empty). `append` is synchronous, so the rows a synchronous call
+   * wrote are the ids between `lastId()` before and after it (a change record lists them).
+   */
+  lastId(): number {
+    const r = this.db.prepare('SELECT MAX(id) AS id FROM audit').get() as { id: number | null } | undefined
+    return r?.id ?? 0
+  }
+
   /** Walk the whole chain (in batches, yielding between them). */
   verify(): Promise<AuditVerifyResult> {
     return verifyAuditChain(this.db)

@@ -16,7 +16,7 @@ The strip at the top of each pane names the session and, while the device is in 
 - In **Open connections**, Up and Down move between rows, Enter activates the focused tab and Delete closes it. Drag a row to reorder it or drop it onto a terminal to create a split.
 - Closing a tab or the window with live sessions asks first ("Close N sessions?").
 
-The tab menu (right-click a tab) has Save as session, Files, Port forwarding, Run on…, Send to…, Back up config and Config history….
+The tab menu (right-click a tab) has Save as session, Set a change window…, Files, Port forwarding, Run on…, Send to…, Back up config and Config history….
 
 ## Splits
 
@@ -150,6 +150,12 @@ Bindings match the physical key, so they work on any keyboard layout, survive re
 On IOS, IOS-XE, NX-OS, EOS and ASA, configuration you enter takes effect at once but is lost when the device reloads unless you save it. After a configuration command the strip says **unsaved**, and Open connections and the session tree show an amber ring (*Unsaved: running config differs from startup*), until the device confirms a save (`write memory` or `copy running-config startup-config`). Closing the tab asks first: **Save first** types the save at the prompt for you to send (`write memory`; `copy running-config startup-config` on NX-OS), **Close anyway** closes. Netaira never saves for you.
 
 ![Closing core-sw1 with configuration not saved: Cancel, Save first, Close anyway](img/unsaved-close.png)
+
+## Change window
+
+A reminder of when to decide, so a rollback still fits in your window. Choose **Set a change window…** in the tab menu or the command palette, enter when the window ends and how long a rollback takes. The strip then shows **Decide by 21:15**: the end of the window minus the rollback time. It turns amber 10 minutes before that time and red once it has passed; hover it for the end of the window, click it to change or clear it.
+
+It is only a reminder. Netaira blocks nothing and sends nothing when the time comes. The window belongs to that tab: it stays through a reconnect and is gone when you close the tab or quit. A time earlier than now means tomorrow. When it is set, a [change record](ai-assistant.md#change-record) includes it.
 
 On IOS and IOS-XE, a ping or traceroute that runs for more than 5 seconds shows **Ctrl+Shift+6 to stop** beside the run timer: that is the device's break key, and Netaira sends it unchanged.
 

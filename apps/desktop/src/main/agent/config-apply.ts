@@ -125,6 +125,10 @@ export interface RunResult {
   atExec: boolean
   /** The mode the prompt showed at the end. */
   endMode: PromptInfo['mode']
+  /** How many of the approved lines the device accepted (for the change record). */
+  typed: number
+  /** The approved line the device rejected, when one did. */
+  stoppedAt?: string
 }
 
 const matches = (patterns: readonly RegExp[] | undefined, text: string) => !!patterns?.some((re) => re.test(text))
@@ -151,13 +155,14 @@ export async function runConfig(d: RunDeps, checked: CheckedProposal, commands: 
     return r
   }
   const step = async (line: string, kind: LineKind, extra?: readonly RegExp[], wrapper = false) => !failed(await run(line, kind, wrapper), extra)
-  const finish = async (res: Omit<RunResult, 'atExec' | 'endMode' | 'transcript'>): Promise<RunResult> => {
+  const finish = async (res: Omit<RunResult, 'atExec' | 'endMode' | 'transcript' | 'typed' | 'stoppedAt'>): Promise<RunResult> => {
     const mode = (await d.prompt()).mode
     const atExec = mode === 'exec' || mode === 'user'
     const stuck = atExec ? '' : `the session is still in ${mode === 'unknown' ? 'an unrecognised' : mode} mode, not at the exec prompt: check it and leave configuration mode by hand`
-    return { ...res, transcript, atExec, endMode: mode, ...(stuck ? { reason: res.reason ? `${res.reason}; ${stuck}` : stuck } : {}) }
+    return { ...res, transcript, atExec, endMode: mode, typed, ...(stoppedAt !== undefined ? { stoppedAt } : {}), ...(stuck ? { reason: res.reason ? `${res.reason}; ${stuck}` : stuck } : {}) }
   }
   let typed = 0
+  let stoppedAt: string | undefined
   // Lines wait for a commit (a candidate, or VRP two-stage `[~host]`): a failure leaves nothing live.
   let staged = s.candidate
   const wrapped = s.enter.length > 0
@@ -194,7 +199,10 @@ export async function runConfig(d: RunDeps, checked: CheckedProposal, commands: 
     // Re-sync before each line: the device must still be in configuration mode.
     if (wrapped && (await d.prompt()).mode !== 'config') return abort(`the device left configuration mode before "${line}"`)
     const ok = await step(line, verdicts[i]!.kind === 'disruptive' ? 'disruptive' : 'config')
-    if (!ok) return abort(`"${line}" failed`)
+    if (!ok) {
+      stoppedAt = line
+      return abort(`"${line}" failed`)
+    }
     typed++
   }
   const commit = !s.commitWhen || staged

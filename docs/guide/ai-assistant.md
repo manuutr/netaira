@@ -406,6 +406,19 @@ You can run your own change through the same checks, card and safety net as Aira
 
 Nothing about a plan is sent to a model, and nothing is added to Aira's conversation. The audit log lists it as **your plan**.
 
+## Change record
+
+When a change is finished (confirmed, rolled back, rolled back by the device, not applied, or in an unknown state with nothing left to decide), its card offers **Copy change record** and **Save change record…**. Both give the same Markdown for the change ticket:
+
+- the device, its platform and environment tag, and who proposed the change (Aira, your plan, or an outside agent) with the reason;
+- the lines you approved, any you left unticked, and when you approved them;
+- the safety net, what reached the device, and the line it rejected, if any;
+- each check's output (as on the card), and Aira's judgement;
+- the outcome with its time and who decided, and the ids of the change's rows in the audit log;
+- the [change window](terminal.md#change-window), when one is set.
+
+Secrets are masked as in **Copy for ticket**, and device text stays in code blocks. **Save change record…** opens the system's save dialog; Netaira writes the file, readable by you only.
+
 ## Suggest mode
 
 A local model without tool calling runs in **suggest mode** (a badge shows in the panel). The model proposes commands in fenced blocks; Netaira lists each one with the guard's verdict (read, config, disruptive or blocked), and nothing runs until you click it. A read runs through the guard, the signed verdict and the audit log with you as the approver. Configuration and disruptive commands open the usual approval card. **Continue with the output** hands the result back to the model.
