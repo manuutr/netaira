@@ -103,6 +103,15 @@ describe('parseCounters', () => {
     })
   })
 
+  it('a hostile single long line is skipped quickly', () => {
+    const t = performance.now()
+    expect(parseCounters('Gi1 is up' + ' 1'.repeat(500_000) + 'x')).toBeNull()
+    expect(parseCounters('1 '.repeat(500_000) + 'packets input')).toBeNull()
+    expect(performance.now() - t).toBeLessThan(500)
+    // Long lines around a real block do not stop it parsing.
+    expect(parseCounters('x'.repeat(10_000) + '\n' + fixture('eos.txt'))!.interfaces).toHaveLength(3)
+  })
+
   it('filtered or non-counter output does not parse', () => {
     const filtered = fixture('iosxe.txt').split('\n').filter((l) => /rate|errors/.test(l)).join('\n')
     expect(parseCounters(filtered)).toBeNull()
@@ -116,8 +125,12 @@ describe('ratesHint', () => {
     expect(ratesHint('show interfaces Gi1/0/1 | include rate|errors', 'GigabitEthernet1/0/1 is up')).toMatch(/unfiltered/)
     expect(ratesHint('sh int | i errors', '')).toMatch(/unfiltered/)
   })
-  it('asks Junos for extensive when the plain command has no byte counters', () => {
-    expect(ratesHint('show interfaces ge-0/0/0', 'Physical interface: ge-0/0/0, Enabled, Physical link is Up\n  Input rate     : 0 bps (0 pps)')).toMatch(/extensive/)
+  it('asks Junos for extensive when the plain command has no byte counters, and not when it already is', () => {
+    const plain = 'Physical interface: ge-0/0/0, Enabled, Physical link is Up\n  Input rate     : 0 bps (0 pps)'
+    expect(ratesHint('show interfaces ge-0/0/0', plain)).toMatch(/extensive/)
+    expect(ratesHint('show interfaces | no-more', plain)).toMatch(/extensive/)
+    expect(ratesHint('show interfaces extensive', plain)).toBeUndefined()
+    expect(ratesHint('show interfaces ge-0/0/0 detail | no-more', plain)).toBeUndefined()
   })
   it('says nothing for commands that are not counters', () => {
     expect(ratesHint('show interfaces status', '')).toBeUndefined()

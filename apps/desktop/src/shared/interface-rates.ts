@@ -78,6 +78,8 @@ export interface RatesView {
 export const MAX_RATE_ROWS = 500
 /** Output longer than this is not parsed (a router's whole `show interfaces` fits easily). */
 const MAX_TEXT = 4_000_000
+/** Longer lines are skipped (counter lines are under 200 characters on every platform). */
+const MAX_LINE = 400
 
 const num = (s: string | undefined): number | undefined => {
   if (s === undefined) return undefined
@@ -136,7 +138,9 @@ export function parseCounters(text: string): CounterRead | null {
     if (cur && n !== undefined && cur[k] === undefined) cur[k] = n
   }
   for (const raw of text.replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.replace(/\s+$/, '')
+    // Device output is untrusted: no counter line is this long, and skipping keeps every regex linear.
+    if (raw.length > MAX_LINE) continue
+    const line = raw.trimEnd()
     let m = CISCO_HEAD.exec(line)
     if (m) {
       cur = { name: m[1]! }
@@ -249,9 +253,11 @@ const COUNTER_COMMAND = /^sh(?:o(?:w)?)?\s+int(?:e(?:r(?:f(?:a(?:c(?:es?)?)?)?)?
  * counter command, or it parsed). Shown in place of the Rates view.
  */
 export function ratesHint(command: string, text: string): string | undefined {
-  if (!COUNTER_COMMAND.test(bare(command))) return undefined
+  const cmd = bare(command)
+  if (!COUNTER_COMMAND.test(cmd)) return undefined
+  // Junos: plain `show interfaces` has rates but no byte counters (a `| no-more` is not the problem).
+  if (/^Physical interface: /m.test(text)) return /\b(?:extensive|detail)\b/i.test(cmd) ? undefined : 'Rates need the byte counters: use show interfaces extensive.'
   if (command.includes('|')) return 'Rates need the unfiltered command: remove the | filter so each interface keeps its counter lines.'
-  if (/^Physical interface: /m.test(text)) return 'Rates need the byte counters: use show interfaces extensive.'
   return undefined
 }
 

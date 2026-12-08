@@ -85,7 +85,7 @@ Watch `show interfaces` (or `show interfaces Gi1/0/1` for one port) and the pane
 - The busiest interface is first. Choose **In**, **Out** or **Errors** to sort by that column; choose it again to go back.
 - A port whose error counters rose is amber, and says which counters and by how much, for example "4 input errors, 4 CRC".
 - The first read says "Waiting for a second read". A counter that went down (cleared, wrapped, the device reloaded) shows "counters cleared" for that read instead of a rate; the next read has rates again.
-- Works with IOS and IOS-XE `show interfaces`, IOS-XR `show interfaces`, NX-OS `show interface`, EOS `show interfaces`, and Junos `show interfaces extensive`. A filter such as `| include errors` removes the counter lines, so the panel asks for the unfiltered command; on Junos, plain `show interfaces` has no byte counters, so it asks for `extensive`.
+- Works with IOS and IOS-XE `show interfaces`, IOS-XR `show interfaces`, NX-OS `show interface`, EOS `show interfaces`, and Junos `show interfaces extensive`. A filter such as `| include errors` removes the counter lines, so the panel asks for the unfiltered command; on Junos, plain `show interfaces` has no byte counters, so it asks for `extensive`. The counter lines are from vendor documentation; not yet checked on a real device.
 - **Copy watch for ticket** and **Explain changes** include the rates of the last read.
 - Only the last read's counters are held, for the next difference; they are gone when the watch stops. Nothing is polled outside the watch.
 

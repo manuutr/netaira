@@ -526,7 +526,7 @@ function Rates({ v }: { v: RatesView }) {
       <div className={cn('text-xs text-fg-subtle', uiNum)}>
         {v.state === 'waiting' ? 'Waiting for a second read.' : `Over ${v.intervalSec} s between the last two reads, ${SORT_CAPTION[by]}.`}
       </div>
-      <div className="max-h-80 overflow-auto rounded-md border border-line">
+      {v.state === 'ok' && <div className="max-h-80 overflow-auto rounded-md border border-line">
         <table className="w-full text-xs">
           <thead className="sticky top-0 bg-raised text-left text-fg-muted">
             <tr className="border-b border-line">
@@ -537,15 +537,15 @@ function Rates({ v }: { v: RatesView }) {
             </tr>
           </thead>
           <tbody>
-            {sorted.map((r) => <RateLine key={r.name} r={r} device={device} waiting={v.state === 'waiting'} />)}
+            {sorted.map((r) => <RateLine key={r.name} r={r} device={device} />)}
           </tbody>
         </table>
-      </div>
+      </div>}
     </section>
   )
 }
 
-function RateLine({ r, device, waiting }: { r: RateRow; device: string; waiting: boolean }) {
+function RateLine({ r, device }: { r: RateRow; device: string }) {
   const warn = r.state === 'ok' && errorDelta(r) > 0
   const dev = (bps: number | undefined) => (bps === undefined ? undefined : `${fmtBps(bps)} ${device}`)
   return (
@@ -565,7 +565,7 @@ function RateLine({ r, device, waiting }: { r: RateRow; device: string; waiting:
         </>
       ) : (
         <td colSpan={3} className="py-1 pl-2 pr-2.5 text-right text-fg-subtle">
-          {waiting ? 'waiting for a second read' : r.state === 'cleared' ? 'counters cleared' : 'new since the last read'}
+          {r.state === 'cleared' ? 'counters cleared' : 'new since the last read'}
         </td>
       )}
     </tr>
