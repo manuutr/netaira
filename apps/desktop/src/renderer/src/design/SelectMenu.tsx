@@ -73,7 +73,7 @@ export function SelectMenu<V extends string>({
           <S.Value placeholder={placeholder} />
         </span>
         <S.Icon asChild>
-          <ChevronDown className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-[var(--dur-fast)] group-data-[state=open]:rotate-180" />
+          <ChevronDown className="size-3.5 shrink-0 text-fg-subtle transition-transform duration-[var(--dur-chevron)] ease-[var(--ease-out)] group-data-[state=open]:rotate-180" />
         </S.Icon>
       </S.Trigger>
       <S.Portal>

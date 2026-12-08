@@ -22,7 +22,7 @@ export function ConnectionDetails({ tab, name, info, compact }: { tab: Tab; name
     </PopoverTrigger>
   ) : (
     <PopoverTrigger
-      className="-mx-1 inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1 text-fg-muted transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg"
+      className="-mx-1 inline-flex h-5 min-w-5 shrink-0 items-center justify-center gap-1.5 rounded-sm px-1 text-fg-muted transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:bg-hover hover:text-fg focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg"
       aria-label={label}
     >
       <StatusDot state={tab.state} />{!compact && name}

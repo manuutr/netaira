@@ -389,7 +389,7 @@ export function SettingsDialog(): React.JSX.Element {
               aria-selected={!searching && tab === id}
               tabIndex={tab === id ? 0 : -1}
               onClick={() => (setQ(''), go(id))}
-              className={cn('flex h-7 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
+              className={cn('flex h-7 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
             >
               <Icon aria-hidden className={cn('size-4 shrink-0', !searching && tab === id && 'text-accent')} />{label}
             </button>

@@ -183,16 +183,17 @@ The motion tokens are durations for colour and fades, and springs for anything t
 | Interaction | Timing |
 |---|---|
 | Press | 100 ms ease-out, `scale(0.97)`; release on the snappy spring |
-| Hover | 120 ms |
+| Hover | 120 ms ease-out (never ease-in-out: its first 40 ms barely move, so a hover reads as late) |
 | Menu highlight | The bar slides 120 ms; Home, End and typeahead jumps are instant |
 | Popover (`.hop-pop`) | 150 ms in: opacity, scale 0.97 → 1 and a 4 px slide from the side it opens on, from the Radix origin. 100 ms out. Never from scale 0 |
-| Dialog | Scale 0.97 → 1 on the sheet spring; 140 ms out; the scrim fades in 150 ms |
-| Palette | 120 ms fade plus scale 0.98 → 1 (opened dozens of times a day); the same fade out |
+| Dialog | Scale 0.97 → 1 on the sheet spring; the fade (and the 2 px soften) in 150 ms, so the view behind never ghosts through; 140 ms out; the scrim fades in 150 ms |
+| Palette | 120 ms fade plus scale 0.98 → 1 (opened dozens of times a day), its rows with it (no per-row stagger); the same fade out |
 | Toast | In and reflow on the smooth spring, 120 ms out |
 | Dock and sidebar | One motion: the card's edge sweeps in from the window side, clipped to the card, its contents riding 24 px behind the edge. The smooth spring in, the snappy one out. The panel takes its final width at once, so the terminal refits once and never loses a row |
 
 **Rules:**
 - Exits are faster than entrances and leave the way the element came in. The transform origin is the trigger.
+- An overlay closed while it is still arriving (a tooltip swept past, Escape right after opening) leaves from where it is drawn, never from a flash to full: `design/exit-from.ts` keeps its drawn opacity and transform in `--exit-o` / `--exit-t` during the entrance, and the exit keyframes start from them.
 - Anything that can be retriggered (the dock, the sidebar, indicators, disclosures, presence, the auto height) animates in JS from its current on-screen value. Toggling it again mid-way reverses from where it is (`design/view-transition.ts`, `design/motion.tsx`).
 - Only chrome animates. The terminal text never does: View Transitions hide its old image and show the live new one unscaled.
 - While the theme class changes, transitions are off for one frame (`.theme-swap`), so colours never stage.
