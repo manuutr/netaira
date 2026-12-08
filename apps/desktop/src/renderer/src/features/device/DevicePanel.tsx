@@ -129,13 +129,18 @@ export function DevicePanel(): React.JSX.Element {
 }
 
 function Status({ tabId }: { tabId: string }) {
-  const busy = useDevice((s) => (s.busy?.tabId === tabId ? s.busy.what : ''))
+  // One read at a time across tabs: a read on another tab (often its Neighbors, read when the panel
+  // opened there) is shown here too, named, so a disabled Start or Find has its reason on screen.
+  const owner = useDevice((s) => s.busy?.tabId)
+  const what = useDevice((s) => s.busy?.what ?? '')
+  const other = useUi((s) => (owner && owner !== tabId ? sessionById(s, s.tabs.find((t) => t.tabId === owner)?.sessionId ?? '')?.name : undefined))
+  const busy = owner ? (other ? `${other}: ${what}` : what) : ''
   const error = useDevice((s) => s.errors[tabId])
   return (
     <>
       <div className={cn('flex items-center gap-2', !busy && 'sr-only')}>
         <div role="status" className="min-w-0 flex-1 text-xs text-fg-muted">{busy}</div>
-        {busy && <Button size="sm" variant="ghost" onClick={() => stopRead(tabId)}>Stop</Button>}
+        {owner && <Button size="sm" variant="ghost" onClick={() => stopRead(owner)}>Stop</Button>}
       </div>
       {error && <div role="alert" className="whitespace-pre-wrap break-words rounded-md bg-danger-soft px-2.5 py-1.5 text-xs text-danger">{error}</div>}
     </>
