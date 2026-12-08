@@ -6,19 +6,25 @@ import { plantHost } from '../../../packages/simulator/src/index.ts'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
 import { DeviceReads } from '../src/main/productivity/device-reads'
-import { channelMembers, FIND_COMMANDS, findArp, findArpVrfs, findMac, isChannel, macHex, parseTarget, sviVlan, vrfNames } from '../src/main/productivity/find-host'
+import { channelMembers, FIND_COMMANDS, findArp, findArpVrfs, findMac, findNeighbors, isChannel, macHex, parseTarget, sviVlan, vrfNames } from '../src/main/productivity/find-host'
 import { GuardedRunner } from '../src/main/productivity/runner'
 import { simHost, testSettings, type SimHost } from './fleet-helpers'
 
 describe('find host: what to look up', () => {
   it('takes an IPv4 address or a MAC in any common notation', () => {
     expect(parseTarget(' 10.10.30.57 ')).toEqual({ kind: 'ip', ip: '10.10.30.57' })
+    expect(parseTarget('2001:DB8:30:0:0::57')).toEqual({ kind: 'ip6', ip: '2001:db8:30::57' })
     for (const m of ['aabb.cc00.0230', 'AA:BB:CC:00:02:30', 'aa-bb-cc-00-02-30', 'aabb-cc00-0230', 'aabbcc000230']) expect(parseTarget(m)).toEqual({ kind: 'mac', mac: 'aabb.cc00.0230' })
   })
 
   it('refuses anything else with a reason (commands are built from the parsed value only)', () => {
     for (const bad of ['10.10.30', '10.10.30.256', '010.1.1.1', 'aabb.cc00.023', 'show run', '10.1.1.1; reload', 'aa:bb:cc:00:02', 'aabb.cc00:0230']) expect(() => parseTarget(bad), bad).toThrow(/IPv4 address|MAC address/)
-    expect(() => parseTarget('fe80::1')).toThrow(/IPv6 is not supported/)
+    expect(() => parseTarget('fe80::1')).toThrow(/link-local/)
+    expect(() => parseTarget('FE80::21c:73ff:fe01:5fe1')).toThrow(/link-local/)
+    expect(() => parseTarget('ff02::1')).toThrow(/multicast/)
+    for (const bad of ['::', '::1']) expect(() => parseTarget(bad), bad).toThrow(/not a host/)
+    expect(() => parseTarget('::ffff:10.1.1.1')).toThrow(/IPv4 form/)
+    for (const bad of ['2001:db8::1; reload', '2001:db8:::1', '2001:db8::g', '1:2:3:4:5:6:7:8:9']) expect(() => parseTarget(bad), bad).toThrow(/IPv6 address/)
     expect(() => parseTarget('ffff.ffff.ffff')).toThrow(/not a host/)
     expect(() => parseTarget('0100.5e00.0001')).toThrow(/multicast/)
     expect(() => parseTarget('255.255.255.255')).toThrow(/not a host/)
@@ -26,7 +32,7 @@ describe('find host: what to look up', () => {
 
   it('every command is read-only on its platform', () => {
     for (const [p, c] of Object.entries(FIND_COMMANDS)) {
-      const all = [c.arp('10.10.30.57'), c.mac('aabbcc000230'), ...(c.lag ? [c.lag] : []), ...(c.arpAll ? [c.arpAll] : []), ...(c.vrfs ? [c.vrfs.list, c.vrfs.arp('10.10.30.57', 'blue'), c.vrfs.arp('10.10.30.57', 'Mgmt-vrf')] : [])]
+      const all = [c.arp('10.10.30.57'), c.nd('2001:db8:30::57'), c.mac('aabbcc000230'), ...(c.lag ? [c.lag] : []), ...(c.arpAll ? [c.arpAll] : []), ...(c.vrfs ? [c.vrfs.list, c.vrfs.arp('10.10.30.57', 'blue'), c.vrfs.arp('10.10.30.57', 'Mgmt-vrf')] : [])]
       for (const cmd of all) expect(classify(cmd, p as never).kind, `${p}: ${cmd}`).toBe('read')
     }
   })
@@ -114,6 +120,26 @@ describe('find host: reading the tables', () => {
     expect(findArpVrfs(cx, 'show arp all-vrfs', '10.20.30.41')).toEqual([])
     // Plain show arp has no VRF column: nothing is attributed to a VRF from it.
     expect(findArpVrfs('IPv4 Address     MAC                Port         Physical Port\n192.168.1.3          00:50:56:96:7b:ac  vlan10        1/1/1            reachable', 'show arp', '192.168.1.3')).toEqual([])
+  })
+
+  it('reads the IPv6 neighbor table as each vendor documents it', () => {
+    // Cisco IOS IPv6 Command Reference, "show ipv6 neighbors" with an address.
+    const ios = ['Device# show ipv6 neighbors 2000:0:0:4::2', 'IPv6 Address                              Age Link-layer Addr State Interface', '2000:0:0:4::2                               0 0003.a0d6.141e  REACH Ethernet2'].join('\n')
+    expect(findNeighbors(ios, 'show ipv6 neighbors 2000:0:0:4::2', '2000:0:0:4::2')).toEqual([{ mac: '0003.a0d6.141e', iface: 'Ethernet2', line: '2000:0:0:4::2 0 0003.a0d6.141e REACH Ethernet2' }])
+    // Compared in canonical form: the device may print another case or compression.
+    expect(findNeighbors(ios, 'show ipv6 neighbors', '2000::4:0:0:0:2')).toEqual([])
+    expect(findNeighbors(ios.replace('2000:0:0:4::2  ', '2000:0:0:4:0:0:0:2'), 'show ipv6 neighbors', '2000:0:0:4::2')[0]).toMatchObject({ mac: '0003.a0d6.141e' })
+    // Cisco Nexus 9000 NX-API CLI reference, "IPv6 Commands": a long address wraps onto its own line.
+    const nx = ['Switch# show ipv6 neighbor vrf vni-51000', '', 'Flags: # - Adjacencies Throttled for Glean', '       G - Adjacencies of vPC peer with G/W bit', '       R - Adjacencies learnt remotely', '       CP - Added via L2RIB, Control plane Adjacencies', '       PS - Added via L2RIB, Peer Sync', '       RO - Re-Originated Peer Sync Entry', '', 'IPv6 Adjacency Table for VRF vni-51000', 'Total number of entries: 2', 'Address         Age       MAC Address     Pref Source     Interface', '41::10          00:03:22  e8ed.f324.6cc2  50   icmpv6     Vlan410', 'fe80::eaed:f3ff:fe24:6cc2', '                00:03:27  e8ed.f324.6cc2  50   icmpv6     Vlan410'].join('\n')
+    expect(findNeighbors(nx, 'show ipv6 neighbor', '41::10')).toEqual([{ mac: 'e8ed.f324.6cc2', iface: 'Vlan410', line: '41::10 00:03:22 e8ed.f324.6cc2 50 icmpv6 Vlan410' }])
+    expect(findNeighbors(nx, 'show ipv6 neighbor', 'fe80::eaed:f3ff:fe24:6cc2')).toMatchObject([{ mac: 'e8ed.f324.6cc2', iface: 'Vlan410' }])
+    // EOS manual, "eos ipv6": one address on two interfaces, same MAC.
+    const eos = ['switch> show ipv6 neighbors fe80::21c:73ff:fe01:5fe1', 'IPv6 Address                              Age Hardware Addr    State Interface', 'fe80::21c:73ff:fe01:5fe1                    0 001c.d147.8214   REACH Et12', 'fe80::21c:73ff:fe01:5fe1                    0 001c.d147.8214   REACH Po999'].join('\n')
+    expect(findNeighbors(eos, 'show ipv6 neighbors fe80::21c:73ff:fe01:5fe1', 'fe80::21c:73ff:fe01:5fe1').map((h) => [h.mac, h.iface])).toEqual([['001c.d147.8214', 'Et12'], ['001c.d147.8214', 'Po999']])
+    // AOS-CX 10.15 CLI Guide (6000/6100), "show ipv6 neighbors".
+    const cx = ['switch# show ipv6 neighbors', 'IPv6 Entries:', '-------------------------------------------------------', 'IPv6 Address                 MAC                Port      Physical Port  State', 'fe80::a21d:48ff:fe8f:2700    a0:1d:48:8f:27:00  vlan2300  1/1/31         reachable', 'fe80::f603:43ff:fe80:a600    f4:03:43:80:a6:00  vlan2300  1/1/30         reachable', '-------------------------------------------------------', 'Total Number Of IPv6 Neighbors Entries Listed: 2.', '-------------------------------------------------------'].join('\n')
+    expect(findNeighbors(cx, 'show ipv6 neighbors', 'fe80::f603:43ff:fe80:a600')).toEqual([{ mac: 'f403.4380.a600', iface: 'vlan2300', line: 'fe80::f603:43ff:fe80:a600 f4:03:43:80:a6:00 vlan2300 1/1/30 reachable' }])
+    expect(findNeighbors('2001:db8::9                                 0 -               INCMP Vlan30', 'show ipv6 neighbors', '2001:db8::9')).toMatchObject([{ incomplete: true }])
   })
 
   it('writes the path the way an engineer would for a ticket', () => {
@@ -389,4 +415,35 @@ describe('find host in a VRF, on simulated switches', () => {
       expect(v.vrf).toBeUndefined()
     })
   }, 30_000)
+})
+
+describe('find host by IPv6 address, on simulated switches', () => {
+  const folders: Folder[] = [{ id: 'lab', parentId: null, name: 'Lab' } as Folder]
+  const port: Record<string, string> = { iosxe: 'GigabitEthernet1/0/21', nxos: 'Ethernet1/21', eos: 'Ethernet21', aoscx: '1/1/21' }
+  for (const platform of ['iosxe', 'nxos', 'eos', 'aoscx'] as const) {
+    it(`${platform}: the neighbor table gives the MAC, then the same path as IPv4`, async () => {
+      const h = await simHost([{ name: `sw-${platform}`, platform }])
+      try {
+        const audit = new AuditLog(openDb(':memory:'))
+        const reads = new DeviceReads({ runner: new GuardedRunner({ term: h, settings: testSettings(), audit }), repo: { listSessions: () => h.sessions, listFolders: () => folders, getCredential: () => ({ kind: 'password' as const }), hostKeys: () => [] }, host: h })
+        const d = h.sims[0]!.device
+        // The default VRF's neighbor table is read (the NX-OS lab's SVIs are all in TENANT-A).
+        const svi = d.interfaces.find((i) => /^vlan\s*\d+$/i.test(i.name) && i.ip)!
+        svi.vrf = undefined
+        const vlan = Number(/(\d+)$/.exec(svi.name)![1])
+        // A long address: NX-OS prints it on a line of its own.
+        plantHost({ ip: '10.66.0.57', ip6: '2001:db8:66:0:a8bb:ccff:fe00:666', mac: 'aabb.cc00.0666', vlan }, [{ device: d, port: port[platform]! }])
+        const tabId = (await h.openBackground(`sess-sw-${platform}`)).tabId
+        const v = await reads.findHost(tabId, '2001:DB8:66::A8BB:CCFF:FE00:666', true)
+        expect(v, v.reason).toMatchObject({ state: 'found', ip: '2001:db8:66:0:a8bb:ccff:fe00:666', mac: 'aabb.cc00.0666' })
+        expect(v.hops[0]).toMatchObject({ vlan: String(vlan) })
+        expect(v.hops[0]!.evidence[0]!.command).toBe(FIND_COMMANDS[platform]!.nd('2001:db8:66:0:a8bb:ccff:fe00:666'))
+        expect(v.hops[0]!.evidence[0]!.line).toMatch(/2001:db8:66:0:a8bb:ccff:fe00:666/)
+        expect(audit.list().every((r) => r.source === 'find-host' && r.kind === 'read' && r.decision === 'executed')).toBe(true)
+        expect(await reads.findHost(tabId, '2001:db8:66::99', true)).toMatchObject({ state: 'stopped', reason: `sw-${platform} has no IPv6 neighbor entry for 2001:db8:66::99 (default VRF). Start from the host's gateway, or enter its MAC address.` })
+      } finally {
+        await h.stop()
+      }
+    }, 30_000)
+  }
 })

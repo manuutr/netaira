@@ -312,6 +312,7 @@ export class IosPersonality extends CiscoBase {
     })
     S('ip arp', 'IP ARP table', () => R.showArp(d), { children: [kw('vrf', 'Specify VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: (c) => R.showArp(d, c.args['vrf']) })] }), prm({ kind: 'ipv4', label: 'A.B.C.D' }, 'IP address or IP network to be displayed', { name: 'ip', run: (c) => R.showArp(d, undefined, c.args['ip']) })] })
     S('arp', 'ARP table', () => R.showArp(d))
+    S('ipv6 neighbors', 'Show IPv6 neighbor cache entries', () => R.showIpv6Neighbors(d), { children: [prm({ kind: 'word', label: 'X:X:X:X::X', test: (t) => t.includes(':') }, 'IPv6 neighbor address', { name: 'ip6', run: (c) => R.showIpv6Neighbors(d, c.args['ip6']) })] })
     S('ip ospf neighbor', 'Neighbor list', () => R.showOspfNeighbor(d))
     S('ip ospf interface brief', 'Brief summary of OSPF interface information', () => R.showOspfIntBrief(d))
     S('ip ospf', 'OSPF information', () => ` Routing Process "ospf ${d.ospf?.process ?? 1}" with ID ${d.ospf?.routerId ?? d.routerId}\n Start time: 00:00:41.112, Time elapsed: ${R.ciscoDate(d.bootedAt)}\n Supports only single TOS(TOS0) routes\n Supports opaque LSA\n Router is not originating router-LSAs with maximum metric\n Number of areas in this router is 1. 1 normal 0 stub 0 nssa`)

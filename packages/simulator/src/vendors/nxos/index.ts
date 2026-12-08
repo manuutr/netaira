@@ -451,6 +451,7 @@ export class NxosPersonality extends CiscoBase {
       children: [vrfKw((c) => R.showIpArp(d, vrfOf(c))), prm({ kind: 'ipv4', label: 'A.B.C.D' }, 'Display ARP information for this address', { name: 'ip', run: (c) => R.showIpArp(d, vrfOf(c), c.args['ip']), children: [vrfKw((c) => R.showIpArp(d, vrfOf(c), c.args['ip']))] })]
     })
     S('ip adjacency', 'Display adjacency information', () => R.showIpAdjacency(d))
+    S('ipv6 neighbor', 'Display IPv6 neighbor (adjacency) information', () => R.showIpv6Neighbor(d))
     const routeTail = (): Node[] => [
       prm({ kind: 'word', label: 'A.B.C.D[/LEN]', test: (t) => isIpv4(t.split('/')[0]!) }, 'IP prefix', { name: 'target', run: (c) => R.showIpRoute(d, vrfOf(c), c.args['target']) }),
       kw('summary', 'Show route counts', { run: (c) => R.showIpRouteSummary(d, vrfOf(c)) })

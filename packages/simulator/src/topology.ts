@@ -313,6 +313,8 @@ export interface PlantedHost {
   name?: string
   /** The first switch's SVI for the VLAN is put in this VRF (created when missing). */
   vrf?: string
+  /** An IPv6 address the first switch has a neighbour (ND) entry for, on the same SVI. */
+  ip6?: string
 }
 
 /**
@@ -376,6 +378,7 @@ export function plantHost(host: PlantedHost, chain: HostHop[]): void {
         svi.vrf = host.vrf
       }
       d.arp = [...d.arp.filter((a) => a.ip !== host.ip), { ip: host.ip, mac, iface: svi.name, age: 1 }]
+      if (host.ip6) d.nd = [...(d.nd ?? []).filter((a) => a.ip !== host.ip6), { ip: host.ip6, mac, iface: svi.name, age: 1 }]
     }
     const next = chain[k + 1]
     if (next) {

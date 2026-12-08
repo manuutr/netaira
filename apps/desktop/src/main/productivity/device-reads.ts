@@ -3,7 +3,7 @@ import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type
 import type { Session, SessionPlatform } from '@shared/types'
 import { matchSession, normaliseName, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
 import { exclusion, nearSeed, type ScopeRepo } from '../fleet/scope'
-import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findArpVrfs, findMac, isChannel, macHex, MAX_VRFS, parseTarget, sviVlan, vrfNames, type ArpHit } from './find-host'
+import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findArpVrfs, findMac, findNeighbors, isChannel, macHex, MAX_VRFS, parseTarget, sviVlan, vrfNames, type ArpHit } from './find-host'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
 import { bindingHostname, sameHost, unbindablePrompt } from '@shared/cli'
@@ -470,8 +470,8 @@ export class DeviceReads {
     return this.once(tabId, async () => {
       const tab = this.tab(tabId)
       if (!FIND_COMMANDS[tab.session.platform]) throw new Error(`Find host works on ${FIND_PLATFORMS} (this session's platform is ${tab.session.platform || 'not set'})`)
-      const text = target.kind === 'ip' ? target.ip : target.mac
-      const view: FindHostView = { tabId, query: text, ...(target.kind === 'ip' ? { ip: target.ip } : { mac: target.mac }), hops: [], state: 'stopped', reason: '', at: Date.now() }
+      const text = target.kind === 'mac' ? target.mac : target.ip
+      const view: FindHostView = { tabId, query: text, ...(target.kind === 'mac' ? { mac: target.mac } : { ip: target.ip }), hops: [], state: 'stopped', reason: '', at: Date.now() }
       const walk: Walk = { view, seed: tab.session, visited: new Set([tab.session.id]), ...(target.kind === 'mac' ? { mac: macHex(target.mac)! } : {}) }
       this.walks.delete(tabId)
       this.walks.set(tabId, walk)
@@ -618,7 +618,22 @@ export class DeviceReads {
     }
     const failed = (x: { command: string; status: string; reason?: string }) => this.end(walk, 'stopped', `${s.name}: ${x.command} ${x.status === 'error' ? 'failed' : `ended with ${x.status}`}${x.reason ? `: ${cleanLine(x.reason)}` : ''}.`)
     let routed: string | undefined
-    if (first && v.ip) {
+    if (first && v.ip?.includes(':')) {
+      // IPv6: the neighbour (ND) table of the default VRF gives the MAC; then the same path as ARP.
+      const x = await read(cmds.nd(v.ip))
+      if (x.status !== 'ok') return failed(x)
+      const hits = findNeighbors(x.output, x.command, v.ip)
+      const macs = [...new Set(hits.map((h) => h.mac))]
+      const a = hits.find((h) => !h.incomplete) ?? hits[0]
+      if (a) x.e.line = a.line
+      if (!a) return this.end(walk, 'stopped', cut(x.output) ? `The IPv6 neighbor table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.` : `${s.name} has no IPv6 neighbor entry for ${v.ip} (default VRF). Start from the host's gateway, or enter its MAC address.`)
+      if (macs.filter(Boolean).length > 1) return this.end(walk, 'stopped', `${v.ip} has several MAC addresses in the IPv6 neighbor table of ${s.name} (${macs.filter(Boolean).join(', ')}). Enter the MAC address of the host you mean.`)
+      if (a.incomplete) return this.end(walk, 'stopped', `The IPv6 neighbor entry for ${v.ip} on ${s.name} is incomplete: the host does not answer neighbor solicitation.`)
+      walk.mac = macHex(a.mac)!
+      v.mac = a.mac
+      walk.vlan = sviVlan(a.iface)
+      if (!walk.vlan && a.iface) routed = a.iface
+    } else if (first && v.ip) {
       const x = await read(cmds.arp(v.ip))
       if (x.status !== 'ok') return failed(x)
       let a = findArp(x.output, x.command, v.ip)

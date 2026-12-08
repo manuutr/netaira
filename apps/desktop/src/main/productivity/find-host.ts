@@ -11,7 +11,7 @@ import { portKey, shortPort } from '../fleet/topology'
  * invisible characters and capped, and they are only ever shown as plain text or compared.
  */
 
-export type Target = { kind: 'ip'; ip: string } | { kind: 'mac'; mac: string }
+export type Target = { kind: 'ip'; ip: string } | { kind: 'ip6'; ip: string } | { kind: 'mac'; mac: string }
 
 const OCTET = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
 
@@ -25,7 +25,18 @@ export function macHex(s: string): string | null {
   return t.replace(/[.:-]/g, '').toLowerCase()
 }
 
-/** The IPv4 or MAC address to look up, or an error the engineer can act on. */
+/** An IPv6 address in its compressed lower-case form (RFC 5952), or null. Hex, colons and a dotted tail only. */
+export function ipv6(s: string): string | null {
+  const t = s.trim()
+  if (!t.includes(':') || !/^[0-9a-f:.]{2,45}$/i.test(t)) return null
+  try {
+    return new URL(`http://[${t}]/`).hostname.slice(1, -1)
+  } catch {
+    return null
+  }
+}
+
+/** The IPv4, IPv6 or MAC address to look up, or an error the engineer can act on. */
 export function parseTarget(query: string): Target {
   const q = query.trim()
   const parts = q.split('.')
@@ -40,8 +51,17 @@ export function parseTarget(query: string): Target {
     if (parseInt(hex.slice(0, 2), 16) & 1) throw new Error(`${dotted(hex)} is a multicast address, which is never learned on one port`)
     return { kind: 'mac', mac: dotted(hex) }
   }
-  if (q.includes(':') && /^[0-9a-f:]+$/i.test(q)) throw new Error('Find host takes an IPv4 address or a MAC address; IPv6 is not supported yet')
-  throw new Error('Enter an IPv4 address (10.10.30.57) or a MAC address (aabb.cc00.0230)')
+  const six = ipv6(q)
+  if (six) {
+    const first = parseInt(six.split(':')[0] || '0', 16)
+    if (six === '::' || six === '::1') throw new Error(`${six} is not a host address`)
+    if (first >= 0xff00) throw new Error(`${six} is a multicast address, which is never learned on one port`)
+    // The same link-local address is on every link of a host and of the switches.
+    if ((first & 0xffc0) === 0xfe80) throw new Error(`${six} is a link-local address, which repeats on every link. Enter the host's global address or its MAC address`)
+    if (six.startsWith('::ffff:')) throw new Error('Enter an IPv4-mapped address in its IPv4 form (10.10.30.57)')
+    return { kind: 'ip6', ip: six }
+  }
+  throw new Error('Enter an IPv4 address (10.10.30.57), an IPv6 address (2001:db8:30::57) or a MAC address (aabb.cc00.0230)')
 }
 
 interface FindCommands {
@@ -54,6 +74,8 @@ interface FindCommands {
   vrfs?: { list: string; arp: (ip: string, vrf: string) => string }
   /** One read of every VRF's ARP table with the VRF in the last column (AOS-CX), instead of `vrfs`. */
   arpAll?: string
+  /** The default VRF's IPv6 neighbour (ND) entry for an address (or the whole default table). */
+  nd: (ip: string) => string
   mac: (hex: string) => string
   /** The port-channel summary, to resolve a channel to its member ports. */
   lag?: string
@@ -66,7 +88,7 @@ interface FindCommands {
  * NAME ADDRESS` (EOS manual: the VRF goes first). None of these document an all-VRF ARP form that
  * names the VRF per entry, so each VRF from `show vrf` is read in turn.
  */
-const CISCO: FindCommands = { arp: (ip) => `show ip arp ${ip}`, vrfs: { list: 'show vrf', arp: (_ip, vrf) => `show ip arp vrf ${vrf}` }, mac: (hex) => `show mac address-table address ${dotted(hex)}`, lag: 'show etherchannel summary' }
+const CISCO: FindCommands = { arp: (ip) => `show ip arp ${ip}`, nd: (ip) => `show ipv6 neighbors ${ip}`, vrfs: { list: 'show vrf', arp: (_ip, vrf) => `show ip arp vrf ${vrf}` }, mac: (hex) => `show mac address-table address ${dotted(hex)}`, lag: 'show etherchannel summary' }
 
 /**
  * The reads per platform. IOS, IOS-XE, NX-OS and EOS filter by address on the device; AOS-CX
@@ -75,9 +97,10 @@ const CISCO: FindCommands = { arp: (ip) => `show ip arp ${ip}`, vrfs: { list: 's
 export const FIND_COMMANDS: Partial<Record<SessionPlatform, FindCommands>> = {
   ios: CISCO,
   iosxe: CISCO,
-  nxos: { ...CISCO, vrfs: { list: 'show vrf', arp: (ip, vrf) => `show ip arp ${ip} vrf ${vrf}` }, lag: 'show port-channel summary' },
+  // `show ipv6 neighbor` (singular, Nexus 9000 NX-API reference) with no documented address argument: read whole.
+  nxos: { ...CISCO, nd: () => 'show ipv6 neighbor', vrfs: { list: 'show vrf', arp: (ip, vrf) => `show ip arp ${ip} vrf ${vrf}` }, lag: 'show port-channel summary' },
   eos: { ...CISCO, vrfs: { list: 'show vrf', arp: (ip, vrf) => `show ip arp vrf ${vrf} ${ip}` }, lag: 'show port-channel summary' },
-  aoscx: { arp: () => 'show arp', arpAll: 'show arp all-vrfs', mac: () => 'show mac-address-table', lag: 'show lacp aggregates' }
+  aoscx: { arp: () => 'show arp', arpAll: 'show arp all-vrfs', nd: () => 'show ipv6 neighbors', mac: () => 'show mac-address-table', lag: 'show lacp aggregates' }
 }
 
 /** Mentioned in the error for any other platform. */
@@ -102,7 +125,7 @@ export function cleanPort(s: string | undefined): string | undefined {
 /** An interface name: letters then a number (`Gi1/0/48`, `Vlan30`, `Ethernet1/49`, `vlan10`) or slot/port (`1/1/49`). */
 const IFACE = /^(?:[A-Za-z][A-Za-z-]{0,30}\d[\w/.:-]{0,30}|\d{1,3}\/\d{1,3}(?:\/\d{1,3}){0,2})$/
 const MAC_TOKEN = /^(?:[0-9a-f]{4}([.-])[0-9a-f]{4}\1[0-9a-f]{4}|[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\2){4}[0-9a-f]{2})$/i
-const NOT_IFACE = /^(?:arpa|dynamic|static|secure|igmp|learned)$/i
+const NOT_IFACE = /^(?:arpa|dynamic|static|secure|igmp|learned|icmpv6)$/i
 
 /** Lines of a read: the echoed command and the prompt are left out (they may repeat the address). */
 function rows(output: string, command: string): string[][] {
@@ -138,6 +161,40 @@ export function findArp(output: string, command: string, ip: string): ArpHit | n
     return { mac: dotted(macHex(t[m]!)!), ...(port ? { iface: port } : {}), line: lineOf(t) }
   }
   return null
+}
+
+/**
+ * The IPv6 neighbour (ND) entries for `ip` (compressed form): IOS and IOS-XE `show ipv6 neighbors`,
+ * NX-OS `show ipv6 neighbor` (a long address on a line of its own, the row on the next), EOS and
+ * AOS-CX `show ipv6 neighbors`. Addresses are compared in canonical form (devices print them in
+ * other cases and compressions). One hit per interface; several only for an address on several links.
+ */
+export function findNeighbors(output: string, command: string, ip: string): ArpHit[] {
+  const lines = output.split(/\r?\n/)
+  // NX-OS wraps: an address alone on a line, the rest of its row indented on the next.
+  const joined: string[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i]!
+    const next = lines[i + 1]
+    if (next !== undefined && /^\s*\S+\s*$/.test(l) && ipv6(l) && /^\s+\S/.test(next)) {
+      joined.push(`${l.trim()} ${next.trim()}`)
+      i++
+    } else joined.push(l)
+  }
+  const out: ArpHit[] = []
+  for (const t of rows(joined.join('\n'), command)) {
+    const at = t.findIndex((x) => ipv6(x) === ip)
+    if (at < 0) continue
+    const m = t.findIndex((x, i) => i > at && MAC_TOKEN.test(x))
+    if (m < 0) {
+      if (t.some((x) => /^(?:incmp|incomplete)$/i.test(x))) out.push({ mac: '', incomplete: true, line: lineOf(t) })
+      continue
+    }
+    const iface = t.slice(m + 1).find((x) => IFACE.test(x) && !NOT_IFACE.test(x))
+    const port = cleanPort(iface)
+    out.push({ mac: dotted(macHex(t[m]!)!), ...(port ? { iface: port } : {}), line: lineOf(t) })
+  }
+  return out
 }
 
 /** At most this many non-default VRFs are read for one address. */

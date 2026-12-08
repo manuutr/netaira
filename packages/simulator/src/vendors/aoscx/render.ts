@@ -3,7 +3,7 @@
  * `[unverified, from memory]` of 10.1x output on 6300/8325.
  */
 import { now } from '../../core/runtime.ts'
-import { cmpIp, inSubnet, lpad, network, pad } from '../../core/text.ts'
+import { cmpIp, inSubnet, lpad, macColon, network, pad } from '../../core/text.ts'
 import { bgpUp, ifaceCounters, isUp, neighborState, ospfState, resolvedDuplex, uptime, uptimeLong, type Device, type Iface } from '../../state.ts'
 import type { CxData } from '../../devices/aoscx.ts'
 
@@ -398,6 +398,15 @@ export function showArp(d: Device): string {
   // Plain `show arp` is the default VRF only (`all-vrfs` or `vrf NAME` for the others).
   const rows = d.arp.filter((a) => d.interfaces.some((i) => i.name === a.iface && isUp(i) && !i.vrf)).map((a) => `${pad(a.ip, 17)}${pad(a.mac, 19)}${pad(a.iface, 10)}${pad(a.iface.startsWith('vlan') ? (d.mac.find((m) => m.mac === a.mac)?.port ?? '1/1/49') : '', 14)}${pad('default', 9)}reachable`)
   return ['', 'IPv4 Address     MAC                Port      Physical Port VRF      State', '-'.repeat(84), ...rows, '', `Total Number Of ARP Entries Listed: ${rows.length}.`, '-'.repeat(84)].join('\n')
+}
+
+/** `show ipv6 neighbors`, default VRF, laid out as the AOS-CX 10.15 CLI Guide (6000/6100) shows it. */
+export function showIpv6Neighbors(d: Device): string {
+  const rows = (d.nd ?? [])
+    .filter((a) => d.interfaces.some((i) => i.name === a.iface && isUp(i) && !i.vrf))
+    .map((a) => `${a.ip.padEnd(28)} ${pad(macColon(a.mac), 19)}${pad(a.iface, 10)}${pad(a.iface.startsWith('vlan') ? (d.mac.find((m) => m.mac === a.mac)?.port ?? '') : a.iface, 15)}reachable`)
+  const rule = '-'.repeat(55)
+  return ['IPv6 Entries:', rule, 'IPv6 Address                 MAC                Port      Physical Port  State', ...rows, rule, `Total Number Of IPv6 Neighbors Entries Listed: ${rows.length}.`, rule].join('\n')
 }
 
 /** `show arp all-vrfs`, laid out as the AOS-CX 10.15 CLI Guide (6000/6100) shows it: the VRF last. */

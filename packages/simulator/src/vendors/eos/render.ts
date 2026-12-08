@@ -4,7 +4,7 @@
  * duplex, trunkAllowed, cpu.hog) show through.
  */
 import { now } from '../../core/runtime.ts'
-import { cmpIp, inSubnet, lpad, macColon, network, pad } from '../../core/text.ts'
+import { cmpIp, inSubnet, ipv6Canon, lpad, macColon, network, pad } from '../../core/text.ts'
 import { bgpBlocker, bgpUp, duplexMismatch, ifaceCounters, isUp, neighborState, ospfState, resolvedDuplex, type BgpNeighbor, type Device, type Iface } from '../../state.ts'
 import { cpuLoad, liveMacs, trunkVlans } from '../ios/render.ts'
 import { sortedIfaces } from './config.ts'
@@ -590,6 +590,15 @@ export function showArp(d: Device, vrf?: string, ip?: string): string {
   const head = 'Address         Age (sec)  Hardware Addr   Interface'
   if (vrf === 'all') return [undefined, ...d.vrfs.map((v) => v.name)].map((v) => [`VRF: ${v ?? 'default'}`, head, ...block(v)].join('\n')).join('\n\n')
   return [head, ...block(vrf && vrf !== 'default' ? vrf : undefined)].join('\n')
+}
+
+/** `show ipv6 neighbors [address]`, default VRF. Layout from the EOS manual ("eos ipv6"), ports in short form. */
+export function showIpv6Neighbors(d: Device, ip?: string): string {
+  const want = ip === undefined ? undefined : ipv6Canon(ip)
+  const rows = (d.nd ?? [])
+    .map((a) => ({ a, i: d.interfaces.find((x) => x.name === a.iface) }))
+    .filter(({ a, i }) => i && isUp(i) && !i.vrf && (ip === undefined || ipv6Canon(a.ip) === want))
+  return ['IPv6 Address                              Age Hardware Addr    State Interface', ...rows.map(({ a, i }) => `${pad(a.ip, 41)}${lpad(String(a.age), 4)} ${pad(a.mac, 17)}${pad('REACH', 6)}${i!.short}`)].join('\n')
 }
 
 export function showLldp(d: Device, detail: boolean): string {
