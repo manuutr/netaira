@@ -45,7 +45,7 @@ The Mac apps are signed with an Apple Developer ID and notarized. The Windows in
 
 Windows code signing will be provided by [SignPath.io](https://about.signpath.io), with a certificate by the [SignPath Foundation](https://signpath.org).
 
-A fresh install opens with an empty inventory. Choose **Add host…**, enter a device you manage, and verify its SSH host key when you connect. [First connection](docs/guide/getting-started.md)
+A fresh install opens with an empty inventory. Choose **New host…** in the launcher, enter a device you manage, and verify its SSH host key when you connect. [First connection](docs/guide/getting-started.md)
 
 ## Build it yourself
 
