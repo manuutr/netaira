@@ -233,7 +233,7 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
       )
     )
 
-  const trigger = 'flex h-7 cursor-default select-none items-center rounded-md px-2 text-sm text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg'
+  const trigger = 'flex h-7 cursor-default select-none items-center rounded-md px-2 text-sm text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:bg-hover hover:text-fg focus-visible:bg-hover focus-visible:text-fg active:bg-active data-[state=open]:bg-active data-[state=open]:text-fg'
   const content = (m: UiMenu | null, items: UiNode[]) => (
     <MB.Portal>
       <MB.Content {...menuSurface} data-instant={switching || undefined} data-menu-content="" data-menu={m?.id ?? 'app'} className={menuContent} align="start" sideOffset={2} onKeyDown={onContentKey} onCloseAutoFocus={closeFocus}>

@@ -34,7 +34,7 @@ export function blockAtPoint(ctl: BlockController, clientY: number): Block | und
 const keyboardIn = (el: HTMLElement | null): boolean => !!el?.querySelector(':focus-visible')
 
 const toolBtn =
-  'flex h-6 items-center gap-1 rounded-md px-1.5 text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-std)] hover:bg-hover hover:text-fg active:bg-active focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5'
+  'flex h-6 items-center gap-1 rounded-md px-1.5 text-fg-muted outline-none transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:bg-hover hover:text-fg active:bg-active focus-visible:ring-1 focus-visible:ring-ring [&_svg]:size-3.5'
 
 /**
  * The one overlay for command blocks: an accent rail beside the active block (hovered, or picked
