@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Polish.** A connection failure names the address once (a quick connect read `admin@127.0.0.1:1 (127.0.0.1:1): connection refused`; Telnet repeated it too). "Authenticated as" folds away after 5 s instead of vanishing. The first-run connect step no longer repeats the launcher's **New host…** and **Import sessions…**. Dialogs land without the text behind them showing through, and their scrim dims the app more (60 % black in dark, 32 % ink in light). An overlay reopened while it closes (Mod+K just after Escape) comes back from where it is instead of blinking out. An Escape the moment a popover opens (the model menu) closes it. In the TFTP server, the switch that lets devices send files shows its label, and the port-69 fix clears when you change the port.
+
 ## 1.9.0 · 2026-12-08
 
 - **Watch shows rates from counters.** Watch `show interfaces` and the device panel shows **Rates**: per interface, bits and packets per second in and out, and the input errors, CRC, output errors and drops added since the read before, over the measured time between Netaira's two reads (not the device's 5-minute average). The busiest port is first; sort by In, Out or Errors. A port whose errors rose is amber and names the counters. A cleared or wrapped counter shows "counters cleared" for that read, never a negative or a spike. IOS, IOS-XE, IOS-XR, NX-OS, EOS and Junos (`show interfaces extensive`); built from vendor documentation and the simulator, not yet checked on a real device. See [Device panel](docs/guide/device-panel.md#rates).
