@@ -184,7 +184,9 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     {indicator}
     {lost ? <>
-      <span key={retry !== null ? 'retry' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
+      {/* One key for the whole outage (countdown and attempts alike): its words change in place
+          instead of blanking and fading back at each tick of the reconnect loop. */}
+      <span key={reconnecting ? 'reconnecting' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
         <strong data-retry={retry !== null || undefined} className="shrink-0 whitespace-nowrap font-medium text-fg">{headline}</strong>
         {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
         {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
