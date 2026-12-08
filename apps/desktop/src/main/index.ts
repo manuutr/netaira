@@ -36,7 +36,8 @@ import { frameOptions, registerWindowIpc, watchFrame } from './ipc/window'
 import { keymapHandlers, multiHandlers, registerProductivityIpc, snippetHandlers } from './ipc/productivity'
 import { MultiService } from './productivity/multi'
 import { DeviceReads } from './productivity/device-reads'
-import { deviceReadHandlers, watchHandlers } from './ipc/device-reads'
+import { MultiCheckService } from './productivity/multi-check'
+import { deviceReadHandlers, multiCheckHandlers, watchHandlers } from './ipc/device-reads'
 import { WatchService } from './productivity/watch'
 import { FleetService } from './fleet/service'
 import { registerFleetIpc } from './ipc/fleet'
@@ -188,6 +189,7 @@ if (process.env['NETAIRA_HIDDEN'] === '1' && !app.isPackaged) {
 
 /** Multi-device runs, stopped when the window that started them reloads or closes. */
 let multi: MultiService | undefined
+let multiCheck: MultiCheckService | undefined
 let watch: WatchService | undefined
 /** Fleet runs (F10), stopped the same way. */
 let fleet: FleetService | undefined
@@ -253,9 +255,9 @@ function createWindow(host?: SessionHostClient): void {
   // A reload or close drops the renderer's ports: close its tabs so nothing keeps running unseen.
   const wc = win.webContents
   wc.on('did-start-navigation', (d) => {
-    if (d.isMainFrame && !d.isSameDocument) (host?.closeFor(wc), multi?.cancelFor(wc), watch?.stopFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc))
+    if (d.isMainFrame && !d.isSameDocument) (host?.closeFor(wc), multi?.cancelFor(wc), multiCheck?.cancelFor(wc), watch?.stopFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc))
   })
-  wc.on('destroyed', () => (host?.closeFor(wc), multi?.cancelFor(wc), watch?.stopFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc)))
+  wc.on('destroyed', () => (host?.closeFor(wc), multi?.cancelFor(wc), multiCheck?.dropFor(wc), watch?.stopFor(wc), fleet?.cancelFor(wc), snippets?.dropFor(wc)))
   // No new windows and no navigation: see 'web-contents-created' above. Links go through links:open.
   // Closing the window ends every session in it: ask first.
   let flushed = false
@@ -910,6 +912,9 @@ if (primary) void app.whenReady().then(async () => {
   registerBlocksIpc({ term, audit, settings, owns: (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents) })
   // Live neighbours and change checks of the open tab (read-only, through the guard, kept in memory).
   registerAll(deviceReadHandlers(new DeviceReads({ runner, repo: devices, host: term }), (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))
+  // Check across a change window's devices: background connections only, in memory per window.
+  multiCheck = new MultiCheckService({ runner, host: term, repo: devices, emit: (wc, ev) => !(wc as Electron.WebContents).isDestroyed() && (wc as Electron.WebContents).send('multicheck:event', ev) })
+  registerAll(multiCheckHandlers(multiCheck))
   // Watch a show command (read-only, through the guard; a background connection unless asked otherwise).
   watch = new WatchService({ host: term, runner, emit: (wc, ev) => !(wc as Electron.WebContents).isDestroyed() && (wc as Electron.WebContents).send('watch:event', ev) })
   registerAll(watchHandlers(watch, (tabId, wc) => term.ownedBy(tabId, wc as Electron.WebContents)))

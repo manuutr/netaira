@@ -720,7 +720,7 @@ export function showLldp(d: Device, detail: boolean): string {
   ].join('\n')
 }
 
-export function showArp(d: Device, vrf?: string): string {
+export function showArp(d: Device, vrf?: string, ip?: string): string {
   const rows: { ip: string; age: string; mac: string; iface: string }[] = []
   const ifs = d.interfaces.filter((i) => (vrf ? i.vrf === vrf : !i.vrf) && isUp(i))
   for (const i of ifs) if (i.ip && i.mac && !/^Loop/.test(i.name)) rows.push({ ip: i.ip, age: '-', mac: i.mac, iface: i.name })
@@ -729,6 +729,12 @@ export function showArp(d: Device, vrf?: string): string {
     if (i) rows.push({ ip: a.ip, age: String(a.age), mac: a.mac, iface: a.iface })
   }
   rows.sort((a, b) => cmpIp(a.ip, b.ip))
+  // `show ip arp 10.1.1.1`: that address only; nothing at all when it is not in the table.
+  if (ip !== undefined) {
+    const hit = rows.filter((r) => r.ip === ip)
+    if (!hit.length) return ''
+    rows.splice(0, rows.length, ...hit)
+  }
   return ['Protocol  Address          Age (min)  Hardware Addr   Type   Interface', ...rows.map((r) => `Internet  ${r.ip}${lpad(r.age, 25 - r.ip.length)}   ${pad(r.mac, 16)}ARPA   ${r.iface}`)].join('\n')
 }
 

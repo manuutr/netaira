@@ -1,10 +1,14 @@
 import { useArrives } from '../liveness/arrival'
-import { Check, ChevronRight, Clock, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
+import { Check, ChevronRight, Clock, Copy, Download, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
 import type { ChangeUpdate } from '@shared/types'
 import { Button, cn, DisruptiveReasons, Halo, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
 import { notifyError } from '../../lib/connect'
+import { toast } from '../../lib/notify'
+import { writeClipboard } from '../../lib/clipboard'
+import { changeRecordFileName, changeRecordMarkdown, PHASE_TEXT } from '../../lib/change-record'
+import { useChangeWindow } from '../terminal/change-window'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
 import { drawIn, expandIn } from './motion'
@@ -136,19 +140,56 @@ function CopiedFlag({ from }: { from: string }): React.JSX.Element {
 /** The short state label in words, never the raw enum (review P2: "rolled-back" was shown as is). */
 const PHASE_LABEL: Partial<Record<ChangeUpdate['phase'], string>> = { confirmed: 'confirmed', 'rolled-back': 'rolled back', expired: 'expired', failed: 'not applied', unknown: 'state unknown' }
 
-const PHASE_TEXT: Record<ChangeUpdate['phase'], string> = {
-  applying: 'Applying',
-  awaiting: 'Applied, waiting for your decision',
-  confirming: 'Confirming',
-  'rolling-back': 'Rolling back',
-  confirmed: 'Confirmed',
-  'rolled-back': 'Rolled back',
-  expired: 'Rolled back by the device (timer expired)',
-  failed: 'Not applied',
-  unknown: 'State unknown — check the device'
+/**
+ * E6: a finished change (no decision left) as Markdown for the change ticket: to the clipboard, or
+ * to a file main writes through its own save dialog. Built when clicked, with the session's change
+ * window if one is set.
+ */
+function ChangeRecordActions({ e, tabId }: { e: ProposalEntry; tabId: string }): React.JSX.Element | null {
+  const ch = e.change
+  if (!ch?.record) return null
+  const record = ch.record
+  const markdown = () =>
+    changeRecordMarkdown({
+      facts: record,
+      phase: ch.phase,
+      ...(ch.message ? { message: ch.message } : {}),
+      rationale: e.rationale,
+      ...(e.rollback ? { rollback: e.rollback } : {}),
+      ...(ch.net ?? e.net ? { net: ch.net ?? e.net } : {}),
+      ...(ch.verify ? { verify: ch.verify } : {}),
+      ...(ch.judgement ? { judgement: ch.judgement } : {}),
+      ...(useChangeWindow.getState().byTab[tabId] ? { window: useChangeWindow.getState().byTab[tabId] } : {}),
+      exportedAt: Date.now()
+    })
+  const copy = async () => {
+    try {
+      await writeClipboard(markdown())
+      toast.success('Change record copied')
+    } catch (x) {
+      notifyError('Not copied', x)
+    }
+  }
+  const save = async () => {
+    try {
+      if (await window.netaira.app.saveChangeRecord(changeRecordFileName(record.device, Date.now()), markdown())) toast.success('Change record saved')
+    } catch (x) {
+      notifyError('Not saved', x)
+    }
+  }
+  return (
+    <div data-testid="change-record" className="flex flex-wrap items-center justify-end gap-x-1 gap-y-1 border-t border-line px-2 py-1.5">
+      <Button size="sm" variant="ghost" onClick={() => void copy()}>
+        <Copy /> Copy change record
+      </Button>
+      <Button size="sm" variant="ghost" onClick={() => void save()}>
+        <Download /> Save change record…
+      </Button>
+    </div>
+  )
 }
 
-function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTMLDivElement | null> }): React.JSX.Element | null {
+function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObject<HTMLDivElement | null>; tabId: string }): React.JSX.Element | null {
   const act = useAi((s) => s.act)
   const ch = e.change
   const [busy, setBusy] = useState(false)
@@ -252,6 +293,7 @@ function ChangePanel({ e, card }: { e: ProposalEntry; card: React.RefObject<HTML
           </ArmedButton>
         </div>
       )}
+      {!open && <ChangeRecordActions e={e} tabId={tabId} />}
     </div>
   )
 }
@@ -608,7 +650,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           </ArmedButton>
         </div>
       ) : (
-        <ChangePanel e={e} card={card} />
+        <ChangePanel e={e} card={card} tabId={tabId} />
       )}
       {!pending && !e.change && <div className="h-2" />}
     </div>

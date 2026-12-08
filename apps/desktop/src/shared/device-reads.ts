@@ -6,7 +6,8 @@
  * share it.
  */
 import { diffLines, normalizeOutput, stripEcho } from './output-diff'
-import type { RunStatus } from './productivity'
+import type { RunStatus, TargetSpec } from './productivity'
+import type { RatesView } from './interface-rates'
 
 // ------------------------------------------------------------------ neighbours
 
@@ -113,6 +114,8 @@ export interface CheckDiff {
   changed: RowChange[]
   /** Text mode: the lines that differ (normalised), capped. */
   lines?: { op: 'add' | 'del'; text: string }[]
+  /** Could not compare because the read after the change failed (reading again may help). */
+  afterFailed?: boolean
 }
 
 export interface ChangeReport {
@@ -210,7 +213,7 @@ export function compareCheck(before: CheckRead, after: CheckRead): CheckDiff {
   if (failed(before) && failed(after))
     return { ...b, outcome: 'unavailable', mode: 'text', reason: after.reason || before.reason || `not read (${after.status})`, summary: [] }
   if (failed(after))
-    return { ...b, outcome: 'unreadable', mode: 'text', reason: `could not read after the change: ${after.reason || after.status}`, summary: [`${before.label}: could not read after the change (${after.reason || after.status})`] }
+    return { ...b, outcome: 'unreadable', mode: 'text', afterFailed: true, reason: `could not read after the change: ${after.reason || after.status}`, summary: [`${before.label}: could not read after the change (${after.reason || after.status})`] }
   if (failed(before))
     return { ...b, outcome: 'unreadable', mode: 'text', reason: `the before snapshot has no reading: ${before.reason || before.status}`, summary: [`${before.label}: not read before the change, so not compared`] }
   if (before.counts || after.counts) return compareCounts(b, before, after)
@@ -356,7 +359,7 @@ export function compareSnapshots(before: CheckRead[], after: CheckRead[]): { che
     const b = before.find((x) => x.id === a.id)
     checks.push(b ? compareCheck(b, a) : { ...base(a), outcome: 'unreadable', mode: 'text', reason: 'not in the before snapshot', summary: [] })
   }
-  for (const b of before) if (!after.some((a) => a.id === b.id)) checks.push({ ...base(b), outcome: 'unreadable', mode: 'text', reason: 'not read after the change', summary: [`${b.label}: not read after the change`] })
+  for (const b of before) if (!after.some((a) => a.id === b.id)) checks.push({ ...base(b), outcome: 'unreadable', mode: 'text', afterFailed: true, reason: 'not read after the change', summary: [`${b.label}: not read after the change`] })
   // Headline: what broke first (unreadable after, gone, changed), then what is new.
   const order: CheckOutcome[] = ['unreadable', 'changed']
   const headline = order.flatMap((o) => checks.filter((c) => c.outcome === o).flatMap((c) => c.summary.slice(0, 3)))
@@ -364,14 +367,209 @@ export function compareSnapshots(before: CheckRead[], after: CheckRead[]): { che
 }
 
 /** The renderer's view of these channels (preload). */
+// ------------------------------------------------------------------ find host
+
+/** One read of a Find host hop, and the line of its output that answered (device text, cleaned and capped). */
+export interface FindHostEvidence {
+  command: string
+  status: RunStatus
+  reason?: string
+  line?: string
+}
+
+/** One device on the way to the host. */
+export interface FindHostHop {
+  sessionId: string
+  /** The saved session's name (the engineer's own label, not device text). */
+  device: string
+  platform: string
+  /** Where the MAC is learned on this device. */
+  port?: string
+  /** The port is a port-channel: its member ports. */
+  members?: string[]
+  vlan?: string
+  /** The CDP/LLDP neighbour on that port (name and port are device text, cleaned and capped). */
+  neighbor?: { name: string; port?: string; session?: { id: string; name: string; by: NeighborMatchBy } }
+  evidence: FindHostEvidence[]
+}
+
+/**
+ * - `found`: the MAC is learned on a port with no CDP/LLDP neighbour (an access port);
+ * - `behind`: the port's neighbour is not a saved session (an AP, a phone, a switch Netaira doesn't know);
+ * - `next`: the port leads to a saved switch, waiting for Follow;
+ * - `stopped`: not found, a read failed, a rule stopped the walk, or Stop.
+ */
+export type FindHostState = 'found' | 'behind' | 'next' | 'stopped'
+
+export interface FindHostView {
+  tabId: string
+  /** What was looked up, as normalised (`10.10.30.57`, `aabb.cc00.0230`). */
+  query: string
+  ip?: string
+  mac?: string
+  hops: FindHostHop[]
+  state: FindHostState
+  /** One sentence: where it ended and why. */
+  reason: string
+  /** `next`: the saved switch to follow; `auto` when Follow saved switches may follow it by itself. */
+  next?: { name: string; by: NeighborMatchBy; auto: boolean }
+  at: number
+}
+
+/** `core-sw1 Gi1/0/48 → dist-2 Te1/1/1 → acc-3F Gi1/0/17 (VLAN 30)`: each device and the port the MAC is learned on. */
+export function hostPath(v: Pick<FindHostView, 'hops'>): string {
+  const hops = v.hops.filter((h) => h.port)
+  const vlan = hops.at(-1)?.vlan
+  const path = hops.map((h) => `${h.device} ${h.port}${h.members?.length ? ` (${h.members.join(', ')})` : ''}`).join(' → ')
+  return path && vlan ? `${path} (VLAN ${vlan})` : path
+}
+
 export interface DeviceReadsApi {
   neighbors(tabId: string): Promise<NeighborView>
+  /** Find a host by IPv4 or MAC address from the tab's device; `follow`: follow saved switches by itself. */
+  findHost(tabId: string, query: string, follow: boolean): Promise<FindHostView>
+  /** Follow the walk to the saved switch it stopped at (FindHostView.next). */
+  followHost(tabId: string, follow: boolean): Promise<FindHostView>
   checkPlan(tabId: string): Promise<{ platform: string; checks: { id: CheckId; label: string; command: string }[]; before: SnapshotSummary | null }>
   checkBefore(tabId: string, checks?: CheckId[]): Promise<SnapshotSummary>
   /** Stop the read running on the tab. */
   cancel(tabId: string): Promise<void>
   checkAfter(tabId: string): Promise<ChangeReport>
   checkForget(tabId: string): Promise<void>
+}
+
+// ------------------------------------------------------------------ check across devices
+
+/** Devices one multi-device check reads (the same cap as fleet). */
+export const MULTI_CHECK_MAX = 32
+
+/**
+ * Where a device of a multi-device check is: waiting, reading (`connecting`, `reading`), or done
+ * with the phase it last ran (`done`), failed (`failed`: no connection, a refused prompt, every
+ * read lost) or interrupted (`stopped`).
+ */
+export type MultiCheckStatus = 'idle' | 'queued' | 'connecting' | 'reading' | 'done' | 'failed' | 'stopped'
+export type MultiCheckPhase = 'before' | 'compare'
+
+export interface MultiCheckDevice {
+  sessionId: string
+  name: string
+  host: string
+  platform: string
+  /** Left out, and why (never read). */
+  excluded?: string
+  status: MultiCheckStatus
+  /** The phase the status is about. */
+  phase?: MultiCheckPhase
+  reason?: string
+  /** The before snapshot, while main holds it. */
+  before?: SnapshotSummary
+  /** The last comparison. */
+  report?: ChangeReport
+  /** It goes in Retry these (main decides: see `retryPhase`). */
+  retry?: MultiCheckPhase
+}
+
+export interface MultiCheckState {
+  id: string
+  checks: CheckId[]
+  devices: MultiCheckDevice[]
+  running: MultiCheckPhase | 'retry' | null
+  /** When the before snapshots were taken, and the last Compare all. */
+  beforeAt?: number
+  comparedAt?: number
+}
+
+/** A device changed, or a run started or ended. */
+export interface MultiCheckEvent {
+  id: string
+  device?: MultiCheckDevice
+  running?: MultiCheckState['running']
+  comparedAt?: number
+}
+
+export interface MultiCheckPick {
+  devices: MultiCheckDevice[]
+  /** Every check the picked platforms have, in Check's order. */
+  checks: { id: CheckId; label: string }[]
+}
+
+/**
+ * Whether a device goes in Retry these, and what retrying runs. A before snapshot that failed is
+ * only retaken while nothing was compared yet: after Compare all the change may be made, and a
+ * new before would take the changed state as the baseline and report no change.
+ */
+export function retryPhase(d: Pick<MultiCheckDevice, 'excluded' | 'status' | 'phase' | 'before' | 'report'>, compared: boolean): MultiCheckPhase | undefined {
+  if (d.excluded || !d.phase) return undefined
+  const lost = d.status === 'failed' || d.status === 'stopped'
+  if (d.phase === 'before') {
+    const timedOut = d.status === 'done' && !!d.before?.checks.some((c) => c.status === 'timeout' || c.status === 'cancelled')
+    // Compare all reads only devices with a before, so this is before the first compare, or never retried.
+    return (lost || timedOut) && !compared ? 'before' : undefined
+  }
+  if (!d.before) return undefined
+  if (lost) return 'compare'
+  // Only a read that failed after the change: one the before snapshot lacks can't be fixed by reading again.
+  if (d.status === 'done' && d.report?.checks.some((c) => c.outcome === 'unreadable' && c.afterFailed)) return 'compare'
+  return undefined
+}
+
+/** How bad a device's comparison is, for worst-first order: could not compare, then gone, changed and new rows. */
+export function findingWeight(r: ChangeReport | undefined): [number, number, number, number] {
+  if (!r) return [0, 0, 0, 0]
+  let unreadable = 0
+  let gone = 0
+  let changed = 0
+  let added = 0
+  for (const c of r.checks) {
+    if (c.outcome === 'unreadable') unreadable++
+    if (c.outcome !== 'changed') continue
+    gone += c.removed.length + (c.lines?.filter((l) => l.op === 'del').length ?? 0)
+    changed += c.changed.length
+    added += c.added.length + (c.lines?.filter((l) => l.op === 'add').length ?? 0)
+  }
+  return [unreadable, gone, changed, added]
+}
+
+/** A compared device has findings when any check changed or could not be compared (never "no change" for what was not read). */
+export const hasFindings = (r: ChangeReport): boolean => r.checks.some((c) => c.outcome === 'changed' || c.outcome === 'unreadable')
+
+/**
+ * The compared devices, split for the findings list: devices with findings, worst first (a check
+ * that could not be compared, then most gone, most changed, most new), and devices whose every
+ * check is no change or not available. Devices never compared (no connection, no before) are in
+ * neither: they are listed apart.
+ */
+export function partitionFindings(devices: MultiCheckDevice[]): { findings: MultiCheckDevice[]; same: MultiCheckDevice[] } {
+  const compared = devices.filter((d) => d.report && d.status === 'done' && d.phase === 'compare')
+  const w = new Map(compared.map((d) => [d.sessionId, findingWeight(d.report)]))
+  const findings = compared
+    .filter((d) => hasFindings(d.report!))
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => {
+      const x = w.get(a.d.sessionId)!
+      const y = w.get(b.d.sessionId)!
+      return y[0] - x[0] || y[1] - x[1] || y[2] - x[2] || y[3] - x[3] || a.i - b.i
+    })
+    .map(({ d }) => d)
+  return { findings, same: compared.filter((d) => !hasFindings(d.report!)) }
+}
+
+/** The renderer's view of the multi-device check channels (preload). */
+export interface MultiCheckApi {
+  /** The picked devices, with the ones left out and why; nothing is read. */
+  resolve(targets: TargetSpec): Promise<MultiCheckPick>
+  /** Take a before snapshot on every device that can be read (replaces an earlier check). */
+  before(req: { targets: TargetSpec; checks: CheckId[] }): Promise<MultiCheckState>
+  /** Read every device with a before snapshot again and compare. */
+  compare(): Promise<void>
+  /** Run again what failed: Retry these. */
+  retry(): Promise<void>
+  cancel(): Promise<void>
+  discard(): Promise<void>
+  /** This window's check, if any (after a reload). */
+  state(): Promise<MultiCheckState | null>
+  onEvent(cb: (e: MultiCheckEvent) => void): () => void
 }
 
 // ------------------------------------------------------------------ watch
@@ -413,6 +611,10 @@ export interface WatchEvent {
   changedCount?: number
   /** Indexes of the output's lines that are new since the previous read. */
   addedLines?: number[]
+  /** Per-interface rates when the output parses as interface counters (main parses the whole output, uncapped). */
+  rates?: RatesView
+  /** Why a counter command gave no rates (a pipe removed the counter lines). */
+  ratesHint?: string
   done?: boolean
 }
 

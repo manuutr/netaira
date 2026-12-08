@@ -208,6 +208,9 @@ test('fleet: untick a device, Ollama runs one lane by default, Esc or the stop b
   await expect(lane('core-sw1')).toHaveAttribute('data-status', 'not_found', { timeout: 30_000 })
   await expect(lane('edge-r1').locator('li[data-command="show clock"]')).toHaveAttribute('data-step-status', 'ok', { timeout: 30_000 })
   await expect(lane('edge-r1')).toHaveAttribute('data-status', 'running')
+  // No answer yet: the reserved answer column shows the field, decorative and hidden from assistive tech.
+  await expect(view.getByTestId('fleet-answer-field')).toBeVisible()
+  await expect(view.getByTestId('fleet-answer-field')).toHaveAttribute('aria-hidden', 'true')
   // Esc on the focused lane asks first; Cancel keeps it running and the view open.
   await lane('edge-r1').focus()
   await page.keyboard.press('Escape')
@@ -222,6 +225,9 @@ test('fleet: untick a device, Ollama runs one lane by default, Esc or the stop b
   await expect(lane('edge-r1')).toHaveAttribute('data-status', 'cancelled')
   await expect(view.getByTestId('fleet-status')).toHaveAttribute('data-status', 'done', { timeout: 30_000 })
   await expect(view).toBeVisible()
+  // The merged answer replaces the field.
+  await expect(view.getByTestId('fleet-answer')).toContainText('Merged.')
+  await expect(view.getByTestId('fleet-answer-field')).toHaveCount(0)
 
   const rows = (await page.evaluate(() => (window as unknown as W).netaira.audit.list(200))).filter((r) => r.source === 'fleet')
   expect(rows.find((r) => r.command === '(lane)' && r.lane === 'edge-r1')).toMatchObject({ decision: 'cancelled', reason: 'stopped by the user' })

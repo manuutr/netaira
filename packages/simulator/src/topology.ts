@@ -301,3 +301,82 @@ export function portTable(ports: LabPort[], host = '127.0.0.1'): string {
   const rows = ports.map((p) => `${p.name.padEnd(11)}${p.platform.padEnd(10)}${p.role.padEnd(30)}${String(p.ssh).padEnd(7)}${String(p.telnet).padEnd(8)}ssh admin@${host} -p ${p.ssh}`)
   return ['Device     Platform  Role                          SSH    Telnet  Connect', ...rows].join('\n')
 }
+
+// ------------------------------------------------------------------ one end host behind a chain of switches
+
+export interface PlantedHost {
+  ip: string
+  /** Dotted Cisco form, `aabb.cc00.0230`. */
+  mac: string
+  vlan: number
+  /** The access port's description. */
+  name?: string
+}
+
+/**
+ * One switch on the way to the host. `port` is where the host's MAC is learned (the last switch's
+ * `port` is the host's access port); `uplink` is this switch's port toward the switch before it.
+ */
+export interface HostHop {
+  device: Device
+  port: string
+  uplink?: string
+}
+
+/** A port carries the VLAN: a trunk (an access port becomes one) that allows it. */
+function carry(i: Iface, vlan: number): void {
+  if (i.mode !== 'trunk') {
+    i.mode = 'trunk'
+    i.vlan = undefined
+    i.ip = undefined
+    i.mask = undefined
+  }
+  if (i.trunkAllowed && !i.trunkAllowed.includes(vlan)) i.trunkAllowed = [...i.trunkAllowed, vlan].sort((a, b) => a - b)
+}
+
+/** `a`'s neighbour table lists `b` on `ia` (CDP too when both speak it), replacing what that port had. */
+function cable(a: Device, ia: Iface, b: Device, ib: Iface): void {
+  const local = localName(a, ia)
+  a.lldp = a.lldp.filter((n) => n.local !== local && n.local !== ia.name && n.local !== ia.short)
+  a.lldp.push({ local, device: b.hostname, port: remoteName(b, ib), caps: 'B,R', ip: loopbackOf(b) ?? '', holdtime: 120, platform: b.model, chassisId: chassisMac(b), parent: '-', sysDescr: `${b.model} ${b.version}`, ...(CDP.includes(a.platform) && CDP.includes(b.platform) ? { cdp: true } : {}) })
+}
+
+/**
+ * Plant one end host behind a chain of switches so that ARP, the MAC tables and CDP/LLDP agree
+ * along the whole path (Find host): the first switch answers ARP for it on its SVI for the VLAN,
+ * every switch learns its MAC on `port`, and each `port` is cabled to the next switch's `uplink`.
+ * The ports and VLAN are created when missing; neighbour entries on those ports are replaced.
+ */
+export function plantHost(host: PlantedHost, chain: HostHop[]): void {
+  const mac = host.mac.toLowerCase()
+  chain.forEach((hop, k) => {
+    const d = hop.device
+    if (!d.vlans.some((v) => v.id === host.vlan)) d.vlans = [...d.vlans, { id: host.vlan, name: `VLAN${String(host.vlan).padStart(4, '0')}` }].sort((a, b) => a.id - b.id)
+    const out = ensureIface(d, hop.port)
+    out.adminUp = true
+    out.linkUp = true
+    out.errDisabled = undefined
+    if (k === chain.length - 1) {
+      out.mode = 'access'
+      out.vlan = host.vlan
+      out.trunkAllowed = undefined
+      out.ip = undefined
+      out.mask = undefined
+      if (host.name) out.description = host.name
+    } else carry(out, host.vlan)
+    if (hop.uplink) carry(ensureIface(d, hop.uplink), host.vlan)
+    d.mac = [...d.mac.filter((m) => m.mac.toLowerCase() !== mac), { vlan: host.vlan, mac, port: out.short }]
+    if (k === 0) {
+      const svi = d.interfaces.find((i) => new RegExp(`^vlan\\s*${host.vlan}$`, 'i').test(i.name))
+      if (!svi) throw new Error(`plantHost: ${d.hostname} has no SVI for VLAN ${host.vlan}`)
+      d.arp = [...d.arp.filter((a) => a.ip !== host.ip), { ip: host.ip, mac, iface: svi.name, age: 1 }]
+    }
+    const next = chain[k + 1]
+    if (next) {
+      if (!next.uplink) throw new Error(`plantHost: ${next.device.hostname} needs an uplink port`)
+      const ib = ensureIface(next.device, next.uplink)
+      cable(d, out, next.device, ib)
+      cable(next.device, ib, d, out)
+    }
+  })
+}

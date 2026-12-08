@@ -50,7 +50,7 @@ interface Run {
 const sameOwner = (a: object, b: object) => a === b
 
 /** Folders below a folder, the folder included. */
-function subtree(folderId: string, folders: Pick<Folder, 'id' | 'parentId'>[]): Set<string> {
+export function subtree(folderId: string, folders: Pick<Folder, 'id' | 'parentId'>[]): Set<string> {
   const ids = new Set([folderId])
   for (let grew = true; grew; ) {
     grew = false

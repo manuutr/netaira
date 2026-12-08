@@ -43,6 +43,7 @@ function SOURCE_BADGE(r: AuditRow): string | null {
     case 'change-check': return 'change check'
     case 'plan': return 'your plan'
     case 'watch': return 'watch'
+    case 'find-host': return 'find host'
     default: return null
   }
 }

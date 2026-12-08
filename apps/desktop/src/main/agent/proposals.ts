@@ -83,7 +83,8 @@ export interface ChangeProposer {
 export interface ProposalsDeps {
   term: TabControl
   settings: Pick<SettingsService, 'get'>
-  audit: Pick<AuditLog, 'append'>
+  /** `lastId` (optional): the change record lists the ids of a change's audit rows. */
+  audit: Pick<AuditLog, 'append'> & Partial<Pick<AuditLog, 'lastId'>>
   emit: (e: AgentEventBody) => void
   /** Recent redacted device output of a tab, for the copied-line flag. */
   recent?: (tabId: string) => RecentOutput | undefined
@@ -420,6 +421,8 @@ export class Proposals implements ChangeProposer {
     )
 
     const approver = userInfo().username
+    const approvedAt = Date.now()
+    const auditIds: number[] = []
     const kindOf = (i: number) => (checked.verdicts[i]?.kind === 'disruptive' ? 'disruptive' : 'config')
     if (!approved) {
       const reason = why === 'user' ? 'rejected by user' : why === 'timeout' ? 'approval timed out' : 'run cancelled before approval'
@@ -462,7 +465,10 @@ export class Proposals implements ChangeProposer {
       const moved = idx.findIndex((orig, k) => sub.verdicts[k]!.mode !== checked.verdicts[orig]!.mode)
       if (moved >= 0) return refuseSubset(`"${chosen[moved]}" would be typed in another mode without the unticked line(s) above it; tick the line that enters its mode, or untick it too`)
       final = sub
+      const first = this.d.audit.lastId?.()
       for (const c of skipped) this.d.audit.append({ ...base, command: c, kind: 'config', decision: 'rejected', reason: 'unticked by the user (the other lines were approved)', approver, durationMs: null, bytes: null, redactions: null })
+      const last = this.d.audit.lastId?.()
+      if (first !== undefined && last !== undefined) for (let id = first + 1; id <= last; id++) auditIds.push(id)
     }
 
     // Read-only switched on (or the session tagged Production) while the card waited: that wins over the approval.
@@ -510,6 +516,9 @@ export class Proposals implements ChangeProposer {
       hosts,
       ...(ack ? { ack } : {}),
       approver,
+      approvedAt,
+      skipped,
+      auditIds,
       subset: skipped.length > 0,
       ...(opts.suggested ? { suggested: true } : {}),
       ...(opts.authored ? { authored: true } : {}),

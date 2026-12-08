@@ -51,7 +51,7 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
 
 **Next, from the competitor update.** Ranked:
 1. **Built (2026-12-05):** Production/Staging/Lab tags on each session. This reopened the "read-only cannot be changed per host" decision, and settled it this way: a tag can only tighten. Production makes that session behave as if read-only mode were on, for Aira, snippets and Run on many devices. It also blocks Confirm and Roll back of a change approved before the tag, as read-only mode does. It does not block what the user does in the terminal or the Files panel. Staging and Lab are labels and model context; Lab does not unlock anything. Clearing the tag asks for no confirmation, unlike turning off read-only mode: it is a label, and team-wide locks belong in team policy. A per-environment approval policy (for example a written reason for Staging) can follow.
-2. **Built (2026-12-05): change plans an engineer writes** (**Plan a change…**). They run through the same proposal path as Aira's changes: guard, team policy, read-only and Production, one open change per device, card, safety net, checks, Confirm or Roll back. No model is involved, and nothing enters the conversation. The audit source is `plan`. Rollback lines are required only where the device has no safety net. A plan covers one device; plans across devices are out of scope, since running one change across an estate is an estate-wide job. Still to do: saving plans as files and exporting a finished change as Markdown for the ticket.
+2. **Built (2026-12-05): change plans an engineer writes** (**Plan a change…**). They run through the same proposal path as Aira's changes: guard, team policy, read-only and Production, one open change per device, card, safety net, checks, Confirm or Roll back. No model is involved, and nothing enters the conversation. The audit source is `plan`. Rollback lines are required only where the device has no safety net. A plan covers one device; plans across devices are out of scope, since running one change across an estate is an estate-wide job. A finished change can be copied or saved as a Markdown change record (2026-12-08). Still to do: saving plans as files.
 3. **Built as a preview (2026-12-05), off by default: the IOS-XE revert timer.** The owner had no IOS-XE device and chose to build it from Cisco's documentation. It sits behind the setting `iosxeRevertTimer`, and the archive net stays the default. Cisco documents only the four fields of `show archive config rollback timer` (time configured, timer type, timer value, user). There is no backup-file line and no "nothing pending" output, so the design below changed:
    - Netaira takes its own `archive config` snapshot first, so the archive file is known without parsing the arm message.
    - Binding: before arming, a complete read must show no timer field. Right after arming, the read must show an absolute timer of the chosen minutes, and its `absolute|<minutes>|<user>` is the token later reads must match.
@@ -89,3 +89,21 @@ Can vendor APIs (Cisco ACI, Catalyst Center, Fortinet and others) help? Research
    - **Markdown, text and HTML only.** No PDF extractor is a dependency; adding pdf.js is a follow-up (BACKLOG).
    - `disableDocuments` turns it off for a team.
 7. A policy that requires a change window or a written reason.
+
+## Engineers' day-to-day gaps (researched 2026-12-08)
+
+Research: [engineer-daily-gaps-2026-12.md](research/engineer-daily-gaps-2026-12.md). In NAF's 2025 survey, troubleshooting appears to be among the least automated tasks and the most wanted. The chart labels are inferred: 13% fully automated, 65% want it automated. The next additions therefore cut the mechanical part of an investigation or a change window.
+
+**Finish first:** the IOS-XE revert timer leaves preview. This needs one IOS-XE device.
+
+Then, ranked:
+1. **Find a host.** Follow an IP or MAC address through ARP, the MAC table and CDP/LLDP across saved switches, using fleet's walk rules.
+2. **Before/after across a window's devices.** Apply the Check engine to up to 32 selected sessions, with a retry list.
+3. **Traceroute and ping reading** on top of the existing templates. Flag ICMP rate limiting at a middle hop, and show ECMP.
+4. **Change record export and a "decide by" window clock.** The export is already in BACKLOG.
+5. **Rates from counters in Watch:** bps, pps and error deltas between reads.
+
+Decided:
+- **The multi-device before/after (2) is in scope.** It is started by hand, held in memory, never scheduled, capped like fleet, and applies nothing. Governed change runs and firmware pre/post checks stay with estate-wide systems.
+- **A shared terminal view for remote hands is left out.** It would be a new ingress path.
+- **A per-command "syntax check" for Aira is not needed as a new feature.** The approval card already marks commands the platform's tree doesn't recognise.

@@ -8,6 +8,7 @@ import { copyTicketReport, outputExcerpt, scrubTerminalText } from '../../lib/co
 import { platformLabel } from '../../lib/platforms'
 import { notifyError } from '../../lib/connect'
 import { hasTemplate, parseInWorker } from '../../lib/parse-client'
+import { probeKind, readProbe } from '@netaira/parsers/probe'
 import { parseHistory, ParseHistory } from '../../lib/table'
 import { sessionById, useUi } from '../../store'
 import { useBlocks } from './store'
@@ -79,6 +80,7 @@ export class BlockController {
     this.emit()
     this.trackSave(b)
     const platform = b.platform
+    this.read(b)
     // Index lookup first: the end of a show tech costs nothing when no template knows the command.
     if (platform === 'auto' || !hasTemplate(platform, b.command)) return
     const text = this.output(b)
@@ -88,6 +90,16 @@ export class BlockController {
       const prev = parseHistory.push(key, result)
       useBlocks.getState().setParsed(this.tabId, b.id, { result, at: Date.now(), prev })
     })
+  }
+
+  /**
+   * Traceroute and ping reading (E3): local and deterministic, on any platform (the reader knows
+   * the output shapes, so `auto` works too). Linear regexes over capped input: safe on this thread.
+   */
+  private read(b: Block): void {
+    if (!probeKind(b.command)) return
+    const reading = readProbe(b.command, this.output(b))
+    if (reading) useBlocks.getState().setReading(this.tabId, b.id, reading)
   }
 
   /**

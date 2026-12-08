@@ -2,7 +2,7 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { McpStatus, AgentEvent, FrameState, NetairaApi, PasteProgress, PlatformEvent, PromptRequest, RevealTarget, SerialLines, SyncStatus, SessionVitals, TabInfo, VaultInfo } from '@shared/types'
 import type { ChatProgress } from '@shared/workspace-chat'
 import type { MultiEvent } from '@shared/productivity'
-import type { WatchEvent } from '@shared/device-reads'
+import type { MultiCheckEvent, WatchEvent } from '@shared/device-reads'
 import type { ForwardEvent, TransferEvent } from '@shared/files'
 import type { TftpStatus } from '@shared/tftp'
 import type { FleetEvent } from '@shared/fleet'
@@ -284,6 +284,8 @@ const api: NetairaApi = {
   },
   device: {
     neighbors: (tabId) => inv('device:neighbors', { tabId }),
+    findHost: (tabId, query, follow) => inv('device:findHost', { tabId, query, follow }),
+    followHost: (tabId, follow) => inv('device:followHost', { tabId, follow }),
     checkPlan: (tabId) => inv('device:checkPlan', { tabId }),
     checkBefore: (tabId, checks) => inv('device:checkBefore', checks ? { tabId, checks } : { tabId }),
     cancel: (tabId) => inv('device:cancel', { tabId }),
@@ -295,6 +297,16 @@ const api: NetairaApi = {
     stop: (id) => inv('watch:stop', id),
     list: () => inv('watch:list'),
     onEvent: (cb) => on<[WatchEvent]>('watch:event', cb)
+  },
+  multiCheck: {
+    resolve: (targets) => inv('multicheck:resolve', targets),
+    before: (req) => inv('multicheck:before', req),
+    compare: () => inv('multicheck:compare'),
+    retry: () => inv('multicheck:retry'),
+    cancel: () => inv('multicheck:cancel'),
+    discard: () => inv('multicheck:discard'),
+    state: () => inv('multicheck:state'),
+    onEvent: (cb) => on<[MultiCheckEvent]>('multicheck:event', cb)
   },
   workspaceChat: {
     ask: (req) => inv('workspaceChat:ask', req),
@@ -407,7 +419,8 @@ const api: NetairaApi = {
   app: {
     command: (id) => inv('app:command', id),
     info: () => inv('app:info'),
-    saveOutput: (name, text) => inv('app:saveOutput', { name, text })
+    saveOutput: (name, text) => inv('app:saveOutput', { name, text }),
+    saveChangeRecord: (name, text) => inv('app:saveChangeRecord', { name, text })
   },
   settings: {
     get: () => inv('settings:get'),

@@ -1,10 +1,10 @@
 import { create } from 'zustand'
-import type { ChangeReport, CheckId, NeighborView, SnapshotSummary, WatchEvent, WatchInfo } from '@shared/device-reads'
+import { hostPath, type ChangeReport, type CheckId, type FindHostView, type NeighborView, type SnapshotSummary, type WatchEvent, type WatchInfo } from '@shared/device-reads'
 import { useUi } from '../../store'
 import { errorText } from '../../lib/errors'
 import { announce } from '../a11y/LiveRegion'
 
-export type DeviceView = 'neighbors' | 'check' | 'watch' | 'notes'
+export type DeviceView = 'neighbors' | 'check' | 'watch' | 'find' | 'notes'
 
 /** A watch as the panel shows it: the reads so far (newest last), and why it ended. */
 export interface WatchState {
@@ -49,6 +49,24 @@ export function setNeighborDraw(draw: NeighborDraw): void {
   }
 }
 
+const FOLLOW_KEY = 'hopline.findHost.follow'
+const readFollow = (): boolean => {
+  try {
+    return localStorage.getItem(FOLLOW_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+/** Find host: follow saved switches without asking at each hop (remembered on this machine). */
+export function setFollow(follow: boolean): void {
+  useDevice.setState({ follow })
+  try {
+    localStorage.setItem(FOLLOW_KEY, follow ? '1' : '0')
+  } catch {
+    // Storage disabled: the choice holds until the window reloads.
+  }
+}
+
 const SKIP_KEY = 'hopline.changeCheck.skip'
 /** Checks the user unticked, remembered on this machine (a big routing table is the usual one). */
 function readSkip(): CheckId[] {
@@ -65,6 +83,10 @@ interface State {
   skip: CheckId[]
   draw: NeighborDraw
   drawChosen: boolean
+  /** Find host follows saved switches by itself. */
+  follow: boolean
+  /** Find host… was chosen: its view focuses the address field once. */
+  focusFind: boolean
   open: boolean
   view: DeviceView
   /** The tab a read is running on, and what it is doing. */
@@ -74,12 +96,13 @@ interface State {
   reports: Record<string, ChangeReport>
   errors: Record<string, string>
   watches: Record<string, WatchState>
+  finds: Record<string, FindHostView>
 }
 
-export const useDevice = create<State>(() => ({ skip: readSkip(), draw: readDraw(), drawChosen: readDrawChosen(), open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {} }))
+export const useDevice = create<State>(() => ({ skip: readSkip(), draw: readDraw(), drawChosen: readDrawChosen(), follow: readFollow(), focusFind: false, open: false, view: 'neighbors', busy: null, neighbors: {}, plans: {}, reports: {}, errors: {}, watches: {}, finds: {} }))
 
 export function openDevice(view: DeviceView, tabId?: string): void {
-  useDevice.setState({ open: true, view })
+  useDevice.setState({ open: true, view, ...(view === 'find' ? { focusFind: true } : {}) })
   if (!tabId) return
   const s = useDevice.getState()
   // Opening the neighbour view reads them once; Refresh reads again.
@@ -89,7 +112,7 @@ export function openDevice(view: DeviceView, tabId?: string): void {
 
 export const closeDevice = (): void => useDevice.setState({ open: false })
 
-const setFor = <K extends 'neighbors' | 'plans' | 'reports' | 'errors' | 'watches'>(key: K, tabId: string, value: State[K][string] | undefined) =>
+const setFor = <K extends 'neighbors' | 'plans' | 'reports' | 'errors' | 'watches' | 'finds'>(key: K, tabId: string, value: State[K][string] | undefined) =>
   useDevice.setState((s) => {
     const next = { ...s[key] } as Record<string, unknown>
     if (value === undefined) delete next[tabId]
@@ -136,6 +159,34 @@ export function toggleCheck(id: CheckId, on: boolean): void {
   }
 }
 
+// ------------------------------------------------------------------ find host
+
+/** What a screen reader hears when a search ends. */
+const findAnnounce = (v: FindHostView): string => {
+  const path = hostPath(v)
+  return v.state === 'next' ? `${path}. Follow to ${v.next?.name ?? 'the next switch'}?` : [path, v.reason].filter(Boolean).join('. ')
+}
+
+export function findHost(tabId: string, query: string): Promise<void> {
+  return task(tabId, `Finding ${query}…`, async () => {
+    // A new search replaces the last one's result (it was about another address, or an older read).
+    setFor('finds', tabId, undefined)
+    const v = await window.netaira.device.findHost(tabId, query, useDevice.getState().follow)
+    setFor('finds', tabId, v)
+    announce(findAnnounce(v))
+  }).then(() => undefined)
+}
+
+/** Go on to the saved switch the search stopped at. */
+export function followHost(tabId: string): Promise<void> {
+  const to = useDevice.getState().finds[tabId]?.next?.name
+  return task(tabId, `Reading ${to ?? 'the next switch'}…`, async () => {
+    const v = await window.netaira.device.followHost(tabId, useDevice.getState().follow)
+    setFor('finds', tabId, v)
+    announce(findAnnounce(v))
+  }).then(() => undefined)
+}
+
 /** Stop the read running on the tab. */
 export function stopRead(tabId: string): void {
   void window.netaira.device.cancel(tabId).catch(() => undefined)
@@ -172,7 +223,7 @@ export async function discardBefore(tabId: string): Promise<void> {
 
 /** A tab closed: drop what the panel shows for it (main keeps the snapshot by session until quit). */
 export function forgetTab(tabId: string): void {
-  for (const k of ['neighbors', 'plans', 'reports', 'errors'] as const) setFor(k, tabId, undefined)
+  for (const k of ['neighbors', 'plans', 'reports', 'errors', 'finds'] as const) setFor(k, tabId, undefined)
   // Main ends the watch of a closed tab; the panel forgets it.
   setFor('watches', tabId, undefined)
 }

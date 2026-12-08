@@ -572,14 +572,14 @@ export function showVrf(d: Device): string {
   ].join('\n')
 }
 
-export function showArp(d: Device, vrf?: string): string {
+export function showArp(d: Device, vrf?: string, ip?: string): string {
   const macPort = (mac: string): string | undefined => liveMacs(d).find((m) => m.mac === mac)?.port
   const fullPort = (p: string): string => p.replace(/^Et(\d)/, 'Ethernet$1').replace(/^Po(\d)/, 'Port-Channel$1')
   const block = (v?: string): string[] =>
     d.arp
       .filter((a) => {
         const i = d.interfaces.find((x) => x.name === a.iface)
-        return i && isUp(i) && (v === undefined ? !i.vrf : i.vrf === v)
+        return i && isUp(i) && (v === undefined ? !i.vrf : i.vrf === v) && (ip === undefined || a.ip === ip)
       })
       .map((a) => {
         const s = Math.round(a.age * 60)

@@ -1,11 +1,11 @@
-import { isProduction } from '@shared/environment'
+import { environmentOf, isProduction } from '@shared/environment'
 import { classify, redact, type Platform } from '@netaira/guard'
 import { frameOutput, untrustedText } from './untrusted'
 import { archiveSucceeds, type NetState, type PlatformId, type SafetyNetSpec } from '@netaira/cli-model'
 import { randomUUID } from 'node:crypto'
 import { userInfo } from 'node:os'
 import { z } from 'zod'
-import type { AgentEventBody, ChangeNet, ChangePhase, ChangeUpdate, StepStatus } from '@shared/types'
+import type { AgentEventBody, ChangeNet, ChangePhase, ChangeRecordFacts, ChangeUpdate, StepStatus } from '@shared/types'
 import type { ExecResultMsg as ExecResult } from '@shared/host-protocol'
 import { deviceError, hostBound } from '@shared/cli'
 import type { AuditLog } from '../db/audit'
@@ -60,9 +60,13 @@ const CARD_OUTPUT_CHARS = 3000
 export interface ChangesDeps {
   term: TabControl
   settings: Pick<SettingsService, 'get'>
-  audit: Pick<AuditLog, 'append'>
+  /** `lastId` (optional): lets the change record list the ids of its audit rows. */
+  audit: Pick<AuditLog, 'append'> & Partial<Pick<AuditLog, 'lastId'>>
   emit: (e: AgentEventBody) => void
 }
+
+/** Phases a change can end in; with no action left, the card offers the change record. */
+const FINAL: ReadonlySet<ChangePhase> = new Set(['confirmed', 'rolled-back', 'expired', 'failed', 'unknown'])
 
 export interface ApprovedChange {
   proposalId: string
@@ -93,6 +97,12 @@ export interface ApprovedChange {
   authored?: boolean
   /** Who sent it, for the audit (`agent` when unset). An `mcp` change: the user reads the checks and decides. */
   source?: 'plan' | 'mcp'
+  /** When the user approved it (epoch ms; the change record). */
+  approvedAt?: number
+  /** Lines on the card the user left unticked. */
+  skipped?: string[]
+  /** The audit rows of this change so far (the unticked lines'), then every row Changes writes or brackets. */
+  auditIds?: number[]
 }
 
 /** The change has an undo: a device net, or rollback lines. */
@@ -117,6 +127,12 @@ interface OpenChange {
   partial: boolean
   busy: boolean
   waiters: ((o: Outcome) => void)[]
+  /** What reached the device (the change record). */
+  applied: ChangeRecordFacts['applied']
+  appliedLines: string[]
+  stoppedAt?: string
+  /** Who decided the final state (absent: the device or Netaira). */
+  decidedBy?: string
 }
 
 export const VerificationInput = z.strictObject({
@@ -168,13 +184,54 @@ export class Changes {
       ...(o.c.suggested && o.phase === 'awaiting' ? { message: 'Suggest mode: the model cannot check its own change. Read the output and decide.' } : {}),
       ...(o.c.source === 'mcp' && o.phase === 'awaiting' ? { message: 'An outside agent proposed this change. Compare each check with what it expected, then confirm or roll back.' } : {}),
       ...(o.c.authored && o.phase === 'awaiting' ? { message: o.c.verify.length ? 'Your plan is applied. Compare each check with what you expected, then confirm or roll back.' : 'Your plan is applied. Check the device, then confirm or roll back.' } : {}),
+      ...(!actions.length && FINAL.has(o.phase) ? { record: this.record(o) } : {}),
       ...u
     })
   }
 
+  /** What main knows of a finished change, for the card's change record. */
+  private record(o: OpenChange): ChangeRecordFacts {
+    const c = o.c
+    const env = environmentOf(c.tab.session)
+    return {
+      device: c.hosts[0] || c.tab.session.name,
+      session: c.tab.session.name,
+      platform: c.platform,
+      ...(env ? { environment: env } : {}),
+      source: c.suggested ? 'suggest' : c.authored ? 'plan' : c.source === 'mcp' ? 'mcp' : 'agent',
+      approver: c.approver,
+      approvedAt: c.approvedAt ?? Date.now(),
+      approved: [...c.commands],
+      skipped: [...(c.skipped ?? [])],
+      applied: o.applied,
+      appliedLines: [...o.appliedLines],
+      ...(o.stoppedAt !== undefined ? { stoppedAt: o.stoppedAt } : {}),
+      ...(o.snapshot ? { snapshot: o.snapshot } : {}),
+      decidedAt: Date.now(),
+      ...(o.decidedBy ? { decidedBy: o.decidedBy } : {}),
+      auditIds: [...(c.auditIds ?? [])]
+    }
+  }
+
+  /**
+   * Run a synchronous call that writes audit rows and keep their ids on the change. `append` is
+   * synchronous, so the rows between `lastId()` before and after are exactly the call's.
+   */
+  private tracked<T>(c: ApprovedChange, fn: () => T): T {
+    const before = this.d.audit.lastId?.()
+    const r = fn()
+    const after = this.d.audit.lastId?.()
+    if (before !== undefined && after !== undefined) for (let id = before + 1; id <= after; id++) (c.auditIds ??= []).push(id)
+    return r
+  }
+
+  private append(c: ApprovedChange, e: Parameters<ChangesDeps['audit']['append']>[0]): void {
+    this.tracked(c, () => this.d.audit.append(e))
+  }
+
   /** A summary audit row for a step of the flow (armed, verified, confirmed, rolled back, expired). */
   private note(c: ApprovedChange, command: string, decision: 'executed' | 'refused' | 'error' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown', reason: string, approver: string | null, source: 'agent' | 'safety-net' = 'safety-net'): void {
-    this.d.audit.append({ ...this.base(c.tab), source, command, kind: 'config', decision, reason, approver, durationMs: null, bytes: null, redactions: null, runId: c.runId })
+    this.append(c, { ...this.base(c.tab), source, command, kind: 'config', decision, reason, approver, durationMs: null, bytes: null, redactions: null, runId: c.runId })
   }
 
   private opts(signal?: AbortSignal) {
@@ -193,7 +250,7 @@ export class Changes {
     const v = classify(command, c.platform as Platform)
     if (v.kind !== 'read') {
       const reason = `refused: "${command}" is not read-only (${v.reason})`
-      this.d.audit.append({ ...this.base(c.tab), source: 'safety-net', command, kind: v.kind, decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null, runId: c.runId })
+      this.append(c, { ...this.base(c.tab), source: 'safety-net', command, kind: v.kind, decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null, runId: c.runId })
       return { r: { status: 'error', output: '', durationMs: 0, bytes: 0, error: reason }, ok: false, text: reason }
     }
     const r = await this.d.term.exec(c.tab, v.command, 'read', this.opts(signal))
@@ -206,7 +263,7 @@ export class Changes {
     const text = red.text
     const ok = r.status === 'ok' && (kind === 'read' || (deviceError(c.platform, r.output) === null && !failedBy(failed, text)))
     const decision = r.status === 'ok' ? 'executed' : r.status === 'error' ? 'error' : r.status
-    this.d.audit.append({
+    this.append(c, {
       ...this.base(c.tab),
       source: 'safety-net',
       command,
@@ -228,13 +285,13 @@ export class Changes {
    */
   async apply(ctx: ChangeContext, c: ApprovedChange): Promise<ToolResult> {
     const { runId, signal } = ctx
-    const o: OpenChange = { c, phase: 'applying', verify: [], partial: false, busy: true, waiters: [], misses: 0 }
+    const o: OpenChange = { c, phase: 'applying', verify: [], partial: false, busy: true, waiters: [], misses: 0, applied: 'none', appliedLines: [] }
     // H1: checked again here, synchronously before the change is registered (two cards may have
     // been approved one after the other; the check before the card cannot see the later one).
     const other = this.activeOn(c.tab.session.id)
     if (other) {
       const message = `Another change is open on this device ("${other.commands[0] ?? ''}"${other.commands.length > 1 ? ' …' : ''}): confirm or roll it back on its card first. Nothing was sent.`
-      for (const line of c.commands) this.d.audit.append({ ...this.base(c.tab), source: c.source ?? 'agent', command: line, kind: 'config', decision: 'refused', reason: message, approver: c.approver, durationMs: null, bytes: null, redactions: null, runId })
+      for (const line of c.commands) this.append(c, { ...this.base(c.tab), source: c.source ?? 'agent', command: line, kind: 'config', decision: 'refused', reason: message, approver: c.approver, durationMs: null, bytes: null, redactions: null, runId })
       o.phase = 'failed'
       this.update(o, { message })
       return { text: `REFUSED: ${message} Propose this change again after the user has decided on the open one.`, isError: true }
@@ -310,7 +367,7 @@ export class Changes {
           return this.d.term.exec(c.tab, line, kind, isNet ? { ...opts, net: true } : opts)
         },
         report: (line, kind, r) => {
-          if (!lastNet) return ctx.report(sid, line, kind, r, c.approver).text
+          if (!lastNet) return this.tracked(c, () => ctx.report(sid, line, kind, r, c.approver)).text
           const n = this.recordNet(c, line, 'config', r, c.approver)
           step(line, r, n.text, n.ok, sid)
           return this.framed(c, line, n.text)
@@ -321,6 +378,9 @@ export class Changes {
       c.commands
     )
     transcript.push(...run.transcript)
+    o.appliedLines = run.applied ? [...c.commands] : c.commands.slice(0, run.typed)
+    o.applied = run.applied ? 'all' : run.uncertain ? 'uncertain' : run.partial ? 'partial' : run.typed > 0 ? 'discarded' : 'none'
+    if (run.stoppedAt !== undefined) o.stoppedAt = run.stoppedAt
     const where = run.atExec ? '' : ` WARNING: the session is still in ${run.endMode} mode, not at the exec prompt.`
     // M2: from here on the change is bound to the device the prompt shows (the hostname it had, or
     // one an approved line set), not to every name a proposed line mentioned.
@@ -412,14 +472,14 @@ export class Changes {
       const stepId = randomUUID()
       if (verdict.kind !== 'read') {
         const reason = `"${v.command}" is not read-only (${verdict.reason})`
-        this.d.audit.append({ ...this.base(c.tab), source: c.source ?? 'agent', command: v.command, kind: verdict.kind, decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null, runId })
+        this.append(c, { ...this.base(c.tab), source: c.source ?? 'agent', command: v.command, kind: verdict.kind, decision: 'refused', reason, approver: null, durationMs: null, bytes: null, redactions: null, runId })
         o.verify.push({ command: v.command, expect: v.expect, status: 'refused', output: reason })
         verifyText.push(`### ${v.command}\nREFUSED: ${reason}`)
         continue
       }
       this.d.emit({ type: 'step', runId, stepId, command: verdict.command, status: 'running', kind: 'read', reason: `verify: ${v.expect}` })
       const r = await this.d.term.exec(c.tab, verdict.command, 'read', { timeoutMs: opts.timeoutMs, capBytes: opts.capBytes, signal })
-      const res = ctx.report(stepId, verdict.command, 'read', r, null)
+      const res = this.tracked(c, () => ctx.report(stepId, verdict.command, 'read', r, null))
       const shown = untrustedText(r.output).text
       o.verify.push({ command: verdict.command, expect: v.expect, status: r.status === 'ok' ? 'ok' : r.status, output: shown.length > CARD_OUTPUT_CHARS ? shown.slice(0, CARD_OUTPUT_CHARS) + '\n…' : shown })
       verifyText.push(`### ${verdict.command}\nExpected: ${v.expect}\n${res.text}`)
@@ -538,6 +598,7 @@ export class Changes {
   private finish(o: OpenChange, outcome: Outcome, message: string, approver: string | null): void {
     if (o.timer) clearTimeout(o.timer)
     o.phase = outcome
+    if (approver) o.decidedBy = approver
     o.busy = false
     this.open.delete(o.c.proposalId)
     this.note(o.c, o.c.commands[0] ?? '(change)', outcome, message, approver)

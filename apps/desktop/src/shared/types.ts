@@ -644,6 +644,46 @@ export interface ChangeUpdate {
   partial?: boolean
   /** The user may still confirm or roll back. */
   actions?: ('confirm' | 'rollback')[]
+  /** Once the change is final (no action left): what main knows for the change record. */
+  record?: ChangeRecordFacts
+}
+
+/**
+ * The facts of a finished change that only main knows, for "Copy change record" (the card adds
+ * the reason, net, checks and outcome message it already holds). Lines and names are as approved;
+ * the renderer redacts everything again when it writes the Markdown.
+ */
+export interface ChangeRecordFacts {
+  /** The hostname the change was bound to (the prompt's), else the session name. */
+  device: string
+  session: string
+  platform: string
+  environment?: SessionEnvironment
+  /** Who proposed it: Aira, Aira in suggest mode, the engineer's plan, or an outside agent (MCP). */
+  source: 'agent' | 'suggest' | 'plan' | 'mcp'
+  approver: string
+  approvedAt: number
+  /** The ticked lines, in order. */
+  approved: string[]
+  /** Lines on the card the user left unticked. */
+  skipped: string[]
+  /**
+   * What reached the device: `all`, `partial` (the first `applied` lines are live), `discarded`
+   * (typed into a candidate, then discarded), `none` (nothing typed), `uncertain` (a commit did not
+   * report back: it may be live).
+   */
+  applied: 'all' | 'partial' | 'discarded' | 'none' | 'uncertain'
+  /** The approved lines the device accepted. */
+  appliedLines: string[]
+  /** The line the device rejected. */
+  stoppedAt?: string
+  /** IOS-XE: the archive file taken before the change. */
+  snapshot?: string
+  /** When the change reached this final state, and who decided (absent: the device or Netaira). */
+  decidedAt: number
+  decidedBy?: string
+  /** The audit rows of this change, in order. */
+  auditIds: number[]
 }
 
 /** Auto-detect progress for one tab (main → renderer, channel `term:platform`). */
@@ -723,7 +763,7 @@ export interface AuditRow {
    * `fleet`: a fleet run (F10): a worker's command, a refusal, or the scope's topology walk.
    * `tftp`: the built-in TFTP server (start, stop, transfers, refusals; docs/design/TFTP.md).
    */
-  source: 'agent' | 'plan' | 'mcp' | 'outside-tool' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'tftp'
+  source: 'agent' | 'plan' | 'mcp' | 'outside-tool' | 'user' | 'app' | 'snippet' | 'multi' | 'backup' | 'transfer' | 'forward' | 'fleet' | 'capture' | 'safety-net' | 'neighbors' | 'change-check' | 'watch' | 'find-host' | 'tftp'
   command: string
   kind: string
   decision: 'executed' | 'blocked' | 'refused' | 'rejected' | 'timeout' | 'capped' | 'error' | 'inserted' | 'cancelled' | 'verified' | 'not-verified' | 'confirmed' | 'rolled-back' | 'expired' | 'unknown'
@@ -1342,6 +1382,8 @@ export interface NetairaApi {
   packets: import('./packets').PacketsApi
   device: import('./device-reads').DeviceReadsApi
   watch: import('./device-reads').WatchApi
+  /** Check across a change window's devices (main/productivity/multi-check.ts). */
+  multiCheck: import('./device-reads').MultiCheckApi
   /** SFTP/SCP file transfers (shared/files.ts). */
   transfer: TransferApi
   /** Port forwarding per tab (shared/files.ts). */
@@ -1412,6 +1454,8 @@ export interface NetairaApi {
     info(): Promise<AppInfo>
     /** File › Save output as…: main asks where (its own dialog) and writes the text there. */
     saveOutput(name: string, text: string): Promise<string | null>
+    /** A finished change's record (a `.md` name): main's own save dialog, then main writes it. */
+    saveChangeRecord(name: string, text: string): Promise<string | null>
   }
   settings: {
     get(): Promise<Settings>

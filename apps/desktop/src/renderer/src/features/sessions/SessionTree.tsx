@@ -12,6 +12,7 @@ import { FocusFrame } from '../../design/FocusFrame'
 import { SessionStatusWithUnsaved } from '../layout/StatusGlyph'
 import { openImport } from '../import/store'
 import { backupNow, openBackups } from '../backups/store'
+import { useMultiCheck } from '../multicheck/store'
 import { useMulti } from '../multi/store'
 import { useFleet } from '../fleet/store'
 import { askConfirm } from '../../lib/confirm'
@@ -659,6 +660,9 @@ export function SessionTree(): React.JSX.Element {
               <CM.Item className={menuItem} onSelect={() => useFleet.getState().show({ sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
                 Investigate across devices…
               </CM.Item>
+              <CM.Item className={menuItem} onSelect={() => useMultiCheck.getState().show({ sessions: list.map((x) => x.id), folders: folderKeys.map(idOf) })}>
+                {many ? `Check ${keys.length} selected…` : 'Check this device…'}
+              </CM.Item>
               <CM.Separator className={sep} />
               <CM.Item className={menuItem} disabled={!list.length} onSelect={() => void backupNow(list.map((x) => x.id))}>
                 {many ? `Back up ${list.length} configs` : 'Back up config'}
@@ -738,6 +742,9 @@ export function SessionTree(): React.JSX.Element {
         </CM.Item>
         <CM.Item className={menuItem} onSelect={() => useFleet.getState().show({ folders: keys.filter((k) => !isSessionKey(k)).map(idOf), sessions: keys.filter(isSessionKey).map(idOf) })}>
           Investigate across devices…
+        </CM.Item>
+        <CM.Item className={menuItem} onSelect={() => useMultiCheck.getState().show({ folders: keys.filter((k) => !isSessionKey(k)).map(idOf), sessions: keys.filter(isSessionKey).map(idOf) })}>
+          Check these devices…
         </CM.Item>
         <CM.Separator className={sep} />
         <CM.Item className={menuItem} disabled={!folderSessions(keys).length} onSelect={() => void backupNow(folderSessions(keys))}>

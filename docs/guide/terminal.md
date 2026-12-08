@@ -16,7 +16,7 @@ The strip at the top of each pane names the session and, while the device is in 
 - In **Open connections**, Up and Down move between rows, Enter activates the focused tab and Delete closes it. Drag a row to reorder it or drop it onto a terminal to create a split.
 - Closing a tab or the window with live sessions asks first ("Close N sessions?").
 
-The tab menu (right-click a tab) has Save as session, Files, Port forwarding, Run on…, Send to…, Back up config and Config history….
+The tab menu (right-click a tab) has Save as session, Set a change window…, Files, Port forwarding, Run on…, Send to…, Back up config and Config history….
 
 ## Splits
 
@@ -151,6 +151,12 @@ On IOS, IOS-XE, NX-OS, EOS and ASA, configuration you enter takes effect at once
 
 ![Closing core-sw1 with configuration not saved: Cancel, Save first, Close anyway](img/unsaved-close.png)
 
+## Change window
+
+A reminder of when to decide, so a rollback still fits in your window. Choose **Set a change window…** in the tab menu or the command palette, enter when the window ends and how long a rollback takes. The strip then shows **Decide by 21:15**: the end of the window minus the rollback time. It turns amber 10 minutes before that time and red once it has passed; hover it for the end of the window, click it to change or clear it.
+
+It is only a reminder. Netaira blocks nothing and sends nothing when the time comes. The window belongs to that tab: it stays through a reconnect and is gone when you close the tab or quit. A time earlier than now means tomorrow. When it is set, a [change record](ai-assistant.md#change-record) includes it.
+
 On IOS and IOS-XE, a ping or traceroute that runs for more than 5 seconds shows **Ctrl+Shift+6 to stop** beside the run timer: that is the device's break key, and Netaira sends it unchanged.
 
 ## Command blocks
@@ -164,3 +170,9 @@ Netaira splits the terminal into blocks: a prompt, its command, and the output u
 - **Wide output beside a panel.** Output kept at its own width (`show interfaces status`, a long log) wraps to the pane when it would fit the pane at its widest but a panel or a split has made it narrower, so the prompt and the left edge stay in view. **Fit columns** in the strip puts the columns back, with sideways scrolling; your choice holds for that terminal. Output wider than the pane has ever been keeps its columns.
 - **Re-run is safe.** The guard classifies the command first. A read-only command runs through the same checked path as the assistant's commands. Anything else (configuration, disruptive or unknown) is only typed at the prompt, without Enter, for you to review. Every re-run is in the audit log.
 - **Show as table** parses the output with the bundled TextFSM templates when one matches. Drag the grip at the top of the viewer, or focus it and press ↑ or ↓. Shift makes a larger adjustment, Home restores the default, and End expands the table. Netaira remembers the height. See [Productivity › Parsed tables](productivity.md#parsed-tables).
+- **Traceroute and ping are read for you.** When a traceroute or ping block finishes, a short note on the right of its first lines says what the output means. Netaira reads it on this computer, with fixed rules and no model, and sends nothing. The note shows for the latest block, and for any block you hover or pick. It sits beside rows with room, wraps in a narrow pane, and never covers output.
+  - A middle hop that drops probes while a later hop drops fewer: *Hop 3 doesn't answer every probe, but later hops do: usually ICMP rate limiting on hop 3, not loss through it.* Loss that carries on to the end is not called rate limiting.
+  - Several addresses on one hop are equal-cost paths (ECMP), and the note names them. The same addresses repeating hop after hop are a routing loop.
+  - Where answers stop (*No answer after hop 2 (10.0.23.3).*), and a hop that answers `!A`, `!H` or `!N`. A trace that ends at another address than the one you traced (a router answering from its interface) is not called cut.
+  - A ping gets one line: replies, which echoes were lost, and min/avg/max. IOS's `!.!!.` reads *3 of 5 replies (60%); the 2nd and 5th timed out*. A lone first `.` is the usual wait for ARP.
+  - It reads IOS, IOS-XE, IOS-XR, ASA, NX-OS, EOS, Junos and FortiOS output. **Ask Aira** on the toolbar is still there for anything the note doesn't cover.

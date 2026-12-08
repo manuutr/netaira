@@ -1,7 +1,9 @@
 import { EQUIVALENTS, type PlatformId } from '@netaira/cli-model'
-import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type NeighborLink, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
+import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type FindHostEvidence, type FindHostHop, type FindHostView, type NeighborLink, type NeighborMatchBy, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
 import type { Session, SessionPlatform } from '@shared/types'
-import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS } from '../fleet/topology'
+import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
+import { exclusion, nearSeed, type ScopeRepo } from '../fleet/scope'
+import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findMac, isChannel, macHex, parseTarget, sviVlan } from './find-host'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
 import { sameHost } from '@shared/cli'
@@ -266,14 +268,15 @@ export function checkCommands(platform: string): { id: CheckId; label: string; c
 /** At most this many sessions keep a before snapshot (the oldest is dropped). */
 const MAX_SNAPSHOTS = 32
 
-interface Snapshot {
+export interface Snapshot {
   summary: SnapshotSummary
   reads: CheckRead[]
 }
 
 export interface DeviceReadsDeps {
   runner: GuardedRunner
-  repo: { listSessions(): Session[] }
+  /** Find host follows CDP/LLDP to saved sessions by fleet's rules, so it needs the folders, credentials and host keys too. */
+  repo: Pick<ScopeRepo, 'listSessions'> & Partial<Pick<ScopeRepo, 'listFolders' | 'getCredential' | 'hostKeys'>>
   /**
    * The background connection Watch and backups use (stored credentials only, no prompts, no
    * window), so the reads never scroll through the user's terminal (G12). Absent in some tests.
@@ -291,12 +294,116 @@ export function readsInBackground(s: Session): boolean {
   return s.protocol === 'ssh' && !s.ephemeral && (!!s.credentialId || !!s.options?.ssh?.useAgent)
 }
 
+/** Reads a batch of read-only commands on one device, through the guard; `note` goes to the audit row. */
+export type ReadBatch = (commands: string[], note: string) => Promise<{ hostname: string; results: (ReadStep & { output: string })[] }>
+
+/**
+ * One change-check snapshot of a device: the platform's check commands (all, or `only`), parsed
+ * into tables where a template or a built-in parser reads them, with the route-summary fallback
+ * for a routing table larger than Netaira keeps. `read` decides where the commands run (the open
+ * tab, or a background connection for a multi-device check). Each snapshot has its own parse
+ * budget, so one device's output never leaves another's unparsed (text vs table: false findings).
+ * `counts`: checks to read as per-protocol route counts straight away (the before snapshot did).
+ */
+export async function takeSnapshot(sessionId: string, platform: string, read: ReadBatch, note: string, only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
+  const all = checkCommands(platform)
+  if (!all.length) throw new Error(`Netaira has no change-check commands for this platform (${platform || 'not set'})`)
+  const summary = ROUTE_SUMMARY[platform as PlatformId]
+  const checks = (only?.length ? all.filter((c) => only.includes(c.id)) : all).map((c) => (c.id === 'routes' && summary && counts.has(c.id) ? { ...c, command: summary } : c))
+  if (!checks.length) throw new Error('Choose at least one check')
+  const { hostname, results } = await read(checks.map((c) => c.command), note)
+  const budget = { remainingMs: RUN_PARSE_BUDGET_MS }
+  const reads: CheckRead[] = []
+  for (const [i, c] of checks.entries()) {
+    const r = results[i]!
+    let one: CheckRead = { id: c.id, label: c.label, command: c.command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
+    if (r.status === 'ok' && c.command === summary && c.id === 'routes') {
+      one = countsRead(one, platform, r)
+    } else if (r.status === 'ok') {
+      if (r.output.startsWith('…\n')) one.truncated = true
+      const t = await parseTable(platform, c.command, r.output, budget)
+      if (t?.rows.length) {
+        one.table = { headers: t.headers, rows: t.rows.map((row) => row.map((x) => (Array.isArray(x) ? x.join(', ') : x))) }
+        if (t.totalRows) one.truncated = true
+      } else {
+        const own = builtinTable(platform, c.command, r.output)
+        if (own) one.table = own
+      }
+    }
+    // The routing table is larger than Netaira keeps (cut to 64 KB, stopped at the output
+    // cap, or still scrolling at the timeout): compare route counts per protocol instead. A summary
+    // that fails or has no counts leaves the read as it was, so it still cannot be compared.
+    if (one.id === 'routes' && summary && c.command !== summary && (one.truncated || r.status === 'capped' || r.status === 'timeout')) {
+      const { results: more } = await read([summary], `${note}, route counts`)
+      const s = more[0]
+      if (s?.status === 'ok' && routeCounts(platform, s.output)) one = countsRead({ ...one, command: summary }, platform, s)
+    }
+    reads.push(one)
+  }
+  const snapshotSummary: SnapshotSummary = {
+    sessionId,
+    device: hostname,
+    platform,
+    at: Date.now(),
+    checks: reads.map((r) => ({ id: r.id, label: r.label, command: r.command, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.table ? { rows: r.table.rows.length } : {}), ...(r.truncated ? { truncated: true } : {}), ...(r.counts ? { counts: true } : {}) }))
+  }
+  return { summary: snapshotSummary, reads }
+}
+
+/** A route-summary read as a counts table; without counts it is a failed read, never "no routes". */
+function countsRead(base: CheckRead, platform: string, r: { status: CheckRead['status']; output: string }): CheckRead {
+  const table = routeCounts(platform, r.output)
+  const { truncated: _t, table: _old, reason: _r, ...rest } = base
+  if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Netaira could read' }
+  return { ...rest, status: 'ok', output: r.output, table, counts: true }
+}
+
+/** The after snapshot for a before one: the same checks, and route counts where the before had them. */
+export function afterPlan(was: Snapshot): { only: CheckId[]; counts: Set<CheckId> } {
+  return { only: was.reads.map((r) => r.id), counts: new Set(was.reads.filter((r) => r.counts).map((r) => r.id)) }
+}
+
+/** Compare two snapshots of one device; refused when the prompt shows another device than before. */
+export function compareWith(was: Snapshot, now: Snapshot): ChangeReport {
+  if (was.summary.device && now.summary.device && was.summary.device.toLowerCase() !== now.summary.device.toLowerCase())
+    throw new Error(`The prompt now shows "${now.summary.device}", but the before snapshot was taken on "${was.summary.device}" (a nested ssh/telnet session?)`)
+  const { checks, headline } = compareSnapshots(was.reads, now.reads)
+  return { before: was.summary, after: now.summary, checks, headline }
+}
+
+/** Find host: at most this many devices in one path (the start device included). */
+export const MAX_FIND_HOPS = 8
+/** Walks kept for Follow (the oldest is dropped). */
+const MAX_WALKS = 32
+
+/** Read-only commands on one device, one at a time; `close` ends the background connection. */
+interface Reader {
+  hostname: string
+  run(command: string): Promise<ReadStep & { output: string }>
+  close(): void
+}
+
+/** A Find host walk between clicks: the view so far, and the saved switch Follow would go to. */
+interface Walk {
+  view: FindHostView
+  seed: Session
+  visited: Set<string>
+  /** 12 hex digits, once known. */
+  mac?: string
+  vlan?: string
+  pending?: Session
+}
+
+/** Truncated output (the 64 KB tail is kept) can never answer "not here". */
+const cut = (output: string): boolean => output.startsWith('…\n')
+
 const NOT_EXEC = 'The session is in configuration mode. Leave it (end or exit) and try again: show commands only run at the exec prompt.'
 
 export class DeviceReads {
   private readonly snapshots = new Map<string, Snapshot>()
   /** Tabs with a read running, and how to stop it. */
   private readonly busy = new Map<string, AbortController>()
+  private readonly walks = new Map<string, Walk>()
 
   constructor(private readonly d: DeviceReadsDeps) {}
 
@@ -344,13 +451,223 @@ export class DeviceReads {
     })
   }
 
+  // ---------------------------------------------------------------- find host
+
+  /**
+   * Find a host by IPv4 or MAC address, starting from the tab's device: ARP for the MAC, the MAC
+   * table for the port, port-channel members, then the CDP/LLDP neighbour on that port. A
+   * neighbour that is a saved session is offered (`next`), or followed when `follow` is on and
+   * fleet's walk rules allow it. Reads on other devices use background connections with stored
+   * credentials; nothing is kept but the walk itself, in memory, for Follow.
+   */
+  async findHost(tabId: string, query: string, follow: boolean): Promise<FindHostView> {
+    const target = parseTarget(query)
+    return this.once(tabId, async () => {
+      const tab = this.tab(tabId)
+      if (!FIND_COMMANDS[tab.session.platform]) throw new Error(`Find host works on ${FIND_PLATFORMS} (this session's platform is ${tab.session.platform || 'not set'})`)
+      const text = target.kind === 'ip' ? target.ip : target.mac
+      const view: FindHostView = { tabId, query: text, ...(target.kind === 'ip' ? { ip: target.ip } : { mac: target.mac }), hops: [], state: 'stopped', reason: '', at: Date.now() }
+      const walk: Walk = { view, seed: tab.session, visited: new Set([tab.session.id]), ...(target.kind === 'mac' ? { mac: macHex(target.mac)! } : {}) }
+      this.walks.delete(tabId)
+      this.walks.set(tabId, walk)
+      while (this.walks.size > MAX_WALKS) this.walks.delete(this.walks.keys().next().value!)
+      await this.guarded(walk, async () => {
+        const r = await this.reader(tabId, 'find-host', `find host ${text}`)
+        try {
+          await this.hop(walk, r, tab.session, true)
+        } finally {
+          r.close()
+        }
+        if (follow) await this.onward(walk, tabId)
+      })
+      return { ...view, at: Date.now() }
+    })
+  }
+
+  /** Go on to the saved switch the walk stopped at; with `follow`, keep following by the rules. */
+  async followHost(tabId: string, follow: boolean): Promise<FindHostView> {
+    return this.once(tabId, async () => {
+      const walk = this.walks.get(tabId)
+      if (!walk?.pending || walk.view.state !== 'next') throw new Error('There is no switch to follow: find the host again')
+      await this.guarded(walk, async () => {
+        await this.step(walk, tabId)
+        if (follow) await this.onward(walk, tabId)
+      })
+      return { ...walk.view, at: Date.now() }
+    })
+  }
+
+  /** Keep following while the next switch may be followed by itself. */
+  private async onward(walk: Walk, tabId: string): Promise<void> {
+    while (walk.view.state === 'next' && walk.view.next?.auto) await this.step(walk, tabId)
+  }
+
+  /** Stop and errors end the walk with a reason; the hops read so far stay. */
+  private async guarded(walk: Walk, fn: () => Promise<void>): Promise<void> {
+    try {
+      await fn()
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      this.end(walk, 'stopped', msg === 'Stopped' ? 'Stopped.' : msg)
+    }
+  }
+
+  private end(walk: Walk, state: FindHostView['state'], reason: string): void {
+    walk.view.state = state
+    walk.view.reason = reason
+    walk.view.next = undefined
+    walk.pending = undefined
+  }
+
+  /** Connect to the pending saved switch in the background and read it. */
+  private async step(walk: Walk, tabId: string): Promise<void> {
+    const s = walk.pending!
+    walk.pending = undefined
+    walk.view.next = undefined
+    walk.visited.add(s.id)
+    const signal = this.busy.get(tabId)?.signal
+    if (!this.d.host) return this.end(walk, 'stopped', `Netaira can't open a background connection to ${s.name} here`)
+    let id: string
+    try {
+      id = (await this.d.host.openBackground(s.id, signal)).tabId
+    } catch (e) {
+      if (signal?.aborted) throw new Error('Stopped')
+      return this.end(walk, 'stopped', `Could not connect to ${s.name}: ${e instanceof Error ? e.message : String(e)}.`)
+    }
+    const bg = this.d.runner.term.get(id)
+    const at = bg ? await this.d.runner.term.prompt(bg) : null
+    const run = this.runOn(id, true, s, 'find-host', `find host ${walk.view.query}`, signal)
+    try {
+      if (!at || at.mode === 'config') return this.end(walk, 'stopped', `${s.name} did not reach the exec prompt.`)
+      await this.hop(walk, { hostname: at.hostname, run, close: () => {} }, s, false)
+    } finally {
+      this.d.host.close(id)
+    }
+  }
+
+  /** Read one device: ARP (first device, IP lookups), the MAC table, port-channel members, the neighbour on the port. */
+  private async hop(walk: Walk, r: Reader, s: Session, first: boolean): Promise<void> {
+    const v = walk.view
+    const platform = s.platform as SessionPlatform
+    const cmds = FIND_COMMANDS[platform]
+    if (!cmds) return this.end(walk, 'stopped', `${s.name} is ${platform || 'of an unknown platform'}; Find host works on ${FIND_PLATFORMS}.`)
+    const h: FindHostHop = { sessionId: s.id, device: s.name, platform, evidence: [] }
+    v.hops.push(h)
+    const read = async (command: string) => {
+      const x = await r.run(command)
+      const e: FindHostEvidence = { command, status: x.status, ...(x.reason ? { reason: cleanLine(x.reason) } : {}) }
+      h.evidence.push(e)
+      return { ...x, e }
+    }
+    const failed = (x: { command: string; status: string; reason?: string }) => this.end(walk, 'stopped', `${s.name}: ${x.command} ${x.status === 'error' ? 'failed' : `ended with ${x.status}`}${x.reason ? `: ${cleanLine(x.reason)}` : ''}.`)
+    let routed: string | undefined
+    if (first && v.ip) {
+      const x = await read(cmds.arp(v.ip))
+      if (x.status !== 'ok') return failed(x)
+      const a = findArp(x.output, x.command, v.ip)
+      if (a) x.e.line = a.line
+      if (!a) return this.end(walk, 'stopped', cut(x.output) ? `The ARP table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.` : `${s.name} has no ARP entry for ${v.ip}. Start from the host's gateway, or enter its MAC address.`)
+      if (a.incomplete) return this.end(walk, 'stopped', `The ARP entry for ${v.ip} on ${s.name} is incomplete: the host does not answer ARP.`)
+      walk.mac = macHex(a.mac)!
+      v.mac = a.mac
+      walk.vlan = sviVlan(a.iface)
+      // ARP on a routed port: the host is cabled to it, no MAC table involved.
+      if (!walk.vlan && a.iface) routed = a.iface
+    }
+    const x = await read(cmds.mac(walk.mac!))
+    if (x.status !== 'ok') return failed(x)
+    const m = findMac(platform, x.output, x.command, walk.mac!, walk.vlan)
+    if (m) x.e.line = m.line
+    if (m?.own) return this.end(walk, 'stopped', `${v.mac} is ${s.name}'s own address (${m.port}).`)
+    if (!m && !routed) return this.end(walk, 'stopped', cut(x.output) ? `The MAC table of ${s.name} was larger than Netaira keeps, so ${v.mac} could not be looked up.` : `${v.mac} is not in the MAC table of ${s.name}${first ? '' : ' (it may have aged out)'}.`)
+    h.port = m?.port ?? routed
+    walk.vlan = m?.vlan ?? walk.vlan
+    if (walk.vlan) h.vlan = walk.vlan
+    let ports = [h.port!]
+    if (isChannel(h.port!)) {
+      if (!cmds.lag) return this.end(walk, 'stopped', `${h.port} on ${s.name} is a port-channel, and Netaira can't read its members on this platform.`)
+      const c = await read(cmds.lag)
+      if (c.status !== 'ok') return failed(c)
+      const { members, line } = channelMembers(c.output, h.port!)
+      if (line) c.e.line = line
+      if (!members.length) return this.end(walk, 'stopped', `Netaira could not read the members of ${h.port} on ${s.name}.`)
+      h.members = members
+      ports = members
+    }
+    // The CDP/LLDP neighbour on the port (or its members), from Neighbors' parsers.
+    const links: LinkEntry[] = []
+    /** Protocols whose whole table was read, and the reads that failed or were cut. */
+    const read_: string[] = []
+    const partial: string[] = []
+    for (const command of TOPOLOGY_COMMANDS[platform] ?? []) {
+      const n = await read(command)
+      const proto = /\bcdp\b/i.test(command) ? 'CDP' : 'LLDP'
+      if (n.status !== 'ok') {
+        if (!TOPOLOGY_ALTERNATIVES[platform]) partial.push(`${command} could not be read`)
+        continue
+      }
+      // The protocol is off on this device: no neighbor of that kind can be seen, so say so.
+      if (/%\s*(?:cdp|lldp)\s+is\s+not\s+(?:enabled|running)/i.test(n.output)) {
+        if (!TOPOLOGY_ALTERNATIVES[platform]) partial.push(`${proto} is not enabled`)
+        continue
+      }
+      // The kept tail of a cut table may have lost the port's entry: it can't prove "no neighbor".
+      if (cut(n.output)) partial.push(`${command} was larger than Netaira keeps`)
+      else if (!read_.includes(proto)) read_.push(proto)
+      const want = new Set(ports.map(portKey))
+      for (const l of parseLinks(platform, command, n.output)) if (l.localPort && want.has(portKey(l.localPort)) && !links.some((k) => k.name === l.name)) links.push(l)
+      if (TOPOLOGY_ALTERNATIVES[platform]) break
+    }
+    const where = `${s.name} ${h.port}${walk.vlan ? ` (VLAN ${walk.vlan})` : ''}`
+    if (!links.length && !read_.length) return this.end(walk, 'stopped', `The MAC is learned on ${where}, but no neighbor table could be read whole there (${partial.join('; ')}), so Netaira can't tell what is on that port.`)
+    if (!links.length && partial.some((x) => x.endsWith('keeps'))) return this.end(walk, 'stopped', `The MAC is learned on ${where}, but ${partial.join('; ')}, so Netaira can't tell whether it is an access port.`)
+    if (!links.length) return this.end(walk, 'found', `Access port: ${where} has no ${read_.join(' or ')} neighbor${partial.length ? ` (${partial.join('; ')})` : ''}.`)
+    const sessions = this.d.repo.listSessions().filter((x) => !x.ephemeral)
+    const matched = links.map((l) => ({ l, m: matchSession(l, sessions) })).filter((x) => x.m)
+    const ids = new Set(matched.map((x) => x.m!.session.id))
+    const shown = (l: LinkEntry) => ({ name: l.shown, ...(l.remotePort ? { port: l.remotePort } : {}) })
+    if (ids.size > 1) {
+      h.neighbor = shown(matched[0]!.l)
+      return this.end(walk, 'stopped', `The members of ${h.port} on ${s.name} lead to several saved switches (${[...new Set(matched.map((x) => x.m!.session.name))].join(', ')}). Connect to the one you want and find the host from there.`)
+    }
+    if (!matched.length) {
+      h.neighbor = shown(links[0]!)
+      return this.end(walk, 'behind', `${where} leads to ${links.map((l) => l.shown).join(', ')}, which is not a saved session; Netaira did not connect to it.`)
+    }
+    const { l, m: to } = matched[0]!
+    h.neighbor = { ...shown(l), session: { id: to!.session.id, name: to!.session.name, by: to!.by } }
+    this.offer(walk, to!.session, to!.by, where)
+  }
+
+  /**
+   * Offer the next saved switch, or stop with the rule that forbids it (fleet's topology walk):
+   * a background connection must be possible, its host key already stored, no loop, at most
+   * MAX_FIND_HOPS devices. Past the first switch it stays inside the starting device's folder (with
+   * subfolders) or tags; the first switch may be outside them, but then only the engineer's click
+   * follows it (Follow saved switches does not).
+   */
+  private offer(walk: Walk, s: Session, by: NeighborMatchBy, where: string): void {
+    const repo = this.d.repo
+    if (walk.visited.has(s.id)) return this.end(walk, 'stopped', `${where} leads back to ${s.name}, which this search already read (a loop).`)
+    if (walk.view.hops.length >= MAX_FIND_HOPS) return this.end(walk, 'stopped', `${where} leads to ${s.name}; Find host stops after ${MAX_FIND_HOPS} devices.`)
+    const why = repo.getCredential ? exclusion(s, { getCredential: repo.getCredential.bind(repo) }) : 'Netaira cannot check its sign-in here'
+    if (why) return this.end(walk, 'stopped', `${where} leads to ${s.name}, which Netaira can't read in the background: ${why}.`)
+    if (!repo.hostKeys?.(s.host, s.port).length) return this.end(walk, 'stopped', `${where} leads to ${s.name}, which has no stored host key. Connect to it once, then find the host again.`)
+    const near = repo.listFolders ? nearSeed(walk.seed, repo.listFolders()) : () => false
+    const last = walk.view.hops.at(-1)!.device
+    if (walk.view.hops.length > 1 && !near(s)) return this.end(walk, 'stopped', `${where} leads to ${s.name}, outside ${walk.seed.name}'s folder and tags. Past the first switch, Find host stays inside them: connect to ${last} and find the host from there.`)
+    walk.pending = s
+    walk.view.state = 'next'
+    walk.view.next = { name: s.name, by, auto: near(s) }
+    walk.view.reason = near(s) ? `${where} leads to ${s.name}.` : `${where} leads to ${s.name}, outside ${walk.seed.name}'s folder and tags, so it is not followed by itself.`
+  }
+
   /** The commands a change check would run on this tab. */
   plan(tabId: string): { platform: string; checks: { id: CheckId; label: string; command: string }[]; before: SnapshotSummary | null } {
     const tab = this.tab(tabId)
     return { platform: tab.session.platform, checks: checkCommands(tab.session.platform), before: this.snapshots.get(tab.session.id)?.summary ?? null }
   }
 
-  /** Take the before snapshot (replacing an earlier one of this session). */
   /** Take the before snapshot (replacing an earlier one of this session); `only` limits it to some checks. */
   async before(tabId: string, only?: readonly CheckId[]): Promise<SnapshotSummary> {
     return this.once(tabId, async () => {
@@ -369,13 +686,10 @@ export class DeviceReads {
       const tab = this.tab(tabId)
       const was = this.snapshots.get(tab.session.id)
       if (!was) throw new Error('Take a before snapshot first')
-      // The same checks as the before snapshot.
-      // A check the before snapshot read as counts is read as counts again.
-      const now = await this.snapshot(tabId, 'after', was.reads.map((r) => r.id), new Set(was.reads.filter((r) => r.counts).map((r) => r.id)))
-      if (was.summary.device && now.summary.device && was.summary.device.toLowerCase() !== now.summary.device.toLowerCase())
-        throw new Error(`The prompt now shows "${now.summary.device}", but the before snapshot was taken on "${was.summary.device}" (a nested ssh/telnet session?)`)
-      const { checks, headline } = compareSnapshots(was.reads, now.reads)
-      return { before: was.summary, after: now.summary, checks, headline }
+      // The same checks as the before snapshot; a check the before snapshot read as counts is read as counts again.
+      const { only, counts } = afterPlan(was)
+      const now = await this.snapshot(tabId, 'after', only, counts)
+      return compareWith(was, now)
     })
   }
 
@@ -393,57 +707,7 @@ export class DeviceReads {
   /** `counts`: checks to read as per-protocol route counts straight away (the before snapshot did). */
   private async snapshot(tabId: string, phase: 'before' | 'after', only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
     const tab = this.tab(tabId)
-    const platform = tab.session.platform
-    const all = checkCommands(platform)
-    if (!all.length) throw new Error(`Netaira has no change-check commands for this platform (${platform || 'not set'})`)
-    const summary = ROUTE_SUMMARY[platform as PlatformId]
-    const checks = (only?.length ? all.filter((c) => only.includes(c.id)) : all).map((c) => (c.id === 'routes' && summary && counts.has(c.id) ? { ...c, command: summary } : c))
-    if (!checks.length) throw new Error('Choose at least one check')
-    const { hostname, results } = await this.read(tabId, checks.map((c) => c.command), 'change-check', `change check, ${phase}`)
-    const budget = { remainingMs: RUN_PARSE_BUDGET_MS }
-    const reads: CheckRead[] = []
-    for (const [i, c] of checks.entries()) {
-      const r = results[i]!
-      let read: CheckRead = { id: c.id, label: c.label, command: c.command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
-      if (r.status === 'ok' && c.command === summary && c.id === 'routes') {
-        read = this.countsRead(read, platform, r)
-      } else if (r.status === 'ok') {
-        if (r.output.startsWith('…\n')) read.truncated = true
-        const t = await parseTable(platform, c.command, r.output, budget)
-        if (t?.rows.length) {
-          read.table = { headers: t.headers, rows: t.rows.map((row) => row.map((x) => (Array.isArray(x) ? x.join(', ') : x))) }
-          if (t.totalRows) read.truncated = true
-        } else {
-          const own = builtinTable(platform, c.command, r.output)
-          if (own) read.table = own
-        }
-      }
-      // The routing table is larger than Netaira keeps (cut to 64 KB, stopped at the output
-      // cap, or still scrolling at the timeout): compare route counts per protocol instead. A summary
-      // that fails or has no counts leaves the read as it was, so it still cannot be compared.
-      if (read.id === 'routes' && summary && c.command !== summary && (read.truncated || r.status === 'capped' || r.status === 'timeout')) {
-        const { results: more } = await this.read(tabId, [summary], 'change-check', `change check, ${phase}, route counts`)
-        const s = more[0]
-        if (s?.status === 'ok' && routeCounts(platform, s.output)) read = this.countsRead({ ...read, command: summary }, platform, s)
-      }
-      reads.push(read)
-    }
-    const snapshotSummary: SnapshotSummary = {
-      sessionId: tab.session.id,
-      device: hostname,
-      platform,
-      at: Date.now(),
-      checks: reads.map((r) => ({ id: r.id, label: r.label, command: r.command, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.table ? { rows: r.table.rows.length } : {}), ...(r.truncated ? { truncated: true } : {}), ...(r.counts ? { counts: true } : {}) }))
-    }
-    return { summary: snapshotSummary, reads }
-  }
-
-  /** A route-summary read as a counts table; without counts it is a failed read, never "no routes". */
-  private countsRead(base: CheckRead, platform: string, r: { status: CheckRead['status']; output: string }): CheckRead {
-    const table = routeCounts(platform, r.output)
-    const { truncated: _t, table: _old, reason: _r, ...rest } = base
-    if (!table) return { ...rest, status: 'error', output: r.output, reason: 'the route summary had no per-protocol counts Netaira could read' }
-    return { ...rest, status: 'ok', output: r.output, table, counts: true }
+    return takeSnapshot(tab.session.id, tab.session.platform, (commands, note) => this.read(tabId, commands, 'change-check', note), `change check, ${phase}`, only, counts)
   }
 
   /**
@@ -454,30 +718,57 @@ export class DeviceReads {
    * `untilOk`: the commands are alternatives; stop at the first one that reads.
    */
   private async read(tabId: string, commands: string[], source: Source, note: string, untilOk?: boolean): Promise<{ hostname: string; results: (ReadStep & { output: string })[] }> {
+    const r = await this.reader(tabId, source, note)
+    const results: (ReadStep & { output: string })[] = []
+    try {
+      for (const command of commands) {
+        const x = await r.run(command)
+        results.push(x)
+        if (untilOk && x.status === 'ok') break
+      }
+    } finally {
+      r.close()
+    }
+    return { hostname: r.hostname, results }
+  }
+
+  /** A reader for the tab's device: a background connection when it can, else the tab (see `read`). */
+  private async reader(tabId: string, source: Source, note: string): Promise<Reader> {
     const tab = this.tab(tabId)
     const p = await this.d.runner.term.prompt(tab)
     // Even with a background connection: a change being typed in the tab is not finished yet.
     if (p.mode === 'config') throw new Error(NOT_EXEC)
     const signal = this.busy.get(tabId)?.signal
     const bg = await this.background(tab.session, p, signal)
-    const runOn = bg ?? tabId
-    const results: (ReadStep & { output: string })[] = []
-    try {
-      for (const command of commands) {
-        if (signal?.aborted) throw new Error('Stopped')
-        const plan = await this.d.runner.analyze(runOn, [command], { readOnly: true })
-        if (!plan) throw new Error(bg ? 'The background connection closed' : 'The tab is closed')
-        const r = await this.d.runner.run(runOn, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note: bg ? `${note}, background connection` : note, session: tab.session, ...(bg ? {} : { fold: 'read' as const }), ...(signal ? { signal } : {}) })
-        if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
-        results.push({ command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) })
-        if (untilOk && r.status === 'ok') break
+    let count = 0
+    let last = ''
+    const run = this.runOn(bg ?? tabId, !!bg, tab.session, source, note, signal)
+    return {
+      hostname: p.hostname,
+      run: async (command) => {
+        const x = await run(command)
+        count++
+        last = command
+        return x
+      },
+      close: () => {
+        if (bg) this.d.host!.close(bg)
+        // Folded on the user's tab: one line for the batch, where they can see it ran there.
+        else if (count) this.d.runner.term.note?.(tab, `Device panel read ${count === 1 ? last : `${count} show commands`} here; output in the panel`)
       }
-    } finally {
-      if (bg) this.d.host!.close(bg)
-      // Folded on the user's tab: one line for the batch, where they can see it ran there.
-      else if (results.length) this.d.runner.term.note?.(tab, `Device panel read ${results.length === 1 ? results[0]!.command : `${results.length} show commands`} here; output in the panel`)
     }
-    return { hostname: p.hostname, results }
+  }
+
+  /** One read-only command on a tab or background connection, through the guard and the audit log. */
+  private runOn(runOn: string, bg: boolean, session: Session, source: Source, note: string, signal?: AbortSignal): (command: string) => Promise<ReadStep & { output: string }> {
+    return async (command) => {
+      if (signal?.aborted) throw new Error('Stopped')
+      const plan = await this.d.runner.analyze(runOn, [command], { readOnly: true })
+      if (!plan) throw new Error(bg ? 'The background connection closed' : 'The tab is closed')
+      const r = await this.d.runner.run(runOn, plan.analysis, { source, approved: false, readOnly: true, hostname: plan.hostname, note: bg ? `${note}, background connection` : note, session, ...(bg ? {} : { fold: 'read' as const }), ...(signal ? { signal } : {}) })
+      if (r.status === 'cancelled' || signal?.aborted) throw new Error('Stopped')
+      return { command, status: r.status, output: r.output, ...(r.reason ? { reason: r.reason } : {}) }
+    }
   }
 
   /**

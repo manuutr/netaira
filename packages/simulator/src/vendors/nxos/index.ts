@@ -447,7 +447,9 @@ export class NxosPersonality extends CiscoBase {
         kw('dynamic', 'Dynamic entries', { run: () => R.showMacTable(d, { kind: 'dynamic' }) })
       ]
     })
-    S('ip arp', 'Display ARP information', (c) => R.showIpArp(d, vrfOf(c)), { children: [vrfKw((c) => R.showIpArp(d, vrfOf(c)))] })
+    S('ip arp', 'Display ARP information', (c) => R.showIpArp(d, vrfOf(c)), {
+      children: [vrfKw((c) => R.showIpArp(d, vrfOf(c))), prm({ kind: 'ipv4', label: 'A.B.C.D' }, 'Display ARP information for this address', { name: 'ip', run: (c) => R.showIpArp(d, vrfOf(c), c.args['ip']), children: [vrfKw((c) => R.showIpArp(d, vrfOf(c), c.args['ip']))] })]
+    })
     S('ip adjacency', 'Display adjacency information', () => R.showIpAdjacency(d))
     const routeTail = (): Node[] => [
       prm({ kind: 'word', label: 'A.B.C.D[/LEN]', test: (t) => isIpv4(t.split('/')[0]!) }, 'IP prefix', { name: 'target', run: (c) => R.showIpRoute(d, vrfOf(c), c.args['target']) }),

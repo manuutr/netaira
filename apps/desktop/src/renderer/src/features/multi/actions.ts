@@ -12,7 +12,7 @@ import { useMulti } from './store'
 export const multiRunKeys = (mac = isMac): string[] => [mac ? 'Mod+Shift+M' : 'Mod+M']
 
 /** The tabs shown in the active workspace (its split panes), else the active tab: the "selection". */
-function selectedTabs(): string[] {
+export function selectedTabs(): string[] {
   const ui = useUi.getState()
   const ws = activeWorkspace(ui)
   const ids = ws ? panes(ws.root).flatMap((p) => (p.tabId ? [p.tabId] : [])) : []

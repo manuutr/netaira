@@ -1,15 +1,16 @@
 # Device panel
 
-The device panel docks to the right of the terminal and works on the session in the focused tab. It has four views:
+The device panel docks to the right of the terminal and works on the session in the focused tab. It has five views:
 
 - **Neighbors** lists the device's CDP and LLDP links: the local port, the neighbor, the neighbor's port, its platform and management address.
 - **Check** takes a snapshot before you change the device by hand, then reads again and tells you what is different.
 - **Watch** runs one show command again every few seconds and shows what changed between reads.
+- **Find host** follows an IP or MAC address from this device, switch by switch, to the port the host is on.
 - **Notes** keeps your notes for the session.
 
-Open it from **Device** in the status bar, the **Session** menu (**CDP/LLDP neighbors**, **Change check…**, **Watch a show command…**, **Session notes**), or the command palette. Neighbors, Check and Watch need a connected tab.
+Open it from **Device** in the status bar, the **Session** menu (**CDP/LLDP neighbors**, **Change check…**, **Watch a show command…**, **Find host…**, **Session notes**), or the command palette. Neighbors, Check, Watch and Find host need a connected tab. When the panel is too narrow for the view names, they show as icons; hover one for its name.
 
-These views send only read-only show commands. They go through the same guard as snippets and multi-device runs: each command is classified for the tab's platform and refused unless it is read-only, and the output is redacted. Each command is recorded in the audit log, labelled **neighbors**, **change check** or **watch**. Neighbors and Check run on the tab you are looking at, so you see the commands and their output in the terminal, as if you had typed them.
+These views send only read-only show commands. They go through the same guard as snippets and multi-device runs: each command is classified for the tab's platform and refused unless it is read-only, and the output is redacted. Each command is recorded in the audit log, labelled **neighbors**, **change check**, **watch** or **find host**. Neighbors and Check run on the tab you are looking at, so you see the commands and their output in the terminal, as if you had typed them.
 
 Apart from notes, nothing is saved to disk. The panel describes the device right now, for you; it is not an inventory, a map of the network or a change record.
 
@@ -66,16 +67,65 @@ Netaira never reports "no change" for something it could not read. A command tha
 
 If the prompt shows a different hostname than when the snapshot was taken (a nested SSH or Telnet hop), the comparison is refused.
 
+To check several devices for one change window, use [Check these devices](productivity.md#check-these-devices).
+
 ## Watch
 
 ![Watching show interfaces status: the line for Gi1/0/5 changed from connected to disabled](img/watch-panel.png)
 
-Type a show command (pipes are fine), choose how often (5 seconds to 5 minutes), and choose **Start watching**. The latest output is shown with the lines that are new since the previous read highlighted, and **Changes** lists each read that differed, newest first. Clocks, dates and uptimes are ignored when comparing; counters and rates are not, so `show interfaces Gi1/0/1 | include errors|rate` shows each read where an error counter rose or the rate moved. Filter the output to the lines you care about: on a full `show interfaces`, the counters change on every read.
+Type a show command (pipes are fine), choose how often (5 seconds to 5 minutes), and choose **Start watching**. The latest output is shown with the lines that are new since the previous read highlighted, and **Changes** lists each read that differed, newest first. Clocks, dates and uptimes are ignored when comparing; counters and rates are not, so `show interfaces Gi1/0/1 | include errors|rate` shows each read where an error counter rose or the rate moved. Filter the output to the lines you care about: on a full `show interfaces`, the counters change on every read, and [Rates](#rates) is the better view.
 
 - The command must be read-only; anything else is refused before Netaira connects.
 - The watch runs on a second connection to the same device, with the session's saved password or key, so your terminal stays quiet. If the session has no saved credential, choose **Watch in this tab**: the command then runs in your terminal and you see each read there.
 - **Stop when the output changes** ends the watch at the first read that differs from the one before, so you can wait for something to happen: an interface coming up, a neighbor reaching Full, a route appearing. The change stays on screen and in **Changes**.
 - One watch per tab. It stops after an hour, when you choose **Stop**, when the tab closes, or when the window closes. A refused command or a lost connection stops it too.
+
+### Rates
+
+Watch `show interfaces` (or `show interfaces Gi1/0/1` for one port) and the panel shows **Rates** instead of the raw output: per interface, input and output bits and packets per second, and how many input errors, CRC errors, output errors and drops were added. **Output** is one click away.
+
+- Rates come from the counters of Netaira's own last two reads, divided by the time between them (shown, for example "Over 10.2 s between the last two reads"). They are not the device's 5-minute average, which lags; hover a rate to see the device's figure.
+- The busiest interface is first. Choose **In**, **Out** or **Errors** to sort by that column; choose it again to go back.
+- A port whose error counters rose is amber, and says which counters and by how much, for example "4 input errors, 4 CRC".
+- The first read says "Waiting for a second read". A counter that went down (cleared, wrapped, the device reloaded) shows "counters cleared" for that read instead of a rate; the next read has rates again.
+- Works with IOS and IOS-XE `show interfaces`, IOS-XR `show interfaces`, NX-OS `show interface`, EOS `show interfaces`, and Junos `show interfaces extensive`. A filter such as `| include errors` removes the counter lines, so the panel asks for the unfiltered command; on Junos, plain `show interfaces` has no byte counters, so it asks for `extensive`. The counter lines are from vendor documentation; not yet checked on a real device.
+- **Copy watch for ticket** and **Explain changes** include the rates of the last read.
+- Only the last read's counters are held, for the next difference; they are gone when the watch stops. Nothing is polled outside the watch.
+
+## Find host
+
+![Find host: 10.10.30.57 followed from core-sw1 through dist-eos1 to leaf1 Eth1/5 in VLAN 30, an access port](img/find-host.png)
+
+Type an IPv4 address or a MAC address (`aabb.cc00.0230`, `aa:bb:cc:00:02:30` and the other usual notations) and choose **Find**. Starting from the device in the focused tab, Netaira does what you would do by hand:
+
+1. For an IP address, it reads the ARP entry (`show ip arp 10.10.30.57`) to get the MAC address and VLAN. Start from the host's gateway, or enter the MAC address.
+2. It reads the MAC address table for that MAC (`show mac address-table address aabb.cc00.0230`) to get the port. A port-channel is resolved to its member ports (`show etherchannel summary`, or `show port-channel summary` on NX-OS and EOS).
+3. It reads the CDP and LLDP neighbors (the same commands as **Neighbors**) and looks at the neighbor on that port.
+
+The result is a path such as `core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth1/5 (VLAN 30)` and one sentence on where it ended:
+
+- **Access port**: no CDP or LLDP neighbor on the port, so the host is cabled there (or behind something that speaks neither, such as an unmanaged switch). If CDP is off or one table could not be read, the sentence says so. A neighbor table too large for Netaira to keep whole never counts as "no neighbor": the search stops and says why.
+- **Leads to a device that is not saved** (an access point, a phone, a switch you have no session for): Netaira names it and does not connect to it.
+- **Leads to a saved switch**: choose **Follow to dist-eos1** to read that switch next. With **Follow saved switches** ticked, Netaira goes on by itself.
+- **Stopped**: the address is not in the table, a read failed (the panel says which device and why), or one of the rules below applies. **Stop** ends a search at any time; what was read so far stays.
+
+Each device in the path opens to show the commands it ran and the line of output that answered. **Copy** puts the path, the result and those commands and lines on the clipboard as Markdown for a ticket.
+
+Other switches are read over a background connection with the session's saved password or key, like [Run on many devices](productivity.md#run-on-many-devices), and closed when done. A neighbor is matched to your saved sessions the way the fleet topology walk does it: by name, then host, then a management address only one session has. Netaira follows a saved switch only when:
+
+- it can sign in without asking (SSH with a saved password or key; Telnet and "ask every time" sessions are named and the search stops there);
+- its host key is already stored: connect to it once first;
+- it is not already in the path, and the path has fewer than 8 devices.
+
+Find host stays inside the starting session's folder (and its subfolders) or tags. The first switch may be outside them, but then only your **Follow to …** goes on (**Follow saved switches** does not); past the first switch, a switch outside them ends the search. A spoofed neighbor name never takes it somewhere you did not choose.
+
+| Platform | ARP | MAC table | Port-channel members |
+| --- | --- | --- | --- |
+| IOS, IOS XE | `show ip arp <ip>` | `show mac address-table address <mac>` | `show etherchannel summary` |
+| NX-OS, EOS | `show ip arp <ip>` | `show mac address-table address <mac>` | `show port-channel summary` |
+| AOS-CX | `show arp` | `show mac-address-table` | not read: the search stops at a LAG |
+
+On AOS-CX the whole table is read and searched by Netaira. A table larger than Netaira keeps (64 KB) is reported as such, never as "not found". IPv6 neighbor tables are not read yet.
 
 ## Notes
 
