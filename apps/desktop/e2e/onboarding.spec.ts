@@ -43,13 +43,16 @@ test('first run: connect to the lab without a host-key prompt, meet Aira beside 
   await expect(page.locator('[data-meet-aira-card] :focus')).toHaveCount(0)
   // One onboarding card at a time: Getting started waits until she is met.
   await expect(page.locator('[data-checklist]')).toHaveCount(0)
-  // Ask Aira: her panel opens (no model yet, so it offers to connect one; nothing is asked), and the card leaves.
-  await meet.getByRole('button', { name: 'Ask Aira' }).click()
+  // Opening her panel any way (here the shortcut; the card's Ask Aira is the test below) meets her:
+  // the panel offers to connect a model (nothing is asked), and the card leaves.
+  await page.keyboard.press(`${MOD}+I`)
   await expect(meet).toHaveCount(0)
   const hello = page.locator('#ai').getByText('Ask about core-sw1.')
   await expect(hello).toBeVisible()
   await page.keyboard.press(`${MOD}+I`)
   await expect(hello).toHaveCount(0)
+  // Met is met: closing her panel does not bring the card back.
+  await expect(meet).toHaveCount(0)
 
   const list = page.locator('[data-checklist]')
   await expect(list).toContainText('Getting started')

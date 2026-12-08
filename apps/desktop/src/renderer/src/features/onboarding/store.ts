@@ -98,6 +98,8 @@ export function wireOnboarding(): void {
   useUi.subscribe((s, prev) => {
     const o = useOnboarding.getState()
     if (s.paletteOpen && !prev.paletteOpen) o.mark('palette')
+    // Aira on screen is the meeting: the nudge is done (its card is not mounted then to see it).
+    if (s.aiOpen && !prev.aiOpen && o.meetAira) o.setMeetAira(false)
     if (s.tabs !== prev.tabs && s.tabs.some((t) => t.state === 'connected' && prev.tabs.find((p) => p.tabId === t.tabId)?.state !== 'connected')) {
       o.mark('connect')
       // Connected from the first-run steps: the last step, meeting Aira, follows beside the terminal.
