@@ -12,6 +12,7 @@ import { inSubnet } from '../../core/text.ts'
 import { CiscoBase, ciscoHelpList, type CMode, type Failure, type PipeOutcome } from '../cisco/base.ts'
 import { logEvent, restore, snapshot, tickBgp, isUp, type Acl, type ConfigSnapshot, type Device, type Iface, type RouteMap } from '../../state.ts'
 import * as R from './render.ts'
+import { iosHopLines, scriptedPing, scriptedTrace } from '../../probe-paths.ts'
 import { configLines, isDirty, runningConfig, startupConfig } from './config.ts'
 import { deviceFs, resolvePath } from '../../files.ts'
 import { isLoopback, parseTftpUrl, TftpClientError, tftpGet, tftpPut } from '../../tftp-client.ts'
@@ -1564,19 +1565,22 @@ export class IosPersonality extends CiscoBase {
     if (!isIpv4(target)) return `Translating "${target}"\n% Unrecognized host or address, or protocol not running.`
     void src
     const ok = reachable(this.d, target, vrf)
+    // A documentation target with a fixed loss pattern (probe-paths.ts); every other target is all or nothing.
+    const pattern = ok && !vrf ? scriptedPing(target) : undefined
     await this.s.print(`Type escape sequence to abort.\nSending ${count}, 100-byte ICMP Echos to ${target}, timeout is 2 seconds:`)
     let marks = ''
     for (let k = 0; k < count; k++) {
-      if (!(await this.s.sleep(ok ? 60 : 400))) break
-      marks += ok ? '!' : '.'
-      this.s.write(ok ? '!' : '.')
+      const mark = pattern ? pattern[k % pattern.length]! : ok ? '!' : '.'
+      if (!(await this.s.sleep(mark === '!' ? 60 : 400))) break
+      marks += mark
+      this.s.write(mark)
       if ((k + 1) % 70 === 0) this.s.write('\r\n')
     }
     this.s.write('\r\n')
     const sent = marks.length
     const got = [...marks].filter((m) => m === '!').length
     const pct = sent ? Math.floor((got / sent) * 100) : 0
-    return `Success rate is ${pct} percent (${got}/${sent})${got ? ', round-trip min/avg/max = 1/1/2 ms' : ''}`
+    return `Success rate is ${pct} percent (${got}/${sent})${got ? `, round-trip min/avg/max = ${pattern ? '1/2/4' : '1/1/2'} ms` : ''}`
   }
 
   private async trace(target: string, vrf?: string): Promise<string> {
@@ -1584,6 +1588,16 @@ export class IosPersonality extends CiscoBase {
     await this.s.print('Type escape sequence to abort.\nTracing the route to ' + target + '\nVRF info: (vrf in name/id, vrf out name/id)')
     const d = this.d
     const hops = traceHops(d, target, vrf)
+    // A documentation target past the default route with a rate-limited hop and an ECMP hop (probe-paths.ts).
+    const scripted = !vrf && hops.length === 2 && hops[1] === target ? scriptedTrace(target) : undefined
+    if (scripted) {
+      await this.s.print(`${'1'.padStart(3)} ${hops[0]} 1 msec 1 msec 1 msec`)
+      for (let k = 0; k < scripted.length; k++) {
+        if (!(await this.s.sleep(scripted[k]!.some((p) => p.probes.includes(null)) ? 600 : 120))) break
+        await this.s.print(iosHopLines(k + 2, scripted[k]!).join('\n'))
+      }
+      return ''
+    }
     for (let k = 0; k < hops.length; k++) {
       if (!(await this.s.sleep(hops[k] === '*' ? 600 : 120))) break
       const h = hops[k]!

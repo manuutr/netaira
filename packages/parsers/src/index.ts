@@ -3,6 +3,7 @@ export * from './match'
 export { TextFSM, TextFSMError, TextFSMTemplateError, splitLines, type FsmCell, type ListItem } from './textfsm'
 export { convertPyRegex, compilePyRegex, PyRegexError } from './pyre'
 export { parseMoquery, parseShowEndpoints } from './native'
+export * from './probe'
 
 import { lookup } from './match'
 import { nativeParser } from './native'
