@@ -692,7 +692,7 @@ function FindResult({ v, tabId, session }: { v: FindHostView; tabId: string; ses
     <section aria-label="Find host result" data-state={v.state} className="space-y-2 border-t border-line pt-3">
       <div className="flex items-center gap-2">
         <span className="min-w-0 flex-1 truncate text-xs text-fg-subtle">
-          <span className={dataText}>{v.query}{v.ip && v.mac ? ` · ${v.mac}` : ''}</span> · {time(v.at)}
+          <span className={dataText}>{v.query}{v.ip && v.mac ? ` · ${v.mac}` : ''}{v.vrf ? ` · VRF ${v.vrf}` : ''}</span> · {time(v.at)}
         </span>
         <CopyTicket what="host path" text={() => findHostTicket(v, session)} />
       </div>

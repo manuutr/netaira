@@ -407,6 +407,8 @@ export interface FindHostView {
   query: string
   ip?: string
   mac?: string
+  /** The VRF whose table answered for `ip`, when it was not the default one. */
+  vrf?: string
   hops: FindHostHop[]
   state: FindHostState
   /** One sentence: where it ended and why. */
@@ -426,7 +428,7 @@ export function hostPath(v: Pick<FindHostView, 'hops'>): string {
 
 export interface DeviceReadsApi {
   neighbors(tabId: string): Promise<NeighborView>
-  /** Find a host by IPv4 or MAC address from the tab's device; `follow`: follow saved switches by itself. */
+  /** Find a host by IPv4, IPv6 or MAC address from the tab's device; `follow`: follow saved switches by itself. */
   findHost(tabId: string, query: string, follow: boolean): Promise<FindHostView>
   /** Follow the walk to the saved switch it stopped at (FindHostView.next). */
   followHost(tabId: string, follow: boolean): Promise<FindHostView>

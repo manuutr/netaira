@@ -6,6 +6,9 @@
 - **The selection chip sits by what you selected.** Dragging past the end of the text (or selecting whole lines) put **Ask · Explain** out at the pane's right edge or a row too low; it now sits under the last selected character.
 - **Fleet answer: one run clock.** The answer column's status line counted the whole run again beside the header's clock; it now counts its own phase (waiting for devices, merging the reports, writing), as a device conversation does, also after you close and reopen the dialog mid-run. Scrolled up while the merged answer streams, **Jump to latest** appears.
 - **Counts read as words.** Fleet reports say "1 evidence line dropped" and "3 evidence lines dropped" instead of "line(s)".
+- **Find host checks the switch it reached, and looks further.** Before reading the next saved switch, Find host checks that its prompt shows the name the previous switch's CDP or LLDP reported; a saved address that now reaches another device stops the search there, and nothing is read on it. An IPv4 address missing from the default VRF is looked up in the other VRFs (`show vrf`, then each VRF's ARP table; `show arp all-vrfs` on AOS-CX), and the VRF that answered is shown; the same address in two VRFs stops the search and names both. IPv6 addresses are found through the neighbor table (`show ipv6 neighbors`); link-local addresses are refused. On AOS-CX a LAG is resolved to its members (`show lacp aggregates`). Built from vendor documentation and the simulator, not yet checked on real devices. See [Device panel](docs/guide/device-panel.md#find-host).
+- **The change record names your assistant.** "Proposed by" uses the active persona's name instead of always saying Aira.
+- **Dependencies.** minimatch 11.0.12 (GHSA-3924-r96c-gp9w, build tooling only).
 
 ## 1.9.0 · 2026-12-08
 

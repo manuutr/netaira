@@ -9,6 +9,7 @@ import { toast } from '../../lib/notify'
 import { writeClipboard } from '../../lib/clipboard'
 import { changeRecordFileName, changeRecordMarkdown, PHASE_TEXT } from '../../lib/change-record'
 import { useChangeWindow } from '../terminal/change-window'
+import { personasOf } from './personas'
 import { useAi, type Entry } from './store'
 import { STEP_STATUS_LABEL } from './status'
 import { drawIn, expandIn } from './motion'
@@ -161,6 +162,7 @@ function ChangeRecordActions({ e, tabId }: { e: ProposalEntry; tabId: string }):
       ...(ch.verify ? { verify: ch.verify } : {}),
       ...(ch.judgement ? { judgement: ch.judgement } : {}),
       ...(useChangeWindow.getState().byTab[tabId] ? { window: useChangeWindow.getState().byTab[tabId] } : {}),
+      assistant: personasOf(useUi.getState().settings).active.name,
       exportedAt: Date.now()
     })
   const copy = async () => {

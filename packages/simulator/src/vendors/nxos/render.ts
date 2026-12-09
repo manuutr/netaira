@@ -4,7 +4,7 @@
  * (err-disabled ports, wrong peer AS, MTU mismatch, duplex mismatch, CPU hog, pruned trunks) show.
  */
 import { now } from '../../core/runtime.ts'
-import { cmpIp, inSubnet, lpad, network, pad } from '../../core/text.ts'
+import { cmpIp, inSubnet, ipv6Canon, lpad, network, pad } from '../../core/text.ts'
 import type { IfType } from '../../core/ifname.ts'
 import {
   bgpBlocker,
@@ -500,6 +500,36 @@ export function showIpArp(d: Device, vrf?: string, ip?: string): string {
     `Total number of entries: ${entries.length}`,
     'Address         Age       MAC Address     Interface',
     ...entries.map(({ a }) => `${pad(a.ip, 16)}${pad(ageHms(a.age), 10)}${pad(a.mac, 16)}${a.iface}`)
+  ].join('\n')
+}
+
+/**
+ * `show ipv6 neighbor`, default VRF. Layout from Cisco's Nexus 9000 NX-API CLI reference ("IPv6
+ * Commands"): an address longer than its column goes on a line of its own, the rest of the row
+ * on the next line under the Age column.
+ */
+export function showIpv6Neighbor(d: Device, ip?: string): string {
+  const want = ip === undefined ? undefined : ipv6Canon(ip)
+  const rows = (d.nd ?? []).filter((a) => {
+    const i = d.interfaces.find((x) => x.name === a.iface)
+    return i && operUp(d, i) && ifVrf(i) === 'default' && (ip === undefined || ipv6Canon(a.ip) === want)
+  })
+  return [
+    '',
+    'Flags: # - Adjacencies Throttled for Glean',
+    '       G - Adjacencies of vPC peer with G/W bit',
+    '       R - Adjacencies learnt remotely',
+    '       CP - Added via L2RIB, Control plane Adjacencies',
+    '       PS - Added via L2RIB, Peer Sync',
+    '       RO - Re-Originated Peer Sync Entry',
+    '',
+    'IPv6 Adjacency Table for VRF default',
+    `Total number of entries: ${rows.length}`,
+    'Address         Age       MAC Address     Pref Source     Interface',
+    ...rows.map((a) => {
+      const rest = `${pad(ageHms(a.age), 10)}${pad(a.mac, 16)}${pad('50', 5)}${pad('icmpv6', 11)}${a.iface}`
+      return a.ip.length < 16 ? `${pad(a.ip, 16)}${rest}` : `${a.ip}\n${' '.repeat(16)}${rest}`
+    })
   ].join('\n')
 }
 

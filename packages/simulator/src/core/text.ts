@@ -132,3 +132,13 @@ export function section(lines: string[], re: RegExp): string[] {
   }
   return out
 }
+
+/** An IPv6 address in its compressed lower-case form (RFC 5952, as URL prints it), or null. */
+export function ipv6Canon(s: string): string | null {
+  if (!s.includes(':') || !/^[0-9a-f:.]+$/i.test(s)) return null
+  try {
+    return new URL(`http://[${s}]/`).hostname.slice(1, -1)
+  } catch {
+    return null
+  }
+}

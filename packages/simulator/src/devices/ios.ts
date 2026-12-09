@@ -106,6 +106,8 @@ export function makeIosDevice(t = Date.now()): Device {
       { local: 'Gi1/0/6', device: 'AP-3F-East', port: 'Gig 0', caps: 'T B I', cdp: true, noLldp: true, platform: 'C9120AXI-B', holdtime: 122, ip: '10.10.30.20' },
       { local: 'Gi1/0/48', device: 'dist-eos1', port: 'Ethernet48', caps: 'B,R', ip: '10.255.0.10' }
     ],
+    // desk 3F-14 (aabb.cc00.0110) also has an IPv6 address on VLAN 10.
+    nd: [{ ip: '2001:db8:10::57', mac: 'aabb.cc00.0110', iface: 'Vlan10', age: 0 }],
     arp: [
       { ip: '10.0.0.6', mac: '3c22.fb81.0006', iface: 'GigabitEthernet1/0/1', age: 12 },
       { ip: '10.0.0.2', mac: '3c22.fb81.0002', iface: 'GigabitEthernet1/0/2', age: 40 },

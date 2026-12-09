@@ -1,12 +1,12 @@
 import { EQUIVALENTS, type PlatformId } from '@netaira/cli-model'
 import { compareSnapshots, type ChangeReport, type CheckId, type CheckRead, type CheckTable, type FindHostEvidence, type FindHostHop, type FindHostView, type NeighborLink, type NeighborMatchBy, type NeighborView, type ReadStep, type SnapshotSummary } from '@shared/device-reads'
 import type { Session, SessionPlatform } from '@shared/types'
-import { matchSession, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
+import { matchSession, normaliseName, parseLinks, portKey, TOPOLOGY_ALTERNATIVES, TOPOLOGY_COMMANDS, type LinkEntry } from '../fleet/topology'
 import { exclusion, nearSeed, type ScopeRepo } from '../fleet/scope'
-import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findMac, isChannel, macHex, parseTarget, sviVlan } from './find-host'
+import { channelMembers, cleanLine, FIND_COMMANDS, FIND_PLATFORMS, findArp, findArpVrfs, findMac, findNeighbors, isChannel, macHex, MAX_VRFS, parseTarget, sviVlan, vrfNames, type ArpHit } from './find-host'
 import { parseTable, RUN_PARSE_BUDGET_MS } from './parsers'
 import type { GuardedRunner, Source } from './runner'
-import { sameHost } from '@shared/cli'
+import { bindingHostname, sameHost, unbindablePrompt } from '@shared/cli'
 
 /**
  * Live reads around the open session, for the person at the keyboard:
@@ -392,6 +392,11 @@ interface Walk {
   mac?: string
   vlan?: string
   pending?: Session
+  /**
+   * Who the previous hop's CDP/LLDP says is on the port: the pending switch must answer with this
+   * name before anything is read on it (its saved address may now reach another device).
+   */
+  expect?: { name: string; shown: string; where: string }
 }
 
 /** Truncated output (the 64 KB tail is kept) can never answer "not here". */
@@ -454,7 +459,7 @@ export class DeviceReads {
   // ---------------------------------------------------------------- find host
 
   /**
-   * Find a host by IPv4 or MAC address, starting from the tab's device: ARP for the MAC, the MAC
+   * Find a host by IPv4, IPv6 or MAC address, starting from the tab's device: ARP for the MAC, the MAC
    * table for the port, port-channel members, then the CDP/LLDP neighbour on that port. A
    * neighbour that is a saved session is offered (`next`), or followed when `follow` is on and
    * fleet's walk rules allow it. Reads on other devices use background connections with stored
@@ -465,8 +470,8 @@ export class DeviceReads {
     return this.once(tabId, async () => {
       const tab = this.tab(tabId)
       if (!FIND_COMMANDS[tab.session.platform]) throw new Error(`Find host works on ${FIND_PLATFORMS} (this session's platform is ${tab.session.platform || 'not set'})`)
-      const text = target.kind === 'ip' ? target.ip : target.mac
-      const view: FindHostView = { tabId, query: text, ...(target.kind === 'ip' ? { ip: target.ip } : { mac: target.mac }), hops: [], state: 'stopped', reason: '', at: Date.now() }
+      const text = target.kind === 'mac' ? target.mac : target.ip
+      const view: FindHostView = { tabId, query: text, ...(target.kind === 'mac' ? { mac: target.mac } : { ip: target.ip }), hops: [], state: 'stopped', reason: '', at: Date.now() }
       const walk: Walk = { view, seed: tab.session, visited: new Set([tab.session.id]), ...(target.kind === 'mac' ? { mac: macHex(target.mac)! } : {}) }
       this.walks.delete(tabId)
       this.walks.set(tabId, walk)
@@ -517,12 +522,15 @@ export class DeviceReads {
     walk.view.reason = reason
     walk.view.next = undefined
     walk.pending = undefined
+    walk.expect = undefined
   }
 
   /** Connect to the pending saved switch in the background and read it. */
   private async step(walk: Walk, tabId: string): Promise<void> {
     const s = walk.pending!
+    const expect = walk.expect
     walk.pending = undefined
+    walk.expect = undefined
     walk.view.next = undefined
     walk.visited.add(s.id)
     const signal = this.busy.get(tabId)?.signal
@@ -539,10 +547,63 @@ export class DeviceReads {
     const run = this.runOn(id, true, s, 'find-host', `find host ${walk.view.query}`, signal)
     try {
       if (!at || at.mode === 'config') return this.end(walk, 'stopped', `${s.name} did not reach the exec prompt.`)
+      const wrong = expect ? this.notExpected(s, at.hostname, expect) : `Netaira does not know which device ${s.name} should be; find the host again.`
+      if (wrong) return this.end(walk, 'stopped', wrong)
       await this.hop(walk, { hostname: at.hostname, run, close: () => {} }, s, false)
     } finally {
       this.d.host.close(id)
     }
+  }
+
+  /**
+   * Why the switch a saved session reached is not the neighbour the previous hop reported, or null
+   * when its prompt shows that name. The advertised name decides (the session name is a label the
+   * engineer chose, and a session matched by address may be named anything); compared the way
+   * Neighbors matches names (no domain, no "(serial)", any case). A prompt with no usable name fails
+   * closed: nothing is read on a device Netaira can't tell apart.
+   */
+  private notExpected(s: Session, prompt: string, expect: NonNullable<Walk['expect']>): string | null {
+    const shown = bindingHostname(s.platform, prompt)
+    if (unbindablePrompt(s.platform, prompt)) return `${expect.where} leads to ${expect.shown}, but the prompt of ${s.name} shows no hostname to check that against, so Netaira did not read it.`
+    if (normaliseName(shown) === expect.name) return null
+    const said = cleanLine(shown).slice(0, 64)
+    return `${expect.where} leads to ${expect.shown}, but saved session ${s.name} reached "${said}". Netaira did not read it: check the session's address, or connect to ${expect.shown} and find the host from there.`
+  }
+
+  /**
+   * The ARP entries for `ip` in the device's non-default VRFs (one per VRF that has it), how many
+   * VRFs were read and how many were left (over MAX_VRFS). A platform or device that can't list them
+   * (`unread`) gives no hits: Find host then says the default VRF had none.
+   */
+  private async otherVrfs(read: (command: string) => Promise<ReadStep & { output: string; e: FindHostEvidence }>, cmds: NonNullable<(typeof FIND_COMMANDS)[SessionPlatform]>, ip: string): Promise<{ hits: (ArpHit & { vrf: string })[]; read: number; more: number; cut: boolean; unread: boolean; failed: string[]; all?: boolean }> {
+    const none = { hits: [], read: 0, more: 0, cut: false, unread: false, failed: [] }
+    if (cmds.arpAll) {
+      const y = await read(cmds.arpAll)
+      if (y.status !== 'ok') return { ...none, unread: true }
+      const hits = findArpVrfs(y.output, y.command, ip).filter((h) => h.vrf.toLowerCase() !== 'default')
+      if (hits.length) y.e.line = hits.map((h) => h.line).join(' | ').slice(0, 200)
+      return { ...none, hits, all: true, cut: cut(y.output) }
+    }
+    if (!cmds.vrfs) return none
+    const l = await read(cmds.vrfs.list)
+    if (l.status !== 'ok') return { ...none, unread: true }
+    const names = vrfNames(l.output)
+    const hits: (ArpHit & { vrf: string })[] = []
+    let lost = false
+    const failed: string[] = []
+    for (const vrf of names.slice(0, MAX_VRFS)) {
+      const y = await read(cmds.vrfs.arp(ip, vrf))
+      if (y.status !== 'ok') {
+        failed.push(vrf)
+        continue
+      }
+      if (cut(y.output)) lost = true
+      const h = findArp(y.output, y.command, ip)
+      if (!h) continue
+      y.e.line = h.line
+      hits.push({ ...h, vrf })
+    }
+    return { hits, read: Math.min(names.length, MAX_VRFS) - failed.length, more: Math.max(0, names.length - MAX_VRFS), cut: lost, unread: false, failed }
   }
 
   /** Read one device: ARP (first device, IP lookups), the MAC table, port-channel members, the neighbour on the port. */
@@ -561,13 +622,41 @@ export class DeviceReads {
     }
     const failed = (x: { command: string; status: string; reason?: string }) => this.end(walk, 'stopped', `${s.name}: ${x.command} ${x.status === 'error' ? 'failed' : `ended with ${x.status}`}${x.reason ? `: ${cleanLine(x.reason)}` : ''}.`)
     let routed: string | undefined
-    if (first && v.ip) {
+    if (first && v.ip?.includes(':')) {
+      // IPv6: the neighbour (ND) table of the default VRF gives the MAC; then the same path as ARP.
+      const x = await read(cmds.nd(v.ip))
+      if (x.status !== 'ok') return failed(x)
+      const hits = findNeighbors(x.output, x.command, v.ip)
+      const macs = [...new Set(hits.map((h) => h.mac))]
+      const a = hits.find((h) => !h.incomplete) ?? hits[0]
+      if (a) x.e.line = a.line
+      if (!a) return this.end(walk, 'stopped', cut(x.output) ? `The IPv6 neighbor table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.` : `${s.name} has no IPv6 neighbor entry for ${v.ip} (default VRF). Start from the host's gateway, or enter its MAC address.`)
+      if (macs.filter(Boolean).length > 1) return this.end(walk, 'stopped', `${v.ip} has several MAC addresses in the IPv6 neighbor table of ${s.name} (${macs.filter(Boolean).join(', ')}). Enter the MAC address of the host you mean.`)
+      if (a.incomplete) return this.end(walk, 'stopped', `The IPv6 neighbor entry for ${v.ip} on ${s.name} is incomplete: the host does not answer neighbor solicitation.`)
+      walk.mac = macHex(a.mac)!
+      v.mac = a.mac
+      walk.vlan = sviVlan(a.iface)
+      if (!walk.vlan && a.iface) routed = a.iface
+    } else if (first && v.ip) {
       const x = await read(cmds.arp(v.ip))
       if (x.status !== 'ok') return failed(x)
-      const a = findArp(x.output, x.command, v.ip)
+      let a = findArp(x.output, x.command, v.ip)
       if (a) x.e.line = a.line
-      if (!a) return this.end(walk, 'stopped', cut(x.output) ? `The ARP table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.` : `${s.name} has no ARP entry for ${v.ip}. Start from the host's gateway, or enter its MAC address.`)
-      if (a.incomplete) return this.end(walk, 'stopped', `The ARP entry for ${v.ip} on ${s.name} is incomplete: the host does not answer ARP.`)
+      if (!a && cut(x.output)) return this.end(walk, 'stopped', `The ARP table of ${s.name} was larger than Netaira keeps, so ${v.ip} could not be looked up.`)
+      if (!a) {
+        // Not in the default VRF: the other VRFs, each named, and never a guess between two of them.
+        const o = await this.otherVrfs(read, cmds, v.ip)
+        if (o.hits.length > 1) return this.end(walk, 'stopped', `${v.ip} is in the ARP tables of several VRFs on ${s.name} (${o.hits.map((h) => `${h.vrf}: ${h.mac || 'incomplete'}`).join(', ')}). Enter the MAC address of the host you mean.`)
+        const hit = o.hits[0]
+        if (!hit) {
+          const where = o.all ? ' in any VRF' : o.read ? ` in the default VRF or its ${o.read === 1 ? 'other VRF' : `${o.read} other VRFs`}${o.more ? ` (${o.more} more ${o.more === 1 ? 'was' : 'were'} not read: Netaira reads at most ${MAX_VRFS})` : ''}` : ''
+          const lost = [o.failed.length ? ` The ARP table of ${o.failed.length === 1 ? 'VRF' : 'VRFs'} ${o.failed.join(', ')} could not be read.` : '', o.cut ? ' Some VRF tables were larger than Netaira keeps.' : '', o.unread ? ' Netaira could not read its other VRFs.' : ''].join('')
+          return this.end(walk, 'stopped', `${s.name} has no ARP entry for ${v.ip}${where}. Start from the host's gateway, or enter its MAC address.${lost}`)
+        }
+        a = hit
+        v.vrf = hit.vrf
+      }
+      if (a.incomplete) return this.end(walk, 'stopped', `The ARP entry for ${v.ip} on ${s.name}${v.vrf ? ` (VRF ${v.vrf})` : ''} is incomplete: the host does not answer ARP.`)
       walk.mac = macHex(a.mac)!
       v.mac = a.mac
       walk.vlan = sviVlan(a.iface)
@@ -637,6 +726,7 @@ export class DeviceReads {
     const { l, m: to } = matched[0]!
     h.neighbor = { ...shown(l), session: { id: to!.session.id, name: to!.session.name, by: to!.by } }
     this.offer(walk, to!.session, to!.by, where)
+    if (walk.pending) walk.expect = { name: l.name, shown: l.shown, where }
   }
 
   /**
