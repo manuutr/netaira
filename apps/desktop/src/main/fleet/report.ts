@@ -107,8 +107,9 @@ export function verifyReport(input: unknown, worker: string, ledger: Ledger, lan
     }
   }
   const evidence: FleetReport['evidence'] = [...groups].map(([command, lines]) => ({ command: cut(oneLine(command), 200), lines }))
-  if (unverified) flags.push(`${unverified} evidence line(s) dropped: not found in this device's recorded output`)
-  if (replaced) flags.push(`${replaced} evidence line(s) were filed under the command that actually printed them`)
+  const lines = (n: number) => `${n} evidence ${n === 1 ? 'line' : 'lines'}`
+  if (unverified) flags.push(`${lines(unverified)} dropped: not found in this device's recorded output`)
+  if (replaced) flags.push(`${lines(replaced)} ${replaced === 1 ? 'was' : 'were'} filed under the command that actually printed ${replaced === 1 ? 'it' : 'them'}`)
   // Cap by dropping items, never by cutting the framed text.
   let ev = evidence.slice(0, MAX_EVIDENCE_GROUPS).map((g) => ({ ...g, lines: g.lines.slice(0, MAX_EVIDENCE_LINES) }))
   if (evidence.length > MAX_EVIDENCE_GROUPS || evidence.some((g) => g.lines.length > MAX_EVIDENCE_LINES)) flags.push('evidence capped')

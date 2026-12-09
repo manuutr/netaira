@@ -58,7 +58,7 @@ describe('fleet worker', () => {
     expect(r.evidence[0]!.lines).toHaveLength(1)
     expect(r.evidence[0]!.lines[0]).toMatch(/10\.0\.0\.2\s+4\s+65002/)
     expect(r.unverified).toBe(2)
-    expect(r.flags.join(' ')).toMatch(/2 evidence line\(s\) dropped/)
+    expect(r.flags.join(' ')).toMatch(/2 evidence lines dropped/)
     const rows = w.rows()
     expect(rows.map((x) => [x.command, x.decision, x.source, x.runId, x.lane])).toEqual([['show ip bgp summary', 'executed', 'fleet', 'run-7', 'core-sw1']])
     // The worker saw its task framed as untrusted, with the device line after the shared rules.

@@ -71,6 +71,11 @@ interface FleetState {
   budgetTokens: number
   /** Stop pressed before the run id arrived: cancel as soon as it does. */
   stopAsked: boolean
+  /**
+   * What the answer column is doing while the run is live, and since when (its status line's
+   * clock). Kept here, not in the view, so a dialog reopened mid-run shows the phase's own time.
+   */
+  phase: { key: AnswerPhase; since: number } | null
   /** Open the view, optionally with a scope already picked (tree selection, a palette folder or tag). */
   show: (picked?: Partial<Picked>) => void
   close: () => void
@@ -80,6 +85,13 @@ const emptyPick = (): Picked => ({ sessions: [], folders: [], tags: [], seed: nu
 const zero: FleetUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, metered: 0, costUsd: null }
 
 export const isRunning = (s: Pick<FleetState, 'status'>) => s.status === 'running' || s.status === 'starting'
+
+/** Lane states the merged answer still waits on. */
+export const ACTIVE_LANE: LaneStatus[] = ['queued', 'connecting', 'running']
+export type AnswerPhase = 'waiting' | 'merging' | 'writing'
+/** Devices the answer still waits for. */
+export const waitingOn = (s: Pick<FleetState, 'lanes'>): number => s.lanes.filter((l) => !l.excluded && ACTIVE_LANE.includes(l.status)).length
+export const answerPhase = (s: Pick<FleetState, 'lanes' | 'answer'>): AnswerPhase => (waitingOn(s) ? 'waiting' : s.answer ? 'writing' : 'merging')
 
 export const useFleet = create<FleetState>((set, get) => ({
   open: false,
@@ -97,6 +109,7 @@ export const useFleet = create<FleetState>((set, get) => ({
   asked: '',
   startedAt: 0,
   endedAt: null,
+  phase: null,
   lanes: [],
   plan: [],
   answer: '',
@@ -288,3 +301,13 @@ export function stopRun(): void {
   if (runId) void window.netaira.fleet.cancel(runId)
   else if (status === 'starting') useFleet.setState({ stopAsked: true })
 }
+
+// The answer phase's clock: restarts when the phase changes, cleared when the run is not live.
+useFleet.subscribe((s) => {
+  if (!isRunning(s)) {
+    if (s.phase) useFleet.setState({ phase: null })
+    return
+  }
+  const key = answerPhase(s)
+  if (s.phase?.key !== key) useFleet.setState({ phase: { key, since: Date.now() } })
+})

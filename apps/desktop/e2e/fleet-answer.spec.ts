@@ -109,7 +109,7 @@ const slow = (t: OllamaTurn | undefined, b: OllamaChatBody): OllamaTurn | undefi
   if (!t) return t
   const role = roleOf(b)
   const ms = role === 'coordinator' ? 1500 : role === 'core-sw1' ? 2500 : role === 'edge-r1' ? 3500 : 1800
-  return 'text' in t ? { ...t, delayMs: 900, tokenMs: 40, text: t.text + '\n\n## Next\n\n- Check the **peer address** and AS on edge-r1.\n- Compare the BGP timers on both ends.' } : { ...t, delayMs: ms }
+  return 'text' in t ? { ...t, delayMs: 5000, tokenMs: 40, text: t.text + '\n\n## Next\n\n- Check the **peer address** and AS on edge-r1.\n- Compare the BGP timers on both ends.' } : { ...t, delayMs: ms }
 }
 
 test('fleet: the merged answer streams under its own phase clock, the field leaving on its first words', async ({ hop }) => {
@@ -142,6 +142,17 @@ test('fleet: the merged answer streams under its own phase clock, the field leav
   expect(await secs()).toBeLessThan(2)
   await expect(status).toContainText(/0:(1\d|[2-5]\d)/)
   if (shots) await page.screenshot({ path: `${shots}/fleet-walk-03-merging.png` })
+
+  // Closed and reopened mid-phase: the line still counts the phase, not the run (run state, not view state).
+  await page.waitForTimeout(1200)
+  await view.getByRole('button', { name: 'Close' }).first().click()
+  await expect(view).toBeHidden()
+  await page.getByRole('treeitem', { name: /Lab \(simulator\)/ }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Investigate across devices…' }).click()
+  await expect(line).toContainText('Merging the reports')
+  const reopened = await secs()
+  expect(reopened).toBeGreaterThanOrEqual(1)
+  expect(reopened).toBeLessThan(5)
 
   // First words: the field steps aside, the status line stays under the text.
   await expect(answer).toContainText('BGP to', { timeout: 30_000 })
