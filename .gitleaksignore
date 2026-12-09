@@ -38,3 +38,6 @@ e4dab9d5a23403704c7b3dbcb0c1e5155f528380:packages/guard/test/redact-audit-2026-1
 7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:private-key:30
 7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:private-key:32
 7eea20b9580cb084b1ec1b6b278c1cee1d3fa595:packages/guard/test/redact-1-5.test.ts:private-key:38
+580f0741db81f0c837f406c99e2a7ea6e0cf3752:apps/desktop/test/answer-stream-corpus.test.ts:generic-api-key:31
+580f0741db81f0c837f406c99e2a7ea6e0cf3752:apps/desktop/test/answer-stream-corpus.test.ts:generic-api-key:63
+bb296f06952660262c7ac3674006fd7dfe2252b4:apps/desktop/test/answer-stream.test.ts:private-key:21
