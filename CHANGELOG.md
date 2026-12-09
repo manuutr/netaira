@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.1 · 2026-12-09
 
 - **The workspace chat streams its answer.** Ask Aira with no device (or from the launcher) and the answer is written as it arrives, formatted from the first words, as in a device conversation. The field marks where it forms and steps aside for the first words; the view follows the bottom unless you scrolled up (**Jump to latest**). Esc stops it from the composer or the conversation and keeps the words so far. What you see while it streams is masked as the finished answer is: saved names shown as yours, secrets redacted over the whole text so far, and the device suggestions block never shown.
 - **The selection chip sits by what you selected.** Dragging past the end of the text (or selecting whole lines) put **Ask · Explain** out at the pane's right edge or a row too low; it now sits under the last selected character.
