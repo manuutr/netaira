@@ -381,8 +381,10 @@ export class EosPersonality extends CiscoBase {
     S('ip ospf neighbor', 'Neighbor information', () => R.showOspfNeighbor(d))
     S('ip ospf interface brief', 'Summary of OSPF interfaces', () => R.showOspfIntBrief(d))
     const arpRun = (c: Ctx): string => R.showArp(d, c.args['vrf'], c.args['ip'])
-    const arpVrf = (): Node => kw('vrf', 'VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: arpRun })] })
+    // The EOS manual puts the VRF first (`show ip arp vrf blue 10.1.1.1`); the address after it is accepted too.
+    const arpVrf = (): Node => kw('vrf', 'VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: arpRun, children: [prm({ kind: 'ipv4', label: 'A.B.C.D' }, 'ARP entry for this IP address', { name: 'ip', run: arpRun })] })] })
     S('ip arp', 'ARP table', arpRun, { children: [arpVrf(), prm({ kind: 'ipv4', label: 'A.B.C.D' }, 'ARP entry for this IP address', { name: 'ip', run: arpRun, children: [arpVrf()] })] })
+    S('ipv6 neighbors', 'IPv6 neighbor cache', () => R.showIpv6Neighbors(d), { children: [prm({ kind: 'word', label: 'X:X:X:X::X', test: (t) => t.includes(':') }, 'Neighbor IPv6 address', { name: 'ip6', run: (c) => R.showIpv6Neighbors(d, c.args['ip6']) })] })
     S('arp', 'ARP table', arpRun, { children: [kw('vrf', 'VRF', { children: [prm(vrfP, 'VRF name', { name: 'vrf', run: arpRun })] })] })
     const aclP: Param = { kind: 'word', label: 'WORD', values: () => d.acls.map((a) => a.name) }
     S('ip access-lists', 'IP access lists', () => R.showAccessLists(d), { children: [prm(aclP, 'Access list name', { name: 'acl', run: (c) => R.showAccessLists(d, c.args['acl']) })] })

@@ -5,7 +5,6 @@ import type { Session } from '@shared/types'
 import { Button, cn, Tooltip } from '../../design'
 import { notifyError, openSession } from '../../lib/connect'
 import { useUi } from '../../store'
-import { openImport } from '../import/store'
 import { useOnboarding } from './store'
 import { PrivacyStep } from '../privacy/PrivacyScreen'
 import { AiraIntro } from './MeetAira'
@@ -13,9 +12,9 @@ import { AiraIntro } from './MeetAira'
 type Step = 0 | 1 | 2
 
 /** The three first-run steps (G8): where data goes, a first connection, then Aira. */
-export const STEPS: { id: 'privacy' | 'connect' | 'aira'; title: string; body?: string }[] = [
+export const STEPS: { id: 'privacy' | 'connect' | 'aira'; title: string }[] = [
   { id: 'privacy', title: 'What leaves this machine' },
-  { id: 'connect', title: 'Connect to a device', body: 'Try the lab, or bring your own.' },
+  { id: 'connect', title: 'Connect to a device' },
   { id: 'aira', title: 'Meet Aira' }
 ]
 /** The bundled lab's first device: the step offers it by name (F13). */
@@ -116,7 +115,9 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
     if (i === 2) return <AiraIntro onDone={finishSteps} size={56} />
     return (
       <div className="space-y-2">
-        <p className="text-xs text-fg-muted">{STEPS[1]!.body}</p>
+        {/* One fact, one place: adding or importing hosts is the launcher's (its Connection actions,
+            above it, or below when the steps lead), so the step offers only a device to connect to now. */}
+        <p className="text-xs text-fg-muted">{__NETAIRA_DEV_LAB__ ? `Try the lab, or add a host ${lead ? 'below' : 'above'}.` : `Add a host or import sessions ${lead ? 'below' : 'above'}.`}</p>
         <div className="flex flex-wrap items-center gap-2">
           {target && (
             <Button size="sm" variant="primary" onClick={() => openSession(target)}>
@@ -124,12 +125,6 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
             </Button>
           )}
           {lab}
-          <Button size="sm" variant={!target && !__NETAIRA_DEV_LAB__ ? 'primary' : 'secondary'} onClick={() => useUi.getState().set({ editing: { open: true } })}>
-            Add host…
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => openImport()}>
-            Import…
-          </Button>
           <Button size="sm" variant="ghost" onClick={() => setStep(2)}>
             Skip
           </Button>

@@ -86,7 +86,7 @@ export function multiCheckTicket(st: MultiCheckState, platformName: (p: string) 
 
 /** The path to a host, the result, and per device the commands that answered with their lines. */
 export function findHostTicket(v: FindHostView, session: string): string {
-  const out = head('# Find host', [`Looked up: ${v.query}`, ...(v.ip && v.mac ? [`MAC: ${v.mac}`] : []), `From: ${v.hops[0]?.device ?? session}`, `Read: ${iso(v.at)}`])
+  const out = head('# Find host', [`Looked up: ${v.query}`, ...(v.ip && v.mac ? [`MAC: ${v.mac}`] : []), ...(v.vrf ? [`VRF: ${v.vrf}`] : []), `From: ${v.hops[0]?.device ?? session}`, `Read: ${iso(v.at)}`])
   const path = hostPath(v)
   out.push('**Path**', path ? literal(scrubTerminalText(path)) : 'No port found.')
   out.push('**Result**', literal(scrubTerminalText(v.reason)))

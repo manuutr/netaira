@@ -110,6 +110,15 @@ test('find host: from the palette, ARP then MAC table then LLDP across two hops 
   expect(md).toContain('    core-sw1 Gi1/0/48 → dist-eos1 Et45 → leaf1 Eth1/5 (VLAN 30)')
   expect(md).toContain('    $ show mac address-table address aabb.cc00.0230')
 
+  // An IPv6 address: the neighbor table gives the MAC, then the same path as its IPv4 address.
+  await panel.getByLabel('IP or MAC address').fill('2001:DB8:10:0::57')
+  await panel.getByRole('button', { name: 'Find', exact: true }).click()
+  await expect(result).toHaveAttribute('data-state', 'found')
+  await expect(result.getByTestId('host-path')).toHaveText('core-sw1 Gi1/0/5 (VLAN 10)')
+  await result.getByRole('list', { name: 'Devices on the way' }).getByRole('listitem', { name: /^core-sw1 / }).locator('summary').click()
+  await expect(result.getByRole('list', { name: 'Reads on core-sw1' })).toContainText('show ipv6 neighbors 2001:db8:10::57')
+  await expect(result.getByRole('list', { name: 'Reads on core-sw1' })).toContainText('aabb.cc00.0110')
+
   // Not in the ARP table: the reason, no lone device row pretending to be a path.
   await panel.getByLabel('IP or MAC address').fill('10.10.30.99')
   await panel.getByRole('button', { name: 'Find', exact: true }).click()
@@ -141,4 +150,38 @@ test('find host: from the palette, ARP then MAC table then LLDP across two hops 
   await expect(views.getByRole('radio', { name: 'Find host' })).toBeChecked()
   const bar = await views.boundingBox()
   expect(bar!.x + bar!.width).toBeLessThanOrEqual((await panel.boundingBox())!.x + (await panel.boundingBox())!.width)
+})
+
+test('find host: a saved switch that answers as another device is not read', async ({ hop }) => {
+  const { page } = hop
+  plantHost({ ip: '10.10.30.57', mac: 'aabb.cc00.0230', vlan: 30, name: 'desk 3F-21' }, [
+    { device: hop.sims.ios.device, port: 'GigabitEthernet1/0/48' },
+    { device: hop.sims.eos.device, uplink: 'Ethernet48', port: 'Ethernet45' },
+    { device: leaf.device, uplink: 'Ethernet1/47', port: 'Ethernet1/5' }
+  ])
+  await addLeaf(page, leaf.port)
+  await page.reload()
+  await page.waitForSelector('text=Lab (simulator)')
+  // Host keys stored for every hop, then leaf1's saved address starts reaching another switch:
+  // dist-eos1's LLDP still reports leaf1 on Et48.
+  await hop.connect('dist-eos1')
+  await hop.connect('leaf1')
+  await hop.connect('core-sw1')
+  leaf.device.hostname = 'leaf9'
+
+  const panel = page.getByRole('region', { name: 'Device' })
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('Find host')
+  await page.getByRole('option', { name: /Find host…/ }).first().click()
+  await panel.getByText('Follow saved switches').click()
+  await panel.getByLabel('IP or MAC address').fill('10.10.30.57')
+  await panel.getByRole('button', { name: 'Find', exact: true }).click()
+  const result = panel.getByRole('region', { name: 'Find host result' })
+  await expect(result).toHaveAttribute('data-state', 'stopped')
+  await expect(result).toContainText('dist-eos1 Et45 (VLAN 30) leads to leaf1, but saved session leaf1 reached "leaf9". Netaira did not read it')
+  await expect(result.getByTestId('host-path')).toHaveText('core-sw1 Gi1/0/48 → dist-eos1 Et45 (VLAN 30)')
+  await expect(panel.getByRole('button', { name: /^Follow to/ })).toHaveCount(0)
+
+  const audit = (await page.evaluate(() => (window as unknown as W).netaira.audit.list(200))).filter((r) => r.source === 'find-host')
+  expect(new Set(audit.map((r) => r.sessionName))).toEqual(new Set(['core-sw1', 'dist-eos1']))
 })

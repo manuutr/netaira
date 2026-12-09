@@ -463,7 +463,7 @@ export class Proposals implements ChangeProposer {
         }
       }
       const moved = idx.findIndex((orig, k) => sub.verdicts[k]!.mode !== checked.verdicts[orig]!.mode)
-      if (moved >= 0) return refuseSubset(`"${chosen[moved]}" would be typed in another mode without the unticked line(s) above it; tick the line that enters its mode, or untick it too`)
+      if (moved >= 0) return refuseSubset(`"${chosen[moved]}" would be typed in another mode without the lines you unticked above it; tick the line that enters its mode, or untick it too`)
       final = sub
       const first = this.d.audit.lastId?.()
       for (const c of skipped) this.d.audit.append({ ...base, command: c, kind: 'config', decision: 'rejected', reason: 'unticked by the user (the other lines were approved)', approver, durationMs: null, bytes: null, redactions: null })

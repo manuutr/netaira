@@ -10,7 +10,7 @@ import type { Settings } from '@shared/types'
 const reset = vi.fn(async () => {})
 const run = vi.fn(async () => ({ runId: 'run-2' }))
 vi.stubGlobal('window', {
-  netaira: { agent: { run, reset, onEvent: () => () => {}, cancel: async () => {}, decide: async () => {} } },
+  netaira: { agent: { run, reset, onEvent: () => () => {}, cancel: async () => {}, decide: async () => {} }, workspaceChat: { onProgress: () => () => {} } },
   addEventListener: () => {},
   removeEventListener: () => {}
 })

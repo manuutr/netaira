@@ -4,6 +4,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { describe, expect, it, vi } from 'vitest'
 import type { IpcMainInvokeEvent } from 'electron'
 import { IMAGE_LIMITS, IMAGES_POLICY_OFF, type AgentImage } from '@shared/images'
+import type { ChatProgress } from '@shared/workspace-chat'
 import type { Session } from '@shared/types'
 import { WorkspaceChat } from '../src/main/agent/workspace-chat'
 import { openDb } from '../src/main/db'
@@ -245,5 +246,63 @@ describe('workspace assistant and images', () => {
     } finally {
       await api.close()
     }
+  })
+})
+
+describe('workspace assistant: streamed answer', () => {
+  const streaming = (parts: (alias: string) => string[], gate?: Promise<void>) => {
+    const progress: ChatProgress[] = []
+    const chat = new WorkspaceChat(
+      () => ({ sessions: [deviceA, deviceB, firewall], folders }),
+      async () => ({
+        id: 'test', capabilities: { tools: false, maxContext: 8000, vision: false },
+        turn: async (req) => {
+          const alias = /(device-\d+-[a-f\d]{6})/.exec(req.system)?.[1] ?? ''
+          const words = parts(alias)
+          for (const [i, w] of words.entries()) {
+            req.onText(w)
+            await new Promise((r) => setTimeout(r, 50))
+            if (gate && i === 2) await gate
+            req.signal.throwIfAborted()
+          }
+          return reply(words.join(''))
+        }
+      }),
+      (e) => progress.push(e)
+    )
+    return { chat, progress, answers: () => progress.flatMap((e) => (e.kind === 'answer' ? [e.text] : [])) }
+  }
+
+  it('streams names, never the alias, the secret or the devices footer; the reply replaces the last snapshot', async () => {
+    const { chat, answers } = streaming((alias) => [
+      'Start ', 'with ', alias.slice(0, 5), alias.slice(5), ' and ', 'check ', 'snmp-server ', 'community ', 's3cr', '3tRO ', 'RO ', 'first.',
+      '\n``', '`devi', 'ces\n', JSON.stringify([recommendation('D1')]), '\n```'
+    ])
+    const response = await chat.ask('Check core-alpha in Customer West')
+    const shown = answers()
+    expect(shown.length).toBeGreaterThan(3)
+    for (const text of shown) {
+      expect(text).not.toMatch(/device-\d+/)
+      expect(text).not.toContain('s3cr')
+      expect(text).not.toContain('`')
+      expect(text).not.toContain('D1')
+      expect(response.text.startsWith(text)).toBe(true)
+    }
+    expect(shown.some((t) => t.includes('core-alpha'))).toBe(true)
+    expect(response.text).toBe('Start with core-alpha and check snmp-server community <redacted> RO first.')
+  })
+
+  it('sends nothing once the question is stopped', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const { chat, answers } = streaming(() => ['One ', 'two ', 'three ', 'four ', 'five '], gate)
+    const asked = chat.ask('Explain this')
+    await vi.waitFor(() => expect(answers().length).toBeGreaterThan(0))
+    chat.cancel()
+    const before = answers().length
+    release()
+    await expect(asked).rejects.toThrow(/cancelled/)
+    await new Promise((r) => setTimeout(r, 120))
+    expect(answers()).toHaveLength(before)
   })
 })

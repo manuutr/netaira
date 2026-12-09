@@ -16,7 +16,8 @@ import { Elapsed, LiveStatus } from '../ai/LiveStatus'
 import { StepRow } from '../ai/StepRow'
 import { StreamingAnswer } from '../ai/StreamingAnswer'
 import { useStickToBottom } from '../ai/useStickToBottom'
-import { impliedSessions, isRunning, newInvestigation, pickedCount, resolveScope, startRun, stopLane, stopRun, subscribeFleet, toggleSelected, useFleet, type Lane, type Picked } from './store'
+import { JumpToLatest } from '../ai/JumpToLatest'
+import { impliedSessions, isRunning, newInvestigation, pickedCount, resolveScope, startRun, stopLane, stopRun, subscribeFleet, toggleSelected, useFleet, waitingOn, ACTIVE_LANE, type Lane, type Picked } from './store'
 import { reducedMotion } from '../terminal/theme'
 import { fixMention } from './mentions'
 import { fleetSummary } from './summary'
@@ -67,7 +68,7 @@ const DOT: Record<LaneStatus, string> = {
 }
 
 /** Lanes that still hold a connection or a model turn: these can be stopped one by one. */
-const ACTIVE: LaneStatus[] = ['queued', 'connecting', 'running']
+const ACTIVE = ACTIVE_LANE
 /** More lanes than this: a compact status grid above the columns. */
 const GRID_AFTER = 8
 
@@ -573,9 +574,13 @@ const answerHandle =
 function RunStep(): React.JSX.Element {
   const { lanes, answer, notes, status, error, startedAt, runId } = useFleet()
   const answerLog = useRef<HTMLDivElement>(null)
-  useStickToBottom(answerLog, runId)
+  const { behind, toLatest } = useStickToBottom(answerLog, runId)
   const live = isRunning({ status })
-  const waitingOn = lanes.filter((l) => !l.excluded && ACTIVE.includes(l.status)).length
+  const waiting = waitingOn({ lanes })
+  // F19: the header carries the run's clock; the answer's status line counts its own phase (waiting,
+  // merging, writing), as the device conversation's does, so the two never show the same time twice.
+  // The phase start lives in the run state (store.ts), so reopening the dialog keeps it.
+  const phaseSince = useFleet((s) => s.phase?.since)
   const running = lanes.filter((l) => !l.excluded)
   const strip = useRef<HTMLDivElement>(null)
   const group = useRef<GroupImperativeHandle | null>(null)
@@ -643,8 +648,8 @@ function RunStep(): React.JSX.Element {
             {live && (
               <LiveStatus
                 testId="fleet-status-line"
-                verb={waitingOn ? `Waiting for ${waitingOn} device${waitingOn === 1 ? '' : 's'}` : answer ? 'Writing' : 'Merging the reports'}
-                since={startedAt || Date.now()}
+                verb={waiting ? `Waiting for ${waiting} device${waiting === 1 ? '' : 's'}` : answer ? 'Writing' : 'Merging the reports'}
+                since={phaseSince || startedAt || Date.now()}
               />
             )}
             {live && !answer && <AiField testId="fleet-answer-field" className="mt-2 w-full max-w-xl" />}
@@ -655,6 +660,7 @@ function RunStep(): React.JSX.Element {
             ))}
             {error && status === 'error' && <div className="mt-2 text-xs text-danger">{error}</div>}
             <div className="mt-3 text-2xs text-fg-subtle">Findings come from read-only commands. Device text in reports is treated as untrusted data. Nothing was changed.</div>
+            <JumpToLatest show={behind} onJump={toLatest} />
           </div>
         </aside>
         </Panel>

@@ -3,7 +3,7 @@
  * (ntc-templates captures where the doc says byte-exact).
  */
 import { now } from '../../core/runtime.ts'
-import { classful, cmpIp, inSubnet, lpad, network, pad } from '../../core/text.ts'
+import { classful, cmpIp, inSubnet, ipv6Canon, lpad, network, pad } from '../../core/text.ts'
 import { maskToDotted } from '../../core/tree.ts'
 import { IOS_TYPES, shortName } from '../../core/ifname.ts'
 import {
@@ -736,6 +736,19 @@ export function showArp(d: Device, vrf?: string, ip?: string): string {
     rows.splice(0, rows.length, ...hit)
   }
   return ['Protocol  Address          Age (min)  Hardware Addr   Type   Interface', ...rows.map((r) => `Internet  ${r.ip}${lpad(r.age, 25 - r.ip.length)}   ${pad(r.mac, 16)}ARPA   ${r.iface}`)].join('\n')
+}
+
+/**
+ * `show ipv6 neighbors [address]`, default VRF. Layout from the Cisco IOS IPv6 Command Reference
+ * ("show ipv6 neighbors" example); nothing but the header when the address has no entry.
+ */
+export function showIpv6Neighbors(d: Device, ip?: string): string {
+  const want = ip === undefined ? undefined : ipv6Canon(ip)
+  const rows = (d.nd ?? []).filter((a) => {
+    const i = d.interfaces.find((x) => x.name === a.iface)
+    return i && !i.vrf && isUp(i) && (ip === undefined || ipv6Canon(a.ip) === want)
+  })
+  return ['IPv6 Address                              Age Link-layer Addr State Interface', ...rows.map((a) => `${pad(a.ip, 41)}${lpad(String(a.age), 4)} ${pad(a.mac, 16)}${pad('REACH', 6)}${a.iface}`)].join('\n')
 }
 
 export function showLogging(d: Device): string {

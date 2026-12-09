@@ -35,14 +35,16 @@ export interface ChangeRecordInput {
   judgement?: ChangeUpdate['judgement']
   /** The session's change window, when the engineer set one. */
   window?: ChangeWindow
+  /** The assistant's name as the engineer has it (the active persona); Aira when not given. */
+  assistant?: string
   exportedAt: number
 }
 
-const SOURCE: Record<ChangeRecordFacts['source'], string> = {
-  agent: 'Aira',
-  suggest: 'Aira (suggest mode)',
-  plan: 'Engineer (Plan a change)',
-  mcp: 'Outside agent (MCP)'
+const SOURCE: Record<ChangeRecordFacts['source'], (assistant: string) => string> = {
+  agent: (a) => a,
+  suggest: (a) => `${a} (suggest mode)`,
+  plan: () => 'Engineer (Plan a change)',
+  mcp: () => 'Outside agent (MCP)'
 }
 
 /** Verify output on the card is cut at this length (main's CARD_OUTPUT_CHARS). */
@@ -73,7 +75,7 @@ export function changeRecordMarkdown(r: ChangeRecordInput): string {
   if (f.session !== f.device) meta.push(`Session: ${f.session}`)
   meta.push(`Platform: ${f.platform}`)
   if (f.environment) meta.push(`Environment: ${ENVIRONMENT_LABEL[f.environment]}`)
-  meta.push(`Proposed by: ${SOURCE[f.source]}`, `Approved by: ${f.approver}`, `Approved: ${iso(f.approvedAt)}`, `Outcome: ${PHASE_TEXT[r.phase]}`)
+  meta.push(`Proposed by: ${SOURCE[f.source](r.assistant?.trim() || 'Aira')}`, `Approved by: ${f.approver}`, `Approved: ${iso(f.approvedAt)}`, `Outcome: ${PHASE_TEXT[r.phase]}`)
   meta.push(`Decided: ${iso(f.decidedAt)}${f.decidedBy ? ` by ${f.decidedBy}` : ''}`)
   if (r.window) {
     meta.push(`Change window ends: ${iso(r.window.end)}`, `Rollback takes: ${r.window.rollbackMin} min`, `Decide by: ${iso(decideBy(r.window))}`)

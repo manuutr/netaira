@@ -253,6 +253,8 @@ export interface Device {
   mac: MacEntry[]
   lldp: LldpNeighbor[]
   arp: ArpEntry[]
+  /** IPv6 neighbour (ND) entries, `ip` an IPv6 address; operational state like `arp`. */
+  nd?: ArpEntry[]
   staticRoutes: StaticRoute[]
   /** Lab IPsec associations and packet counters at the time of the simulated incident. */
   ipsec?: { name: string; iface: string; underlay: string; peer: string; rx: number; tx: number }[]

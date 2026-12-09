@@ -46,6 +46,8 @@ test('TFTP server: native confirmation, a device fetches and sends a file, then 
     await expect(dlg.getByTestId('tftp-folder')).toHaveText(realpathSync.native(folder), listed)
     await expect(dlg.getByRole('list', { name: 'Files served' })).toContainText('image.bin', listed)
     await dlg.getByLabel('Port').fill('0')
+    // The switch says what it does beside it, not only to a screen reader.
+    await expect(dlg.getByText('Let devices send files to this folder')).toBeVisible()
     await dlg.getByRole('switch', { name: /Let devices send files/ }).click()
     await dlg.getByRole('button', { name: 'Start', exact: true }).click()
     // Cancelled in main's box: nothing runs. Wait until main has asked: its checks before the box
@@ -126,6 +128,13 @@ test('TFTP on Linux: port 69 refused shows the one-time fix and a high-port swit
     await dlg.getByRole('button', { name: 'Use port 6969' }).click()
     await expect(dlg.getByLabel('Port')).toHaveValue('6969')
     await expect(fix).toHaveCount(0)
+    // Typing another port also clears it: the refusal (and its sysctl line) was about port 69.
+    await dlg.getByLabel('Port').fill('69')
+    await dlg.getByRole('button', { name: 'Start', exact: true }).click()
+    await expect(fix).toBeVisible()
+    await dlg.getByLabel('Port').fill('7000')
+    await expect(fix).toHaveCount(0)
+    await expect(dlg.getByRole('alert')).toHaveCount(0)
     expect(await page.evaluate(() => window.netaira.tftp.status())).toEqual({ state: 'idle' })
   } finally {
     rmSync(folder, { recursive: true, force: true })

@@ -1,7 +1,7 @@
 {
   "name": "@netaira/cli-model",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "Pure per-vendor CLI model: platform profiles, command trees with typed parameters and risk levels, an abbreviation resolver and a completion engine",
   "type": "module",
   "main": "./src/index.ts",

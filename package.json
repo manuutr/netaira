@@ -1,7 +1,7 @@
 {
   "name": "netaira",
   "private": true,
-  "version": "1.9.0",
+  "version": "1.9.1",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -34,7 +34,7 @@
   },
   "packageManager": "npm@11.6.2",
   "overrides": {
-    "minimatch@>=7 <11.0.1": "11.0.9",
+    "minimatch@>=7 <11.0.1": "11.0.12",
     "tar@>=7.5.22 <8.0.0": "8.0.4"
   }
 }

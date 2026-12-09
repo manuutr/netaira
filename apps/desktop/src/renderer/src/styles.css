@@ -143,7 +143,7 @@
 [data-reduce-motion] :is(.hop-pop, .hop-fade):not([data-state=closed]) { animation: rm-fade-in var(--dur-fast) linear !important; }
 [data-reduce-motion] :is(.hop-pop, .hop-fade)[data-state=closed] { animation: rm-fade-out var(--dur-exit) linear forwards !important; }
 [data-reduce-motion] .hop-pop:is([data-state=instant-open], [data-instant]) { animation: none !important; }
-@keyframes rm-fade-in { from { opacity: 0; } }
+@keyframes rm-fade-in { from { opacity: var(--enter-o, 0); } }
 /* Checkbox (design/Checkbox.tsx): the check draws itself in on the snappy spring; the dash for mixed. */
 .hop-check-mark { stroke-dasharray: 11; stroke-dashoffset: 11; transition: stroke-dashoffset var(--spring-snappy-duration) var(--spring-snappy); }
 .hop-check-dash { opacity: 0; }
@@ -433,13 +433,18 @@
 /* a tooltip within the skip delay, or the next menu while scrubbing the menu bar, appears in place */
 .hop-pop[data-state=instant-open], .hop-pop[data-instant] { animation: none; }
 @keyframes popover-in {
-  from { opacity: 0; transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.97); }
+  from { opacity: var(--enter-o, 0); transform: var(--enter-t, translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.97)); }
   to { opacity: 1; transform: none; }
 }
 /* Not inherited: design/exit-from.ts writes them each frame of an entrance, and that must neither
    restyle the surface's subtree nor reach a descendant's own exit. */
 @property --exit-o { syntax: '<number>'; inherits: false; initial-value: 1; }
 @property --exit-t { syntax: '*'; inherits: false; }
+/* The same for an entrance that interrupts an exit (reopened while leaving): it starts where the exit
+   had got to (design/exit-from.ts sets --enter-o / --enter-t / --enter-f while an exit runs). */
+@property --enter-o { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --enter-t { syntax: '*'; inherits: false; }
+@property --enter-f { syntax: '*'; inherits: false; }
 /* Exits start where the surface is drawn: closed mid-entrance, it leaves from there, never from a
    flash to full (design/exit-from.ts sets --exit-o / --exit-t while an entrance runs). */
 @keyframes popover-out {
@@ -447,11 +452,25 @@
   to { opacity: 0; transform: scale(0.98); }
 }
 /* Dialogs grow from their centre; the palette is faster and smaller (opened dozens of times a day).
-   A dialog's scale rides the sheet spring, but it materializes (fades in from 2 px soft) in 150 ms
-   with `materialize`: on the spring's 533 ms the view behind ghosted through it for a third of a second. */
+   A dialog's scale rides the sheet spring. The panel is opaque within 100 ms (`surface-in`), and its
+   words materialize after it (`.hop-dialog > *`: from 2 px soft, 150 ms, slow to start): when panel
+   and words faded together, the terminal text behind showed through beside the dialog's own for two
+   frames and read as doubled (1.9.1). */
 @keyframes dialog-in {
-  from { transform: scale(0.97); }
+  from { transform: var(--enter-t, scale(0.97)); }
   to { transform: none; }
+}
+@keyframes surface-in {
+  from { opacity: var(--enter-o, 0); }
+  to { opacity: 1; }
+}
+.hop-dialog > * { animation: materialize var(--dur-popover) var(--ease-in-out); }
+/* Leaving, the words go first (100 ms) and the panel after them (dialog-out, 140 ms). A filter, so it
+   multiplies with wherever `materialize` has got to: closed mid-entrance, nothing jumps. */
+.hop-dialog[data-state=closed] > * { animation: materialize var(--dur-popover) var(--ease-in-out), words-out var(--dur-popover-exit) var(--ease-out) forwards; }
+@keyframes words-out {
+  from { filter: opacity(1); }
+  to { filter: opacity(0); }
 }
 @keyframes materialize {
   from { opacity: 0; filter: blur(2px); }
@@ -462,7 +481,7 @@
   to { opacity: 0; transform: scale(0.98); }
 }
 @keyframes palette-in {
-  from { opacity: 0; transform: scale(0.98); filter: blur(2px); }
+  from { opacity: var(--enter-o, 0); transform: var(--enter-t, scale(0.98)); filter: var(--enter-f, blur(2px)); }
   to { opacity: 1; transform: none; }
 }
 /* Radix Collapsible: height + opacity (put .hop-collapsible on Collapsible.Content). */
@@ -683,6 +702,13 @@
 /* The connection strip's session tab (design C): an accent underline under the focused pane's
    session, drawn from its centre on the snappy spring when focus arrives; gone at once when it
    leaves. Under Reduce motion it simply appears. */
+/* "Authenticated as admin" leaves (ConnectionStrip useStatusPhase): the words fold away from their
+   end, never fading, so they keep their contrast to the last frame. Reduced motion: they go at once. */
+.strip-status-out { animation: status-fold var(--dur-collapse-exit) var(--ease-in) forwards; }
+@keyframes status-fold {
+  from { clip-path: inset(0 0 0 0); }
+  to { clip-path: inset(0 100% 0 0); }
+}
 .strip-tab::after {
   content: '';
   position: absolute;

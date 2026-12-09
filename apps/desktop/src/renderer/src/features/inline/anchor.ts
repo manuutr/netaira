@@ -60,6 +60,21 @@ export function selectionChipAt(g: Grid, endY: number, endCol: number, chipW: nu
   return { top: Math.round(Math.max(EDGE / 2, g.top + r * g.cellH - chipH - 2)), left: Math.round(left), side: 'top' }
 }
 
+/**
+ * Where the selection's text ends, for the chip: xterm's end is exclusive and can sit past the
+ * text (a drag to the pane's edge) or at column 0 of the row after (a whole line). The chip goes
+ * under the last selected character, not out at the pane's edge or a row too low.
+ */
+export function selectionEnd(
+  pos: { start: { x: number; y: number }; end: { x: number; y: number } },
+  lineLength: (y: number) => number
+): { y: number; x: number } {
+  const y = pos.end.x === 0 && pos.end.y > pos.start.y ? pos.end.y - 1 : pos.end.y
+  const end = y === pos.end.y ? pos.end.x : Infinity
+  const from = y === pos.start.y ? pos.start.x : 0
+  return { y, x: Math.max(from, Math.min(end, lineLength(y))) }
+}
+
 /** A selection big enough to offer the chip: whole line(s), or at least ~20 characters. */
 export const MIN_SELECTION_CHARS = 20
 

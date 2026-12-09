@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { generateEd25519, makeDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
 import type { AuditRow, CredentialInfo, Folder, Session, SessionInput } from '../src/shared/types'
-import { expect, test, treeRow } from './fixtures'
+import { MOD, expect, test, treeRow } from './fixtures'
 import { axeCheck } from './support/axe'
 
 type W = {
@@ -105,4 +105,49 @@ test('check across devices: before on three devices, a shut interface on one, a 
   // Discard drops the snapshots: the dialog starts over at the picks.
   await dlg.getByRole('button', { name: 'Discard' }).click()
   await expect(dlg.getByTestId('multicheck-dialog')).toHaveAttribute('data-step', 'pick')
+})
+
+test('check these devices from a tag in the palette and from a session\'s menu: the dialog picks exactly those devices', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(async (p) => {
+    const h = (window as unknown as W).netaira
+    const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
+    const folder = await h.sessions.saveFolder({ name: 'Edge', parentId: null })
+    const base = { folderId: folder.id, host: '127.0.0.1', protocol: 'ssh' as const, username: 'admin', credentialId: cred.id, logToFile: false, notes: '', options: {} }
+    await h.sessions.save({ ...base, name: 'edge-ios', port: p.ios, platform: 'iosxe', tags: ['edge'] } as SessionInput)
+    await h.sessions.save({ ...base, name: 'edge-eos', port: p.eos, platform: 'eos', tags: ['edge'] } as SessionInput)
+    await h.sessions.save({ ...base, name: 'core-other', port: p.ios, platform: 'iosxe', tags: [] } as SessionInput)
+  }, { ios: hop.sims.ios.port, eos: hop.sims.eos.port })
+  await page.reload()
+  await page.waitForSelector('text=Edge')
+
+  // A tag, picked in the palette (# mode): its sessions only, not the rest of the folder.
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('#edge')
+  await page.getByRole('option', { name: /^#edge/ }).click()
+  await page.getByRole('option', { name: 'Check these 2…' }).click()
+  const dlg = page.getByRole('dialog', { name: 'Check these devices' })
+  await expect(dlg.getByTestId('multicheck-count')).toHaveText('2 devices')
+  for (const n of ['edge-ios', 'edge-eos']) await expect(dlg.locator(`li[data-device="${n}"]`)).toBeVisible()
+  await expect(dlg.locator('li[data-device="core-other"]')).toHaveCount(0)
+  // It reads: a before snapshot on both, as change-check reads.
+  const checks = dlg.getByRole('group', { name: 'Checks' })
+  for (const label of ['BGP peers', 'OSPF neighbors', 'Routing table']) await checks.getByRole('checkbox', { name: label }).uncheck()
+  await dlg.getByRole('button', { name: 'Take before' }).click()
+  await expect(dlg.getByTestId('multicheck-status')).toContainText('Make your change, then compare all', { timeout: 30_000 })
+  for (const n of ['edge-ios', 'edge-eos']) await expect(dlg.locator(`li[data-device="${n}"]`)).toHaveAttribute('data-status', 'done')
+  const rows = (await page.evaluate(() => (window as unknown as W).netaira.audit.list(200))).filter((r) => r.source === 'change-check')
+  expect(new Set(rows.map((r) => r.sessionName))).toEqual(new Set(['edge-ios', 'edge-eos']))
+  expect(rows.every((r) => r.kind === 'read')).toBe(true)
+  await dlg.getByRole('button', { name: 'Discard' }).click()
+  await page.keyboard.press('Escape')
+  await expect(dlg).toBeHidden()
+
+  // One session's menu (More → Check this device…): that device alone.
+  await treeRow(page, 'edge-eos').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'More' }).click()
+  await page.getByRole('menuitem', { name: 'Check this device…' }).click()
+  await expect(dlg.getByTestId('multicheck-count')).toHaveText('1 device')
+  await expect(dlg.locator('li[data-device="edge-eos"]')).toBeVisible()
+  await expect(dlg.locator('li[data-device="edge-ios"]')).toHaveCount(0)
 })

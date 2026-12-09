@@ -148,7 +148,7 @@ test('fleet: palette and tree entry points, lanes, verified evidence, merged ans
   // Evidence: the real line stays, the forged one is dropped and flagged.
   await expect(lane('core-sw1').getByTestId('evidence-line')).toHaveCount(1)
   await expect(lane('core-sw1').getByTestId('evidence-line')).toContainText('10.0.0.2')
-  await expect(lane('core-sw1').getByTestId('report-flag').first()).toContainText('1 evidence line(s) dropped')
+  await expect(lane('core-sw1').getByTestId('report-flag').first()).toContainText('1 evidence line dropped')
   await expect(view.getByTestId('fleet-answer')).toContainText('is Idle')
   await expect(view.getByTestId('fleet-status')).toHaveText(/^Finished · 3 devices · \d+(m \d\d)?s$/)
   await expect(view.getByTestId('fleet-usage')).toContainText(/ \/ 400k tok/)

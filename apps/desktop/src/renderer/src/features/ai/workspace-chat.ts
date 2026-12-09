@@ -28,6 +28,12 @@ export interface WorkspaceTurn {
   /** Small data: URL thumbnails of the attached images (the images themselves are not kept here). */
   images?: string[]
   reply?: WorkspaceChatReply
+  /**
+   * The answer so far while it streams (main's sanitised snapshot: names, redaction, no devices
+   * footer). Replaced by `reply` when it lands; kept beside `error` when the question is stopped
+   * or fails, as the device thread keeps a stopped answer's words.
+   */
+  streamed?: string
   error?: string
   handoffs: Record<string, Handoff>
   /** Who answers this turn, captured when it was asked (older turns fall back to the current persona). */
@@ -80,7 +86,7 @@ async function dispatchWorkspaceQuestion(id: string, question: string) {
     markChecklist('assistant')
     const reply = await window.netaira.workspaceChat.ask({ question, ...(images.length ? { images } : {}) })
     askedImages.delete(id)
-    if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, reply }))
+    if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, ({ streamed: _, ...t }) => ({ ...t, reply }))
   } catch (err) {
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, (t) => ({ ...t, error: errorText(err) }))
   } finally {
@@ -207,6 +213,13 @@ export function openRecommendedDevice(turnId: string, device: WorkspaceDeviceSug
 }
 
 export function wireWorkspaceChat() {
+  // The answer streams onto the pending turn; a snapshot replaces the last (main sends the whole text
+  // so far). Main sends none after a stop, and a turn that is no longer pending takes none.
+  window.netaira.workspaceChat.onProgress((e) => {
+    if (e.kind !== 'answer') return
+    const { pendingId } = useWorkspaceChat.getState()
+    if (pendingId) updateTurn(pendingId, (t) => (t.reply || t.error ? t : { ...t, streamed: e.text }))
+  })
   useUi.subscribe((ui, before) => {
     if (ui.tabs !== before.tabs) {
       const live = new Set(ui.tabs.map((t) => t.tabId))

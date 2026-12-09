@@ -13,6 +13,7 @@ import { safeProvider } from '../llm/safe'
 import { checkImages } from '../llm/images'
 import type { ChatMessage, LlmProvider } from '../llm/types'
 import { capImages } from './loop'
+import { answerStream } from './answer-stream'
 import { untrustedText } from './untrusted'
 
 type Inventory = { sessions: Session[]; folders: Folder[] }
@@ -206,9 +207,16 @@ export class WorkspaceChat {
       const sending = { messages: [...this.history, input].map(m => ({ ...m, parts: [...m.parts] })) }
       capImages(sending)
       const { messages } = fitContext(system, sending.messages, [], inner.capabilities?.maxContext ?? 32_000)
+      // The answer streams to the window as the finished one is shown (answer-stream.ts): aliases
+      // back to names (safeProvider), neutralised and redacted over the whole text so far, without
+      // the devices footer. The finished reply below replaces it.
+      const progress = chatProgress(this.progress)
+      const send = this.progress
+      const stream = send && answerStream((text) => send({ kind: 'answer', text }), controller.signal)
       const result = await safeProvider(inner, { privacy }).turn({
-        system, messages, tools: [], signal: controller.signal, ...chatProgress(this.progress), meta: { source: 'workspace' }
-      })
+        system, messages, tools: [], signal: controller.signal, ...progress, meta: { source: 'workspace' },
+        onText: (d) => { progress.onText(d); stream?.write(d) }
+      }).finally(() => stream?.close())
       controller.signal.throwIfAborted()
       const raw = result.message.parts.flatMap(p => p.type === 'text' ? [p.text] : []).join('\n').slice(0, 32_000)
       const { prose, choices } = splitReply(raw)

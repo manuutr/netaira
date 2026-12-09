@@ -27,7 +27,8 @@ describe('motion tokens (VISUAL-DIRECTION.md, Motion vocabulary)', () => {
       expect(css).toContain(`${prefix}:is(.hop-pop, .hop-fade):not([data-state=closed]) { animation: rm-fade-in var(--dur-fast) linear !important; }`)
       expect(css).toContain(`${prefix}:is(.hop-pop, .hop-fade)[data-state=closed] { animation: rm-fade-out var(--dur-exit) linear forwards !important; }`)
     }
-    expect(css).toMatch(/@keyframes rm-fade-in \{ from \{ opacity: 0; \} \}/)
+    // From nothing, or from where an interrupted exit had got to (design/exit-from.ts, --enter-o).
+    expect(css).toMatch(/@keyframes rm-fade-in \{ from \{ opacity: var\(--enter-o, 0\); \} \}/)
   })
 
   it('surface transitions use the micro, standard and large durations, plus the overlay set', () => {

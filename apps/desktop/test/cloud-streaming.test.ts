@@ -174,12 +174,13 @@ describe('workspace and capture chats', () => {
     }
   })
 
-  it('the workspace chat forwards reasoning, then the answer starting, to its window', async () => {
+  it('the workspace chat forwards reasoning, then the answer starting, then the answer so far, to its window', async () => {
     const events: ChatProgress[] = []
     const chat = new WorkspaceChat(() => ({ sessions: [], folders: [] }), async () => thinker('Check the DHCP lease first.'), (e) => events.push(e))
     const reply = await chat.ask('My laptop has no IP address.')
     expect(reply.text).toContain('DHCP lease')
-    expect(events).toEqual([{ kind: 'activity' }, { kind: 'thinking', text: 'Looking at ' }, { kind: 'thinking', text: 'the symptom.' }, { kind: 'writing' }])
+    // The answer streams as whole snapshots, the word being written held back (answer-stream.ts).
+    expect(events).toEqual([{ kind: 'activity' }, { kind: 'thinking', text: 'Looking at ' }, { kind: 'thinking', text: 'the symptom.' }, { kind: 'writing' }, { kind: 'answer', text: 'Check the DHCP lease' }])
   })
 
   it('the capture chat forwards the same progress', async () => {

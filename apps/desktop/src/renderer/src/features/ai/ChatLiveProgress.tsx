@@ -20,7 +20,8 @@ export function ChatLiveProgress({
   verb = 'Thinking',
   model = true,
   hint,
-  testId
+  testId,
+  answering = false
 }: {
   /** The surface's progress events (window.netaira.workspaceChat.onProgress, packets.onProgress). */
   subscribe: (cb: (e: ChatProgress) => void) => () => void
@@ -30,6 +31,11 @@ export function ChatLiveProgress({
   model?: boolean
   hint?: string
   testId?: string
+  /**
+   * Words of the answer are on screen (the workspace chat streams them above this): the field and
+   * the reasoning step aside for them, and the status line stays as the one run status.
+   */
+  answering?: boolean
 }): React.JSX.Element {
   const provider = useUi((s) => s.settings?.aiProvider)
   const [run, setRun] = useState<{ thinking: string; phase: string | null; since: number }>(() => ({ thinking: '', phase: null, since: Date.now() }))
@@ -60,10 +66,10 @@ export function ChatLiveProgress({
   return (
     <div className="space-y-2" data-testid={testId}>
       {/* F19: the status line is the one run status; a Thinking block appears only with reasoning to show. */}
-      {model && run.thinking && <ThinkingBlock text={run.thinking} live={thinking} />}
+      {model && run.thinking && !answering && <ThinkingBlock text={run.thinking} live={thinking} />}
       <LiveStatus verb={quiet !== null && model ? silenceText(providerName(provider ?? ''), quiet) : phase} since={since} hint={hint} />
       {/* Where the reply will appear, under the status line (as in Aira's panel); gone when the reply lands. */}
-      {model && quiet === null && <AiField testId="chat-answer-field" className="w-full" />}
+      {model && quiet === null && !answering && <AiField testId="chat-answer-field" className="w-full" />}
     </div>
   )
 }
