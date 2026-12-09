@@ -637,6 +637,8 @@ describe('TelnetTransport connect errors', () => {
     const err = await t.connect().catch((e: unknown) => e)
     expect(err).toBeInstanceOf(TransportError)
     expect((err as TransportError).code).toBe('refused')
+    // The address once: not "127.0.0.1:1: connect ECONNREFUSED 127.0.0.1:1".
+    expect((err as TransportError).message).toBe(`127.0.0.1:${port}: connection refused`)
     expect(closed).toBe(false)
   })
 

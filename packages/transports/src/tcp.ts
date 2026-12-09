@@ -32,7 +32,12 @@ const codes: Record<string, TransportErrorCode> = {
 export function mapSocketError(err: unknown, where = ''): TransportError {
   if (err instanceof TransportError) return err
   const code = (err as NodeJS.ErrnoException | undefined)?.code
-  const message = err instanceof Error ? err.message : String(err)
+  const raw = err instanceof Error ? err.message : String(err)
+  // Node's text repeats the address ("connect ECONNREFUSED 10.0.0.1:23") that `where` already
+  // names: say what happened once, in the words the SSH transport uses.
+  const message = !where ? raw : code === 'ECONNREFUSED' ? 'connection refused' : code === 'ETIMEDOUT' ? 'timed out connecting'
+    : code === 'ENOTFOUND' || code?.startsWith('EAI_') ? 'host name not found'
+    : code && codes[code] === 'unreachable' ? `no route to host (${code})` : raw
   return new TransportError(codes[code ?? ''] ?? 'other', where ? `${where}: ${message}` : message, err)
 }
 

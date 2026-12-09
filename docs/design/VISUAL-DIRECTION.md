@@ -25,7 +25,7 @@ Every token lives in one file, `apps/desktop/src/renderer/src/styles/tokens.css`
 | `raised` | `#1a1b1e` | `#ffffff` | Inputs, code wells, hovered tabs |
 | `overlay` | `#1d1e21` | `#ffffff` | Menus, popovers, tooltips, toasts, palette, dialogs |
 | `float` | `#26272b` | `#f0f0f2` | A layer above an overlay |
-| `scrim` | black 50 % | ink 25 % | Behind modal dialogs and the palette |
+| `scrim` | black 60 % | ink 32 % | Behind modal dialogs and the palette |
 | `fg` | `#e6e7ea` | `#17181b` | Primary text |
 | `fg-muted` | `#a4a7ae` | `#4f535a` | Secondary text |
 | `fg-subtle` | `#969aa3` | `#61656d` | Hints, metadata (still ≥ 4.5:1 on every surface, hovered, selected and accent-tinted rows included) |
@@ -99,7 +99,7 @@ Each surface has one edge: a hairline or a ring shadow, never both, and never a 
 | e1 | `panel-card` | Inset panels | No shadow; the gaps divide them |
 | e2 | `border-line` | Cards inside a panel | A 1 px `line` hairline |
 | e3 | `shadow-e3` | Menus, popovers, tooltips, hints, the terminal pill | `line-strong` ring, `0 4px 12px` and `0 12px 32px -8px` drops. Dark adds a 1 px inset top highlight (white 6 %) |
-| e4 | `shadow-e4` | Dialogs, sheets, the palette | Ring and a `0 24px 64px -12px` drop (45 % black in dark). The scrim is 50 % black in dark and 25 % ink in light |
+| e4 | `shadow-e4` | Dialogs, sheets, the palette | Ring and a `0 24px 64px -12px` drop (45 % black in dark). The scrim is 60 % black in dark and 32 % ink in light |
 | e5 | `shadow-e5` | Toasts | e3 plus a `0 8px 24px` drop |
 
 - **The ring** (`--edge-ring`) is 0.5 px `line-strong` on 2x screens and 1 px at 1x, where half a pixel disappears. In high contrast it is a solid 1 px.
@@ -186,7 +186,7 @@ The motion tokens are durations for colour and fades, and springs for anything t
 | Hover | 120 ms ease-out (never ease-in-out: its first 40 ms barely move, so a hover reads as late) |
 | Menu highlight | The bar slides 120 ms; Home, End and typeahead jumps are instant |
 | Popover (`.hop-pop`) | 150 ms in: opacity, scale 0.97 → 1 and a 4 px slide from the side it opens on, from the Radix origin. 100 ms out. Never from scale 0 |
-| Dialog | Scale 0.97 → 1 on the sheet spring; the fade (and the 2 px soften) in 150 ms, so the view behind never ghosts through; 140 ms out; the scrim fades in 150 ms |
+| Dialog | Scale 0.97 → 1 on the sheet spring. The panel is opaque within 100 ms and its words materialize after it (150 ms from 2 px soft, slow to start), so the view behind never shows beside the dialog's own text. Out, the words go in 100 ms and the panel in 140 ms. The scrim fades in 150 ms |
 | Palette | 120 ms fade plus scale 0.98 → 1 (opened dozens of times a day), its rows with it (no per-row stagger); the same fade out |
 | Toast | In and reflow on the smooth spring, 120 ms out |
 | Dock and sidebar | One motion: the card's edge sweeps in from the window side, clipped to the card, its contents riding 24 px behind the edge. The smooth spring in, the snappy one out. The panel takes its final width at once, so the terminal refits once and never loses a row |
@@ -194,6 +194,7 @@ The motion tokens are durations for colour and fades, and springs for anything t
 **Rules:**
 - Exits are faster than entrances and leave the way the element came in. The transform origin is the trigger.
 - An overlay closed while it is still arriving (a tooltip swept past, Escape right after opening) leaves from where it is drawn, never from a flash to full: `design/exit-from.ts` keeps its drawn opacity and transform in `--exit-o` / `--exit-t` during the entrance, and the exit keyframes start from them.
+- The other way round too (1.9.1): an overlay reopened while it is still leaving (Mod+K again just after Escape) arrives from where it is drawn, never dipping to nothing first. During the exit the same file keeps its drawn opacity, transform and filter in `--enter-o` / `--enter-t` / `--enter-f`, and the entrance keyframes start from them.
 - Anything that can be retriggered (the dock, the sidebar, indicators, disclosures, presence, the auto height) animates in JS from its current on-screen value. Toggling it again mid-way reverses from where it is (`design/view-transition.ts`, `design/motion.tsx`).
 - Only chrome animates. The terminal text never does: View Transitions hide its old image and show the live new one unscaled.
 - While the theme class changes, transitions are off for one frame (`.theme-swap`), so colours never stage.
@@ -296,7 +297,7 @@ The owner asked for Siri-like colour and Apple's liquid glass on the AI. This is
 - **Selection is a fill (1.8).** Lists show the current item as a fill (sidebar, session overview), never a leading rail. A leading bar means something else: a session's colour tag, or a block quote.
 - **On/off settings are switches (1.8).** A setting that is on or off is a switch, never a button that disables itself beside a state word.
 - **Tips (1.8).** A one-time note reads as a tip: an icon, the point as a title, one line of detail, a close button, on a tinted inset.
-- **Materialize (1.8).** Dialogs and the palette arrive 2 px soft and sharpen as they land. Popovers don't (glass popovers keep their backdrop untouched).
+- **Materialize (1.8).** Dialogs and the palette arrive 2 px soft and sharpen as they land (a dialog's words, not its panel, since 1.9.1). Popovers don't (glass popovers keep their backdrop untouched).
 
 ## Mascots (persona avatars)
 
@@ -346,5 +347,6 @@ New mascots must match this set: the same soft illustrated style, line weight an
 Three directions were generated with Juice from the 1.8 workspace (`docs/design/juice-2026-12-05/`), and C was chosen. The shell keeps its inset cards from 1.8. From C we take:
 
 - **Session tab.** The connection strip shows the session name with its protocol after it in small capitals, and a 2 px accent underline on the focused pane. The underline grows from the centre on the snappy spring. Under Reduce motion it simply appears.
+- **Connect status.** "Authenticated as admin" shows for 5 s after connect, then folds away from its end in 160 ms (`.strip-status-out`, a clip, never a fade, so the words keep their contrast to the last frame). Under Reduce motion it goes at once.
 - **Progress ring.** "Getting started" shows a 16 px ring and a `2/4` count in place of pips.
 - **Cited rows.** When Aira answers about a device (or in the workspace chat, in each open terminal), the terminal rows that *start with* an address or full interface name from her answer get an accent wash and a 2 px rail just left of the text (at most 6 rows, from recent output only). It is a decoration over the canvas, never written to the buffer. Typing in the terminal or the next answer clears it. See `features/ai/cited-rows.ts`.

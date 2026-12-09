@@ -54,7 +54,7 @@ The public packages check GitHub Releases anonymously. If you previously install
 
 ## First run
 
-With no tab open, the launcher guides you through four steps. The session tree stays usable throughout.
+With no tab open, the launcher guides you through three steps. The session tree stays usable throughout.
 
 1. **Before you start** (privacy). One screen lists what can leave this machine, with a switch for each:
    - update checks (on by default);
@@ -62,9 +62,8 @@ With no tab open, the launcher guides you through four steps. The session tree s
    - crash reports (off unless you turn them on).
 
    Nothing is checked or sent before you answer it, and the switches show what Continue agrees to. **Skip setup** does not skip this step: it comes back as its own dialog. See [Privacy](privacy.md).
-2. **Bring your sessions** (optional): import from SecureCRT, MobaXterm, a CSV, NetBox or an ssh_config. See [Sessions › Import](sessions.md#import-from-other-tools).
-3. **Add a host** (optional): a name, an address and how to sign in. SSH, Telnet or a serial port.
-4. **Connect** to a saved host. If you skipped the earlier steps, choose **Add host…** and enter your device details.
+2. **Connect to a device.** Add one with the launcher's **New host…** (a name, an address and how to sign in: SSH, Telnet or a serial port), or bring your sessions with **Import sessions…** (SecureCRT, MobaXterm, a CSV, NetBox or an ssh_config; see [Sessions › Import](sessions.md#import-from-other-tools)). The step then offers it: **Connect to** *name*.
+3. **Meet Aira**: a short introduction to the assistant.
 
 After reviewing your privacy choices, choose **Take a tour** for a four-stop walkthrough of saved sessions, the terminal, workspace chat and packet attachments. You can skip it at any point and replay it from **Help → Workspace tour** or **Settings → Workspace → Take a tour**. The tour works before you connect a device.
 

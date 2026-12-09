@@ -194,7 +194,11 @@ function StartForm(): React.JSX.Element {
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="tftp-port">Port</Label>
-          <Input id="tftp-port" inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value.trim())} aria-invalid={!portOk} />
+          <Input id="tftp-port" inputMode="numeric" value={port} onChange={(e) => {
+            setPort(e.target.value.trim())
+            // The refusal was about the port it tried: another port makes it (and its sysctl line) stale.
+            if (lowPortRefused) { setError(null); setLowPortRefused(false) }
+          }} aria-invalid={!portOk} />
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
@@ -243,7 +247,8 @@ function StartForm(): React.JSX.Element {
         <Input id="tftp-allow" placeholder="The device's address on the TFTP network" value={allow} onChange={(e) => setAllow(e.target.value)} aria-invalid={!!badAllow} />
         {badAllow ? <p className="text-xs text-danger">{`${badAllow} is not an IPv4 address.`}</p> : <p className="text-xs text-fg-subtle">Only these addresses get an answer. A device may send from another interface than the one you connect to.</p>}
       </div>
-      <Toggle checked={receive && !receiveLocked} onChange={setReceive} disabled={receiveLocked} label="Let devices send files to this folder" hint={receiveLocked ? 'Managed by policy' : receive ? 'New files only, up to 256 MB each' : undefined} />
+      {/* Its words beside it: a bare switch in a form said nothing about what it lets in (1.9.1). */}
+      <Toggle inline className="-ml-1.5 self-start" checked={receive && !receiveLocked} onChange={setReceive} disabled={receiveLocked} label="Let devices send files to this folder" hint={receiveLocked ? 'Managed by policy' : receive ? 'New files only, up to 256 MB each' : undefined} />
       <div className="flex flex-col gap-1.5">
         <Label>Stop after</Label>
         <Segmented label="Stop after" value={minutes} onChange={setMinutes} items={MINUTE_ITEMS} size="sm" />

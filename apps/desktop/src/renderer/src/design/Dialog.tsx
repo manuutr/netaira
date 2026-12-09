@@ -112,8 +112,9 @@ export function Dialog({
           onEscapeKeyDown={escape.onEscapeKeyDown}
           onKeyDown={escape.onKeyDown}
           className={cn(
-            // Grows from its centre (scale 0.97 + fade); the edge is the shadow ring.
-            'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden hop-fade rounded-xl bg-overlay shadow-e4 animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',
+            // Grows from its centre (scale 0.97); the panel is opaque in 100 ms and its words follow
+            // (styles.css .hop-dialog); the edge is the shadow ring.
+            'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden hop-fade hop-dialog rounded-xl bg-overlay shadow-e4 animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',
             offset === 'tall' ? 'top-[var(--overlay-top-tall)]' : 'top-[var(--overlay-top)]',
             fill && variant === 'default' && 'flex max-h-[88vh] flex-col',
             className
