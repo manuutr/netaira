@@ -102,7 +102,13 @@ describe('find host: reading the tables', () => {
     // Cisco Nexus 5000 NX-OS Unicast Routing Command Reference, "show vrf" example.
     const nx = ['switch# show vrf', 'VRF-Name                           VRF-ID State   Reason', 'default                                 1 Up      --', 'management                              2 Up      --', 'switch#'].join('\n')
     expect(vrfNames(nx)).toEqual(['management'])
-    // EOS: the simulator's layout (no EOS manual sample found): header and rows indented alike.
+    // EOS User Manual, "eos ipv4" (Wayback snapshot 2026-05-25 of arista.com/en/um-eos/eos-ipv4): the
+    // command reference and the VRF configuration section print it with different column widths.
+    const eosDoc = ['purple.switch> show vrf purple', 'Vrf      RD          Protocols  State       Interfaces', '-------- ----------- ---------- ----------- --------------', 'purple   64496:237   ipv4       no routing  Vlan42, Vlan43', 'switch>'].join('\n')
+    expect(vrfNames(eosDoc)).toEqual(['purple'])
+    const eosNarrow = ['switch# show vrf purple', 'Vrf     RD         Protocols  State       Interfaces', '------- ---------- ---------- ----------- ------------', 'purple  64496:237  ipv4       no routing  Vlan42, Vlan43'].join('\n')
+    expect(vrfNames(eosNarrow)).toEqual(['purple'])
+    // EOS: the simulator's layout (header and rows indented alike), kept alongside the documented one.
     const eos = ['   VRF           Protocols       State         Interfaces', '------------- --------------- ---------------- ---------------', '   default       IPv4            routing       Lo0, Vl30', '   blue          IPv4            no routing    Vl40'].join('\n')
     expect(vrfNames(eos)).toEqual(['blue'])
     // Names that could not be a plain VRF name never reach a command.

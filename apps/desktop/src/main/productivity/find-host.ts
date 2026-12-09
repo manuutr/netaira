@@ -206,8 +206,9 @@ const NOT_VRF = /^(?:default|all|name|vrf|vrf-name)$/i
 
 /**
  * The non-default VRFs in a `show vrf` table (IOS and IOS-XE `Name  Default RD ...`, NX-OS
- * `VRF-Name  VRF-ID State Reason`, EOS `VRF  ...`): the first word of each row that starts in
- * the header's first column. Wrapped interface lines (IOS) start further right and are skipped.
+ * `VRF-Name  VRF-ID State Reason`, EOS `Vrf  RD  Protocols ...`, whose column widths vary): the
+ * first word of each row that starts in the header's first column. Wrapped interface lines (IOS)
+ * start further right and are skipped.
  */
 export function vrfNames(output: string): string[] {
   const lines = output.split(/\r?\n/)
