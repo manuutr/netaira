@@ -13,22 +13,22 @@ Paths are under `apps/desktop/src/renderer/src`.
 | --- | --- | --- | --- |
 | press | GlassButton | `features/onboarding/FirstRun.tsx` | The first-run step's main action (Connect to the lab device). |
 | merge | GlassActionButton | `features/backups/BackupsDialog.tsx` | Back up now: Backing up, then Backed up, or Not backed up. |
-| travel | GlassTabs | SETTINGS_TABS | SETTINGS_TABS_WHAT |
+| travel | GlassTabs | `features/settings/ThemeChoice.tsx` | Settings → Appearance → Theme. High contrast keeps our segmented control. |
 | flow | GlassBadge | `features/sessions/FortiApiSection.tsx` | Preview, on the FortiOS and PAN-OS API sections. |
 | drag | GlassSlideToConfirm | `features/snippets/SnippetDialogs.tsx` | Runs a disruptive snippet after the hostname is typed. |
 | hold | GlassCard | `features/onboarding/MeetAira.tsx` | The Meet Aira card, over Aira's gradient. |
 | share | GlassButtonGroup | `features/layout/NewMenu.tsx` | Split right, Split down and New, in the title bar. |
-| slide | RangeSlider | SETTINGS_SLIDER | SETTINGS_SLIDER_WHAT |
+| slide | RangeSlider | `features/themes/ThemesPanel.tsx` | Terminal font size (8–32 px, half steps). |
 | flip | Switch | `design/Toggle.tsx` | Every settings switch. Inline toolbar toggles stay ours. |
-| tick | Checkbox | `design/Checkbox.tsx` | Every checkbox. |
-| stretch | GlassSelect | SETTINGS_SELECT | SETTINGS_SELECT_WHAT |
+| tick | Checkbox | `design/Checkbox.tsx` | A labelled checkbox with no indeterminate state (the SSH options in New session). |
+| stretch | GlassSelect | `features/settings/AssistantSection.tsx` | Settings → Assistant → Provider. |
 | open | GlassDropdownMenu | `features/layout/NewMenu.tsx` | The New menu, out of the title bar group. |
 | unfold | GlassPopover | `features/layout/ConnectionDetails.tsx` | The connection strip's details. |
 | grow | GlassMenu | `features/ai/PersonaMenu.tsx` | Aira's persona menu. |
 | find | GlassSearch | `features/terminal/LauncherSearch.tsx` | The empty workspace: sessions, user@host, snippets, commands. |
 | type | GlassInput | `features/vault/UnlockDialog.tsx` | The master password field. |
 | rise | GlassDialog | `lib/confirm.tsx` | Plain confirmations asked over the workspace. |
-| expand | GlassAccordion | `features/settings/PrivacyPanel.tsx` | SETTINGS_ACCORDION_WHAT |
+| expand | GlassAccordion | `features/settings/PrivacyPanel.tsx` | Tiles at the top of Updates & privacy: what leaves this machine, what Aira sees, where keys are kept. |
 | arrive | GlassToaster | `main.tsx`, `lib/notify.ts` | Every toast. |
 | spin | GlassDateReel | `features/terminal/ChangeWindowDialog.tsx` | When a change window ends. |
 | turn | sweepPage | `features/vault/UnlockDialog.tsx` | Unlocking the vault with no terminal on screen. The only sweep in the app. |
@@ -43,7 +43,8 @@ Paths are under `apps/desktop/src/renderer/src`.
   (`design/glass.ts`) and falls back to our own control. That covers no WebGL2 and the high-contrast theme.
   Engine components fall back to CSS on their own.
 - The sweep and the toaster's page lean also follow Settings → Reduce motion, not only the OS setting.
-- Escape closes a glass popup even while it is still opening (`design/glass-escape.ts`).
+- Escape closes a glass popup even while it is still opening (`design/glass-escape.ts`). Inside a dialog, Escape on a
+  glass list closes only the list (`design/Dialog.tsx`).
 - Scans of renderer source in `apps/desktop/test` skip `components/liquid-glass/`.
 
 ## Known limits
