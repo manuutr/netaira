@@ -70,7 +70,7 @@ export function GlassPreview(): React.JSX.Element {
         <div className="w-72"><GlassSlideToConfirm pendingLabel="Pushing" successLabel="Pushed" errorLabel="Not pushed, slide to retry" onConfirm={() => wait(1200)}>Slide to push to core-sw1</GlassSlideToConfirm></div>
         <GlassCard className="w-56 p-4 text-white">
           <p className="font-semibold">core-sw1</p>
-          <p className="text-sm opacity-70">IOS-XE · 4 ms</p>
+          <p className="text-sm text-white/80">IOS-XE · 4 ms</p>
         </GlassCard>
         <div className="w-56"><RangeSlider label="Font size" value={size} onChange={setSize} min={10} max={20} /></div>
         <GlassSwitch label="Read-only" checked={on} onChange={setOn} />
