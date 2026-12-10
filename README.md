@@ -78,6 +78,6 @@ Netaira replaces recognized device identities and interface descriptions with te
 
 A synthetic command transcript with the original columns and spacing makes a good first contribution. Include the platform, command and rows that show the problem. Report vulnerabilities through the private channel in the security policy. [How to contribute](CONTRIBUTING.md) · [Share a CLI fixture](https://github.com/manuutr/netaira/issues/new?template=cli-output.yml) · [Security policy](SECURITY.md)
 
-Netaira’s own code uses Apache 2.0. The bundled Wiregasm decoder uses GPL-2.0-or-later. [Decoder source, license and build instructions](third_party/wiregasm/README.md)
+Netaira’s own code uses Apache 2.0. The bundled Wiregasm decoder uses GPL-2.0-or-later. [Decoder source, license and build instructions](third_party/wiregasm/README.md) · The glass controls come from Liquid Glass UI, which uses MIT. [Liquid Glass UI notices](third_party/liquid-glass/README.md)
 
 [Documentation index](docs/README.md) · [Architecture](docs/contributing/architecture.md) · [Release notes](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Apache 2.0 license](LICENSE)
