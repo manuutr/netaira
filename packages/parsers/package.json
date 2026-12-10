@@ -1,7 +1,7 @@
 {
   "name": "@netaira/parsers",
   "private": true,
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "TextFSM engine (TypeScript, faithful to Python textfsm) with a curated, bundled subset of ntc-templates mapped to Netaira platform ids",
   "type": "module",
   "main": "./src/index.ts",
