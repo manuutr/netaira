@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
-import { Button, cn } from '../../design'
+import { Button } from '../../design'
+import { GlassCard } from '../../components/liquid-glass'
 import { useUi } from '../../store'
 import { runAction } from '../../lib/actions'
 import { Aira } from '../ai/Aira'
@@ -52,18 +53,21 @@ export function MeetAiraCard(): React.JSX.Element | null {
     if (open && aiOpen) close()
   }, [open, aiOpen])
   if (!open || aiOpen) return null
+  // Her colours under clear glass (Liquid Glass: Hold): the card is AI presence, so it may wear them.
   return (
     <section
       aria-label="Meet Aira"
       data-meet-aira-card
-      className={cn('m-2 mb-0 shrink-0 animate-evidence-in rounded-lg border border-line bg-raised p-2.5')}
+      className="relative m-2 mb-0 shrink-0 animate-evidence-in overflow-hidden rounded-xl bg-[image:var(--ai-gradient-linear)] p-1"
     >
-      <div className="mb-2 flex items-center gap-2">
-        <h2 className="text-sm font-medium text-fg">Meet Aira</h2>
-        <Pips done={2} total={3} className="ml-auto" />
-        <span className="sr-only">Step 3 of 3</span>
-      </div>
-      <AiraIntro onDone={close} size={40} />
+      <GlassCard tint={0.8} blur={8} className="rounded-lg p-2.5">
+        <div className="mb-2 flex items-center gap-2">
+          <h2 className="text-sm font-medium text-fg">Meet Aira</h2>
+          <Pips done={2} total={3} className="ml-auto" />
+          <span className="sr-only">Step 3 of 3</span>
+        </div>
+        <AiraIntro onDone={close} size={40} />
+      </GlassCard>
     </section>
   )
 }
