@@ -17,6 +17,8 @@ const RENDERER = [
   '@fontsource-variable/geist',
   '@fontsource-variable/inter',
   '@fontsource-variable/jetbrains-mono',
+  '@ui-sdk/core',
+  '@ui-sdk/react',
   '@xterm/addon-fit',
   '@xterm/addon-search',
   '@xterm/addon-serialize',
