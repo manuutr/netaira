@@ -58,9 +58,11 @@ export const inTerminal = (e: Event): boolean => !!(e.target as HTMLElement | nu
 
 /**
  * A modal dialog is open (Radix dialogs, the palette, the switcher, prompts, confirmations). A
- * dialog playing its ~100 ms exit animation (data-state=closed) no longer counts.
+ * dialog playing its ~100 ms exit animation (data-state=closed; data-ending-style on a Liquid Glass
+ * dialog) no longer counts.
  */
-export const modalOpen = (): boolean => !!document.querySelector('[role=dialog]:not([data-state=closed]),[role=alertdialog]:not([data-state=closed])')
+export const modalOpen = (): boolean =>
+  !!document.querySelector('[role=dialog]:not([data-state=closed]):not([data-ending-style]),[role=alertdialog]:not([data-state=closed]):not([data-ending-style])')
 
 /**
  * Keys xterm does not translate itself but the device needs. Ctrl+Shift+6 is Ctrl+^ (0x1E), the

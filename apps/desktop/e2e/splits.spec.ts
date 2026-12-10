@@ -97,7 +97,7 @@ test('split panes keep terminals alive, move focus, zoom, close and Ctrl+Tab', a
   // still the same terminal, and the keyboard is back in it.
   await page.keyboard.press(`${MOD}+W`)
   // The pane closes inside a View Transition; the toast still names it and offers it back.
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Closed dist-eos1' }).getByRole('button', { name: 'Reopen' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Closed dist-eos1' }).getByRole('button', { name: 'Reopen' })).toBeVisible()
   await expect(panes(page)).toHaveCount(1)
   await expect(focusedPane(page)).toHaveAttribute('data-tab-id', core)
   await expect(page.locator(`[data-terminal-container="${core}"] textarea`)).toBeFocused()
@@ -144,8 +144,8 @@ test('tab glyphs show config mode, and Mod+T reopens a closed tab', async ({ hop
   // two-second grace for a just-finished command is over.
   await page.waitForTimeout(2500)
   await page.keyboard.press(`${MOD}+W`)
-  await expect(page.getByRole('dialog', { name: 'Close core-sw1?' })).toHaveCount(0)
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Closed core-sw1' })).toBeVisible()
+  await expect(page.getByRole('alertdialog', { name: 'Close core-sw1?' }).or(page.getByRole('dialog', { name: 'Close core-sw1?' }))).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Closed core-sw1' })).toBeVisible()
   await expect(page.getByRole('tab')).toHaveCount(0)
   await expect(page.locator('[data-launcher]')).toBeVisible()
   await page.keyboard.press(`${MOD}+T`)

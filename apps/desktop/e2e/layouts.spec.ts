@@ -30,7 +30,7 @@ const unlockDialog = (page: Page) => page.getByRole('dialog', { name: 'Unlock Ne
 const devicePassword = (page: Page) => page.locator('[role=dialog]').filter({ hasNot: page.getByText('Master password', { exact: true }) }).locator('input[type=password]')
 const seedPorts = () => `${ios.port},${eos.port},1`
 
-const toast = (page: Page, text: string) => page.locator('[data-sonner-toast]').filter({ hasText: text })
+const toast = (page: Page, text: string) => page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: text })
 
 async function saveAs(page: Page, name: string) {
   await runCommand(page, 'Save layout as')

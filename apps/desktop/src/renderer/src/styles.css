@@ -555,37 +555,13 @@
 [role=switch][aria-checked=false] .switch-thumb { transform-origin: left; }
 [role=switch][aria-checked=true] .switch-thumb { transform-origin: right; }
 [role=switch]:enabled:active .switch-thumb { scale: 1.16 .92; }
-[data-sonner-toast][data-mounted=true]:is([data-type=success], [data-type=error], [data-type=info], [data-type=warning]) [data-icon] {
-  animation: toast-ack var(--spring-snappy-duration) var(--spring-snappy);
-}
-/*
- * Toasts: a floating card on the overlay surface, 8 px radius, the shadow ring as the only edge,
- * Netaira durations instead of Sonner's 400 ms. Higher specificity than Sonner's injected sheet.
- */
-[data-sonner-toaster] [data-sonner-toast][data-styled=true] {
-  border: 0;
-  padding: 14px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--c-overlay);
-  color: var(--c-fg);
-  box-shadow: var(--shadow-e5);
-}
-[data-sonner-toaster] [data-sonner-toast][data-styled=true]:focus-visible { box-shadow: var(--shadow-e5), var(--ring-outer); }
-/* Toasts arrive and reflow on the smooth spring (stack moves are interruptible: Sonner re-targets its transitions) and leave in 120 ms. */
-[data-sonner-toaster] [data-sonner-toast] { transition-duration: var(--spring-smooth-duration); transition-timing-function: var(--spring-smooth); }
-[data-sonner-toaster] [data-sonner-toast][data-removed=true] { transition-duration: var(--dur-exit); transition-timing-function: var(--ease-in); }
-[data-sonner-toaster] [data-sonner-toast][data-removed=true][data-front=false][data-swipe-out=false][data-expanded=false] { transition-duration: var(--dur-exit); }
-/* The stack steps aside from an open popover or dialog (lib/toast-avoid.ts): a translate on Sonner's list, on the smooth spring. */
-[data-sonner-toaster] { translate: var(--toast-avoid-x, 0) var(--toast-avoid-y, 0); transition: translate var(--spring-smooth-duration) var(--spring-smooth); }
-/* The toast's icon settles in on the snappy spring; no bounce (only the release spring overshoots). */
-@keyframes toast-ack {
-  from { transform: scale(.72); opacity: .4; }
-  to { transform: none; opacity: 1; }
-}
+/* The toast stack steps aside from an open popover or dialog (lib/toast-avoid.ts): a translate on the region, on the smooth spring. */
+#toast-region [data-slot=toast-region] { translate: var(--toast-avoid-x, 0) var(--toast-avoid-y, 0); transition: translate var(--spring-smooth-duration) var(--spring-smooth); }
 @media (prefers-reduced-motion: reduce) { [role=switch]:enabled:active .switch-thumb { scale: 1; } }
 [data-reduce-motion] [role=switch]:enabled:active .switch-thumb { scale: 1; }
-[data-sonner-toast].toast-timed [data-content]::after { content: ''; position: absolute; bottom: 0; left: 4px; right: 4px; height: 2px; background: var(--c-accent); opacity: .6; transform-origin: left; animation: toast-clock var(--toast-time) linear forwards; }
-[data-sonner-toast][data-expanded=true] [data-content]::after { animation-play-state: paused; }
+/* A timed toast's clock along its foot (main.tsx), paused while the pointer or focus is on the stack (the timers wait then too). */
+.toast-clock { position: absolute; bottom: 0; left: 18px; right: 18px; height: 2px; border-radius: var(--radius-full); background: var(--c-accent); opacity: .6; transform-origin: left; animation: toast-clock var(--toast-time) linear forwards; pointer-events: none; }
+[data-slot=toast-region][data-expanded] .toast-clock { animation-play-state: paused; }
 @keyframes toast-clock { to { transform: scaleX(0); } }
 /* Status bar groups: a short hairline before every group that follows a shown one; empty groups take
    no room. In the components layer, so a utility (max-[1000px]:hidden) can still hide a group. */

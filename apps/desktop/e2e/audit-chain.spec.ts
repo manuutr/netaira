@@ -95,7 +95,7 @@ test('Keep the assistant on this machine: Local only in the status bar, and main
   await expect(local).toBeFocused()
   // F15: loosening it applies at once and offers Undo, which puts it back.
   await local.click()
-  const undo = page.locator('[data-sonner-toast]').filter({ hasText: 'The assistant may use cloud providers' }).getByRole('button', { name: 'Undo' })
+  const undo = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'The assistant may use cloud providers' }).getByRole('button', { name: 'Undo' })
   await undo.click()
   await expect(local).toHaveAttribute('aria-checked', 'true')
   await expect.poll(() => page.evaluate(() => window.netaira.settings.get().then((s) => s.aiLocalOnly))).toBe(true)

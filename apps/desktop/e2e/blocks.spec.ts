@@ -180,7 +180,7 @@ test('command blocks: detect, navigate, copy, table, changed since last run', as
   await page.keyboard.press(`${MOD}+ArrowUp`)
   await page.keyboard.press(`${MOD}+ArrowUp`)
   await bar.getByRole('button', { name: 'Re-run' }).click()
-  await expect(page.getByText('Inserted at the prompt, not run')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Inserted at the prompt, not run')).toBeVisible()
   await expect.poll(hop.termText).toMatch(/core-sw1#configure terminal$/)
   await page.waitForTimeout(400)
   expect(await hop.termText()).not.toMatch(/\(config\)#\s*$/)

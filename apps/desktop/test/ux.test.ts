@@ -174,18 +174,19 @@ describe('desktop notifications: approvals, unexpected disconnects and (opt-in) 
 })
 
 describe('toast discipline', () => {
-  it('the same message maps to one id (sonner refreshes it instead of stacking a copy)', () => {
+  it('the same message maps to one id (the queue refreshes it instead of stacking a copy)', () => {
     expect(toastId('error', 'Could not connect', 'timeout')).toBe(toastId('error', 'Could not connect', 'timeout'))
     expect(toastId('error', 'Could not connect', 'timeout')).not.toBe(toastId('error', 'Could not connect', 'refused'))
     expect(toastId('success', 'Saved')).not.toBe(toastId('error', 'Saved'))
     expect(toastId('default', { type: 'span' })).toBeUndefined()
   })
 
-  it('only lib/notify.ts (and the Toaster in main.tsx) import sonner', () => {
+  it('only lib/notify.ts (and the GlassToaster in main.tsx) reach the toast queue', () => {
     const root = join(__dirname, '..', 'src', 'renderer', 'src')
     const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : /\.tsx?$/.test(e.name) ? [join(d, e.name)] : []))
     const hits = walk(root)
-      .filter((f) => /from 'sonner'/.test(readFileSync(f, 'utf8')))
+      .filter((f) => !f.includes(`${sep}liquid-glass${sep}`))
+      .filter((f) => /from '(sonner|@ui-sdk\/react\/toast|[./]+components\/liquid-glass\/glass-toast)'/.test(readFileSync(f, 'utf8')))
       .map((f) => relative(root, f).split(sep).join('/'))
     expect(hits.sort()).toEqual(['lib/notify.ts', 'main.tsx'])
   })

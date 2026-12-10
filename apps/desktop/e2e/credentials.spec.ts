@@ -129,7 +129,7 @@ test('export with secrets, then import into a fresh profile and connect with the
     await page.getByLabel('Repeat export passphrase').fill('export-passphrase-1')
     await page.getByRole('switch', { name: 'Include secrets' }).click()
     await page.getByRole('button', { name: 'Export…' }).click()
-    await expect(page.getByText('Exported', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Exported', { exact: true })).toBeVisible()
 
     // A second, fresh profile imports it.
     const other = await launchNetaira()
@@ -186,6 +186,6 @@ test('replace two saved password profiles together and leave the third independe
   await dlg.getByLabel('Confirm new password').fill('fixture-replacement')
   await apply.click()
   await expect(dlg).toBeHidden()
-  await expect(page.getByText('Updated 2 saved password profiles')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Updated 2 saved password profiles')).toBeVisible()
   expect(await rendererState(page)).not.toContain('fixture-replacement')
 })

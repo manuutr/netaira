@@ -171,7 +171,7 @@ test.describe('team policy: Ollama only, read-only, extra blocked commands', () 
     await page.keyboard.press(`${MOD}+K`)
     await page.getByRole('combobox', { name: 'Command palette' }).fill('>read-only mode')
     await page.getByRole('option', { name: /Read-only mode: managed by policy/ }).click()
-    await expect(page.getByText('Read-only mode is managed by policy')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Read-only mode is managed by policy')).toBeVisible()
     await expect(page.getByText(/Error invoking remote method/)).toHaveCount(0)
     await expect(page.getByTestId('read-only-status')).toHaveAttribute('data-managed', 'true')
 

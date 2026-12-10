@@ -8,7 +8,7 @@ import { useCallback, useRef, type Ref } from 'react'
  *
  * Nothing watches the whole document (terminal output churns the DOM): only the registered
  * surfaces, the toast region itself and window resizes trigger a check, one per frame at most.
- * The move is a CSS `translate` on Sonner's list, so the toasts keep their own motion.
+ * The move is a CSS `translate` on the toast region, so the toasts keep their own motion.
  */
 
 const GAP = 8
@@ -43,17 +43,23 @@ function region(): HTMLElement | null {
 
 function update(): void {
   frame = 0
-  const list = document.querySelector<HTMLElement>('[data-sonner-toaster]')
+  const list = region()?.querySelector<HTMLElement>('[data-slot="toast-region"]')
   if (!list) return
   const cx = parseFloat(list.style.getPropertyValue('--toast-avoid-x')) || 0
   const cy = parseFloat(list.style.getPropertyValue('--toast-avoid-y')) || 0
   let stack: Box | null = null
-  for (const t of list.querySelectorAll<HTMLElement>('[data-sonner-toast]')) {
-    if (t.dataset['removed'] === 'true') continue
+  for (const t of list.querySelectorAll<HTMLElement>('[data-slot="toast"]')) {
+    if (t.hasAttribute('data-ending-style')) continue
     const r = t.getBoundingClientRect()
-    if (!r.width || !r.height) continue
+    const w = t.offsetWidth
+    const h = t.offsetHeight
+    if (!w || !h) continue
+    // Its full size, not the size it has while it grows in or steps back in the pile: a toast
+    // scales about the middle of its foot, so the foot and the middle stay where they are.
+    const mid = (r.left + r.right) / 2
+    const full = { left: mid - w / 2, right: mid + w / 2, top: r.bottom - h, bottom: r.bottom }
     // Where it sits without the current shift.
-    const b = moved(r, -cx, -cy)
+    const b = moved(full, -cx, -cy)
     stack = stack ? { left: Math.min(stack.left, b.left), top: Math.min(stack.top, b.top), right: Math.max(stack.right, b.right), bottom: Math.max(stack.bottom, b.bottom) } : b
   }
   const surfaces: Box[] = []
@@ -76,7 +82,7 @@ function watch(on: boolean): void {
   if (on && !observer) {
     observer = new MutationObserver(schedule)
     const r = region()
-    if (r) observer.observe(r, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-removed', 'data-expanded'] })
+    if (r) observer.observe(r, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ending-style', 'data-expanded'] })
     window.addEventListener('resize', schedule)
   } else if (!on && observer) {
     observer.disconnect()

@@ -318,13 +318,13 @@ test('duplicate opens an inline rename; delete asks first', async ({ hop }) => {
 
   await item(page, 'dist-eos2').click()
   await page.keyboard.press('Delete')
-  const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog', { name: /Delete session "dist-eos2"/ }))
+  const confirm = page.getByRole('alertdialog', { name: /Delete session "dist-eos2"/ })
   await expect(confirm).toBeVisible()
   await confirm.getByRole('button', { name: 'Cancel' }).click()
   await expect(item(page, 'dist-eos2')).toBeVisible()
   await item(page, 'dist-eos2').click()
   await page.keyboard.press('Delete')
-  await page.getByRole('dialog', { name: /Delete session "dist-eos2"/ }).getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('alertdialog', { name: /Delete session "dist-eos2"/ }).getByRole('button', { name: 'Delete' }).click()
   await expect(item(page, 'dist-eos2')).toHaveCount(0)
 })
 

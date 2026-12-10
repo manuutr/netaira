@@ -25,7 +25,8 @@ test('capture workspace handles a cancelled picker and malformed files before co
   writeFileSync(path, 'Not a packet capture')
   await stubDialogs(hop.app, { open: path })
   await open.click()
-  await expect(hop.page.getByRole('alert')).toContainText('PCAP or PCAPNG')
+  // (Not the toaster's live regions, which are alerts too.)
+  await expect(hop.page.getByRole('alert').filter({ hasText: 'PCAP or PCAPNG' })).toBeVisible()
 })
 
 test('guarded IOS XE capture, SCP, frame inspection and a metadata-only AI request', async ({ hop }) => {
@@ -144,7 +145,7 @@ test('a filter reaches late frames and a bad expression preserves the previous r
   await expect(last).toBeVisible()
   await page.getByRole('textbox', { name: 'Wireshark display filter' }).fill('tcp &&&&')
   await page.getByRole('button', { name: 'Apply', exact: true }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.locator('[role=alert]:not([data-ui-sdk-announcer])')).toBeVisible()
   await expect(last).toBeVisible()
 })
 
