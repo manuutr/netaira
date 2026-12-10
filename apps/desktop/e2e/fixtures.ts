@@ -104,6 +104,9 @@ export async function waitForWorkspace(page: Page): Promise<void> {
  * to hardware GPUs (design/glass-gpu.ts); CI runners have none, so the glass specs opt in.
  */
 export async function allowSoftwareGlass(page: Page): Promise<void> {
+  // Windows runners render WebGL with WARP: Netaira never draws glass there, and the kit on WARP is too
+  // slow for a test's time (the release job's single worker timed out). Linux and macOS cover these paths.
+  test.skip(process.platform === 'win32', 'no glass on WARP (design/glass-gpu.ts)')
   await page.evaluate(() => localStorage.setItem('netaira:glass', 'software'))
   await page.reload()
   await waitForWorkspace(page)

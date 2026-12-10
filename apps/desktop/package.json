@@ -1,7 +1,7 @@
 {
   "name": "@netaira/desktop",
   "private": true,
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "Netaira: SSH/Telnet/Serial client for network engineers with a safety-first AI agent",
   "desktopName": "netaira.desktop",
   "main": "./out/main/index.js",

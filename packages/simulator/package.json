@@ -1,7 +1,7 @@
 {
   "name": "@netaira/simulator",
   "private": true,
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "Fake IOS/EOS SSH server for developing and demoing Netaira without real gear",
   "type": "module",
   "main": "./src/index.ts",
