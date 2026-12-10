@@ -39,6 +39,7 @@ import { useThemes } from '../themes/store'
 import { GettingStartedRow } from '../onboarding/Checklist'
 import { startTour, useTour } from '../onboarding/tour'
 import { resetPanelSizes } from '../../lib/panel-sizes'
+import { ThemeChoice } from './ThemeChoice'
 
 export type { SettingsTab }
 /** Kept for older imports: Settings opens through lib/settings-nav. */
@@ -644,20 +645,13 @@ export function SettingsDialog(): React.JSX.Element {
             <>
               <Section id="appearance" title="Appearance">
                 <Row k="theme" label="Theme">
-                  <Segmented
-                    label="Theme"
+                  <ThemeChoice
                     value={form.theme}
                     onChange={(t) => {
                       up('theme', t)
                       // A live preview, revealed from the option just picked (design/theme.ts).
                       applyTheme(t)
                     }}
-                    items={[
-                      { value: 'dark', label: 'Dark' },
-                      { value: 'light', label: 'Light' },
-                      { value: 'contrast', label: 'High contrast' },
-                      { value: 'system', label: 'System' }
-                    ]}
                   />
                 </Row>
                 <Row k="reduceMotion" label="Reduce motion" hint="Your system setting also applies.">

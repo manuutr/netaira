@@ -1,0 +1,75 @@
+import { MOD, expect, test } from './fixtures'
+
+/**
+ * The Liquid Glass kit in Settings (and the one checkbox form): the switches, the theme tabs, the
+ * font size slider, the provider select and the privacy tiles keep the names and roles the rest of
+ * the suite uses; the select's Escape closes only its list; high contrast keeps our own controls.
+ * LG_SHOTS=<dir> also saves screenshots.
+ */
+const shot = process.env['LG_SHOTS']
+
+test('settings: glass controls keep their names, and Escape in the provider list keeps Settings open', async ({ hop }) => {
+  const { page } = hop
+  const errors: string[] = []
+  page.on('pageerror', (e) => void errors.push(String(e)))
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.keyboard.press(`${MOD}+Comma`)
+  const dlg = page.getByRole('dialog', { name: 'Settings' })
+
+  // Workspace: the theme is the glass tabs, the switches the kit's (a canvas inside, our name on it).
+  const theme = dlg.getByRole('radiogroup', { name: 'Theme', exact: true })
+  await expect(theme.getByRole('radio')).toHaveCount(4)
+  const motion = dlg.getByRole('switch', { name: 'Reduce motion' })
+  await expect(motion.locator('canvas')).toHaveCount(1)
+  await expect(motion).toHaveAttribute('aria-checked', 'false')
+  if (shot) await dlg.screenshot({ path: `${shot}/settings-workspace.png` })
+  await motion.click()
+  await expect(motion).toHaveAttribute('aria-checked', 'true')
+  await motion.press('Space')
+  await expect(motion).toHaveAttribute('aria-checked', 'false')
+
+  // Themes and fonts: the font size is a slider; the arrow keys step it by half a pixel.
+  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  const size = dlg.getByRole('slider', { name: 'Font size' })
+  await size.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(dlg.getByTestId('font-size-value')).toHaveText('13.5 px')
+  if (shot) await dlg.locator('[data-setting-key="termFontSize"]').screenshot({ path: `${shot}/settings-font-size.png` })
+
+  // Assistant: the provider is the glass select. Escape closes its list, not Settings.
+  await dlg.getByRole('tab', { name: 'Assistant' }).click()
+  const provider = dlg.getByRole('combobox', { name: 'Provider', exact: true })
+  await expect(provider).toHaveText('Anthropic (Claude)')
+  await provider.click()
+  await expect(page.getByRole('option', { name: /OpenAI/ })).toBeVisible()
+  if (shot) await page.screenshot({ path: `${shot}/settings-provider-open.png` })
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('option')).toHaveCount(0)
+  await expect(dlg).toBeVisible()
+  await expect(provider).toBeFocused()
+
+  // Updates & privacy: three questions, one answer open at a time.
+  await dlg.getByRole('tab', { name: 'Updates & privacy' }).click()
+  const leaves = dlg.getByRole('button', { name: 'What leaves this machine?' })
+  await leaves.click()
+  await expect(leaves).toHaveAttribute('aria-expanded', 'true')
+  await expect(dlg.getByRole('region', { name: 'What leaves this machine?' })).toContainText('crash reports you opted into')
+  if (shot) await dlg.screenshot({ path: `${shot}/settings-privacy.png` })
+  await page.keyboard.press('Escape')
+  await expect(dlg).toBeHidden()
+  expect(errors).toEqual([])
+})
+
+test('high contrast keeps our own switch, slider and segmented control', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(() => window.netaira.settings.update({ theme: 'contrast' }))
+  await page.reload()
+  await page.keyboard.press(`${MOD}+Comma`)
+  const dlg = page.getByRole('dialog', { name: 'Settings' })
+  const motion = dlg.getByRole('switch', { name: 'Reduce motion' })
+  await expect(motion).toBeVisible()
+  await expect(motion.locator('canvas')).toHaveCount(0)
+  await expect(dlg.getByRole('radiogroup', { name: 'Theme', exact: true }).getByRole('radio')).toHaveCount(4)
+  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await expect(dlg.getByRole('spinbutton', { name: 'Font size' })).toBeVisible()
+})

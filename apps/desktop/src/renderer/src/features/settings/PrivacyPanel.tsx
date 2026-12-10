@@ -10,6 +10,7 @@ import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
 import { Row, Section, Toggle } from './parts'
 import { fmtWhen } from '../../lib/time'
+import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '../../components/liquid-glass/glass-accordion'
 
 /** Updates and privacy choices apply immediately. */
 
@@ -45,6 +46,46 @@ function fetchedNext(action: InstallerAction, file: string): string {
   if (file.endsWith('.deb')) return `It is in your Downloads folder. Install it with: sudo apt install ./${file}`
   if (file.endsWith('.rpm')) return `It is in your Downloads folder. Install it with: sudo dnf install ./${file}`
   return 'It is in your Downloads folder. Quit Netaira and run the new AppImage in place of this one.'
+}
+
+/**
+ * What leaves this machine, what Aira gets and where secrets are kept: the Liquid Glass accordion's
+ * question tiles, one open at a time. The wording is SECURITY.md's (promise 6), the assistant setup's
+ * and the vault's own; this is their one place in Settings.
+ */
+const FACTS = [
+  {
+    value: 'leaves',
+    question: 'What leaves this machine?',
+    answer: 'Only update checks (which you can turn off), assistant requests to the provider you chose, and crash reports you opted into. Review assistant requests in What left this machine.'
+  },
+  {
+    value: 'aira',
+    question: 'What does Aira see?',
+    answer: 'Requests go to the provider you chose with recognized secrets, device names and interface descriptions masked; network addresses and free-form notes can still reach the model.'
+  },
+  {
+    value: 'keys',
+    question: 'Where are keys kept?',
+    answer:
+      'Saved passwords, private keys, key passphrases, the API key, the folder-sync passphrase and terminal history are encrypted with one random data key (AES-256-GCM), sealed by the protection chosen in Security. Secrets are decrypted only in the main process and are never sent to this window or to Aira.'
+  }
+] as const
+
+function PrivacyFacts(): React.JSX.Element {
+  return (
+    // Always shown, unlike tips: closed, they are three questions; the answers open on demand.
+    <div data-privacy-facts className="max-w-xl pb-4">
+      <GlassAccordion variant="tiles">
+        {FACTS.map((f) => (
+          <GlassAccordionItem key={f.value} value={f.value}>
+            <GlassAccordionTrigger className="!text-sm !font-medium">{f.question}</GlassAccordionTrigger>
+            <GlassAccordionContent className="!text-xs">{f.answer}</GlassAccordionContent>
+          </GlassAccordionItem>
+        ))}
+      </GlassAccordion>
+    </div>
+  )
 }
 
 const INSTALL_LABEL: Record<InstallerAction, string> = { install: 'Install now', show: 'Show in folder' }
@@ -125,9 +166,7 @@ export function PrivacyPanel(): React.JSX.Element {
   const retry = update?.state.kind === 'error' && update.state.during === 'download'
   return (
     <>
-      <p data-settings-extra className="pb-3 text-xs text-fg-muted">
-        Review assistant requests in What left this machine.
-      </p>
+      <PrivacyFacts />
       <Section title="Updates" id="updates">
         <Row k="updateAutoCheck" essential label="Automatic checks" hint="Every six hours. GitHub sees your IP address and which version you download.">
           <div className="flex items-center gap-2">
