@@ -121,12 +121,6 @@ export function SecurityPanel(): React.JSX.Element {
           </>
         )}
       </Section>
-      <div data-settings-extra><Section title="What is protected">
-        <p className="py-2 text-xs leading-relaxed text-fg-muted">
-          Saved passwords, private keys, key passphrases, the API key, the folder-sync passphrase and terminal history are encrypted with one random data key (AES-256-GCM).
-          That key is sealed by the mode above. Secrets are decrypted only in the main process and are never sent to this window or to Aira.
-        </p>
-      </Section></div>
       <MasterPasswordForm open={form !== null} change={form === 'change'} title={form === 'change' ? 'Change master password' : 'Set a master password'} onDone={() => setForm(null)} />
     </div>
   )
