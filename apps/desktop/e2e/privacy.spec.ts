@@ -78,7 +78,7 @@ test.describe('first-run privacy screen', () => {
         const r = document.querySelector('[data-testid="privacy-continue"]')!.getBoundingClientRect()
         const sw = document.querySelector('[data-step="privacy"] [role="switch"][aria-label="Send crash reports"]')!.getBoundingClientRect()
         const steps = document.querySelector('[data-first-run]')!.getBoundingClientRect()
-        const list = document.querySelector('[data-launcher] [cmdk-input]')!.getBoundingClientRect()
+        const list = document.querySelector('[data-launcher] input')!.getBoundingClientRect()
         return { continueBottom: r.bottom, crashBottom: sw.bottom, h: innerHeight, stepsTop: steps.top, listTop: list.top }
       })
       expect(fold.continueBottom).toBeLessThanOrEqual(fold.h)
@@ -276,7 +276,7 @@ test.describe('crash reports against a local fake Sentry', () => {
       await expect(dlg.getByRole('switch', { name: 'Send crash reports' })).toBeChecked()
       await expect(dlg.getByRole('button', { name: 'Send a test crash' })).toBeEnabled()
       await dlg.getByRole('button', { name: 'Send a test crash' }).click()
-      await expect(page.getByText('Test crash report sent')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Test crash report sent')).toBeVisible()
       await expect.poll(() => got.join('\n')).toContain('NetairaTestCrash')
       // A renderer error carrying the user's own values (a seeded session, its host and user).
       await page.evaluate(() => setTimeout(() => { throw new Error('lost core-sw1 at 10.20.30.40 as admin: dist-eos1#show running-config') }, 0))
@@ -300,7 +300,7 @@ test.describe('crash reports against a local fake Sentry', () => {
       expect(existsSync(dmp)).toBe(true)
       await stubDialogs(hop.app, {})
       await dlg.getByRole('button', { name: 'Send…' }).click()
-      await expect(page.getByText('Crash dump sent')).toBeVisible()
+      await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Crash dump sent')).toBeVisible()
       const upload = got.slice(before).join('\n')
       expect(upload).toContain('name="upload_file_minidump"')
       expect(upload).toContain('MDMP fake minidump body')

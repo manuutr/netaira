@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FORTI_API_DEFAULT_PORT, type FortiApiCert, type FortiApiInfo } from '@shared/vendor-api'
 import { Button, Input, Label } from '../../design'
+import { GlassBadge } from '../../components/liquid-glass'
 import { notifyError } from '../../lib/connect'
 
 /**
@@ -110,7 +111,8 @@ export function FortiApiSection({ sessionId, vendor = 'fortios' }: { sessionId: 
     <section aria-label={t.title} className="col-span-6 grid grid-cols-6 gap-3 rounded-md border border-line p-3">
       <div className="col-span-6 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-sm text-fg">{t.title}</div>
+          {/* Neither API has met a live device yet (docs/BACKLOG.md): a preview (Liquid Glass: Flow). */}
+          <div className="flex items-center gap-2 text-sm text-fg">{t.title}<GlassBadge className="bg-accent text-accent-fg">Preview</GlassBadge></div>
           <p className="text-xs text-fg-muted">
             {setUp ? (
               <>

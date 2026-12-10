@@ -10,9 +10,11 @@ const src = join(__dirname, '../src/renderer/src')
 // Tokens first (styles/tokens.css), then the rules that use them (styles.css).
 const css = ['styles/tokens.css', 'styles.css'].map((f) => readFileSync(join(src, f), 'utf8')).join('\n')
 
+/** The vendored Liquid Glass kit is checked upstream and never edited here (components/liquid-glass/SOURCE.md). */
 function files(dir: string, out: string[] = []): string[] {
   for (const f of readdirSync(dir)) {
     const p = join(dir, f)
+    if (f === 'liquid-glass') continue
     if (statSync(p).isDirectory()) files(p, out)
     else if (/\.(tsx?|css)$/.test(f)) out.push(p)
   }

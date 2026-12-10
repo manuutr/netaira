@@ -1,10 +1,13 @@
 import { ChevronRight } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Settings } from '@shared/types'
 import { checkContrast, generateTheme, type ContrastCheck } from '@shared/oklch'
 import { themeIdFor, type ThemeDraft } from '@shared/theme-file'
 import type { CustomTheme, UiTokenKey } from '@shared/ux'
 import { Badge, Button, cn, Input, Segmented } from '../../design'
+import { RangeSlider } from '../../components/liquid-glass/controls/RangeSlider'
+import { useGlass, useGlassControls } from '../../design/glass'
+import { useAccentHex, useNameInside } from '../../design/glass-controls'
 import { askConfirm } from '../../lib/confirm'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
@@ -160,7 +163,32 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
  * exported with the theme (and shown as swatches) but do not repaint the app chrome yet: the chrome
  * stays on the audited Netaira tokens, whose safety colours and contrast are tested.
  */
+/**
+ * The terminal font size: the Liquid Glass slider where glass can draw (design/glass.ts), the number
+ * field otherwise. The value is said beside the track (the kit's own readout rounds 13.5 to 14).
+ */
+function FontSize({ value, onChange }: { value: number; onChange: (v: number) => void }): React.JSX.Element {
+  const glass = useGlassControls()
+  const accent = useAccentHex()
+  const ref = useRef<HTMLDivElement>(null)
+  useNameInside(ref, '[role=slider]', 'Font size')
+  if (!glass)
+    return <Input type="number" min={8} max={32} step={0.5} value={value} onChange={(e) => onChange(Math.min(32, Math.max(8, Number(e.target.value))))} className="w-20" aria-label="Font size" />
+  return (
+    <div ref={ref} className="flex items-center gap-3">
+      <div className="w-44 overflow-clip [overflow-clip-margin:12px]">
+        {/* The kit reports every pointer move; only a new value is a change. */}
+        <RangeSlider size="sm" label="" showValue={false} min={8} max={32} step={0.5} value={value} onChange={(v) => v !== value && onChange(v)} color={accent} />
+      </div>
+      <span data-testid="font-size-value" className="w-12 text-xs tabular-nums text-fg-muted">
+        {value} px
+      </span>
+    </div>
+  )
+}
+
 export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX.Element {
+  const glass = useGlass()
   const themes = useThemes((s) => s.list)
   const [base, setBase] = useState('#16202b')
   const [accent, setAccent] = useState('#5ec9b6')
@@ -337,8 +365,8 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
         </Row>
         <Row k="termFontSize" label="Size and spacing">
           <div className="flex items-center gap-2">
-            <Input type="number" min={8} max={32} step={0.5} value={form.termFontSize} onChange={(e) => up('termFontSize', Math.min(32, Math.max(8, Number(e.target.value))))} className="w-20" aria-label="Font size" />
-            <span className="text-xs text-fg-subtle">px, line height</span>
+            <FontSize value={form.termFontSize} onChange={(v) => up('termFontSize', v)} />
+            <span className="text-xs text-fg-subtle">{glass ? 'line height' : 'px, line height'}</span>
             <Input type="number" min={1} max={2} step={0.05} value={form.termLineHeight} onChange={(e) => up('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height" />
           </div>
         </Row>

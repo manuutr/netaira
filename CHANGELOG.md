@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.9.2 · 2026-12-10
+
+- **Liquid Glass.** Netaira now uses every component of [Liquid Glass UI](third_party/liquid-glass/README.md) (MIT), each where its motion means something:
+  - **Title bar:** Split right, Split down and New are one glass group, and the New menu grows out of it.
+  - **Workspace:** the empty-workspace launcher's search field.
+  - **Popups and toasts:** connection details, Aira's persona menu, every toast, and plain confirm questions (now alert dialogs: a press outside no longer cancels them).
+  - **Settings:** the switches and checkboxes, the theme tabs, the terminal font size slider, the assistant provider and three privacy questions that open in place. The Security panel's "What is protected" paragraph moved into those questions.
+  - **Vault:** the master password field. Unlocking sweeps over the page when no terminal is on screen.
+  - **Snippets:** a disruptive snippet runs with a slide. Enter in the hostname field moves to the slide instead of running it.
+  - **Change windows:** the end time is chosen on a reel. A new window starts an hour from now, and Set is ready at once.
+  - **Backups:** **Back up now** shows its progress in the button instead of loading and saved toasts.
+  - **Elsewhere:** the first-run connect button, the Meet Aira card and the API preview badges.
+
+  The glass bends what is behind it, drawn with WebGL2. Without WebGL2 (VMs, remote desktops, blocked GPUs, and WSL unless Netaira starts with `NETAIRA_GPU=1`) and in the high-contrast theme, Netaira keeps its own controls. Keyboard focus on glass shows the app's ring. See [Liquid Glass](docs/design/LIQUID-GLASS.md).
+
 ## 1.9.1 · 2026-12-09
 
 - **The workspace chat streams its answer.** Ask Aira with no device (or from the launcher) and the answer is written as it arrives, formatted from the first words, as in a device conversation. The field marks where it forms and steps aside for the first words; the view follows the bottom unless you scrolled up (**Jump to latest**). Esc stops it from the composer or the conversation and keeps the words so far. What you see while it streams is masked as the finished answer is: saved names shown as yours, secrets redacted over the whole text so far, and the device suggestions block never shown.

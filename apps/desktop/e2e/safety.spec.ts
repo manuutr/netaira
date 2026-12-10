@@ -4,13 +4,13 @@ import { MOD, expect, test } from './fixtures'
 test('an idle session closes at once with Reopen; configuration mode asks first with Cancel focused; a down session closes at once', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
-  const confirm = page.getByRole('dialog', { name: 'Close core-sw1?' })
+  const confirm = page.getByRole('alertdialog', { name: 'Close core-sw1?' })
 
   // F12: idle at the exec prompt, Mod+W closes without a question and the toast offers it back.
   await page.keyboard.press(`${MOD}+W`)
   await expect(page.getByRole('tab')).toHaveCount(0)
   await expect(confirm).toHaveCount(0)
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Closed core-sw1' })
+  const toast = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Closed core-sw1' })
   await expect(toast).toBeVisible()
   await toast.getByRole('button', { name: 'Reopen' }).click()
   await expect(page.getByRole('tab', { name: 'core-sw1' })).toHaveCount(1)
@@ -144,7 +144,7 @@ test('turning off restore history offers to delete what is saved', async ({ hop 
   const offer = page.getByRole('dialog', { name: 'Delete saved terminal history?' })
   await expect(offer).toBeVisible()
   await offer.getByRole('button', { name: 'Delete history' }).click()
-  await expect(page.getByText('Saved terminal history deleted')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Saved terminal history deleted')).toBeVisible()
 
   // Turn restoring back on: the reopened session starts clean.
   await expect(settings).toBeVisible()

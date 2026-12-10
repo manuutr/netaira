@@ -167,6 +167,8 @@ describe('every text/background pair meets WCAG AA (4.5:1)', () => {
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap((f) => {
     const p = join(dir, f)
+    // The vendored Liquid Glass kit is checked upstream and never edited here (components/liquid-glass/SOURCE.md).
+    if (f === 'liquid-glass') return []
     return statSync(p).isDirectory() ? sources(p) : p.endsWith('.tsx') ? [p] : []
   })
 }

@@ -12,12 +12,12 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   // First backup from the session menu.
   await row.click({ button: 'right' })
   await (await sessionMenuItem(page, 'Back up config')).click()
-  await expect(page.getByText('Backed up core-sw1')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Backed up core-sw1')).toBeVisible()
 
   // Nothing changed: no new version.
   await row.click({ button: 'right' })
   await (await sessionMenuItem(page, 'Back up config')).click()
-  await expect(page.getByText('core-sw1: no changes')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('core-sw1: no changes')).toBeVisible()
 
   // Change the device, then back up again. (Not the hostname: a tab whose prompt shows another
   // hostname than earlier versions is refused as a possible hop to another device, Phase 4 M3.)
@@ -80,7 +80,7 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   await stubDialogs(hop.app, { save: out })
   await dialog.getByRole('button', { name: 'Export' }).click()
   await page.getByRole('menuitem', { name: 'Export (secrets redacted)' }).click()
-  await expect(page.getByText('Exported')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Exported')).toBeVisible()
   const file = readFileSync(out, 'utf8')
   expect(file).toContain('description e2e-uplink-9')
   expect(file).not.toContain('104D000A0618')
@@ -98,7 +98,7 @@ test('R2: a session without a tab is backed up over a background connection; fol
   const before = await tabs.count()
   await row.click({ button: 'right' })
   await (await sessionMenuItem(page, 'Back up config')).click()
-  await expect(page.getByText('Backed up dist-eos1')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Backed up dist-eos1')).toBeVisible({ timeout: 30_000 })
   // No tab was opened for it: the background connection is invisible and closed.
   expect(await tabs.count()).toBe(before)
   await row.click({ button: 'right' })
@@ -123,7 +123,7 @@ test('R2: a session without a tab is backed up over a background connection; fol
   await expect(page.getByRole('menuitem', { name: 'Run on…' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Send to…' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Back up config' }).click()
-  await expect(page.getByText('Backed up core-sw1')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Backed up core-sw1')).toBeVisible({ timeout: 30_000 })
   // Focus moving around never scrolls the window sideways.
   expect(await page.evaluate(() => [scrollX, document.documentElement.scrollLeft, document.body.scrollLeft, document.getElementById('root')!.scrollLeft])).toEqual([0, 0, 0, 0])
 })
@@ -135,7 +135,7 @@ test('F20: a backup from a connected tab never prints the running config into it
   const ssh = await hop.termText()
   await page.getByRole('tab', { selected: true }).click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Back up config' }).click()
-  await expect(page.getByText('Backed up core-sw1')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Backed up core-sw1')).toBeVisible({ timeout: 30_000 })
   expect(await hop.termText()).toBe(ssh)
 
   // Telnet signs in at the device, so no background connection: the capture runs on the tab,

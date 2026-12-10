@@ -1,10 +1,12 @@
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
-import { DropdownMenu as DM } from 'radix-ui'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { NEW_MENU_DEFAULT, type NewMenuItem, type NewMenuPrefs } from '@shared/ux'
-import { Button, Dialog, Kbd, MenuShortcut, MenuText, Tooltip, cn, menuContent, menuItem, menuSeparator, menuSurface } from '../../design'
+import { Button, Dialog, Kbd, MenuShortcut, Tooltip, cn } from '../../design'
+import { GlassButtonGroup, GlassButtonGroupItem } from '../../components/liquid-glass'
+import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '../../components/liquid-glass/glass-dropdown-menu'
 import { kbdLabel } from '../../design/Kbd'
+import { glassEscape } from '../../design/glass-escape'
 import { isMac } from '../../lib/keys'
 import { getAction, runAction, useActionsVersion, useShortcutMap } from '../../lib/actions'
 import { notifyError } from '../../lib/connect'
@@ -73,39 +75,47 @@ export function menuHints(ids: readonly NewMenuItem[], sc: (id: string) => strin
   )
 }
 
-/** The title bar "+": start a session, a connection, an investigation, a capture or a chat. */
-export function NewMenuButton({ className }: { className?: string }): React.JSX.Element {
+/**
+ * The title bar's actions as one body of glass (`before`: the split buttons, when a workspace is
+ * open), ending in "+": start a session, a connection, an investigation, a capture or a chat. The
+ * menu swells out of the whole group (Liquid Glass: Share, Open).
+ */
+export function NewMenuButton({ before }: { before?: React.ReactNode }): React.JSX.Element {
   useActionsVersion()
   const sc = useShortcutMap()
   const prefs = useNewMenu((s) => s.prefs)
   useEffect(() => void useNewMenu.getState().load(), [])
   const shown = prefs.order.filter((id) => runnable(id) && !prefs.hidden.includes(id))
   const hints = menuHints(shown, sc)
+  // The tooltip steps aside while the menu is out: an open tooltip would take its Escape.
+  const [open, setOpen] = useState(false)
+  const escape = glassEscape(() => setOpen(false))
   return (
     <>
-      <DM.Root>
-        <Tooltip label="New" shortcut={sc('session.new')}>
-          <DM.Trigger asChild>
-            <Button variant="ghost" size="icon" aria-label="New" className={className}>
-              <Plus />
-            </Button>
-          </DM.Trigger>
-        </Tooltip>
-        <DM.Portal>
-          <DM.Content {...menuSurface} align="end" sideOffset={4} className={menuContent} aria-label="New">
-            {shown.map((id) => (
-              <DM.Item key={id} data-new-item={id} className={menuItem} onSelect={() => void runAction(id)}>
-                <MenuText label={NEW_MENU_LABELS[id]} />
-                <MenuShortcut keys={hints.get(id)} />
-              </DM.Item>
-            ))}
-            {shown.length > 0 && <DM.Separator className={menuSeparator} />}
-            <DM.Item className={menuItem} onSelect={() => useNewMenu.setState({ customizing: true })}>
-              <MenuText label="Customize this menu…" />
-            </DM.Item>
-          </DM.Content>
-        </DM.Portal>
-      </DM.Root>
+      <GlassDropdownMenu open={open} onOpenChange={setOpen}>
+        <GlassButtonGroup aria-label="Workspace" size="sm" className="bg-raised text-fg [-webkit-app-region:no-drag]">
+          {before}
+          <Tooltip label="New" shortcut={sc('session.new')} disabled={open}>
+            <GlassDropdownMenuTrigger asChild>
+              <GlassButtonGroupItem aria-label="New" className="px-0" onKeyDown={escape}>
+                <Plus />
+              </GlassButtonGroupItem>
+            </GlassDropdownMenuTrigger>
+          </Tooltip>
+        </GlassButtonGroup>
+        <GlassDropdownMenuContent align="end" aria-label="New" onKeyDown={escape}>
+          {shown.map((id) => (
+            <GlassDropdownMenuItem key={id} data-new-item={id} onSelect={() => void runAction(id)}>
+              <span className="min-w-0 flex-1 truncate">{NEW_MENU_LABELS[id]}</span>
+              <MenuShortcut keys={hints.get(id)} />
+            </GlassDropdownMenuItem>
+          ))}
+          {shown.length > 0 && <GlassDropdownMenuSeparator />}
+          <GlassDropdownMenuItem onSelect={() => useNewMenu.setState({ customizing: true })}>
+            Customize this menu…
+          </GlassDropdownMenuItem>
+        </GlassDropdownMenuContent>
+      </GlassDropdownMenu>
       <CustomizeNewMenu />
     </>
   )

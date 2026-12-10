@@ -2,7 +2,10 @@ import { Check, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { snippetVars, valueProblem } from '@shared/snippets'
 import type { SnippetVar } from '@shared/productivity'
+import { GlassSlideToConfirm } from '../../components/liquid-glass'
 import { Button, canConfirm, cn, ConfigConfirm, Dialog, Input } from '../../design'
+import { reducedMotion } from '../../design/theme'
+import { terminals } from '../../lib/terminals'
 import { platformLabel } from '../../lib/platforms'
 import { sentence } from '../../lib/sentence'
 import { applySnippet, finish, learnedValues, useSnippets } from './store'
@@ -128,7 +131,15 @@ export function SnippetConfirmDialog(): React.JSX.Element {
   const req = useSnippets((s) => s.confirm)
   const [typed, setTyped] = useState('')
   const approve = useRef<HTMLButtonElement>(null)
-  useEffect(() => setTyped(''), [req])
+  const slide = useRef<HTMLDivElement>(null)
+  // A disruptive run is under way from the slide: closing now only hides the dialog (the plan is
+  // already spent), and the terminal gets the focus back.
+  const [ran, setRan] = useState<string | null>(null)
+  useEffect(() => {
+    setTyped('')
+    // Kept while the dialog leaves (its close focus reads it), cleared by the next request.
+    if (req) setRan(null)
+  }, [req])
   const plan = req?.plan
   const disruptive = plan?.kind === 'disruptive'
   const confirmed = canConfirm(disruptive ? 'disruptive' : 'config', plan?.confirm, typed)
@@ -137,34 +148,57 @@ export function SnippetConfirmDialog(): React.JSX.Element {
     useSnippets.setState({ confirm: null })
     void finish(req.snippet, req.tabId, req.plan.planId, yes, yes && disruptive ? typed : undefined)
   }
+  const hide = () => useSnippets.setState((s) => (s.confirm === req ? { confirm: null } : s))
+  // The slide's promise: the run itself. The slide shows how it went (the toast says why it failed),
+  // then the dialog goes: a plan runs once, so there is nothing to slide again.
+  const run = async () => {
+    if (!req || !confirmed) throw new Error('Not confirmed')
+    setRan(req.tabId)
+    const ok = await finish(req.snippet, req.tabId, req.plan.planId, true, typed)
+    setTimeout(hide, ok ? 700 : 1600)
+    if (!ok) throw new Error('Not run')
+  }
   return (
     <Dialog
       open={!!req}
-      onOpenChange={(o) => !o && decide(false)}
+      onOpenChange={(o) => !o && (ran ? hide() : decide(false))}
       title={req ? `Run “${req.snippet.name}” on ${plan!.sessionName}?` : ''}
       description={disruptive ? 'Disruptive: this can take traffic or access down.' : 'A configuration change. It runs exactly these lines.'}
       className="w-[min(560px,92vw)]"
+      // The slide's glass draws past its own box: the body does not scroll (and clip it), the lines do.
+      bodyClassName={disruptive ? 'overflow-visible px-4 py-3.5' : undefined}
       onOpenAutoFocus={(e) => {
         if (!disruptive) {
           e.preventDefault()
           approve.current?.focus()
         }
       }}
+      onCloseAutoFocus={
+        ran
+          ? (e) => {
+              e.preventDefault()
+              terminals.get(ran)?.focus()
+            }
+          : undefined
+      }
       footer={
         <>
           <span className="mr-auto self-center text-2xs text-fg-subtle">Logged in the audit log with your name.</span>
-          <Button variant="secondary" onClick={() => decide(false)}>
+          <Button variant="secondary" onClick={() => (ran ? hide() : decide(false))}>
             <X /> Cancel
           </Button>
-          <Button ref={approve} variant={disruptive ? 'danger-solid' : 'primary'} disabled={!confirmed || (disruptive && !plan?.confirm)} onClick={() => decide(true)}>
-            <Check /> {disruptive ? 'Run disruptive' : 'Apply'}
-          </Button>
+          {!disruptive && (
+            <Button ref={approve} variant="primary" disabled={!confirmed} onClick={() => decide(true)}>
+              <Check /> Apply
+            </Button>
+          )}
         </>
       }
     >
       {plan && (
         <ConfigConfirm
           testId="snippet-confirm"
+          linesClassName={disruptive ? 'max-h-[30vh]' : undefined}
           kind={disruptive ? 'disruptive' : 'config'}
           target={
             <>
@@ -179,8 +213,26 @@ export function SnippetConfirmDialog(): React.JSX.Element {
           hostname={plan.confirm}
           typed={typed}
           onTyped={setTyped}
-          onSubmit={() => decide(true)}
+          // Enter in the hostname field goes on to the slide (End or a held Enter runs it there).
+          onSubmit={() => slide.current?.querySelector<HTMLElement>('[role=slider]')?.focus()}
         />
+      )}
+      {disruptive && (
+        // A disruptive run is a deliberate drag, not a click: it arms once the hostname is typed.
+        <div ref={slide} className="mt-3">
+          <GlassSlideToConfirm
+            hint={!reducedMotion()}
+            shimmer={!reducedMotion()}
+            disabled={!confirmed || !plan?.confirm}
+            fillClassName="bg-danger text-white"
+            pendingLabel="Running"
+            successLabel="Ran"
+            errorLabel="Not run"
+            onConfirm={run}
+          >
+            Slide to run disruptive
+          </GlassSlideToConfirm>
+        </div>
       )}
     </Dialog>
   )

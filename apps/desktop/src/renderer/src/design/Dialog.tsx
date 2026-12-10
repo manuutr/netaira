@@ -100,7 +100,19 @@ export function Dialog({
   }
   const closeAutoFocus = onCloseAutoFocus ?? ((e: Event) => restoreFocus(e, opener.current))
   // Escape works from the moment it opens (design/early-escape.ts).
-  const escape = useEarlyEscape(open, () => onOpenChange(false), onEscapeKeyDown)
+  // A Liquid Glass list opened from the dialog (GlassSelect) lives outside it in the DOM and is not a
+  // Radix layer. Its Escape closes only the list: the dialog stays, and since the list ignores a key
+  // already handled, its button is pressed again to close it, which also gives it focus back.
+  const escape = useEarlyEscape(open, () => onOpenChange(false), (e) => {
+    if (e.target instanceof Element && e.target.closest('[data-glass-popup]')) {
+      e.preventDefault()
+      const opener = content.current?.querySelector<HTMLElement>('[data-glass-host][aria-expanded=true]')
+      opener?.focus()
+      opener?.click()
+      return
+    }
+    onEscapeKeyDown?.(e)
+  })
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>

@@ -20,14 +20,21 @@ test('change window in the strip, then a confirmed plan copied and saved as a ch
   await page.reload()
   await hop.connect('core-sw1')
 
-  // The window ends in 40 minutes and a rollback takes 35: decide within 5 minutes, so it is amber.
-  const end = Date.now() + 40 * 60_000
+  // The window ends in 40 to 45 minutes (the reel turns in five-minute steps) and a rollback takes
+  // 35: decide within 10 minutes, so it is amber.
+  const step = 5 * 60_000
+  const end = Math.ceil((Date.now() + 40 * 60_000) / step) * step
   await page.keyboard.press(`${MOD}+K`)
   await page.keyboard.type('change window')
   await page.getByRole('option', { name: /Set a change window/ }).first().click()
   let dlg = page.getByRole('dialog', { name: /Change window on core-sw1/ })
   await expect(dlg).toBeVisible()
-  await dlg.getByLabel('Window ends').fill(hhmm(end))
+  // The reel is UI SDK's spinbuttons: type the hour and the minute into them.
+  const [h, m] = hhmm(end).split(':')
+  await dlg.getByRole('spinbutton', { name: 'hour' }).focus()
+  await page.keyboard.type(h!)
+  await dlg.getByRole('spinbutton', { name: 'minute' }).focus()
+  await page.keyboard.type(m!)
   await dlg.getByLabel('Rollback takes (minutes)').fill('35')
   await expect(dlg.getByTestId('window-preview')).toContainText(`Decide by ${hhmm(end - 35 * 60_000)}`)
   await dlg.getByRole('button', { name: 'Set' }).click()

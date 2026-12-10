@@ -6,12 +6,12 @@ test('the launcher is one input plus recent sessions, not the saved list the tre
   const input = launcher.locator('input')
   await expect(input).toBeFocused()
   // Nothing connected yet: no list at rest, only the connection actions.
-  await expect(launcher.locator('[cmdk-group-heading]')).toHaveText(['Connection actions'])
-  await expect(launcher.getByRole('option', { name: /dist-eos1/ })).toHaveCount(0)
-  // Typing still searches every saved session.
+  await expect(launcher.locator('[data-launcher-group] h3')).toHaveText(['Connection actions'])
+  await expect(launcher.getByRole('button', { name: /dist-eos1/ })).toHaveCount(0)
+  // Typing still searches every saved session: the glass field grows into its results.
   await input.fill('dist')
   await expect(launcher.getByRole('option', { name: /dist-eos1/ })).toBeVisible()
-  await expect(launcher.locator('[cmdk-group-heading]').first()).toHaveText('Saved sessions')
+  await expect(launcher.getByRole('option', { name: /dist-eos1/ })).toContainText('Sessions')
 
   // After a connection, an empty split's launcher lists it under Recent (at most five).
   await hop.connect('core-sw1')

@@ -3,7 +3,9 @@ import { CLOUD, CLOUD_PROVIDERS, ACCOUNT_PROVIDERS, isAccount, isKeyProvider, pr
 import { Cloud, HardDrive, RefreshCw } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId, type Settings } from '@shared/types'
-import { Button, cn, Input, PasswordInput, SelectMenu, Toggle, Tooltip } from '../../design'
+import { Button, cn, Input, PasswordInput, SelectMenu, Toggle, Tooltip, type SelectOption } from '../../design'
+import { GlassSelect } from '../../components/liquid-glass/glass-select'
+import { useGlass } from '../../design/glass'
 import { hintsEnabled, setHintsEnabled, subscribeHints } from '../../lib/hints'
 import { isMac } from '../../lib/keys'
 import { doubleTapEnabled, setDoubleTap, subscribeSummonPrefs } from '../summon/prefs'
@@ -73,8 +75,7 @@ export function AssistantSection({
   return (
     <>
       <Row k="aiProvider" label="Provider">
-        <SelectMenu<AiProviderId>
-          aria-label="Provider"
+        <ProviderChoice
           disabled={test.kind === 'testing'}
           value={form.aiProvider}
           onValueChange={(v) => {
@@ -228,5 +229,33 @@ function DoubleTapRow(): React.JSX.Element {
     <Row k="summonDoubleTap" label={label} hint="Opens Ask Aira.">
       <Toggle label={label} checked={on} onChange={setDoubleTap} />
     </Row>
+  )
+}
+
+/**
+ * The assistant provider: the Liquid Glass select (its list stretches out of the button) where glass
+ * draws, our select in high contrast. The row shows the label, so the select's own is for screen readers.
+ */
+function ProviderChoice({ value, onValueChange, options, disabled }: { value: AiProviderId; onValueChange: (v: AiProviderId) => void; options: SelectOption<AiProviderId>[]; disabled?: boolean }): React.JSX.Element {
+  const glass = useGlass()
+  if (!glass) return <SelectMenu<AiProviderId> aria-label="Provider" disabled={disabled} value={value} onValueChange={onValueChange} options={options} />
+  return (
+    <GlassSelect
+      label={<span className="sr-only">Provider</span>}
+      className="!gap-0 self-start"
+      disabled={disabled}
+      value={value}
+      onValueChange={(v) => v && onValueChange(v as AiProviderId)}
+      options={options.map((o) => ({
+        value: o.value,
+        disabled: o.disabled,
+        // The note is drawn, not text: the button shows the chosen option's text, which stays the name.
+        label: (
+          <span data-hint={o.hint} className="flex min-w-0 flex-1 items-baseline justify-between gap-3 after:shrink-0 after:text-xs after:font-normal after:text-fg-subtle after:content-[attr(data-hint)]">
+            {o.label}
+          </span>
+        )
+      }))}
+    />
   )
 }

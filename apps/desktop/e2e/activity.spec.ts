@@ -166,7 +166,8 @@ test('the read-only control is one switch: loosening asks, tightening is one cli
   // Back to read-only: no question, a toast.
   await ctl.click()
   await expect(ctl).toHaveAttribute('aria-checked', 'false')
-  const tightened = page.getByText('Aira is read-only. She can read and explain, not change.')
+  // The toast itself (its words also stay in the screen reader's live region).
+  const tightened = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Aira is read-only. She can read and explain, not change.' })
   await expect(tightened).toBeVisible()
   await expect(ask).toHaveCount(0)
   // G10: asking again right away, the toast leaves rather than covering the confirm.
@@ -186,25 +187,27 @@ test('toasts step aside from an open popover or dialog, and come back when it cl
   const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!
   const apart = (a: { x: number; y: number; width: number; height: number }, b: typeof a) => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
   // Any toast (here: copying the address from the status bar, the in-memory e2e clipboard).
-  const copied = page.locator('[data-sonner-toast]', { hasText: 'Connection address copied' })
+  const copied = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Connection address copied' })
   for (const size of [{ width: 1440, height: 900 }, { width: 1100, height: 700 }]) {
     await page.setViewportSize(size)
     await page.getByRole('button', { name: /copy address/ }).click()
     await expect(copied).toBeVisible()
+    // Where it rests once it has grown in (it arrives a little smaller than its size).
+    await expect.poll(() => copied.evaluate((t: HTMLElement) => Math.round(t.getBoundingClientRect().width) === t.offsetWidth && getComputedStyle(t).opacity === '1')).toBe(true)
     const rest = await box(copied)
     // The read-only confirm opens from the status bar's right side, where toasts rest.
     await page.getByTestId('read-only-status').click()
     const ask = page.getByTestId('read-only-confirm')
     await expect(ask).toBeVisible()
-    await expect(page.locator('[data-sonner-toaster][data-toast-avoid]')).toHaveCount(1)
+    await expect(page.locator('[data-slot="toast-region"][data-toast-avoid]')).toHaveCount(1)
     await expect.poll(async () => apart(await box(copied), await box(ask))).toBe(true)
     expect(apart(await box(copied), await box(ask.getByRole('button', { name: 'Allow changes' })))).toBe(true)
     await ask.getByRole('button', { name: 'Keep read-only' }).click()
     await expect(ask).toHaveCount(0)
     // Closed: the stack goes back to its place.
-    await expect(page.locator('[data-sonner-toaster][data-toast-avoid]')).toHaveCount(0)
+    await expect(page.locator('[data-slot="toast-region"][data-toast-avoid]')).toHaveCount(0)
     await expect.poll(async () => Math.round((await box(copied)).x)).toBe(Math.round(rest.x))
-    await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-sonner-toast] [data-close-button]').forEach((b) => b.click()))
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>('[data-slot="toast"] button[aria-label="Close"]').forEach((b) => b.click()))
     await expect(copied).toHaveCount(0, { timeout: 10_000 })
   }
   // Aira's panel open: a toast sits beside it, never over her composer or a card's buttons.

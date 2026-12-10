@@ -328,7 +328,7 @@ test('guide: blocks, autocomplete, buffer view, backups', async ({ hop }) => {
     const dialog = page.getByRole('dialog', { name: 'Config backups' })
     await dialog.getByRole('option').first().click()
     await expect(dialog.locator('.monaco-diff-editor')).toBeVisible()
-    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 15_000 })
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem')).toHaveCount(0, { timeout: 15_000 })
     await page.waitForTimeout(500)
     await shot(page, 'backups-diff')
   })

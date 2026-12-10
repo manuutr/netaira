@@ -47,7 +47,7 @@ test('set up PAN-OS API access in the session dialog, then Aira asks which rule 
     expect(seen).toEqual([])
     await api.getByLabel('API key').fill('wrong-key')
     await api.getByRole('button', { name: 'Trust and save' }).click()
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'refused the API key' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'refused the API key' })).toBeVisible()
     await api.getByLabel('API key').fill(KEY)
     await api.getByRole('button', { name: 'Trust and save' }).click()
     await expect(api).toContainText('Aira can ask this firewall read-only questions')

@@ -42,7 +42,8 @@ describe('one time format', () => {
   })
   it('nothing in the renderer formats a clock time by hand (lib/time owns it)', () => {
     const src = join(__dirname, '../src/renderer/src')
-    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : /\.tsx?$/.test(f) ? [join(d, f)] : []))
+    // The vendored Liquid Glass kit (components/liquid-glass) is never edited here.
+    const walk = (d: string): string[] => readdirSync(d).flatMap((f) => (f === 'liquid-glass' ? [] : statSync(join(d, f)).isDirectory() ? walk(join(d, f)) : /\.tsx?$/.test(f) ? [join(d, f)] : []))
     const bad = walk(src).flatMap((f) => {
       const text = readFileSync(f, 'utf8')
       return [/toLocaleTimeString\(/, /toLocaleDateString\(/, /new Date\([^)]*\)\.toLocaleString\(/, /hour12/].filter((re) => re.test(text)).map((re) => `${relative(src, f)}: ${re}`)
