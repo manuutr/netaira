@@ -32,7 +32,6 @@ const RENDERER = [
   'react',
   'react-dom',
   'react-resizable-panels',
-  'sonner',
   'tailwind-merge',
   'zustand'
 ]

@@ -25,7 +25,8 @@ import { GlassPopover, GlassPopoverClose, GlassPopoverContent, GlassPopoverTitle
 import { GlassSearch } from '../components/liquid-glass/glass-search'
 import { GlassSelect } from '../components/liquid-glass/glass-select'
 import { sweepFrom, sweepPage } from '../components/liquid-glass/glass-sweep'
-import { GlassToaster, toast as glassToast } from '../components/liquid-glass/glass-toast'
+// The toaster is the app's own (main.tsx); toasts go through lib/notify.
+import { toast as glassToast } from '../lib/notify'
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
@@ -50,7 +51,6 @@ export function GlassPreview(): React.JSX.Element {
   const [platform, setPlatform] = useState<string | null>('ios-xe')
   return (
     <div className="space-y-4" data-preview="liquid-glass">
-      <GlassToaster />
       <Backdrop>
         <GlassButton>Connect</GlassButton>
         <GlassButton material="tinted" className="bg-accent text-accent-fg">Save</GlassButton>

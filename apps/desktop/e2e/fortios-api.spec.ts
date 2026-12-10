@@ -50,7 +50,7 @@ test('set up FortiOS API access: compare the certificate, check the token, never
 
     await api.getByLabel('API token').fill('wrong-token')
     await api.getByRole('button', { name: 'Trust and save' }).click()
-    await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'HTTP 401' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'HTTP 401' })).toBeVisible()
 
     await api.getByLabel('API token').fill(TOKEN)
     await api.getByRole('button', { name: 'Trust and save' }).click()
@@ -59,7 +59,7 @@ test('set up FortiOS API access: compare the certificate, check the token, never
     await expect(api.getByText(/^SHA256:/)).toBeVisible()
     expect(seen.every((u) => u === '/api/v2/monitor/system/status')).toBe(true)
     // Guide picture: the earlier 401 toast would read as if this setup failed. Hidden for the shot only.
-    const toasts = (v: string) => page.evaluate((x) => document.querySelectorAll<HTMLElement>('[data-sonner-toaster]').forEach((t) => (t.style.visibility = x)), v)
+    const toasts = (v: string) => page.evaluate((x) => document.querySelectorAll<HTMLElement>('[data-slot="toast-region"]').forEach((t) => (t.style.visibility = x)), v)
     await toasts('hidden')
     await page.screenshot({ path: test.info().outputPath('fortios-api-set-up.png') })
     await toasts('')

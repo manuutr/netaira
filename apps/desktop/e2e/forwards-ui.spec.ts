@@ -40,7 +40,7 @@ test('port forwarding: inline field errors instead of toasts; a listening local 
   await expect(dlg.getByLabel(/To host/)).toHaveAttribute('aria-invalid', 'true')
   await expect(dlg.getByText('Enter the host to reach.')).toBeVisible()
   await expect(dlg.locator('#fwd-dport')).toHaveAttribute('aria-invalid', 'true')
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem')).toHaveCount(0)
   // Fixing the field clears its error as you type.
   await dlg.getByLabel(/To host/).fill('127.0.0.1')
   await expect(dlg.getByText('Enter the host to reach.')).toHaveCount(0)

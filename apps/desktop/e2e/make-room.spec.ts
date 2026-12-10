@@ -27,7 +27,7 @@ test('a narrow window: opening the device panel beside a split hides the sidebar
   // Said beside the toggle, in the title bar; no toast over the terminal.
   const chip = page.locator('[data-titlebar] [data-make-room-chip]')
   await expect(chip).toHaveText(/Sessions hidden/)
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Sessions hidden' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Sessions hidden' })).toHaveCount(0)
   await chip.getByRole('button', { name: 'Show', exact: true }).click()
   await expect(toggle).toHaveAttribute('aria-pressed', 'true')
   // The sessions are back: the chip has gone with them.

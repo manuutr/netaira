@@ -10,6 +10,7 @@ import { terminals } from './terminals'
 import { closePaneAnimated } from './pane-motion'
 import { toast } from './notify'
 import { useLive } from '../features/liveness/store'
+import { GlassDialog, GlassDialogClose, GlassDialogContent, GlassDialogDescription, GlassDialogFooter, GlassDialogTitle } from '../components/liquid-glass/glass-dialog'
 
 export interface ConfirmOptions {
   /** 'danger' (default) for actions that destroy or disrupt (delete, discard, stop, close a live session);
@@ -60,14 +61,36 @@ export function askChoice(title: string, description: string, confirm: string, o
   return new Promise((resolve) => useConfirm.setState({ req: { title, description, confirm, ...opts, resolve: (v) => resolve(v === 'alt' ? 'alt' : v ? 'confirm' : 'cancel') } }))
 }
 
+/**
+ * A plain question (title, description, Cancel and the confirm) asked over the workspace: the Liquid
+ * Glass alert. The rest keep the rich dialog, and so does a question asked over another dialog
+ * (Settings, Layouts, the fleet view): that dialog's focus trap and outside press would take focus
+ * and presses away from a surface that is not one of its own layers.
+ */
+const isPlain = (r: ConfirmRequest): boolean => !r.preview && !r.checked && !r.alert && !r.note && !r.alt
+const overDialog = (): boolean => !!document.querySelector('[role=dialog][data-state=open]:not([data-slot]),[role=alertdialog][data-state=open]:not([data-slot])')
+
 export function ConfirmHost(): React.JSX.Element {
   const req = useConfirm((s) => s.req)
   const ok = useRef<HTMLButtonElement>(null)
   const no = useRef<HTMLButtonElement>(null)
   const keep = useRef(false)
+  // What had focus when the question opened: a kept-focus confirm gives it back there.
+  const before = useRef<HTMLElement | null>(null)
+  // The last question, so the glass alert still says it while it sinks away.
+  const shown = useRef<ConfirmRequest | null>(null)
+  const glass = useRef(false)
+  if (req && req !== shown.current) {
+    shown.current = req
+    before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    glass.current = isPlain(req) && !overDialog()
+  }
   const done = (v: boolean | 'alt') => {
-    keep.current = !!req?.keepFocus
-    req?.resolve(v)
+    // Answered once: a Close part both runs its click and closes the dialog.
+    const cur = useConfirm.getState().req
+    if (!cur) return
+    keep.current = !!cur.keepFocus
+    cur.resolve(v)
     // Unmount now (and with it the focus trap), then focus the terminal in the same task: Radix's
     // own close autofocus runs a tick later, and keys typed in that gap would land on the page.
     flushSync(() => useConfirm.setState({ req: null }))
@@ -88,6 +111,28 @@ export function ConfirmHost(): React.JSX.Element {
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   })
+  const plain =shown.current && glass.current ? shown.current : null
+  if (plain) {
+    const open = req === plain
+    return (
+      <GlassDialog alert open={open} onOpenChange={(o) => !o && done(false)}>
+        <GlassDialogContent
+          initialFocus={() => (plain.defaultCancel ? no : ok).current}
+          // Focus goes to the terminal (done), or back where it was for a confirm over another dialog.
+          finalFocus={() => (plain.keepFocus ? before.current : null)}
+        >
+          <GlassDialogTitle>{plain.title}</GlassDialogTitle>
+          {plain.description && <GlassDialogDescription>{plain.description}</GlassDialogDescription>}
+          <GlassDialogFooter>
+            <GlassDialogClose ref={no} onClick={() => done(false)}>{plain.cancel ?? 'Cancel'}</GlassDialogClose>
+            <GlassDialogClose ref={ok} variant={plain.tone === 'primary' ? 'solid' : 'destructive'} onClick={() => done(true)}>
+              {plain.confirm}
+            </GlassDialogClose>
+          </GlassDialogFooter>
+        </GlassDialogContent>
+      </GlassDialog>
+    )
+  }
   return (
     <Dialog
       open={!!req}

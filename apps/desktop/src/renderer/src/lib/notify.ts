@@ -1,21 +1,39 @@
 /**
- * Toast discipline: every toast in the renderer goes through here (test/toast-discipline.test.ts
- * forbids importing sonner anywhere else).
+ * Toast discipline: every toast in the renderer goes through here (test/ux.test.ts forbids
+ * importing the toast queue anywhere else but here and the GlassToaster in main.tsx).
  *
  * - Dedupe: the same message (kind + title + description) reuses one toast id, so a repeat
- *   refreshes the toast already on screen instead of stacking a copy (sonner updates by id).
- * - Cap: at most MAX_VISIBLE toasts are on screen (the Toaster in main.tsx); older ones queue.
+ *   refreshes the toast already on screen instead of stacking a copy (the queue updates by id).
+ * - Cap: at most MAX_VISIBLE toasts are on screen (the GlassToaster in main.tsx); older ones queue.
  * - Errors stay until dismissed only when they carry an action; everything else times out.
  *
  * What does not get a toast: things the UI already shows where the user is looking (a dialog that
  * closes on Save, a row that changes, a status dot, a tab glyph). Use the surface, not a toast.
+ *
+ * The queue is the Liquid Glass kit's (components/liquid-glass/glass-toast). Callers keep the call
+ * shapes they had: `action` / `cancel` take `onClick`, `onAutoClose` runs when the timer ends it and
+ * `onDismiss` when anything else closes it but its action.
  */
-import { toast as sonner, type ExternalToast } from 'sonner'
+import type { ReactNode } from 'react'
+import { toast as queue } from '../components/liquid-glass/glass-toast'
 
 export const MAX_VISIBLE = 3
 
 type Kind = 'default' | 'success' | 'error' | 'info' | 'warning' | 'loading'
-type Title = string | React.ReactNode
+type Title = string | ReactNode
+
+export interface ToastOptions {
+  id?: string
+  description?: ReactNode
+  /** ms; Infinity keeps it until dismissed. Default 4 s (a loading toast: until dismissed). */
+  duration?: number
+  action?: { label: ReactNode; onClick: () => unknown }
+  cancel?: { label: ReactNode; onClick?: () => unknown }
+  /** The timer ended it. */
+  onAutoClose?: () => void
+  /** Closed by the user (corner, swipe, Escape, cancel) or `toast.dismiss`; not by its action. */
+  onDismiss?: () => void
+}
 
 const text = (x: unknown): string => (typeof x === 'string' ? x : typeof x === 'number' ? String(x) : '')
 
@@ -29,32 +47,24 @@ export function toastId(kind: Kind, title: unknown, description?: unknown): stri
 
 const show =
   (kind: Kind) =>
-  (title: Title, opts?: ExternalToast): string | number => {
-    const id = opts?.id ?? toastId(kind, title, opts?.description)
-    const duration = opts?.duration ?? 4000
-    const timed = Number.isFinite(duration) && kind !== 'loading'
-    const o = {
-      ...opts, id, duration,
-      className: [opts?.className, timed && 'toast-timed'].filter(Boolean).join(' '),
-      style: { ...opts?.style, '--toast-time': duration + 'ms' } as React.CSSProperties
-    }
-    switch (kind) {
-      case 'success':
-        return sonner.success(title, o)
-      case 'error':
-        return sonner.error(title, o)
-      case 'info':
-        return sonner.info(title, o)
-      case 'warning':
-        return sonner.warning(title, o)
-      case 'loading':
-        return sonner.loading(title, o)
-      default:
-        return sonner(title, o)
-    }
+  (title: Title, opts: ToastOptions = {}): string => {
+    // A loading toast stays until it is updated or dismissed (the queue's own default for it).
+    const { id = toastId(kind, title, opts.description), duration = kind === 'loading' ? Infinity : 4000, action, cancel, onAutoClose, onDismiss, description } = opts
+    return queue({
+      ...(id ? { id } : {}),
+      type: kind,
+      title,
+      description,
+      duration,
+      ...(action ? { action: { label: action.label, onAction: () => void action.onClick() } } : {}),
+      ...(cancel ? { cancel: { label: cancel.label, onCancel: () => void cancel.onClick?.() } } : {}),
+      ...(onAutoClose || onDismiss
+        ? { onDismiss: ({ reason }: { reason: string }) => (reason === 'timeout' ? onAutoClose?.() : reason !== 'action' ? onDismiss?.() : undefined) }
+        : {})
+    } as Parameters<typeof queue>[0])
   }
 
-/** Drop-in for sonner's `toast` (same call shapes), with dedupe. */
+/** The toast call shapes the app has always used (`toast(…)`, `toast.success(…)`, …), with dedupe. */
 export const toast = Object.assign(show('default'), {
   success: show('success'),
   error: show('error'),
@@ -62,5 +72,5 @@ export const toast = Object.assign(show('default'), {
   warning: show('warning'),
   loading: show('loading'),
   message: show('default'),
-  dismiss: (id?: string | number) => sonner.dismiss(id)
+  dismiss: (id?: string | number) => queue.dismiss(id === undefined ? undefined : String(id))
 })

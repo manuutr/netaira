@@ -40,7 +40,7 @@ test('auto-detect: a quick connect to IOS-XE is identified with one audited prob
   const { page } = hop
   await quick(hop, hop.sims.ios.port, /core-sw1#/)
   // The toast names what was found; the status bar keeps showing it.
-  const toast = page.locator('[data-sonner-toast]').filter({ hasText: /Detected Cisco IOS-XE/ })
+  const toast = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: /Detected Cisco IOS-XE/ })
   await expect(toast).toBeVisible({ timeout: 15_000 })
   await expect(page.getByRole('button', { name: /Cisco IOS-XE/ })).toBeVisible()
   await shot(page, 'detect-toast')
@@ -65,7 +65,7 @@ test('auto-detect: a quick connect to IOS-XE is identified with one audited prob
 test('auto-detect: Junos over its own SSH identification and version command', async ({ hop }) => {
   await withSim('junos', async (port) => {
     await quick(hop, port, />\s*$/)
-    await expect(hop.page.locator('[data-sonner-toast]').filter({ hasText: /Detected Juniper Junos/ })).toBeVisible({ timeout: 15_000 })
+    await expect(hop.page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: /Detected Juniper Junos/ })).toBeVisible({ timeout: 15_000 })
   })
 })
 
@@ -126,7 +126,7 @@ test('auto-detect: a new saved session defaults to Auto-detect and keeps what wa
   await expect(pw).toBeVisible()
   await pw.fill('admin')
   await pw.press('Enter')
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: /Detected Arista EOS/ })).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: /Detected Arista EOS/ })).toBeVisible({ timeout: 15_000 })
   await expect(row()).toContainText('EOS')
   // Stored in the database: a reload reads it back.
   await page.reload()

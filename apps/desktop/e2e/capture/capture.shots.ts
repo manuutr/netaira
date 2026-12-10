@@ -550,7 +550,7 @@ test('capture: disruptive card, auto-detect toast, Set-platform dialog', async (
     await expect(pw).toBeVisible()
     await pw.fill('admin')
     await pw.press('Enter')
-    const toast = page.locator('[data-sonner-toast]').filter({ hasText: /Detected Cisco IOS-XE/ })
+    const toast = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: /Detected Cisco IOS-XE/ })
     await expect(toast).toBeVisible({ timeout: 15_000 })
     await snap(page, '40-auto-detect-toast')
     await toast.getByRole('button', { name: 'Change' }).click()

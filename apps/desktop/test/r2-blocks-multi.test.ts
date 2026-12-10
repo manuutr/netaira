@@ -3,7 +3,7 @@ import type { MultiEvent } from '@shared/productivity'
 
 /** Round 2 (blocks + multi): default keys, the shared table's headers, merged tables, baselines, early run events. */
 
-vi.mock('sonner', () => ({ toast: Object.assign(() => {}, { error: () => {}, success: () => {}, loading: () => {}, dismiss: () => {} }), Toaster: () => null }))
+vi.mock('../src/renderer/src/components/liquid-glass/glass-toast', () => ({ toast: Object.assign(() => '', { dismiss: () => {} }) }))
 
 let onEvent: ((e: MultiEvent) => void) | undefined
 vi.stubGlobal('window', {

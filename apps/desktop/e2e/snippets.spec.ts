@@ -108,10 +108,10 @@ test('disruptive snippets need the hostname typed; blocked ones never run; the b
   await page.keyboard.press('Escape')
   await expect.poll(async () => (await audit(page)).find((r) => r.command === 'clear ip bgp *')).toMatchObject({ source: 'snippet', decision: 'rejected' })
   // Declining needs no toast (it used to cover the next dialog's primary button).
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Not run' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Not run' })).toHaveCount(0)
 
   await bar(page).getByRole('button', { name: 'Wipe' }).click()
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Blocked: Wipe' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Blocked: Wipe' })).toBeVisible()
   await expect.poll(async () => (await audit(page)).find((r) => r.command === 'write erase')).toMatchObject({ source: 'snippet', decision: 'blocked' })
   expect(await hop.termText()).not.toMatch(/write erase/)
 

@@ -69,7 +69,7 @@ for (const reduced of [false, true]) {
     await core.click()
     await page.waitForTimeout(650)
     await page.getByRole('button', { name: /^Copy connection address/ }).click()
-    const toast = page.locator('[data-sonner-toast]').first()
+    const toast = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').first()
     await expect(toast).toBeVisible()
     await page.waitForTimeout(750)
     const toastBox = (await toast.boundingBox())!

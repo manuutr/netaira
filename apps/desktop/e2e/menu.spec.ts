@@ -221,7 +221,7 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   await page.getByRole('menu').getByRole('menuitem', { name: 'Close tabs below', exact: true }).click()
   // Both sessions are idle: they close without a question, and one toast offers both back (F12).
   await expect(tabs).toHaveCount(1)
-  await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Closed 2 tabs' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Closed 2 tabs' })).toBeVisible()
   // Rename: the tab shows the new name.
   await tabs.nth(0).click({ button: 'right' })
   await page.getByRole('menu').getByRole('menuitem', { name: 'Rename…', exact: true }).click()
