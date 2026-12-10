@@ -1,19 +1,11 @@
+import { useEffect, useRef, useState } from 'react'
+import { Switch as GlassSwitch } from '../components/liquid-glass/controls/Switch'
 import { cn } from './cn'
+import { useGlass } from './glass'
+import { useAccentHex } from './glass-controls'
 import { Tooltip } from './Tooltip'
 
-/**
- * The one on/off control (round 2): a switch, optionally with its label beside it.
- * Settings rows pass `label` for the accessible name only; toolbars pass `inline` to show it.
- */
-export function Toggle({
-  checked,
-  onChange,
-  label,
-  hint,
-  disabled,
-  inline,
-  className
-}: {
+type ToggleProps = {
   checked: boolean
   onChange: (v: boolean) => void
   label: string
@@ -22,7 +14,51 @@ export function Toggle({
   /** Show the label next to a compact switch; the whole thing is one button. */
   inline?: boolean
   className?: string
-}): React.JSX.Element {
+}
+
+/** How long the glass switch may show a state its caller has not taken before it is put back. */
+const SETTLE_MS = 1000
+
+/**
+ * The one on/off control (round 2): a switch, optionally with its label beside it.
+ * Settings rows pass `label` for the accessible name only; toolbars pass `inline` to show it.
+ * Where glass can draw (design/glass.ts), the settings-row switch is the Liquid Glass kit's;
+ * the dense inline toolbar switch stays ours.
+ */
+export function Toggle(props: ToggleProps): React.JSX.Element {
+  const glass = useGlass()
+  return glass && !props.inline ? <GlassToggle {...props} /> : <FlatToggle {...props} />
+}
+
+/**
+ * The kit's Switch at its smallest (22 px), with no visible label: a <label> around it carries the
+ * accessible name. The kit keeps its own state while the knob travels; when the caller does not take
+ * the new state (a refused confirm, a failed save) it is remounted on the caller's value.
+ */
+function GlassToggle({ checked, onChange, label, hint, disabled, className }: ToggleProps): React.JSX.Element {
+  const accent = useAccentHex()
+  const [epoch, setEpoch] = useState(0)
+  const latest = useRef(checked)
+  latest.current = checked
+  const timer = useRef<number | undefined>(undefined)
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+  const change = (v: boolean) => {
+    onChange(v)
+    window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => latest.current !== v && setEpoch((n) => n + 1), SETTLE_MS)
+  }
+  const sw = (
+    // The kit's canvas reaches well past the track (room for the lens and its shadow): clipped 10 px
+    // out, so a switch at the edge of a scrolling panel never makes it scroll.
+    <label data-glass-toggle className={cn('relative inline-flex w-fit shrink-0 self-start overflow-clip [overflow-clip-margin:10px]', className)}>
+      <GlassSwitch key={epoch} size="sm" label="" checked={checked} onChange={change} disabled={disabled} color={accent} />
+      <span className="sr-only">{label}</span>
+    </label>
+  )
+  return hint ? <Tooltip label={hint}>{sw}</Tooltip> : sw
+}
+
+function FlatToggle({ checked, onChange, label, hint, disabled, inline, className }: ToggleProps): React.JSX.Element {
   const track = (
     <span
       aria-hidden
