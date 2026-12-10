@@ -37,6 +37,17 @@ export function avoidShift(stack: Box | null, surfaces: readonly Box[], gap = GA
   return { x: 0, y: Math.min(0, y) }
 }
 
+/** The region's computed `translate` ("none", "-120px" or "-120px 4px"). */
+export function parseTranslate(value: string): { x: number; y: number } {
+  if (!value || value === 'none') return { x: 0, y: 0 }
+  const [x, y] = value.trim().split(/\s+/)
+  return { x: parseFloat(x ?? '') || 0, y: parseFloat(y ?? '') || 0 }
+}
+
+function currentShift(list: HTMLElement): { x: number; y: number } {
+  return parseTranslate(getComputedStyle(list).translate)
+}
+
 function region(): HTMLElement | null {
   return document.getElementById('toast-region')
 }
@@ -45,8 +56,9 @@ function update(): void {
   frame = 0
   const list = region()?.querySelector<HTMLElement>('[data-slot="toast-region"]')
   if (!list) return
-  const cx = parseFloat(list.style.getPropertyValue('--toast-avoid-x')) || 0
-  const cy = parseFloat(list.style.getPropertyValue('--toast-avoid-y')) || 0
+  // The shift the stack has now, not the one last asked for: it moves there on a spring, so a check
+  // made mid-move would otherwise misplace where it rests and leave it short, over the surface.
+  const { x: cx, y: cy } = currentShift(list)
   let stack: Box | null = null
   for (const t of list.querySelectorAll<HTMLElement>('[data-slot="toast"]')) {
     if (t.hasAttribute('data-ending-style')) continue

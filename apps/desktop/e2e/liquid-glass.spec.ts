@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { allowSoftwareGlass, expect, test } from './fixtures'
 
 /**
  * The vendored Liquid Glass kit (components/liquid-glass) under the production CSP: every renderer it
@@ -11,6 +11,7 @@ test('every liquid glass component renders on the design page under the producti
   page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())))
   page.on('pageerror', (e) => void errors.push(String(e)))
   await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await allowSoftwareGlass(page)
   await page.evaluate(() => { location.hash = '#/design' })
   const glass = page.locator('[data-preview=liquid-glass]')
   await expect(glass).toBeVisible()

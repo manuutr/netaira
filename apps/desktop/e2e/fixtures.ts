@@ -1,4 +1,4 @@
-import { _electron as electron, test as base, expect, type ElectronApplication, type Page } from '@playwright/test'
+import { _electron as electron, test as base, expect, type ElectronApplication, type Locator, type Page } from '@playwright/test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -97,6 +97,26 @@ export async function launchNetaira(opts: { production?: boolean; dir?: string; 
 /** Wait for persisted settings and shortcut handlers after loading the desktop workspace. */
 export async function waitForWorkspace(page: Page): Promise<void> {
   await page.waitForFunction(() => performance.getEntriesByName('netaira:ready').length > 0)
+}
+
+/**
+ * Lets the Liquid Glass kit draw on software WebGL, then reloads (e2e builds only). The app keeps glass
+ * to hardware GPUs (design/glass-gpu.ts); CI runners have none, so the glass specs opt in.
+ */
+export async function allowSoftwareGlass(page: Page): Promise<void> {
+  await page.evaluate(() => localStorage.setItem('netaira:glass', 'software'))
+  await page.reload()
+  await waitForWorkspace(page)
+}
+
+/** Opens Settings with Mod+Comma, pressing again until it shows (a key pressed during startup can be lost). */
+export async function openSettings(page: Page): Promise<Locator> {
+  const dlg = page.getByRole('dialog', { name: 'Settings' })
+  await expect(async () => {
+    if (!(await dlg.isVisible())) await page.keyboard.press(`${MOD}+Comma`)
+    await expect(dlg).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 10_000 })
+  return dlg
 }
 
 /** CSP violations the renderer logged, per window (launchNetaira records them). */
