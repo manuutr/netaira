@@ -15,6 +15,7 @@ import { FirstRun, usePrivacyFirst } from '../onboarding/FirstRun'
 import { useOnboarding } from '../onboarding/store'
 import { recentSessions, useRecent } from '../menu/recent'
 import { LauncherSearch, endpoint } from './LauncherSearch'
+import { useGlass } from '../../design/glass'
 
 /** At rest the launcher lists this many recent sessions; the tree beside it has the rest (P1-6). */
 const LAUNCHER_RECENTS = 5
@@ -45,8 +46,9 @@ export function Launcher({
   const clearedAt = useRecent((s) => s.clearedAt)
   const [q, setQ] = useState('')
   const input = useRef<HTMLInputElement>(null)
-  // The empty workspace (no tab open): the glass field. An empty split keeps the compact list.
-  const glass = !compact && !onDismiss
+  // The empty workspace (no tab open): the glass field. An empty split keeps the compact list, and so
+  // does the high-contrast theme (glass bends what is behind it, the opposite of what it is for).
+  const glass = useGlass() && !compact && !onDismiss
 
   useEffect(() => {
     if (focused && !glass) requestAnimationFrame(() => input.current?.focus())
