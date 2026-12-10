@@ -6,7 +6,7 @@ import { themeIdFor, type ThemeDraft } from '@shared/theme-file'
 import type { CustomTheme, UiTokenKey } from '@shared/ux'
 import { Badge, Button, cn, Input, Segmented } from '../../design'
 import { RangeSlider } from '../../components/liquid-glass/controls/RangeSlider'
-import { useGlass } from '../../design/glass'
+import { useGlass, useGlassControls } from '../../design/glass'
 import { useAccentHex, useNameInside } from '../../design/glass-controls'
 import { askConfirm } from '../../lib/confirm'
 import { notifyError } from '../../lib/connect'
@@ -168,7 +168,7 @@ function FontPreview({ form }: { form: FontSettings }): React.JSX.Element {
  * field otherwise. The value is said beside the track (the kit's own readout rounds 13.5 to 14).
  */
 function FontSize({ value, onChange }: { value: number; onChange: (v: number) => void }): React.JSX.Element {
-  const glass = useGlass()
+  const glass = useGlassControls()
   const accent = useAccentHex()
   const ref = useRef<HTMLDivElement>(null)
   useNameInside(ref, '[role=slider]', 'Font size')

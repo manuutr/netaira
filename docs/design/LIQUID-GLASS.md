@@ -41,13 +41,19 @@ Paths are under `apps/desktop/src/renderer/src`.
   `bg-raised`). The kit's page snapshot cannot see a `<canvas>`. It cannot see terminals or the Aira field.
 - The kit's Switch, Checkbox and RangeSlider draw nothing without WebGL2. Each placement checks `useGlass()`
   (`design/glass.ts`) and falls back to our own control. That covers no WebGL2 and the high-contrast theme.
-  Engine components fall back to CSS on their own.
+  Engine components fall back to CSS on their own. Those three controls go through `useGlassControls()`
+  instead, which also keeps our own on WSLg's Mesa D3D12 driver: it draws their tracks as a dark bow-tie.
+- The kit's menus and lists take the app's density (13 px text, 30 px rows), and the select's button the
+  height of the inputs beside it. That is done from `styles.css`, as the kit's own classes stay untouched.
 - The sweep and the toaster's page lean also follow Settings → Reduce motion, not only the OS setting.
 - Escape closes a glass popup even while it is still opening (`design/glass-escape.ts`). Inside a dialog, Escape on a
   glass list closes only the list (`design/Dialog.tsx`).
 - Scans of renderer source in `apps/desktop/test` skip `components/liquid-glass/`.
 
 ## Known limits
+
+- On WSL, Netaira turns GPU acceleration off unless it starts with `NETAIRA_GPU=1`, so there is no WebGL2
+  and no glass at all: every placement shows our own control.
 
 - The sweep plays only when no terminal is on screen. Its lean is a picture of the page, and a terminal is a
   canvas it cannot draw.

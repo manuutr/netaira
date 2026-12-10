@@ -1,7 +1,7 @@
 {
   "name": "@netaira/guard",
   "private": true,
-  "version": "1.9.1",
+  "version": "1.9.2",
   "description": "Pure command classifier, deny-list and output redactor for Netaira's AI agent",
   "type": "module",
   "main": "./src/index.ts",

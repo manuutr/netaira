@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Switch as GlassSwitch } from '../components/liquid-glass/controls/Switch'
 import { cn } from './cn'
-import { useGlass } from './glass'
+import { useGlassControls } from './glass'
 import { useAccentHex, useNameInside } from './glass-controls'
 import { Tooltip } from './Tooltip'
 
@@ -26,7 +26,7 @@ const SETTLE_MS = 1000
  * the dense inline toolbar switch stays ours.
  */
 export function Toggle(props: ToggleProps): React.JSX.Element {
-  const glass = useGlass()
+  const glass = useGlassControls()
   return glass && !props.inline ? <GlassToggle {...props} /> : <FlatToggle {...props} />
 }
 

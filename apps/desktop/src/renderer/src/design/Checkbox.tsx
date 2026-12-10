@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Checkbox as GlassBox } from '../components/liquid-glass/controls/Checkbox'
 import { cn } from './cn'
-import { useGlass } from './glass'
+import { useGlassControls } from './glass'
 import { useAccentHex } from './glass-controls'
 
 /**
@@ -37,7 +37,7 @@ type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
  * cannot do keeps ours: the mixed state, a ref, a name or other input attributes, no visible label.
  */
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(props, ref) {
-  const glass = useGlass()
+  const glass = useGlassControls()
   const { label, description, indeterminate, className, disabled, checked, onChange, ...rest } = props
   if (glass && label && !indeterminate && !ref && Object.keys(rest).length === 0)
     return <GlassCheckbox label={label} description={description} className={className} disabled={disabled} checked={!!checked} onChange={onChange} />

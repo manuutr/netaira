@@ -740,3 +740,27 @@
   outline: var(--ring-width) solid var(--c-ring);
   outline-offset: 2px;
 }
+
+/* The kit's menus and lists are sized for a touch page (15 px text, 40 px rows); in Netaira they take the
+   density of the app's own menus. The engine measures the DOM, so the glass follows. Popovers keep theirs. */
+[data-glass-popup]:has([role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option]) {
+  padding: 4px;
+  border-radius: 16px;
+  font-size: var(--text-sm);
+}
+[data-glass-popup] :is([role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option]) {
+  height: 30px;
+  padding-inline: 10px;
+  border-radius: 12px;
+  font-weight: 400;
+}
+[data-glass-popup] [role=separator] {
+  margin-inline: 10px;
+}
+/* The select's button matches the inputs beside it in a settings row. */
+[data-glass-host][role=combobox] {
+  height: 32px;
+  padding-left: 14px;
+  padding-right: 10px;
+  font-size: var(--text-sm);
+}

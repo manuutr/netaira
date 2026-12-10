@@ -40,3 +40,36 @@ const subscribe = (cb: () => void): (() => void) => {
 export function useGlass(): boolean {
   return useSyncExternalStore(subscribe, glassOn, () => false)
 }
+
+let controlsDriver: boolean | null = null
+
+/**
+ * Whether the GPU draws the kit's canvas controls (Switch, Checkbox, RangeSlider) as they should look.
+ * WSLg's Mesa D3D12 driver (ANGLE reports "Microsoft Corporation, D3D12") draws their tracks as a dark
+ * bow-tie; the shared engine (buttons, menus, tabs) draws correctly there. Native Windows reports
+ * Direct3D11 and is unaffected.
+ */
+export function controlsDraw(): boolean {
+  if (controlsDriver !== null) return controlsDriver
+  controlsDriver = true
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    const info = gl?.getExtension('WEBGL_debug_renderer_info')
+    const renderer = info ? String(gl?.getParameter(info.UNMASKED_RENDERER_WEBGL) ?? '') : ''
+    controlsDriver = !/Microsoft Corporation, D3D12/i.test(renderer)
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  } catch {
+    /* keep the kit's controls */
+  }
+  return controlsDriver
+}
+
+/** True when the kit's canvas controls (Switch, Checkbox, RangeSlider) can draw and the theme wants them. */
+export function glassControlsOn(): boolean {
+  return glassOn() && controlsDraw()
+}
+
+/** `glassControlsOn()`, re-read when the theme changes. */
+export function useGlassControls(): boolean {
+  return useSyncExternalStore(subscribe, glassControlsOn, () => false)
+}
