@@ -266,7 +266,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         )}
         {!aira && <RunTimer tabId={tab.tabId} now={now} breakHint={session?.platform === 'ios' || session?.platform === 'iosxe'} />}
         {/* Uptime lives in the status bar's vitals (one home); the strip keeps the session identity. */}
-        {session && <ConnectionDetails tab={tab} name={session.name} info />}
+        {session && <ConnectionDetails tab={tab} name={session.name} />}
       </span>
     </>}
     {(connecting || finishing) && <span aria-hidden data-done={finishing || undefined} className="connect-progress absolute inset-x-0 top-0 h-0.5 bg-accent" />}

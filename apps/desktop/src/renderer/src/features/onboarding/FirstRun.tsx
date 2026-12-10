@@ -3,6 +3,10 @@ import { Check } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, Tooltip } from '../../design'
+import { GlassButton } from '../../components/liquid-glass'
+
+/** The step's one call to action, in the accent's glass (Liquid Glass: Press). */
+const cta = 'bg-accent text-accent-fg'
 import { notifyError, openSession } from '../../lib/connect'
 import { useUi } from '../../store'
 import { useOnboarding } from './store'
@@ -105,9 +109,15 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
   const target = added.find((s) => s.protocol !== 'serial') ?? added[0] ?? (!__NETAIRA_DEV_LAB__ ? sessions[0] : undefined)
   const lab = __NETAIRA_DEV_LAB__ && (
     <Tooltip label="Starts the simulator lab on this machine">
-      <Button size="sm" variant={target ? 'secondary' : 'primary'} disabled={busy} onClick={() => (setBusy(true), void openLab().finally(() => setBusy(false)))}>
-        {busy ? 'Starting the lab…' : `Connect to ${labName}`}
-      </Button>
+      {target ? (
+        <Button size="sm" variant="secondary" disabled={busy} onClick={() => (setBusy(true), void openLab().finally(() => setBusy(false)))}>
+          {busy ? 'Starting the lab…' : `Connect to ${labName}`}
+        </Button>
+      ) : (
+        <GlassButton size="sm" material="tinted" className={cta} disabled={busy} onClick={() => (setBusy(true), void openLab().finally(() => setBusy(false)))}>
+          {busy ? 'Starting the lab…' : `Connect to ${labName}`}
+        </GlassButton>
+      )}
     </Tooltip>
   )
   const body = (i: Step) => {
@@ -120,9 +130,9 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
         <p className="text-xs text-fg-muted">{__NETAIRA_DEV_LAB__ ? `Try the lab, or add a host ${lead ? 'below' : 'above'}.` : `Add a host or import sessions ${lead ? 'below' : 'above'}.`}</p>
         <div className="flex flex-wrap items-center gap-2">
           {target && (
-            <Button size="sm" variant="primary" onClick={() => openSession(target)}>
-              Connect to {target.name}
-            </Button>
+            <GlassButton size="sm" material="tinted" className={cta} onClick={() => openSession(target)}>
+              {`Connect to ${target.name}`}
+            </GlassButton>
           )}
           {lab}
           <Button size="sm" variant="ghost" onClick={() => setStep(2)}>

@@ -8,6 +8,7 @@ import { useShortcutMap } from '../../lib/actions'
 import { useUi } from '../../store'
 import { INLINE_MENUS_MIN_WIDTH, MenuBar } from '../menu/MenuBar'
 import { NewMenuButton } from './NewMenu'
+import { GlassButtonGroupItem } from '../../components/liquid-glass'
 import { useMakeRoomNotice } from './make-room'
 
 export function TitleBar(): React.JSX.Element {
@@ -77,22 +78,23 @@ export function TitleBar(): React.JSX.Element {
         )}
       </div>
       <div data-titlebar-drag className="min-w-0 flex-1" />
-      <div className="relative flex shrink-0 items-center gap-0.5 px-1.5">
-        {hasWs && (
-          <>
-            <Tooltip label="Split right" shortcut={sc('pane.splitRight')}>
-              <Button variant="ghost" size="icon" aria-label="Split right" className={iconBtn} onClick={() => useUi.getState().split('row')}>
-                <Columns2 />
-              </Button>
-            </Tooltip>
-            <Tooltip label="Split down" shortcut={sc('pane.splitDown')}>
-              <Button variant="ghost" size="icon" aria-label="Split down" className={iconBtn} onClick={() => useUi.getState().split('column')}>
-                <Rows2 />
-              </Button>
-            </Tooltip>
-          </>
-        )}
-        <NewMenuButton className={iconBtn} />
+      <div className="relative flex shrink-0 items-center gap-2 px-1.5">
+        <NewMenuButton
+          before={hasWs && (
+            <>
+              <Tooltip label="Split right" shortcut={sc('pane.splitRight')}>
+                <GlassButtonGroupItem aria-label="Split right" className="px-0" onClick={() => useUi.getState().split('row')}>
+                  <Columns2 />
+                </GlassButtonGroupItem>
+              </Tooltip>
+              <Tooltip label="Split down" shortcut={sc('pane.splitDown')}>
+                <GlassButtonGroupItem aria-label="Split down" className="px-0" onClick={() => useUi.getState().split('column')}>
+                  <Rows2 />
+                </GlassButtonGroupItem>
+              </Tooltip>
+            </>
+          )}
+        />
         <Tooltip label={aiOpen ? 'Hide Aira' : 'Show Aira'} shortcut={sc('ai.toggle')}>
           <Button
             variant="ghost"

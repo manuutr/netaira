@@ -109,7 +109,7 @@ test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip set
     // of repeating them (1.9.1).
     await expect(steps.getByRole('button', { name: /Add host|Import/ })).toHaveCount(0)
     await expect(steps).toContainText('Try the lab, or add a host')
-    await page.locator('[data-launcher]').getByRole('option', { name: 'New host…' }).click()
+    await page.locator('[data-launcher]').getByRole('button', { name: 'New host…' }).click()
     const dlg = page.getByRole('dialog', { name: 'New session' })
     await dlg.getByPlaceholder('core-sw1').fill('edge-lab')
     await dlg.getByPlaceholder('10.0.0.1 or hostname').fill('192.0.2.10')

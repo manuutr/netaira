@@ -36,6 +36,18 @@ async function snap(page: Page, name: string): Promise<void> {
 
 /** The element's own text is not cut (no ellipsis): it is as wide as its content. */
 const notTruncated = async (l: Locator) => expect.poll(() => l.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1)
+/**
+ * The assistant's title holds the persona's glass pill whole. (Its scroll width would also count the
+ * glass's own canvas, which reaches past the pill for its shadow, so the pill's box is measured.)
+ */
+const titleWhole = async (page: Page) => {
+  const title = page.locator('aside[aria-label=Assistant] [data-panel-title]')
+  await expect.poll(() => title.evaluate((t) => {
+    const pill = t.querySelector('[data-testid="ai-persona"]')!.getBoundingClientRect()
+    const box = t.getBoundingClientRect()
+    return pill.left >= box.left - 1 && pill.right <= box.right + 1
+  })).toBe(true)
+}
 /** One line of text: no taller than its line height (plus padding). */
 const oneLine = async (l: Locator, max: number) => expect.poll(async () => (await l.boundingBox())!.height).toBeLessThanOrEqual(max)
 /** Every child box lies inside the parent box (horizontally). */
@@ -58,7 +70,7 @@ async function headerWhole(page: Page): Promise<void> {
   await notTruncated(dest)
   expect((await dest.textContent())!.length).toBeGreaterThan(3)
   await notTruncated(page.getByTestId('model-pill').locator('span'))
-  await notTruncated(page.locator('aside[aria-label=Assistant] [data-panel-title]'))
+  await titleWhole(page)
   // The header shows the persona (avatar and name) where it said "Assistant".
   await expect(page.getByTestId('ai-persona')).toHaveText('Aira')
   await notTruncated(page.getByTestId('ai-persona').locator('[data-persona-name]'))
@@ -245,8 +257,7 @@ test('P1-7 and P1-9: the assistant header, the trust bar and the egress dialog a
     [900, 640]
   ] as const) {
     await sizeWindow(hop.app, page, w, h)
-    const header = page.locator('aside[aria-label=Assistant] [data-panel-title]')
-    await notTruncated(header)
+    await titleWhole(page)
     await headerWhole(page)
     await oneLine(page.getByTestId('read-only-status'), 24)
     // G10: read-only is shown in the panel as the lock on Aira's avatar, not a second switch.
