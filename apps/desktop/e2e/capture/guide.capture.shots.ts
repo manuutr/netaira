@@ -502,7 +502,7 @@ test('guide: neighbors and change check', async ({ hop }) => {
     await expect(page.locator('[data-connection-strip] [data-unsaved]')).toBeVisible()
     await page.locator('.xterm:visible').first().click()
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+W' : 'Control+Shift+W')
-    await expect(page.getByRole('alertdialog', { name: 'Close core-sw1?' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Close core-sw1?' })).toBeVisible()
     await shot(page, 'unsaved-close', { light: true })
     await page.keyboard.press('Escape')
   })

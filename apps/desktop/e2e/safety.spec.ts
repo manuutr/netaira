@@ -144,7 +144,7 @@ test('turning off restore history offers to delete what is saved', async ({ hop 
   const offer = page.getByRole('dialog', { name: 'Delete saved terminal history?' })
   await expect(offer).toBeVisible()
   await offer.getByRole('button', { name: 'Delete history' }).click()
-  await expect(page.getByText('Saved terminal history deleted')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Saved terminal history deleted')).toBeVisible()
 
   // Turn restoring back on: the reopened session starts clean.
   await expect(settings).toBeVisible()

@@ -89,7 +89,7 @@ test('track B capture: Aira through a run, the timeline, read-only and a rejecte
   await page.getByTestId('ai-destination').click()
   await expect(page.getByTestId('ai-provider-problem')).toBeVisible({ timeout: 15_000 })
   // Let the "Conversation cleared" toast go, so it doesn't cover the composer.
-  await expect(page.getByText('Conversation cleared')).toBeHidden({ timeout: 30_000 })
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Conversation cleared')).toBeHidden({ timeout: 30_000 })
   await shot(page, 'provider-problem')
 })
 

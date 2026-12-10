@@ -1,4 +1,4 @@
-import { StrictMode, useState } from 'react'
+import { StrictMode, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { GlassToast, GlassToastAction, GlassToastClose, GlassToastDescription, GlassToastTitle, GlassToaster } from './components/liquid-glass/glass-toast'
 import { TooltipProvider } from './design'
@@ -32,12 +32,21 @@ installExitFrom()
  * out of what a modal dialog hides from screen readers (Radix spares live regions): an Undo stays
  * reachable. It is no live region itself; the toaster announces each toast.
  */
+const watchMotion = (cb: () => void): (() => void) => {
+  const o = new MutationObserver(cb)
+  o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-reduce-motion'] })
+  return () => o.disconnect()
+}
+const reduceMotion = (): boolean => document.documentElement.hasAttribute('data-reduce-motion')
+
 function AppToaster(): React.JSX.Element {
   const [host, setHost] = useState<HTMLDivElement | null>(null)
+  // Settings → Reduce motion keeps the page still as a toast arrives (the kit itself follows only the OS setting).
+  const still = useSyncExternalStore(watchMotion, reduceMotion)
   return (
     <div id="toast-region" ref={setHost} aria-live="off" className="contents" style={{ pointerEvents: 'auto' }} onPointerDown={(e) => e.stopPropagation()}>
       {host && (
-        <GlassToaster container={host} side="bottom" align="end" offset={16} maxVisible={MAX_VISIBLE} className="mb-[68px]">
+        <GlassToaster container={host} side="bottom" align="end" offset={16} maxVisible={MAX_VISIBLE} gather={!still} className="mb-[68px]">
           {(t) => {
             const timed = Number.isFinite(t.duration) && t.type !== 'loading'
             return (

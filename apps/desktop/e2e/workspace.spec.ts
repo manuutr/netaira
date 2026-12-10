@@ -63,6 +63,6 @@ test('copy all output and capture a selection in the scratchpad, keep the draft 
   const path = join(dir, 'local-note.txt')
   await stubDialogs(app, { save: path })
   await scratch.getByRole('button', { name: 'Save as text…' }).click()
-  await expect(page.getByText('Scratchpad saved', { exact: true })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Scratchpad saved', { exact: true })).toBeVisible()
   expect(readFileSync(path, 'utf8')).toBe(await notes.inputValue())
 })

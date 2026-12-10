@@ -144,7 +144,7 @@ test('tab glyphs show config mode, and Mod+T reopens a closed tab', async ({ hop
   // two-second grace for a just-finished command is over.
   await page.waitForTimeout(2500)
   await page.keyboard.press(`${MOD}+W`)
-  await expect(page.getByRole('alertdialog', { name: 'Close core-sw1?' })).toHaveCount(0)
+  await expect(page.getByRole('alertdialog', { name: 'Close core-sw1?' }).or(page.getByRole('dialog', { name: 'Close core-sw1?' }))).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Closed core-sw1' })).toBeVisible()
   await expect(page.getByRole('tab')).toHaveCount(0)
   await expect(page.locator('[data-launcher]')).toBeVisible()

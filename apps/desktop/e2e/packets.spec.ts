@@ -145,7 +145,7 @@ test('a filter reaches late frames and a bad expression preserves the previous r
   await expect(last).toBeVisible()
   await page.getByRole('textbox', { name: 'Wireshark display filter' }).fill('tcp &&&&')
   await page.getByRole('button', { name: 'Apply', exact: true }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(page.locator('[role=alert]:not([data-ui-sdk-announcer])')).toBeVisible()
   await expect(last).toBeVisible()
 })
 
