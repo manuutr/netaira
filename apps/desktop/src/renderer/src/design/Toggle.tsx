@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Switch as GlassSwitch } from '../components/liquid-glass/controls/Switch'
 import { cn } from './cn'
 import { useGlass } from './glass'
-import { useAccentHex } from './glass-controls'
+import { useAccentHex, useNameInside } from './glass-controls'
 import { Tooltip } from './Tooltip'
 
 type ToggleProps = {
@@ -31,8 +31,8 @@ export function Toggle(props: ToggleProps): React.JSX.Element {
 }
 
 /**
- * The kit's Switch at its smallest (22 px), with no visible label: a <label> around it carries the
- * accessible name. The kit keeps its own state while the knob travels; when the caller does not take
+ * The kit's Switch at its smallest (22 px), with no visible label: its button gets `aria-label`,
+ * as ours has (specs and axe select on it). The kit keeps its own state while the knob travels; when the caller does not take
  * the new state (a refused confirm, a failed save) it is remounted on the caller's value.
  */
 function GlassToggle({ checked, onChange, label, hint, disabled, className }: ToggleProps): React.JSX.Element {
@@ -41,6 +41,8 @@ function GlassToggle({ checked, onChange, label, hint, disabled, className }: To
   const latest = useRef(checked)
   latest.current = checked
   const timer = useRef<number | undefined>(undefined)
+  const box = useRef<HTMLSpanElement>(null)
+  useNameInside(box, '[role=switch]', label)
   useEffect(() => () => window.clearTimeout(timer.current), [])
   const change = (v: boolean) => {
     onChange(v)
@@ -50,10 +52,9 @@ function GlassToggle({ checked, onChange, label, hint, disabled, className }: To
   const sw = (
     // The kit's canvas reaches well past the track (room for the lens and its shadow): clipped 10 px
     // out, so a switch at the edge of a scrolling panel never makes it scroll.
-    <label data-glass-toggle className={cn('relative inline-flex w-fit shrink-0 self-start overflow-clip [overflow-clip-margin:10px]', className)}>
+    <span ref={box} data-glass-toggle className={cn('relative inline-flex w-fit shrink-0 self-start overflow-clip [overflow-clip-margin:10px]', className)}>
       <GlassSwitch key={epoch} size="sm" label="" checked={checked} onChange={change} disabled={disabled} color={accent} />
-      <span className="sr-only">{label}</span>
-    </label>
+    </span>
   )
   return hint ? <Tooltip label={hint}>{sw}</Tooltip> : sw
 }
