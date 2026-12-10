@@ -731,3 +731,12 @@
 .font-mono {
   font-variant-ligatures: none;
 }
+
+/* Liquid Glass (docs/design/LIQUID-GLASS.md): the kit takes the outline off its glass and rings it in its own
+   blue, which the glass body hides. Keyboard focus on glass shows the app's ring instead, on the host, or on the
+   field whose input has focus (GlassSearch, GlassInput). Unlayered, so it wins over the kit's outline-none. */
+[data-glass-host]:focus-visible,
+[data-glass-host]:has(input:focus-visible) {
+  outline: var(--ring-width) solid var(--c-ring);
+  outline-offset: 2px;
+}

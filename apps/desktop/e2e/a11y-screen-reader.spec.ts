@@ -71,7 +71,7 @@ test('no screen reader: no offer; the setting is in Settings > Terminal', async 
   await page.keyboard.press(`${mod}+Comma`)
   const dlg = page.getByRole('dialog', { name: 'Settings' })
   await dlg.getByRole('tab', { name: 'Terminal', exact: true }).click()
-  await expect(dlg.getByRole('switch', { name: 'Screen reader mode' }).or(dlg.getByLabel('Screen reader mode'))).toBeVisible()
+  await expect(dlg.getByRole('switch', { name: 'Screen reader mode' })).toBeVisible()
 })
 
 test('accessible buffer view: plain text, jump by command, find, copy a range and a block, focus returns', async ({ hop }) => {

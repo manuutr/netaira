@@ -86,7 +86,7 @@ test('ssh_config: preview counts, platforms, apply, and the sessions (with their
 test('SecureCRT Sessions folder into a target folder; importing it again shows everything unchanged', async () => {
   const { app, page } = hop
   await stubDialogs(app, { dir: join(FIX, 'securecrt/Config/Sessions') })
-  await page.getByRole('button', { name: 'Import sessions' }).click()
+  await page.getByRole('button', { name: 'Import sessions', exact: true }).click()
   const wizard = page.getByRole('dialog', { name: 'Import sessions' })
   await expect(wizard.getByRole('radio', { name: /SecureCRT/ })).toHaveAttribute('aria-checked', 'true')
   await wizard.getByRole('button', { name: 'Choose Sessions folder…' }).click()
@@ -115,7 +115,7 @@ test('SecureCRT Sessions folder into a target folder; importing it again shows e
   expect(prod.parentId).toBe(lab.id)
 
   // Same folder again: nothing to do.
-  await page.getByRole('button', { name: 'Import sessions' }).click()
+  await page.getByRole('button', { name: 'Import sessions', exact: true }).click()
   await page.getByRole('dialog', { name: 'Import sessions' }).getByRole('button', { name: 'Choose Sessions folder…' }).click()
   await dlg.getByLabel('Target folder').selectOption({ label: 'Lab (simulator)' })
   await expect(count(page, 'unchanged')).toHaveText('8')

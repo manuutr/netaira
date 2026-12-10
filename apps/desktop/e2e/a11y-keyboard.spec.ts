@@ -42,6 +42,9 @@ const stop = (page: Page): Promise<Stop> =>
     // A ring drawn by a sibling (the 24 px checkbox draws its box next to the native input).
     const sib = el.nextElementSibling
     if (sib && look(sib).outline) return { what, ok: true, how: 'peer outline' }
+    // A Liquid Glass field rings its glass body, not its input (styles.css, "Liquid Glass").
+    const glass = el.closest('[data-glass-host]')
+    if (glass && glass !== el && look(glass).outline) return { what, ok: true, how: 'glass outline' }
     // Otherwise the focused look must differ from the unfocused one: its border or fill, or its
     // field row's (focus-within: the launcher's and palette's underline).
     const p = el.parentElement
