@@ -3,6 +3,7 @@ import { toast } from '../lib/notify'
 import { useState } from 'react'
 import { AutoHeight, Badge, Button, Checkbox, CrossFade, Disclosure, EmptyState, Input, Kbd, Label, PanelHeader, Presence, Roll, StatusDot, Tooltip, type ConnState } from '.'
 import { toggleTheme } from './theme'
+import { GlassPreview } from './GlassPreview'
 
 const swatches = [
   ['canvas', 'bg-canvas'],
@@ -89,6 +90,10 @@ export function DesignPreview(): React.JSX.Element {
             <Moon className="dark:hidden" />
           </Button>
         </header>
+
+        <Section title="Liquid glass">
+          <GlassPreview />
+        </Section>
 
         <Section title="Color">
           <div className="grid grid-cols-8 gap-3">
