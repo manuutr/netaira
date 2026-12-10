@@ -78,7 +78,7 @@ test.describe('first-run privacy screen', () => {
         const r = document.querySelector('[data-testid="privacy-continue"]')!.getBoundingClientRect()
         const sw = document.querySelector('[data-step="privacy"] [role="switch"][aria-label="Send crash reports"]')!.getBoundingClientRect()
         const steps = document.querySelector('[data-first-run]')!.getBoundingClientRect()
-        const list = document.querySelector('[data-launcher] [cmdk-input]')!.getBoundingClientRect()
+        const list = document.querySelector('[data-launcher] input')!.getBoundingClientRect()
         return { continueBottom: r.bottom, crashBottom: sw.bottom, h: innerHeight, stepsTop: steps.top, listTop: list.top }
       })
       expect(fold.continueBottom).toBeLessThanOrEqual(fold.h)

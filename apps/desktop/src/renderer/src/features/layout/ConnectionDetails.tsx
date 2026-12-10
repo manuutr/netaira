@@ -1,5 +1,7 @@
 import { Info } from 'lucide-react'
+import { useState } from 'react'
 import { Tooltip } from '../../design'
+import { glassEscape } from '../../design/glass-escape'
 import { GlassPopover, GlassPopoverContent, GlassPopoverTitle, GlassPopoverTrigger } from '../../components/liquid-glass/glass-popover'
 import type { Tab } from '../../store'
 import { SessionRows } from '../liveness/StatusVitals'
@@ -10,14 +12,18 @@ import { SessionRows } from '../liveness/StatusVitals'
  * back and focus returns to the button.
  */
 export function ConnectionDetails({ tab, name }: { tab: Tab; name: string }) {
+  const [open, setOpen] = useState(false)
+  const escape = glassEscape(() => setOpen(false))
+  // The tooltip steps aside while the popover is out: an open tooltip would take its Escape.
   return (
-    <GlassPopover>
-      <Tooltip label="Session details" side="bottom">
-        <GlassPopoverTrigger aria-label={'Session details for ' + name} className="size-5! px-0! text-fg-subtle! [&_svg]:size-3.5!">
+    <GlassPopover open={open} onOpenChange={setOpen}>
+      <Tooltip label="Session details" side="bottom" disabled={open}>
+        <GlassPopoverTrigger onKeyDown={escape} aria-label={'Session details for ' + name} className="size-5! px-0! text-fg-subtle! [&_svg]:size-3.5!">
           <Info aria-hidden />
         </GlassPopoverTrigger>
       </Tooltip>
-      <GlassPopoverContent over="edge" side="bottom" align="end" aria-label={'Session details for ' + name} className="text-fg-muted">
+      {/* Focus the popover, not its first copy button: that button's tooltip would take the first Esc. */}
+      <GlassPopoverContent over="edge" side="bottom" align="end" initialFocus="content" onKeyDown={escape} aria-label={'Session details for ' + name} className="text-fg-muted">
         <GlassPopoverTitle className="truncate text-sm! text-fg">{name}</GlassPopoverTitle>
         <SessionRows tab={tab} />
       </GlassPopoverContent>

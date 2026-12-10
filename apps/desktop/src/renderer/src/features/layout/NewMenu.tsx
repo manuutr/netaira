@@ -1,11 +1,12 @@
 import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { NEW_MENU_DEFAULT, type NewMenuItem, type NewMenuPrefs } from '@shared/ux'
 import { Button, Dialog, Kbd, MenuShortcut, Tooltip, cn } from '../../design'
 import { GlassButtonGroup, GlassButtonGroupItem } from '../../components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '../../components/liquid-glass/glass-dropdown-menu'
 import { kbdLabel } from '../../design/Kbd'
+import { glassEscape } from '../../design/glass-escape'
 import { isMac } from '../../lib/keys'
 import { getAction, runAction, useActionsVersion, useShortcutMap } from '../../lib/actions'
 import { notifyError } from '../../lib/connect'
@@ -86,20 +87,23 @@ export function NewMenuButton({ before }: { before?: React.ReactNode }): React.J
   useEffect(() => void useNewMenu.getState().load(), [])
   const shown = prefs.order.filter((id) => runnable(id) && !prefs.hidden.includes(id))
   const hints = menuHints(shown, sc)
+  // The tooltip steps aside while the menu is out: an open tooltip would take its Escape.
+  const [open, setOpen] = useState(false)
+  const escape = glassEscape(() => setOpen(false))
   return (
     <>
-      <GlassDropdownMenu>
+      <GlassDropdownMenu open={open} onOpenChange={setOpen}>
         <GlassButtonGroup aria-label="Workspace" size="sm" className="bg-raised text-fg [-webkit-app-region:no-drag]">
           {before}
-          <Tooltip label="New" shortcut={sc('session.new')}>
+          <Tooltip label="New" shortcut={sc('session.new')} disabled={open}>
             <GlassDropdownMenuTrigger asChild>
-              <GlassButtonGroupItem aria-label="New" className="px-0">
+              <GlassButtonGroupItem aria-label="New" className="px-0" onKeyDown={escape}>
                 <Plus />
               </GlassButtonGroupItem>
             </GlassDropdownMenuTrigger>
           </Tooltip>
         </GlassButtonGroup>
-        <GlassDropdownMenuContent align="end" aria-label="New">
+        <GlassDropdownMenuContent align="end" aria-label="New" onKeyDown={escape}>
           {shown.map((id) => (
             <GlassDropdownMenuItem key={id} data-new-item={id} onSelect={() => void runAction(id)}>
               <span className="min-w-0 flex-1 truncate">{NEW_MENU_LABELS[id]}</span>

@@ -52,3 +52,16 @@ test('a crowded bar at 900 px still shows the whole read-only switch (G10)', asy
     expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-testid=read-only-status]'), [box.x + box.width / 2, box.y + box.height / 2])).toBe(true)
   }
 })
+
+test("the pane strip's session details unfold from their button and one Escape folds them back", async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  const info = page.getByRole('button', { name: 'Session details for core-sw1' })
+  await info.click()
+  const pop = page.getByRole('dialog', { name: /core-sw1/ })
+  await expect(pop.locator('[data-session-row=address]')).toContainText(/admin@127\.0\.0\.1:\d+/)
+  // Pressed while the glass is still settling: it closes all the same.
+  await page.keyboard.press('Escape')
+  await expect(pop).toHaveCount(0)
+  await expect(info).toBeFocused()
+})

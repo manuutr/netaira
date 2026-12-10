@@ -14,15 +14,11 @@ import { useShortcutMap } from '../../lib/actions'
 import { FirstRun, usePrivacyFirst } from '../onboarding/FirstRun'
 import { useOnboarding } from '../onboarding/store'
 import { recentSessions, useRecent } from '../menu/recent'
+import { LauncherSearch, endpoint } from './LauncherSearch'
 
 /** At rest the launcher lists this many recent sessions; the tree beside it has the rest (P1-6). */
 const LAUNCHER_RECENTS = 5
 
-function endpoint(s: Session): string {
-  if (s.protocol === 'serial') return s.host
-  const host = s.host.includes(':') && !s.host.startsWith('[') ? `[${s.host}]` : s.host
-  return `${s.username ? s.username + '@' : ''}${host}:${s.port}`
-}
 
 /**
  * "Connect to…": one quick-connect input, shown in an empty split pane and when no tab is open.
@@ -49,10 +45,12 @@ export function Launcher({
   const clearedAt = useRecent((s) => s.clearedAt)
   const [q, setQ] = useState('')
   const input = useRef<HTMLInputElement>(null)
+  // The empty workspace (no tab open): the glass field. An empty split keeps the compact list.
+  const glass = !compact && !onDismiss
 
   useEffect(() => {
-    if (focused) requestAnimationFrame(() => input.current?.focus())
-  }, [focused])
+    if (focused && !glass) requestAnimationFrame(() => input.current?.focus())
+  }, [focused, glass])
 
   // The first-run privacy step waits: it goes first, so its decision is on screen (review P1).
   // Latched: once the steps lead, they stay on top (no jump, no remount) after Continue.
@@ -85,6 +83,40 @@ export function Launcher({
             {loadError && <p role="alert" className="mt-1 text-xs text-danger">Could not read your sessions. Quick connect still works.</p>}
           </div>
         )}
+        {glass ? (
+          <>
+            <LauncherSearch onPick={onPick} focused={focused} onQuery={setQ} />
+            {/* At rest, under the field (it covers this list while it holds results): recent sessions and the ways to add some. */}
+            <div className="-mx-1 mt-2 py-1">
+              {listed.length > 0 && !q.trim() && (
+                <RestGroup heading="Recent">
+                  {listed.map((s) => {
+                    const path = folderPath(folders, s.folderId)
+                    const address = endpoint(s)
+                    return (
+                      <RestRow key={s.id} onClick={() => onPick(s)} className="grid h-auto min-h-10 grid-cols-1 @[400px]/launcher:grid-cols-[minmax(0,1fr)_minmax(0,32%)] gap-x-3 gap-y-0 py-1 text-left">
+                        <SessionLine s={s} path={path} address={address} />
+                      </RestRow>
+                    )
+                  })}
+                </RestGroup>
+              )}
+              {(loaded || loadError) && (
+                <RestGroup heading="Connection actions">
+                  <RestRow onClick={() => useUi.getState().set({ editing: { open: true } })}>
+                    <Plus />
+                    <span className="truncate">New host…</span>
+                  </RestRow>
+                  <RestRow onClick={() => openImport()}>
+                    <Import />
+                    <span className="truncate">Import sessions…</span>
+                  </RestRow>
+                </RestGroup>
+              )}
+              {!loaded && !loadError && <div className="px-2 py-2 text-sm text-fg-subtle"><Loading what="sessions" /></div>}
+            </div>
+          </>
+        ) : (
         <Command
           loop
           onKeyDown={(e) => {
@@ -135,9 +167,7 @@ export function Launcher({
                       onSelect={() => onPick(s)}
                       className={cn(commandRow, 'grid h-auto min-h-10 grid-cols-1 @[400px]/launcher:grid-cols-[minmax(0,1fr)_minmax(0,32%)] gap-x-3 gap-y-0 py-1')}
                     >
-                      <span className="truncate font-medium text-fg" title={s.name}>{s.name}</span>
-                      {path && <span className="hidden @[400px]/launcher:block col-start-2 row-span-2 row-start-1 truncate text-right text-2xs text-fg-subtle" title={path}>{path}</span>}
-                      <span className="col-start-1 row-start-2 truncate font-mono text-2xs text-fg-muted" title={address}>{address}</span>
+                      <SessionLine s={s} path={path} address={address} />
                     </Command.Item>
                   )
                 })}
@@ -184,6 +214,7 @@ export function Launcher({
             )}
           </Command.List>
         </Command>
+        )}
         <div className="mt-1 flex flex-wrap border-t border-line pt-2 items-center gap-x-4 gap-y-1.5 text-2xs text-fg-subtle">
           <span className="flex items-center gap-1.5">
             <Kbd keys={sc('session.switcher') ?? 'Mod+P'} /> go to session
@@ -200,5 +231,36 @@ export function Launcher({
         {!compact && !onDismiss && !privacyFirst && <FirstRun />}
       </div>
     </div>
+  )
+}
+
+/** A heading and its rows under the glass field, at rest. */
+function RestGroup({ heading, children }: { heading: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <section aria-label={heading} data-launcher-group={heading} className="px-1 py-0.5">
+      <h3 className="px-2 pb-0.5 pt-2 text-2xs font-medium text-fg-subtle">{heading}</h3>
+      <ul className="flex flex-col">{children}</ul>
+    </section>
+  )
+}
+
+function RestRow({ onClick, className, children }: { onClick: () => void; className?: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <li>
+      <button type="button" onClick={onClick} className={cn(commandRow, 'w-full hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg focus-visible:outline-none', className)}>
+        {children}
+      </button>
+    </li>
+  )
+}
+
+/** A saved session's row: its name, the address under it and, in a wide launcher, its folder. */
+function SessionLine({ s, path, address }: { s: Session; path: string; address: string }): React.JSX.Element {
+  return (
+    <>
+      <span className="truncate font-medium text-fg" title={s.name}>{s.name}</span>
+      {path && <span className="hidden @[400px]/launcher:block col-start-2 row-span-2 row-start-1 truncate text-right text-2xs text-fg-subtle" title={path}>{path}</span>}
+      <span className="col-start-1 row-start-2 truncate font-mono text-2xs text-fg-muted" title={address}>{address}</span>
+    </>
   )
 }
