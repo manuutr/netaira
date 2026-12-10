@@ -193,9 +193,8 @@ test('toasts step aside from an open popover or dialog, and come back when it cl
     await page.getByRole('button', { name: /copy address/ }).click()
     await expect(copied).toBeVisible()
     // Where it rests once it has grown in (it arrives a little smaller than its size).
-    let last = { x: -1, y: -1, width: 0, height: 0 }
-    await expect.poll(async () => { const b = await box(copied); const same = Math.round(b.x) === Math.round(last.x) && Math.round(b.width) === Math.round(last.width); last = b; return same }).toBe(true)
-    const rest = last
+    await expect.poll(() => copied.evaluate((t: HTMLElement) => Math.round(t.getBoundingClientRect().width) === t.offsetWidth && getComputedStyle(t).opacity === '1')).toBe(true)
+    const rest = await box(copied)
     // The read-only confirm opens from the status bar's right side, where toasts rest.
     await page.getByTestId('read-only-status').click()
     const ask = page.getByTestId('read-only-confirm')
