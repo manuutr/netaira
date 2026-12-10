@@ -1,4 +1,4 @@
-import { MOD, expect, test } from './fixtures'
+import { allowSoftwareGlass, expect, openSettings, test } from './fixtures'
 
 /**
  * The Liquid Glass kit in Settings (and the one checkbox form): the switches, the theme tabs, the
@@ -13,8 +13,8 @@ test('settings: glass controls keep their names, and Escape in the provider list
   const errors: string[] = []
   page.on('pageerror', (e) => void errors.push(String(e)))
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.keyboard.press(`${MOD}+Comma`)
-  const dlg = page.getByRole('dialog', { name: 'Settings' })
+  await allowSoftwareGlass(page)
+  const dlg = await openSettings(page)
 
   // Workspace: the theme is the glass tabs, the switches the kit's (a canvas inside, our name on it).
   const theme = dlg.getByRole('radiogroup', { name: 'Theme', exact: true })
@@ -63,9 +63,9 @@ test('settings: glass controls keep their names, and Escape in the provider list
 test('high contrast keeps our own switch, slider and segmented control', async ({ hop }) => {
   const { page } = hop
   await page.evaluate(() => window.netaira.settings.update({ theme: 'contrast' }))
-  await page.reload()
-  await page.keyboard.press(`${MOD}+Comma`)
-  const dlg = page.getByRole('dialog', { name: 'Settings' })
+  // Glass allowed, so it is the theme that keeps our own controls.
+  await allowSoftwareGlass(page)
+  const dlg = await openSettings(page)
   const motion = dlg.getByRole('switch', { name: 'Reduce motion' })
   await expect(motion).toBeVisible()
   await expect(motion.locator('canvas')).toHaveCount(0)

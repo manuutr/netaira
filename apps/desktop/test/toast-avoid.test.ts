@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { avoidShift } from '../src/renderer/src/lib/toast-avoid'
+import { avoidShift, parseTranslate } from '../src/renderer/src/lib/toast-avoid'
 
 // A 1440×900 window: the toast stack rests bottom right (16 px in, 84 px up), 356 px wide.
 const stack = { left: 1068, right: 1424, top: 744, bottom: 816 }
@@ -48,5 +48,14 @@ describe('toasts step aside from open popovers and dialogs (second pass, item 5)
     const s = avoidShift(stack, [right, elsewhere])
     expect(s.x).toBe(0)
     expect(stack.bottom + s.y).toBeLessThanOrEqual(700 - 8)
+  })
+})
+
+describe('parseTranslate', () => {
+  it('reads the computed translate the stack has mid-move', () => {
+    expect(parseTranslate('none')).toEqual({ x: 0, y: 0 })
+    expect(parseTranslate('')).toEqual({ x: 0, y: 0 })
+    expect(parseTranslate('-192.131px')).toEqual({ x: -192.131, y: 0 })
+    expect(parseTranslate('-120px 4.5px')).toEqual({ x: -120, y: 4.5 })
   })
 })

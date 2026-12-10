@@ -35,6 +35,12 @@ Paths are under `apps/desktop/src/renderer/src`.
 
 ## Rules
 
+- Glass draws only on a hardware GPU (`design/glass-gpu.ts`). On software WebGL (SwiftShader, llvmpipe,
+  Windows' basic render driver, a macOS VM's paravirtual GPU) the kit's engine copied its canvas on the CPU
+  every frame and cost a launch over a second of renderer time, so the kit is refused WebGL2 there and keeps
+  its CSS look. The refusal matches the kit's context options (`premultipliedAlpha: true`), never xterm's;
+  `test/glass-gpu.test.ts` checks both. e2e specs that test glass call `allowSoftwareGlass(page)`.
+
 - Never edit the kit. Use its documented props, `className` and `--glass-tint`. To update it, run
   `apps/desktop/scripts/vendor-liquid-glass.mjs` from a newer commit.
 - Our panels are flat colour, so glass over them is `material="tinted"` with a token class (`bg-accent`,
@@ -53,7 +59,10 @@ Paths are under `apps/desktop/src/renderer/src`.
 ## Known limits
 
 - On WSL, Netaira turns GPU acceleration off unless it starts with `NETAIRA_GPU=1`, so there is no WebGL2
-  and no glass at all: every placement shows our own control.
+  and no glass at all: every placement shows our own control. CI runners have no GPU either, so most of
+  the suite runs the plain look; the glass specs opt in.
+- The empty-workspace launcher has two forms (glass and plain) with different markup: specs that touch it
+  must work with both.
 
 - The sweep plays only when no terminal is on screen. Its lean is a picture of the page, and a terminal is a
   canvas it cannot draw.

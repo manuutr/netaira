@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.3 · 2026-12-10
+
+- **Liquid Glass draws only on a real GPU.** On software rendering (virtual machines, remote desktops, computers without graphics acceleration) the glass cost over a second of work at every launch and slowed the whole app; there Netaira now keeps the plain look and its own controls. Macs and PCs with a graphics chip keep the glass.
+- **Toasts clear an open popover reliably.** A toast that arrived while a popover or confirm was opening could stop short and stay over its buttons; it now always moves fully aside.
+- 1.9.2 was tagged but never published: its release checks failed on these two problems.
+
 ## 1.9.2 · 2026-12-10
 
 - **Liquid Glass.** Netaira now uses every component of [Liquid Glass UI](third_party/liquid-glass/README.md) (MIT), each where its motion means something:

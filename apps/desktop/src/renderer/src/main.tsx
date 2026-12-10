@@ -1,3 +1,5 @@
+// First: the Liquid Glass kit may only take WebGL2 on a hardware GPU (design/glass-gpu.ts).
+import './design/glass-gpu'
 import { StrictMode, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import { GlassToast, GlassToastAction, GlassToastClose, GlassToastDescription, GlassToastTitle, GlassToaster } from './components/liquid-glass/glass-toast'
