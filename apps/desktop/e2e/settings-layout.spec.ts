@@ -42,8 +42,13 @@ test('settings controls keep their own width, left-aligned; the landed flash out
   const theme = dlg.getByRole('radiogroup', { name: 'Theme', exact: true })
   const choicesWidth = await theme.getByRole('radio').evaluateAll((buttons) =>
     buttons.reduce((total, button) => total + button.getBoundingClientRect().width, 0))
-  // The four labels determine the width, plus the group's border and padding.
-  expect(Math.abs((await theme.boundingBox())!.width - choicesWidth - 6)).toBeLessThan(1)
+  // The four labels determine the width, plus the group's border, padding and gaps (ours or the glass tabs').
+  const frame = await theme.evaluate((el) => {
+    const cs = getComputedStyle(el)
+    const px = (v: string) => parseFloat(v) || 0
+    return px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth) + px(cs.columnGap) * (el.querySelectorAll('[role=radio]').length - 1)
+  })
+  expect(Math.abs((await theme.boundingBox())!.width - choicesWidth - frame)).toBeLessThan(1)
   expect(await width('[data-setting-key="panelSizes"] button')).toBeLessThan(200)
   await dlg.getByRole('tab', { name: 'Connections' }).click()
   expect(await width('[data-setting-key="autoReconnect"] [role="switch"]')).toBeLessThan(60)
