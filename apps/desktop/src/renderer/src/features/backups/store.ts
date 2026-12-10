@@ -31,11 +31,15 @@ export function wireBackups(): void {
 }
 
 /** One toast for a run over one or many sessions. */
-export function reportBackups(results: BackupResult[]): void {
+export function reportBackups(results: BackupResult[], quiet = false): void {
   const n = (o: BackupResult['outcome']) => results.filter((r) => r.outcome === o).length
   const failed = results.filter((r) => r.outcome === 'failed' || r.outcome === 'skipped')
   if (results.length === 1) {
     const r = results[0]!
+    // Quiet: the button that started it shows the success (Backups dialog).
+    if (r.outcome === 'saved') {
+      if (!quiet) toast.success(`Backed up ${r.sessionName}`, { description: 'New version saved (encrypted)' })
+    }
     if (r.outcome === 'saved') toast.success(`Backed up ${r.sessionName}`, { description: 'New version saved (encrypted)' })
     else if (r.outcome === 'unchanged') toast.success(`${r.sessionName}: no changes`, { description: 'Same as the last version, nothing new stored' })
     else
@@ -65,16 +69,17 @@ export async function acceptRename(sessionId: string, hostname: string): Promise
 }
 
 /** Back up sessions now (from the tree, the palette or the dialog). */
-export async function backupNow(sessionIds: string[]): Promise<BackupResult[]> {
+/** `quiet`: the caller shows the progress and a saved version itself (the Backups dialog's button); what else happened is still a toast. */
+export async function backupNow(sessionIds: string[], { quiet = false }: { quiet?: boolean } = {}): Promise<BackupResult[]> {
   if (!sessionIds.length) return []
-  const id = toast.loading(sessionIds.length === 1 ? 'Backing up the running config…' : `Backing up ${sessionIds.length} sessions…`)
+  const id = quiet ? null : toast.loading(sessionIds.length === 1 ? 'Backing up the running config…' : `Backing up ${sessionIds.length} sessions…`)
   try {
     const r = await window.netaira.backups.take(sessionIds)
-    toast.dismiss(id)
-    reportBackups(r)
+    if (id !== null) toast.dismiss(id)
+    reportBackups(r, quiet)
     return r
   } catch (e) {
-    toast.dismiss(id)
+    if (id !== null) toast.dismiss(id)
     toast.error('Backup failed', { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : String(e) })
     return []
   }

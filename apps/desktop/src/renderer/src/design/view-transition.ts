@@ -35,6 +35,8 @@ const CROSS_FADE: VtKind[] = ['panels', 'theme']
 
 export function canViewTransition(kind?: VtKind): boolean {
   if (typeof document === 'undefined' || typeof document.startViewTransition !== 'function' || document.visibilityState !== 'visible') return false
+  // The unlock's sweep (glass-sweep.ts) owns the screen while it turns: a second transition would skip it.
+  if (document.documentElement.hasAttribute('data-sweep')) return false
   return !reducedMotion() || (!!kind && CROSS_FADE.includes(kind))
 }
 

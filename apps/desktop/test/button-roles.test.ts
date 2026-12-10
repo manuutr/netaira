@@ -30,7 +30,10 @@ describe('button roles', () => {
   })
 
   it('the snippet and send-to-many confirmations use the same approve styles', () => {
-    expect(read('features/snippets/SnippetDialogs.tsx')).toMatch(/variant=\{disruptive \? 'danger-solid' : 'primary'\}/)
+    // Config: a primary Apply. Disruptive: a slide whose fill is the danger red (no red button to click).
+    const snippet = read('features/snippets/SnippetDialogs.tsx')
+    expect(snippet).toMatch(/<Button ref=\{approve\} variant="primary"/)
+    expect(snippet).toMatch(/<GlassSlideToConfirm[\s\S]*fillClassName="bg-danger text-white"/)
     expect(read('features/multi/MultiDialog.tsx')).not.toMatch(/needsConfirm \? 'danger'/)
   })
 

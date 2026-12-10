@@ -126,7 +126,8 @@ export function ConfigConfirm({
   typed,
   onTyped,
   onSubmit,
-  testId
+  testId,
+  linesClassName
 }: {
   kind: ChangeKind
   /** "core-sw1 · Cisco IOS-XE · prompt core-sw1" */
@@ -140,12 +141,14 @@ export function ConfigConfirm({
   onTyped: (v: string) => void
   onSubmit?: () => void
   testId?: string
+  /** On the lines (a dialog whose body does not scroll gives them a height of their own). */
+  linesClassName?: string
 }): React.JSX.Element {
   return (
     <div className="space-y-3" data-testid={testId} data-kind={kind}>
       <ConfirmHeader kind={kind}>{target}</ConfirmHeader>
       {kind === 'disruptive' && <DisruptiveReasons reasons={reasons} />}
-      <PlanLines before={before} lines={lines} after={after} />
+      <PlanLines before={before} lines={lines} after={after} className={linesClassName} />
       {kind === 'disruptive' && <TypedHostname hostname={hostname} value={typed} onChange={onTyped} onSubmit={onSubmit} />}
     </div>
   )

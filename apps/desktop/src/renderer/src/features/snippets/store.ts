@@ -129,17 +129,19 @@ export async function applySnippet(snippet: Snippet, tabId: string | null = useU
 }
 
 /** Run (or decline) a prepared plan and report the outcome. */
-export async function finish(snippet: Snippet, tabId: string, planId: string, approve: boolean, ack?: string): Promise<void> {
+/** Runs (or declines) a prepared plan. True when it ran; what went wrong is a toast. */
+export async function finish(snippet: Snippet, tabId: string, planId: string, approve: boolean, ack?: string): Promise<boolean> {
   terminals.get(tabId)?.focus()
   try {
     const r = await window.netaira.snippets.run(planId, approve, ack)
-    if (r.status === 'ok') return
+    if (r.status === 'ok') return true
     // Declined by the user: they know, and a toast here would sit over the next dialog's buttons.
-    if (r.status === 'rejected') return
+    if (r.status === 'rejected') return false
     toast.error(`${snippet.name}: ${r.status}`, { description: sentence(r.reason) })
   } catch (e) {
     notifyError(`Could not run “${snippet.name}”`, e)
   }
+  return false
 }
 
 export type GuardHint = 'read' | 'config' | 'disruptive' | 'blocked'

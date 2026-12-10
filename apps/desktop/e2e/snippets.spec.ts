@@ -101,7 +101,8 @@ test('disruptive snippets need the hostname typed; blocked ones never run; the b
   await bar(page).getByRole('button', { name: 'BGP reset' }).click()
   const confirm = page.getByRole('dialog', { name: /Run “BGP reset”/ })
   await expect(confirm.getByTestId('snippet-confirm')).toHaveAttribute('data-kind', 'disruptive')
-  const run = confirm.getByRole('button', { name: 'Run disruptive' })
+  // A disruptive run is a slide, armed only once the hostname is typed.
+  const run = confirm.getByRole('slider', { name: 'Slide to run disruptive' })
   await expect(run).toBeDisabled()
   await confirm.getByLabel('Type core-sw1 to confirm').fill('core-sw2')
   await expect(run).toBeDisabled()
@@ -109,6 +110,19 @@ test('disruptive snippets need the hostname typed; blocked ones never run; the b
   await expect.poll(async () => (await audit(page)).find((r) => r.command === 'clear ip bgp *')).toMatchObject({ source: 'snippet', decision: 'rejected' })
   // Declining needs no toast (it used to cover the next dialog's primary button).
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Not run' })).toHaveCount(0)
+
+  // From the keyboard: Enter in the hostname field goes on to the slide, End runs it.
+  await bar(page).getByRole('button', { name: 'BGP reset' }).click()
+  await confirm.getByLabel('Type core-sw1 to confirm').fill('core-sw1')
+  await expect(run).toBeEnabled()
+  await page.keyboard.press('Enter')
+  await expect(run).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(confirm).toBeHidden()
+  // The terminal it ran in has the focus back.
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.xterm'))).toBe(true)
+  await expect.poll(hop.termText).toMatch(/core-sw1#clear ip bgp \*/)
+  await expect.poll(async () => (await audit(page)).find((r) => r.command === 'clear ip bgp *' && r.decision === 'executed')).toMatchObject({ source: 'snippet' })
 
   await bar(page).getByRole('button', { name: 'Wipe' }).click()
   await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'Blocked: Wipe' })).toBeVisible()

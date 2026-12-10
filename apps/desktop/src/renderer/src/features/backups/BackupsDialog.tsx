@@ -11,6 +11,7 @@ import { useUi } from '../../store'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
 import { DiffView, type DiffHandle } from './DiffView'
 import { backupNow, useBackups } from './store'
+import { GlassActionButton } from '../../components/liquid-glass'
 
 const LIVE = '__live__'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -142,15 +143,21 @@ function HistoryView(): React.JSX.Element {
   }
   const roving = useRovingList({ count: versions.length, active: Math.max(0, idx), onActiveChange: pick })
 
+  // The button's promise: it settles when the version is in the list, and fails (the button says
+  // so; the toast says why) when nothing was backed up.
   const takeNow = async () => {
     if (!sid) return
     setBusy('backup')
-    const [r] = await backupNow([sid])
-    setBusy(null)
-    await load()
-    if (r?.outcome === 'saved' && r.versionId) {
-      setSelected(r.versionId)
-      setBase(null)
+    try {
+      const [r] = await backupNow([sid], { quiet: true })
+      await load()
+      if (r?.outcome === 'saved' && r.versionId) {
+        setSelected(r.versionId)
+        setBase(null)
+      }
+      if (!r || r.outcome === 'failed' || r.outcome === 'skipped') throw new Error(r?.reason ?? 'Backup failed')
+    } finally {
+      setBusy(null)
     }
   }
   const compareLive = async () => {
@@ -230,9 +237,20 @@ function HistoryView(): React.JSX.Element {
         />
         <Tooltip label={connected ? 'Capture the running config now (read-only, audited)' : 'Open a connected tab to this session first'}>
           <span className="block">
-            <Button className="w-full" disabled={!connected || busy !== null} onClick={() => void takeNow()}>
-              <FileClock /> {busy === 'backup' ? 'Backing up…' : 'Back up now'}
-            </Button>
+            <GlassActionButton
+              size="sm"
+              material="tinted"
+              className="w-full bg-accent text-accent-fg"
+              icon={<FileClock />}
+              disabled={!connected || busy === 'live'}
+              pendingLabel="Backing up"
+              successLabel="Backed up"
+              errorLabel="Not backed up"
+              resetAfter={2000}
+              onAction={takeNow}
+            >
+              Back up now
+            </GlassActionButton>
           </span>
         </Tooltip>
         {/* An empty listbox is invalid ARIA (axe aria-required-children): error and empty states stand on their own. */}

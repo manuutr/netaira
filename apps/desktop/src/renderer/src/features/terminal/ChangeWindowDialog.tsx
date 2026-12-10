@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import { GlassDateReel } from '../../components/liquid-glass/glass-date-reel'
 import { Button, Dialog, Input, Label } from '../../design'
+import { reducedMotion } from '../../design/theme'
 import { fmtTime } from '../../lib/time'
 import { useUi } from '../../store'
 import { decideBy, rollbackMinutes, useChangeWindow, windowEnd } from './change-window'
@@ -11,6 +13,11 @@ const hhmm = (t: number) => {
   const d = new Date(t)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
+
+/** The reel's minute step: windows end on a five-minute mark. */
+const STEP = 5
+/** A window not set yet is offered as ending an hour from now, on the step (a reel always shows a time). */
+const offered = (now: number) => hhmm(Math.ceil((now + 60 * 60_000) / (STEP * 60_000)) * STEP * 60_000)
 
 /**
  * Set a change window… (tab menu, palette, or the strip's "Decide by" chip): when the window ends
@@ -26,7 +33,7 @@ export function ChangeWindowDialog(): React.JSX.Element {
 
   useEffect(() => {
     if (!tabId) return
-    setEnd(current ? hhmm(current.end) : '')
+    setEnd(current ? hhmm(current.end) : offered(Date.now()))
     setRollback(current ? String(current.rollbackMin) : DEFAULT_ROLLBACK_MIN)
     // Only when the dialog opens for a tab.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -79,24 +86,35 @@ export function ChangeWindowDialog(): React.JSX.Element {
       >
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
-            <Label htmlFor="window-end">Window ends</Label>
-            <Input id="window-end" type="time" required value={end} onChange={(e) => setEnd(e.target.value)} className="tabular-nums" />
+            <Label id="window-end-label">Window ends</Label>
+            <GlassDateReel
+              aria-labelledby="window-end-label"
+              mode="time"
+              hourCycle={24}
+              minuteStep={STEP}
+              intro={!reducedMotion()}
+              required
+              value={end || null}
+              onValueChange={(v) => setEnd(v ?? '')}
+            />
           </div>
-          <div className="flex flex-col gap-1">
-            <Label htmlFor="window-rollback">Rollback takes (minutes)</Label>
-            <Input id="window-rollback" inputMode="numeric" required value={rollback} aria-invalid={rollback !== '' && minutes === null} onChange={(e) => setRollback(e.target.value)} className="tabular-nums" />
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <Label htmlFor="window-rollback">Rollback takes (minutes)</Label>
+              <Input id="window-rollback" inputMode="numeric" required value={rollback} aria-invalid={rollback !== '' && minutes === null} onChange={(e) => setRollback(e.target.value)} className="tabular-nums" />
+            </div>
+            <p data-testid="window-preview" className="text-xs text-fg-muted" aria-live="polite">
+              {at !== null && endAt !== null ? (
+                <>
+                  Decide by <span className="tabular-nums text-fg">{fmtTime(at)}</span>
+                  {at <= Date.now() ? ', which has already passed.' : new Date(endAt).getDate() !== new Date().getDate() ? ' (the window ends tomorrow).' : '.'}
+                </>
+              ) : (
+                'Enter when the window ends and how long a rollback takes.'
+              )}
+            </p>
           </div>
         </div>
-        <p data-testid="window-preview" className="text-xs text-fg-muted" aria-live="polite">
-          {at !== null && endAt !== null ? (
-            <>
-              Decide by <span className="tabular-nums text-fg">{fmtTime(at)}</span>
-              {at <= Date.now() ? ', which has already passed.' : new Date(endAt).getDate() !== new Date().getDate() ? ' (the window ends tomorrow).' : '.'}
-            </>
-          ) : (
-            'Enter when the window ends and how long a rollback takes.'
-          )}
-        </p>
         <button type="submit" hidden />
       </form>
     </Dialog>
