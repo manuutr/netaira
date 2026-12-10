@@ -75,6 +75,16 @@ function notices() {
   const tpl = join(root, 'packages/parsers/templates')
   for (const f of ['NOTICE', 'LICENSE'])
     if (existsSync(join(tpl, f))) out.push('='.repeat(78), `ntc-templates (TextFSM templates, compiled into the app): ${f}`, '', readFileSync(join(tpl, f), 'utf8').trim(), '')
+  // The vendored Liquid Glass kit (third_party/liquid-glass/README.md), compiled into the renderer.
+  const glass = join(app, 'src/renderer/src/components/liquid-glass')
+  if (existsSync(join(glass, 'LICENSE'))) {
+    out.push('='.repeat(78), 'Liquid Glass UI (https://github.com/bilalgursen/liquid-glass, compiled into the app) (MIT)', '', readFileSync(join(glass, 'LICENSE'), 'utf8').trim(), '')
+    out.push(
+      'It includes Distortion Waves by Jakub Antalik (MIT, Copyright (c) 2026 Jakub Antalik), and motion',
+      "from Chánh Đại's Apple Accordion and from glimm by Noman Ijaz (both MIT), under the licence above.",
+      ''
+    )
+  }
   const pkgs = collect()
   for (const { dir, p } of pkgs) {
     const licence = typeof p.license === 'string' ? p.license : (p.license?.type ?? 'see package')
