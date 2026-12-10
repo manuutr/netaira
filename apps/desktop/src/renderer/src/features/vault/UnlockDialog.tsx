@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { KeyRound, ShieldAlert } from 'lucide-react'
+import { flushSync } from 'react-dom'
+import { Field, FieldLabel } from '@ui-sdk/react/field'
+import { createInputController } from '@ui-sdk/react/input'
+import { Eye, EyeOff, KeyRound, ShieldAlert } from 'lucide-react'
 import { toast } from '../../lib/notify'
 import type { VaultInfo } from '@shared/types'
+import { GlassInput, GlassInputError } from '@/components/liquid-glass/glass-input'
+import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { Button, Dialog, Label, PasswordInput } from '@/design'
 import { notifyError } from '@/lib/connect'
 import { useUi } from '@/store'
@@ -20,6 +25,16 @@ export const quietUnlockRequests = (until: number): void => void (quietUntil = u
 /** Fired when the unlock dialog closes, unlocked or not. */
 export const UNLOCK_CLOSED = 'netaira:unlock-closed'
 
+/** The unlock's band, in the accent's teal: deep, vivid, light, pale (back of the wake to its front). */
+const TEAL = ['#064a42', '#0a8a7a', '#5ec9b6', '#c8f5ec']
+
+/**
+ * The sweep leans a picture of the page, and that picture cannot hold a terminal (xterm draws on a
+ * WebGL canvas it cannot read): with one on screen the terminal would blank for the lean, so the
+ * page just closes the dialog there. Unlocking at startup, over the empty workspace, turns.
+ */
+const terminalOnScreen = () => [...document.querySelectorAll('.xterm')].some((el) => el.getClientRects().length > 0)
+
 const errorText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
 /**
@@ -34,7 +49,12 @@ export function UnlockDialog(): React.JSX.Element | null {
   const [pw, setPw] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
+  const [shown, setShown] = useState(false)
+  // While the page turns behind the band (sweepPage), the dialog stays up until the turn swaps it
+  // out, even though the vault already reads unlocked (main broadcasts it before the call returns).
+  const [turning, setTurning] = useState(false)
+  const [field] = useState(createInputController)
+  const unlockButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     const show = () => setOpen(true)
@@ -63,64 +83,107 @@ export function UnlockDialog(): React.JSX.Element | null {
   const close = () => {
     setOpen(false)
     setPw('')
+    setShown(false)
     setError(null)
     if (requested) void window.netaira.vault.skipUnlock()
     setRequested(false)
     window.dispatchEvent(new Event(UNLOCK_CLOSED))
   }
-  const submit = async () => {
+  const submit = () => {
     if (!pw || busy) return
     setBusy(true)
     setError(null)
     const attempt = pw
     setPw('')
-    try {
-      const info = await window.netaira.vault.unlock(attempt)
-      useUi.getState().set({ vault: info })
-      setRequested(false)
-      setOpen(false)
-    } catch (e) {
-      setError(errorText(e))
-      setTimeout(() => input.current?.focus(), 0)
-    } finally {
-      setBusy(false)
-    }
+    const work = window.netaira.vault.unlock(attempt)
+    // What turns the page: the dialog goes and the workspace is there.
+    const change = () =>
+      flushSync(() => {
+        setTurning(false)
+        setBusy(false)
+        setShown(false)
+        setRequested(false)
+        setOpen(false)
+      })
+    work.then(
+      (info) => useUi.getState().set({ vault: info }),
+      (e) => {
+        setTurning(false)
+        setBusy(false)
+        setError(errorText(e))
+        setTimeout(() => field.focus(), 0)
+      }
+    )
+    // The one sweep in the app: unlocking turns the whole screen. A wrong password lets the page go
+    // without turning it (the work fails). Not inside another view transition (a theme change).
+    const button = unlockButton.current
+    const swept = !!button && !document.documentElement.dataset['vt'] && !terminalOnScreen() && sweepPage({ ...sweepFrom(button), colors: TEAL, work, change })
+    if (swept) setTurning(true)
+    else work.then(change, () => {})
   }
   return (
     <Dialog
-      open={open && vault.locked}
+      open={(open && vault.locked) || turning}
       onOpenChange={(o) => !o && close()}
       onOpenAutoFocus={(e) => {
         e.preventDefault()
-        input.current?.focus()
+        field.focus()
       }}
       title="Unlock Netaira"
+      // The glass field draws its shadow, and its message pill, past its own box.
+      bodyClassName="overflow-visible px-4 py-3.5"
       description={requested ? 'A connection needs a stored password or key.' : 'Your saved passwords and keys are protected by your master password.'}
       footer={
         <>
           <Button variant="ghost" onClick={close}>
             {requested ? 'Continue without' : 'Not now'}
           </Button>
-          <Button variant="primary" disabled={!pw || busy} onClick={() => void submit()}>
+          <Button ref={unlockButton} variant="primary" disabled={!pw || busy} onClick={submit}>
             {busy ? 'Unlocking…' : 'Unlock'}
           </Button>
         </>
       }
     >
       <form
-        className="space-y-1"
         onSubmit={(e) => {
           e.preventDefault()
-          void submit()
+          submit()
         }}
       >
-        <Label htmlFor="vault-unlock">Master password</Label>
-        <PasswordInput id="vault-unlock" ref={input} autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!error} />
-        {error && (
-          <p role="alert" className="pt-1 text-xs text-danger">
-            {error}
-          </p>
-        )}
+        <Field className="relative flex flex-col gap-1.5" invalid={!!error || undefined}>
+          <FieldLabel className="text-xs font-medium text-fg-muted">Master password</FieldLabel>
+          <GlassInput
+            controller={field}
+            type={shown ? 'text' : 'password'}
+            required
+            autoComplete="current-password"
+            value={pw}
+            onValueChange={(v) => {
+              setPw(v)
+              setError(null)
+            }}
+            clearable={false}
+            material="tinted"
+            className="w-full bg-surface text-fg"
+            end={
+              <button
+                type="button"
+                aria-label={shown ? 'Hide password' : 'Show password'}
+                aria-pressed={shown}
+                onClick={() => setShown(!shown)}
+                className="-mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent [&_svg]:size-3.5"
+              >
+                {shown ? <EyeOff /> : <Eye />}
+              </button>
+            }
+          />
+          <GlassInputError match="valueMissing">Enter your master password.</GlassInputError>
+          {error && (
+            <p role="alert" className="pt-0.5 text-xs text-danger">
+              {error}
+            </p>
+          )}
+        </Field>
         <button type="submit" hidden />
       </form>
     </Dialog>
