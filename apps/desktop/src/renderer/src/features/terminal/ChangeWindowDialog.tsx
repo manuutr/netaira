@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { GlassDateReel } from '../../components/liquid-glass/glass-date-reel'
 import { Button, Dialog, Input, Label } from '../../design'
+import { reducedMotion } from '../../design/theme'
 import { fmtTime } from '../../lib/time'
 import { useUi } from '../../store'
 import { decideBy, rollbackMinutes, useChangeWindow, windowEnd } from './change-window'
@@ -91,6 +92,7 @@ export function ChangeWindowDialog(): React.JSX.Element {
               mode="time"
               hourCycle={24}
               minuteStep={STEP}
+              intro={!reducedMotion()}
               required
               value={end || null}
               onValueChange={(v) => setEnd(v ?? '')}

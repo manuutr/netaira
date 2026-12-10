@@ -119,6 +119,8 @@ test('disruptive snippets need the hostname typed; blocked ones never run; the b
   await expect(run).toBeFocused()
   await page.keyboard.press('End')
   await expect(confirm).toBeHidden()
+  // The terminal it ran in has the focus back.
+  await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('.xterm'))).toBe(true)
   await expect.poll(hop.termText).toMatch(/core-sw1#clear ip bgp \*/)
   await expect.poll(async () => (await audit(page)).find((r) => r.command === 'clear ip bgp *' && r.decision === 'executed')).toMatchObject({ source: 'snippet' })
 

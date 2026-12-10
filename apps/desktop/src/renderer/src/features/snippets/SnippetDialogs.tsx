@@ -4,6 +4,7 @@ import { snippetVars, valueProblem } from '@shared/snippets'
 import type { SnippetVar } from '@shared/productivity'
 import { GlassSlideToConfirm } from '../../components/liquid-glass'
 import { Button, canConfirm, cn, ConfigConfirm, Dialog, Input } from '../../design'
+import { reducedMotion } from '../../design/theme'
 import { terminals } from '../../lib/terminals'
 import { platformLabel } from '../../lib/platforms'
 import { sentence } from '../../lib/sentence'
@@ -136,7 +137,8 @@ export function SnippetConfirmDialog(): React.JSX.Element {
   const [ran, setRan] = useState<string | null>(null)
   useEffect(() => {
     setTyped('')
-    setRan(null)
+    // Kept while the dialog leaves (its close focus reads it), cleared by the next request.
+    if (req) setRan(null)
   }, [req])
   const plan = req?.plan
   const disruptive = plan?.kind === 'disruptive'
@@ -219,6 +221,8 @@ export function SnippetConfirmDialog(): React.JSX.Element {
         // A disruptive run is a deliberate drag, not a click: it arms once the hostname is typed.
         <div ref={slide} className="mt-3">
           <GlassSlideToConfirm
+            hint={!reducedMotion()}
+            shimmer={!reducedMotion()}
             disabled={!confirmed || !plan?.confirm}
             fillClassName="bg-danger text-white"
             pendingLabel="Running"

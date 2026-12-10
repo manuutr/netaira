@@ -8,6 +8,8 @@ import type { VaultInfo } from '@shared/types'
 import { GlassInput, GlassInputError } from '@/components/liquid-glass/glass-input'
 import { sweepFrom, sweepPage } from '@/components/liquid-glass/glass-sweep'
 import { Button, Dialog, Label, PasswordInput } from '@/design'
+import { reducedMotion } from '@/design/theme'
+import { useGlass } from '@/design/glass'
 import { notifyError } from '@/lib/connect'
 import { useUi } from '@/store'
 
@@ -54,6 +56,10 @@ export function UnlockDialog(): React.JSX.Element | null {
   // out, even though the vault already reads unlocked (main broadcasts it before the call returns).
   const [turning, setTurning] = useState(false)
   const [field] = useState(createInputController)
+  // Our own field where glass does not draw (no WebGL2) or is not wanted (high contrast).
+  const glass = useGlass()
+  const input = useRef<HTMLInputElement>(null)
+  const focusField = () => (glass ? field.focus() : input.current?.focus())
   const unlockButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -111,13 +117,14 @@ export function UnlockDialog(): React.JSX.Element | null {
         setTurning(false)
         setBusy(false)
         setError(errorText(e))
-        setTimeout(() => field.focus(), 0)
+        setTimeout(focusField, 0)
       }
     )
     // The one sweep in the app: unlocking turns the whole screen. A wrong password lets the page go
     // without turning it (the work fails). Not inside another view transition (a theme change).
     const button = unlockButton.current
-    const swept = !!button && !document.documentElement.dataset['vt'] && !terminalOnScreen() && sweepPage({ ...sweepFrom(button), colors: TEAL, work, change })
+    // (The kit reads the system's reduced motion; Netaira's own setting is read here.)
+    const swept = !!button && !reducedMotion() && !document.documentElement.dataset['vt'] && !terminalOnScreen() && sweepPage({ ...sweepFrom(button), colors: TEAL, work, change })
     if (swept) setTurning(true)
     else work.then(change, () => {})
   }
@@ -127,7 +134,7 @@ export function UnlockDialog(): React.JSX.Element | null {
       onOpenChange={(o) => !o && close()}
       onOpenAutoFocus={(e) => {
         e.preventDefault()
-        field.focus()
+        focusField()
       }}
       title="Unlock Netaira"
       // The glass field draws its shadow, and its message pill, past its own box.
@@ -150,40 +157,63 @@ export function UnlockDialog(): React.JSX.Element | null {
           submit()
         }}
       >
-        <Field className="relative flex flex-col gap-1.5" invalid={!!error || undefined}>
-          <FieldLabel className="text-xs font-medium text-fg-muted">Master password</FieldLabel>
-          <GlassInput
-            controller={field}
-            type={shown ? 'text' : 'password'}
-            required
-            autoComplete="current-password"
-            value={pw}
-            onValueChange={(v) => {
-              setPw(v)
-              setError(null)
-            }}
-            clearable={false}
-            material="tinted"
-            className="w-full bg-surface text-fg"
-            end={
-              <button
-                type="button"
-                aria-label={shown ? 'Hide password' : 'Show password'}
-                aria-pressed={shown}
-                onClick={() => setShown(!shown)}
-                className="-mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent [&_svg]:size-3.5"
-              >
-                {shown ? <EyeOff /> : <Eye />}
-              </button>
-            }
-          />
-          <GlassInputError match="valueMissing">Enter your master password.</GlassInputError>
-          {error && (
-            <p role="alert" className="pt-0.5 text-xs text-danger">
-              {error}
-            </p>
-          )}
-        </Field>
+        {glass ? (
+          <Field className="relative flex flex-col gap-1.5" invalid={!!error || undefined}>
+            <FieldLabel className="text-xs font-medium text-fg-muted">Master password</FieldLabel>
+            <GlassInput
+              controller={field}
+              type={shown ? 'text' : 'password'}
+              required
+              autoComplete="current-password"
+              value={pw}
+              onValueChange={(v) => {
+                setPw(v)
+                setError(null)
+              }}
+              clearable={false}
+              shake={!reducedMotion()}
+              material="tinted"
+              className="w-full bg-surface text-fg"
+              end={
+                <button
+                  type="button"
+                  aria-label={shown ? 'Hide password' : 'Show password'}
+                  aria-pressed={shown}
+                  onClick={() => setShown(!shown)}
+                  className="-mr-1.5 flex size-6 cursor-pointer items-center justify-center rounded-full outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent [&_svg]:size-3.5"
+                >
+                  {shown ? <EyeOff /> : <Eye />}
+                </button>
+              }
+            />
+            <GlassInputError match="valueMissing">Enter your master password.</GlassInputError>
+            {error && (
+              <p role="alert" className="pt-0.5 text-xs text-danger">
+                {error}
+              </p>
+            )}
+          </Field>
+        ) : (
+          <div className="space-y-1">
+            <Label htmlFor="vault-unlock">Master password</Label>
+            <PasswordInput
+              id="vault-unlock"
+              ref={input}
+              autoComplete="current-password"
+              value={pw}
+              onChange={(e) => {
+                setPw(e.target.value)
+                setError(null)
+              }}
+              aria-invalid={!!error}
+            />
+            {error && (
+              <p role="alert" className="pt-1 text-xs text-danger">
+                {error}
+              </p>
+            )}
+          </div>
+        )}
         <button type="submit" hidden />
       </form>
     </Dialog>
