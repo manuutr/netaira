@@ -1,5 +1,8 @@
-import { forwardRef, useEffect, useImperativeHandle, useRef, type InputHTMLAttributes, type ReactNode } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useRef, type ChangeEvent, type InputHTMLAttributes, type ReactNode } from 'react'
+import { Checkbox as GlassBox } from '../components/liquid-glass/controls/Checkbox'
 import { cn } from './cn'
+import { useGlass } from './glass'
+import { useAccentHex } from './glass-controls'
 
 /**
  * The one checkbox: a real <input type=checkbox> (forms, labels, keyboard and screen readers work as
@@ -21,15 +24,52 @@ export function CheckMark({ className }: { className?: string }): React.JSX.Elem
   )
 }
 
-export const Checkbox = forwardRef<
-  HTMLInputElement,
-  Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
-    label?: ReactNode
-    description?: ReactNode
-    /** The mixed state (some of a group ticked). */
-    indeterminate?: boolean
-  }
->(function Checkbox({ label, description, indeterminate = false, className, disabled, ...props }, ref) {
+type CheckboxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label?: ReactNode
+  description?: ReactNode
+  /** The mixed state (some of a group ticked). */
+  indeterminate?: boolean
+}
+
+/**
+ * Where glass can draw (design/glass.ts), a labelled checkbox with only `checked` and `onChange` is
+ * the Liquid Glass kit's, under our own <label> (our text, the whole row the target). Anything the kit
+ * cannot do keeps ours: the mixed state, a ref, a name or other input attributes, no visible label.
+ */
+export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(props, ref) {
+  const glass = useGlass()
+  const { label, description, indeterminate, className, disabled, checked, onChange, ...rest } = props
+  if (glass && label && !indeterminate && !ref && Object.keys(rest).length === 0)
+    return <GlassCheckbox label={label} description={description} className={className} disabled={disabled} checked={!!checked} onChange={onChange} />
+  return <FlatCheckbox ref={ref} {...props} />
+})
+
+function GlassCheckbox({
+  label,
+  description,
+  className,
+  disabled,
+  checked,
+  onChange
+}: Pick<CheckboxProps, 'label' | 'description' | 'className' | 'disabled' | 'onChange'> & { checked: boolean }): React.JSX.Element {
+  const accent = useAccentHex()
+  // Callers read `e.target.checked`, as from the input this replaces.
+  const change = (v: boolean) => onChange?.({ target: { checked: v }, currentTarget: { checked: v } } as ChangeEvent<HTMLInputElement>)
+  return (
+    <label className={cn('flex items-start gap-2 text-sm', disabled ? 'text-fg-subtle' : 'cursor-default text-fg', className)}>
+      {/* The kit's canvas reaches past the box: clipped 8 px out, so it never widens a scrolling form. */}
+      <span className="relative flex shrink-0 self-start overflow-clip [overflow-clip-margin:8px]">
+        <GlassBox size="sm" label="" checked={checked} onChange={change} disabled={disabled} color={accent} />
+      </span>
+      <span className="min-w-0">
+        <span className="block">{label}</span>
+        {description && <span className="block text-xs text-fg-muted">{description}</span>}
+      </span>
+    </label>
+  )
+}
+
+const FlatCheckbox = forwardRef<HTMLInputElement, CheckboxProps>(function FlatCheckbox({ label, description, indeterminate = false, className, disabled, ...props }, ref) {
   const input = useRef<HTMLInputElement>(null)
   useImperativeHandle(ref, () => input.current!)
   useEffect(() => {
