@@ -1,0 +1,54 @@
+# Liquid Glass
+
+Netaira uses every component of [Liquid Glass UI](https://liquidglass.onemorethink.dev), vendored unmodified in
+`apps/desktop/src/renderer/src/components/liquid-glass/` (see `SOURCE.md` there and
+[third-party notices](../../third_party/liquid-glass/README.md)). Each component has one verb and one place. `#/design`
+shows all of them together, and `e2e/liquid-glass.spec.ts` renders them under the production CSP.
+
+## Where each one is
+
+Paths are under `apps/desktop/src/renderer/src`.
+
+| Verb | Component | Where | What it does there |
+| --- | --- | --- | --- |
+| press | GlassButton | `features/onboarding/FirstRun.tsx` | The first-run step's main action (Connect to the lab device). |
+| merge | GlassActionButton | `features/backups/BackupsDialog.tsx` | Back up now: Backing up, then Backed up, or Not backed up. |
+| travel | GlassTabs | SETTINGS_TABS | SETTINGS_TABS_WHAT |
+| flow | GlassBadge | `features/sessions/FortiApiSection.tsx` | Preview, on the FortiOS and PAN-OS API sections. |
+| drag | GlassSlideToConfirm | `features/snippets/SnippetDialogs.tsx` | Runs a disruptive snippet after the hostname is typed. |
+| hold | GlassCard | `features/onboarding/MeetAira.tsx` | The Meet Aira card, over Aira's gradient. |
+| share | GlassButtonGroup | `features/layout/NewMenu.tsx` | Split right, Split down and New, in the title bar. |
+| slide | RangeSlider | SETTINGS_SLIDER | SETTINGS_SLIDER_WHAT |
+| flip | Switch | `design/Toggle.tsx` | Every settings switch. Inline toolbar toggles stay ours. |
+| tick | Checkbox | `design/Checkbox.tsx` | Every checkbox. |
+| stretch | GlassSelect | SETTINGS_SELECT | SETTINGS_SELECT_WHAT |
+| open | GlassDropdownMenu | `features/layout/NewMenu.tsx` | The New menu, out of the title bar group. |
+| unfold | GlassPopover | `features/layout/ConnectionDetails.tsx` | The connection strip's details. |
+| grow | GlassMenu | `features/ai/PersonaMenu.tsx` | Aira's persona menu. |
+| find | GlassSearch | `features/terminal/LauncherSearch.tsx` | The empty workspace: sessions, user@host, snippets, commands. |
+| type | GlassInput | `features/vault/UnlockDialog.tsx` | The master password field. |
+| rise | GlassDialog | `lib/confirm.tsx` | Plain confirmations asked over the workspace. |
+| expand | GlassAccordion | `features/settings/PrivacyPanel.tsx` | SETTINGS_ACCORDION_WHAT |
+| arrive | GlassToaster | `main.tsx`, `lib/notify.ts` | Every toast. |
+| spin | GlassDateReel | `features/terminal/ChangeWindowDialog.tsx` | When a change window ends. |
+| turn | sweepPage | `features/vault/UnlockDialog.tsx` | Unlocking the vault with no terminal on screen. The only sweep in the app. |
+
+## Rules
+
+- Never edit the kit. Use its documented props, `className` and `--glass-tint`. To update it, run
+  `apps/desktop/scripts/vendor-liquid-glass.mjs` from a newer commit.
+- Our panels are flat colour, so glass over them is `material="tinted"` with a token class (`bg-accent`,
+  `bg-raised`). The kit's page snapshot cannot see a `<canvas>`. It cannot see terminals or the Aira field.
+- The kit's Switch, Checkbox and RangeSlider draw nothing without WebGL2. Each placement checks `useGlass()`
+  (`design/glass.ts`) and falls back to our own control. That covers no WebGL2 and the high-contrast theme.
+  Engine components fall back to CSS on their own.
+- The sweep and the toaster's page lean also follow Settings → Reduce motion, not only the OS setting.
+- Escape closes a glass popup even while it is still opening (`design/glass-escape.ts`).
+- Scans of renderer source in `apps/desktop/test` skip `components/liquid-glass/`.
+
+## Known limits
+
+- The sweep plays only when no terminal is on screen. Its lean is a picture of the page, and a terminal is a
+  canvas it cannot draw.
+- A confirm asked over another dialog keeps the plain dialog. A glass pane on top of a modal cannot take focus or presses.
+- The kit's focus ring and its primary alert button use the kit's blue, not our accent.
