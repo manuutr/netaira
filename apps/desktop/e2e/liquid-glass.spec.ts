@@ -6,6 +6,9 @@ import { allowSoftwareGlass, expect, test } from './fixtures'
  * on the design page without a CSP violation or an error in the console.
  */
 test('every liquid glass component renders on the design page under the production CSP', async ({ hop }) => {
+  // The kit on software WebGL (allowSoftwareGlass) is slow by nature: a CI runner's single worker
+  // needs more than the usual minute and the usual ten seconds per step.
+  test.slow()
   const { page } = hop
   const errors: string[] = []
   page.on('console', (m) => void (m.type() === 'error' && errors.push(m.text())))
@@ -36,7 +39,7 @@ test('every liquid glass component renders on the design page under the producti
 
   // Toast (page lean, its own WebGL2 context).
   await glass.getByRole('button', { name: 'Toast' }).click()
-  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Saved')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Saved')).toBeVisible({ timeout: 30_000 })
   if (shot) await page.screenshot({ path: `${shot}/04-toast.png` })
 
   // Controls runtime: the switch flips.

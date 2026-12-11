@@ -1,4 +1,12 @@
 # Technical follow-ups
+- **Liquid Glass follow-ups (2026-12-10, 1.9.4).**
+  - **Glass is limited to hardware GPUs (`design/glass-gpu.ts`), so most CI runs the plain look.** The glass specs opt in with `allowSoftwareGlass`, and Windows skips them (WARP). Glass on a real Windows or Mac GPU is checked by hand only; look at the title bar next to the window controls.
+  - **The kit's engine copies its WebGL canvas into each surface every frame.** It is cheap on a GPU, but nobody has benchmarked it on a low-end one. Run `npm run bench` with glass on and off.
+  - **Flaky on macOS release runners:**
+    - `proposals.spec.ts:258` (tooltip on a copied line): flaky since 1.9.1 and failed twice in 1.9.4.
+    - `engineer-features.spec.ts:139`: the ping strip shows no running-command timer.
+    - `a11y-dividers.spec.ts:142`: the files panel didn't collapse.
+  - **Software-glass smoke spec:** the fix that gives it slow-test time sits on the local branch `test/glass-spec-slow`. Merge it with the next batch.
 - **Engineer-gap features (2026-12-08), follow-ups.** Built on the simulator from vendor documentation; none checked on a real device yet.
   - **Find host:** a hub or an uplink without CDP/LLDP reads as an access port (no single-MAC check). Not built: a controller shortcut. EOS port-channel parsing is tested on a hand-written sample only.
     - **Fixed (1.9.1):** a followed switch must answer with the CDP/LLDP name the previous hop reported before anything is read on it (prompt compared without domain, serial or case; a prompt with no usable name fails closed). Unit test and e2e (`find-host.spec`).
