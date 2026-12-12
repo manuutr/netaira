@@ -2,6 +2,7 @@
 
 ## 1.9.6 · 2026-12-12
 
+- Updated the HTML sanitizer used by the built-in diff editor to DOMPurify 3.5.1.
 - **Quick connect is easier to find and edit.** Open it from the launcher, browse recent connections and protocol examples with the arrow keys, and replace the selected host or serial path. Saved IPv6 and serial addresses display consistently.
 - **Large inventories open faster.** Import previews reuse the folder index and compare linked sessions directly. Quick connect stops searching once it has four saved matches.
 - **NetBox re-sync keeps skipped devices.** A missing name or primary IP no longer puts a saved session on the removal list. Replacements with a different ID get their own session. Missing or duplicate IDs stop the import.
