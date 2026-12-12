@@ -91,7 +91,7 @@ export async function fetchNetBox(opts: NetBoxOptions, fetchImpl: FetchLike = gl
   const b = new ResultBuilder()
   let pages = 0
   let expected: number | undefined
-  let received = 0
+  const ids = new Set<string>()
   while (next) {
     if (++pages > maxPages) throw new NetBoxError(`Stopped after ${maxPages} pages; narrow the filter or raise maxPages`, undefined, 'format')
     const target = rebase(next, apiBase, base)
@@ -112,18 +112,23 @@ export async function fetchNetBox(opts: NetBoxOptions, fetchImpl: FetchLike = gl
       throw new NetBoxError(`Page ${pages} is not JSON`, res.status, 'format')
     }
     if (!isObj(body) || !Array.isArray(body.results)) throw new NetBoxError(`Page ${pages} has no "results" list: is this a NetBox/Nautobot API URL?`, res.status, 'format')
-    if (typeof body.count === 'number') expected = body.count
+    if (typeof body.count === 'number') expected = Math.max(expected ?? 0, body.count)
     for (const d of body.results) {
-      received++
+      const id = isObj(d) ? strOf(d.id) : undefined
+      if (!id?.trim() || ids.has(id)) {
+        throw new NetBoxError(`Incomplete device list: missing or duplicate device ID on page ${pages}`, res.status, 'format')
+      }
+      ids.add(id)
       mapDevice(b, d, base, protocol)
     }
     next = typeof body.next === 'string' && body.next ? body.next : null
   }
+  const received = ids.size
   if (expected !== undefined && received < expected) {
     // A short list would read as deletions on re-sync.
     throw new NetBoxError(`Incomplete device list: the API reported ${expected} devices but returned ${received}`, undefined, 'format')
   }
-  return b.finish()
+  return { ...b.finish(), sourceIds: [...ids] }
 }
 
 /**

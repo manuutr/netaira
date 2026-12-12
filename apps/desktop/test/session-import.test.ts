@@ -338,3 +338,25 @@ describe('NetBox import and re-sync', () => {
     await expect(store.token()).resolves.toBeUndefined()
   })
 })
+
+it('keeps skipped NetBox devices and separates replacement devices with new IDs', async () => {
+  const { repo, vault } = await profile()
+  const original = dev(1, 'edge', 'AMS1', '10.0.0.1')
+  let devices: unknown[] = [original, dev(2, 'core', 'AMS1', '10.0.0.2')]
+  const { f } = mockFetch(() => devices)
+  const store = new NetBoxStore(repo, vault.key, f)
+  const stage = async (): Promise<StagedImport> => {
+    const { url, result } = await store.fetch({ url: 'https://nb.example.com', flavor: 'netbox', filter: '', token: TOKEN })
+    return { source: 'netbox', label: url, result, linkSource: linkSourceOf(url), resync: false }
+  }
+  const first = await stage()
+  applyImport(repo, first, req(plan(repo, first)))
+  const edge = byName(repo, 'edge')
+  devices = [{ ...original, primary_ip: null }, dev(3, 'core', 'AMS1', '10.0.0.3')]
+  const next = await stage()
+  const preview = plan(repo, next)
+  expect(preview.gone.map((s) => s.name)).toEqual(['core'])
+  expect(preview.rows[0]?.status).toBe('new')
+  applyImport(repo, next, req(preview, [], { remove: [edge.id] }))
+  expect(repo.getSession(edge.id)).toBeDefined()
+})

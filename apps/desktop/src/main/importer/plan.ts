@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { detectDelimiter, folderPathOf, parseCsv, planImport, sessionRef, toSessionInput, type CsvImportResult, type CsvMapping, type ImportedSession, type ImportResult } from '@netaira/importers'
+import { detectDelimiter, diffSession, folderPathLookup, parseCsv, planImport, sessionRef, toSessionInput, type CsvImportResult, type CsvMapping, type ImportedSession, type ImportResult } from '@netaira/importers'
 import { isPlatform } from '@netaira/guard'
 import type {
   Folder,
@@ -93,10 +93,11 @@ const placed = (target: string[], keep: boolean, path: string[]) => [...target, 
 
 export function buildPlan(repo: Repo, staged: StagedImport, opts: SessionImportOptions): BuiltPlan {
   const folders = repo.listFolders()
+  const pathFor = folderPathLookup(folders)
   const existing = repo.listSessions()
   // A target folder deleted since the preview opened: fall back to the top level.
   const targetFolderId = opts.targetFolderId && folders.some((f) => f.id === opts.targetFolderId) ? opts.targetFolderId : null
-  const target = targetFolderId ? folderPathOf(targetFolderId, folders) : []
+  const target = targetFolderId ? pathFor(targetFolderId) : []
   const options = { targetFolderId, keepFolders: opts.keepFolders }
   const src = staged.result.sessions
 
@@ -120,6 +121,7 @@ export function buildPlan(repo: Repo, staged: StagedImport, opts: SessionImportO
   // Re-sync: records already linked to a session match it by id, whatever its name or folder now.
   const byId = new Map(existing.map((s) => [s.id, s]))
   const linkOf = new Map((staged.linkSource ? repo.importLinks(staged.linkSource) : []).map((l) => [l.extId, l.sessionId]))
+  const reserved = new Set(linkOf.values())
   const linked = new Map<number, Session>()
   const claimed = new Set<string>()
   sessions.forEach((s, i) => {
@@ -135,7 +137,7 @@ export function buildPlan(repo: Repo, staged: StagedImport, opts: SessionImportO
   const indexOf = new Map(sessions.map((s, i) => [s as ImportedSession, i]))
   const rest = sessions.filter((_, i) => !linked.has(i))
   const plan = planImport(
-    existing.filter((s) => !claimed.has(s.id)),
+    existing.filter((s) => !reserved.has(s.id)),
     { ...result, sessions: rest },
     { folders }
   )
@@ -152,9 +154,7 @@ export function buildPlan(repo: Repo, staged: StagedImport, opts: SessionImportO
   }
   for (const [i, ex] of linked) {
     const imp = sessions[i]!
-    // Diff against the linked session as if it had the imported name, then report a rename.
-    const one = planImport([{ ...ex, name: imp.name }], { folders: result.folders, sessions: [imp], warnings: [] }, { folders })
-    const changes: Change[] = [...(one.changed[0]?.changes ?? [])]
+    const changes: Change[] = diffSession(imp, ex, pathFor(ex.folderId))
     if (ex.name !== imp.name) changes.unshift({ field: 'name', from: ex.name, to: imp.name })
     items[i] = changes.length ? { index: i, imp, status: 'changed', existing: ex, changes } : { index: i, imp, status: 'unchanged', existing: ex }
   }
@@ -162,12 +162,12 @@ export function buildPlan(repo: Repo, staged: StagedImport, opts: SessionImportO
   // Linked sessions whose record is gone from the source. Only from a complete fetch with the same
   // filter: a partial pull (the importer throws, or older ones warned) or another filter's devices
   // being absent says nothing about deletions.
-  const seen = new Set(sessions.flatMap((s) => (s.source.id !== undefined ? [s.source.id] : [])))
+  const seen = new Set(staged.result.sourceIds ?? sessions.flatMap((s) => (s.source.id !== undefined ? [s.source.id] : [])))
   const gone: SessionImportGoneRow[] = []
   const trustGone = !staged.noGone && !incompleteFetch(staged.result)
   for (const [extId, sid] of trustGone ? linkOf : []) {
     const s = byId.get(sid)
-    if (s && !seen.has(extId) && !claimed.has(sid)) gone.push({ sessionId: s.id, name: s.name, folderPath: folderPathOf(s.folderId, folders), host: s.host })
+    if (s && !seen.has(extId) && !claimed.has(sid)) gone.push({ sessionId: s.id, name: s.name, folderPath: pathFor(s.folderId), host: s.host })
   }
 
   // A platform guessed from the name never overrides one already chosen here (it is only a guess).
@@ -180,7 +180,7 @@ export function buildPlan(repo: Repo, staged: StagedImport, opts: SessionImportO
     }
   }
 
-  const have = new Set(folders.map((f) => pathKey(folderPathOf(f.id, folders))))
+  const have = new Set(folders.map((f) => pathKey(pathFor(f.id))))
   const newFolders = [...folderSet.values()].filter((p) => !have.has(pathKey(p)))
   return { items, jumps, gone, newFolders, options }
 }
@@ -200,6 +200,7 @@ function platformPrompt(it: Item): SessionImportRow['platformPrompt'] {
 /** The renderer's view of a plan: display fields only. */
 export function planView(repo: Repo, staged: StagedImport, built: BuiltPlan, token: string): SessionImportPlan {
   const folders = repo.listFolders()
+  const pathFor = folderPathLookup(folders)
   // Review H2: a changed row that moves where a saved credential goes is left unticked, with a warning.
   const sessions = repo.listSessions()
   const movesCredential = (it: Item): boolean => {
@@ -225,7 +226,7 @@ export function planView(repo: Repo, staged: StagedImport, built: BuiltPlan, tok
     platformPrompt: platformPrompt(it),
     tags: cleanTags(it.imp.tags),
     jump: (built.jumps[it.index] ?? []).map((j) => sessionRef(built.items[j]!.imp)),
-    ...(it.existing ? { existing: { id: it.existing.id, name: it.existing.name, folderPath: folderPathOf(it.existing.folderId, folders) } } : {}),
+    ...(it.existing ? { existing: { id: it.existing.id, name: it.existing.name, folderPath: pathFor(it.existing.folderId) } } : {}),
     ...(it.changes ? { changes: it.changes.map((c) => ({ field: c.field === 'folderPath' ? 'folder' : c.field, from: show(c.from), to: show(c.to) })) } : {}),
     ...(it.conflict ? { conflict: it.conflict } : {}),
     ...(movesCredential(it) ? { credentialMoves: true } : {})
@@ -295,9 +296,10 @@ function prepareImport(repo: Repo, staged: StagedImport, req: ApplyRequest, skip
 
   // Folders: reuse a folder at the same path (any case), create the rest with ids chosen up front.
   const folders = repo.listFolders()
+  const pathFor = folderPathLookup(folders)
   const known = new Map<string, string>()
   for (const f of folders) {
-    const k = pathKey(folderPathOf(f.id, folders))
+    const k = pathKey(pathFor(f.id))
     if (!known.has(k)) known.set(k, f.id)
   }
   const create: Folder[] = []

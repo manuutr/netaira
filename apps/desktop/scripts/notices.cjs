@@ -28,6 +28,7 @@ const RENDERER = [
   'class-variance-authority',
   'clsx',
   'cmdk',
+  'dompurify',
   'lucide-react',
   'monaco-editor',
   'radix-ui',

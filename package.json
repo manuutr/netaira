@@ -1,7 +1,7 @@
 {
   "name": "netaira",
   "private": true,
-  "version": "1.9.5",
+  "version": "1.9.6",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -22,6 +22,7 @@
     "docs:examples": "npm run build && playwright test -c apps/desktop/e2e/capture/playwright.examples.config.ts"
   },
   "devDependencies": {
+    "monaco-editor": "^0.58.0",
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^24.0.0",
     "typescript": "^7.0.2",
@@ -34,6 +35,7 @@
   },
   "packageManager": "npm@11.6.2",
   "overrides": {
+    "dompurify": "3.5.1",
     "minimatch@>=7 <11.0.1": "11.0.12",
     "tar@>=7.5.22 <8.0.0": "8.0.4"
   }

@@ -1,5 +1,5 @@
 import { SESSION_PLATFORMS } from '@netaira/guard'
-import { SERIAL_DEFAULTS, type Protocol, type QuickSessionInput, type SerialSettings, type SessionPlatform } from '@shared/types'
+import { SERIAL_DEFAULTS, type Session, type Protocol, type QuickSessionInput, type SerialSettings, type SessionPlatform } from '@shared/types'
 
 /**
  * Quick connect: turn what the user typed into a connection target.
@@ -198,8 +198,14 @@ export function quickSessionInput(t: QuickTarget): QuickSessionInput {
   return { name: t.label, host: t.host, port: t.port, protocol: t.protocol, platform: t.platform, username: t.username, options: t.serial ? { serial: t.serial } : {} }
 }
 
+export function endpoint(s: Pick<Session, 'protocol' | 'host' | 'port' | 'username'>): string {
+  if (s.protocol === 'serial') return s.host
+  const host = s.host.includes(':') && !s.host.startsWith('[') ? `[${s.host}]` : s.host
+  return `${s.username ? s.username + '@' : ''}${host}:${s.port}`
+}
+
 /** What a saved session needs for quick-connect matching. */
-export interface QuickMatchable { name: string; host: string; username: string; port: number }
+export interface QuickMatchable { ephemeral?: boolean; name: string; host: string; username: string; port: number }
 
 /**
  * Quick connect suggestions (P2-6): saved sessions whose name, host or user@host starts with the
@@ -213,6 +219,14 @@ export function quickMatches<S extends QuickMatchable>(text: string, sessions: r
     return v !== t && (!t || v.startsWith(t) || v.replace(/^[a-z]+:\/\//, '').startsWith(t) || v.replace(/^[a-z]+:\/\/(?:[^@/]*@)?/, '').startsWith(t))
   })
   if (!t) return { sessions: [], recents: recent.slice(0, 4) }
-  const saved = sessions.filter((s) => [s.name, s.host, s.username ? `${s.username}@${s.host}` : ''].some((f) => f && f.toLowerCase().startsWith(t)))
-  return { sessions: saved.slice(0, 4), recents: recent.slice(0, 4) }
+  const saved: S[] = []
+  for (const s of sessions) {
+    if (s.ephemeral) continue
+    if (s.name.toLowerCase().startsWith(t) || s.host.toLowerCase().startsWith(t) ||
+        (s.username && `${s.username}@${s.host}`.toLowerCase().startsWith(t))) {
+      saved.push(s)
+      if (saved.length === 4) break
+    }
+  }
+  return { sessions: saved, recents: recent.slice(0, 4) }
 }

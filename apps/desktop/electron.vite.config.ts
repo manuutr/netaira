@@ -53,7 +53,8 @@ export default defineConfig(({ command, mode }) => {
       plugins: [react(), tailwindcss(), devCsp],
       // Shown in Settings; bumped per release (see RELEASING.md).
       define: { ...lab, __APP_VERSION__: JSON.stringify(pkg.version) },
-      resolve: { alias: { ...shared, '@': resolve(__dirname, 'src/renderer/src') } }
+      // Monaco 0.58 imports a vendored sanitizer. The npm override alone leaves that copy in the bundle.
+      resolve: { alias: { ...shared, '@': resolve(__dirname, 'src/renderer/src'), './dompurify/dompurify.js': createRequire(__filename).resolve('dompurify') } }
     }
   }
 })

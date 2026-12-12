@@ -23,7 +23,9 @@ Right-click a session for its menu: **Connect**, **Connect in split**, **Run a s
 
 ## Quick connect
 
-**Quick connect** (`Mod+O`, or the palette) connects without saving first. It takes:
+Choose **Quick connect…** in the launcher or press `Mod+O` to connect without saving a session. Pick an example to fill the field and select the host or serial path for editing. Choosing an example leaves the connection closed until you press Enter in the field.
+
+Use ↑ and ↓ to browse saved sessions, recent endpoints and examples. Enter opens a saved session directly. For a recent endpoint, Enter fills the address so you can review it first.
 
 | Form | Example |
 | --- | --- |
@@ -56,7 +58,11 @@ The **+** in the title bar starts something new: a session, quick connect, a ser
 
 The wizard shows what is **new**, what has **changed** (field by field) and what **conflicts** with an existing session, lets you set platforms in bulk, and applies everything in one transaction. Platforms the importer recognises are mapped; anything else is left on Auto-detect rather than guessed. **Passwords are never imported.**
 
-**Re-sync from NetBox** (or Nautobot) matches devices by their NetBox id. A device that has gone from NetBox is removed only if you tick it.
+If two imported folders contain the same session name and either could be the new location of a saved session, the preview flags both rows as conflicts. Check the folder and address before selecting either row. Selecting a conflict creates a separate session.
+
+**Re-sync from NetBox** (or Nautobot) matches devices by ID. A replacement device with a new ID gets a separate session even if it reuses the old name. If a device loses its name or primary IP, the import skips it and keeps its saved session. Only devices missing from the source are eligible for removal, and you must tick each one to remove it.
+
+If a fetch returns a missing or duplicate device ID, Netaira stops the import. Retry the fetch and check that the API returns a unique ID for each device across all pages.
 
 A changed row that would send a saved password or key somewhere new (another host, port, protocol or jump chain, or a jump host that other sessions with a credential connect through) is not ticked, and says so. If you tick it, Netaira asks in a system dialog first: Cancel updates the session without its credential, or leaves the jump host as it is. So a crafted file or a changed NetBox record can't send your saved password to another host. In a `.netaira` file or folder sync, a session whose address or port forwards change loses its stored credential, and new sessions' forwards arrive switched off.
 

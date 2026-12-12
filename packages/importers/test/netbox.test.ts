@@ -190,3 +190,8 @@ describe('fetchNetBox', () => {
     expect(stripPrefixLength('2001:db8::1/64')).toBe('2001:db8::1')
   })
 })
+
+it('rejects overlapping pages even when their combined length matches the count', async () => {
+  const { fetchImpl } = mockNetBox([PAGE1, PAGE1])
+  await expect(fetchNetBox({ url: 'https://netbox.example.com', token: TOKEN }, fetchImpl)).rejects.toThrow(/duplicate device ID/)
+})

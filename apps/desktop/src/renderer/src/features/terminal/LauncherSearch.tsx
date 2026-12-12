@@ -5,16 +5,10 @@ import { EmptyState } from '../../design'
 import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from '../../components/liquid-glass/glass-search'
 import { allActions, inPalette, runAction, titleOf, useActionsVersion } from '../../lib/actions'
 import { createQuickSession, folderPath } from '../../lib/connect'
-import { parseQuickConnect } from '../../lib/quickconnect'
+import { endpoint, parseQuickConnect } from '../../lib/quickconnect'
 import { describeTarget } from '../palette/QuickConnect'
 import { useSnippets } from '../snippets/store'
 import { useUi } from '../../store'
-
-export function endpoint(s: Session): string {
-  if (s.protocol === 'serial') return s.host
-  const host = s.host.includes(':') && !s.host.startsWith('[') ? `[${s.host}]` : s.host
-  return `${s.username ? s.username + '@' : ''}${host}:${s.port}`
-}
 
 /**
  * The empty workspace's one field (Liquid Glass: Find): saved sessions, a typed user@host, snippets
@@ -45,7 +39,8 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
         icon: <Server />,
         items: sessions.map((s) => {
           const path = folderPath(folders, s.folderId)
-          return { value: s.id, label: s.name, description: endpoint(s), keywords: [endpoint(s), s.platform ?? '', s.protocol, path, ...(s.tags ?? [])].filter(Boolean) }
+          const address = endpoint(s)
+          return { value: s.id, label: s.name, description: address, keywords: [address, s.platform ?? '', s.protocol, path, ...(s.tags ?? [])].filter(Boolean) }
         })
       },
       {
