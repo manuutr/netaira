@@ -6,7 +6,8 @@
     - `proposals.spec.ts:258` (tooltip on a copied line): flaky since 1.9.1 and failed twice in 1.9.4.
     - `engineer-features.spec.ts:139`: the ping strip shows no running-command timer.
     - `a11y-dividers.spec.ts:142`: the files panel didn't collapse.
-  - **Software-glass smoke spec:** the fix that gives it slow-test time sits on the local branch `test/glass-spec-slow`. Merge it with the next batch.
+  - **Window-drag and real input (1.9.5).** e2e clicks skip the OS hit test, so a control that inherits the title bar's `app-region: drag` passes every spec but takes no real clicks (the 1.9.4 New menu on Windows). Popups are now no-drag (`test/app-region.test.ts`). Anything new inside `[data-titlebar]` needs a real-mouse check on Windows.
+  - **Glass switch drops slightly-moving clicks.** The kit's Switch treats 3 px of movement as a drag, and at `size="sm"` a short drag snaps back, so a click whose pointer moves 3 px or more leaves the switch unchanged. Seen on Windows with a mouse. Consider a wider tap tolerance in `design/Toggle.tsx`, without editing the vendored kit.
 - **Engineer-gap features (2026-12-08), follow-ups.** Built on the simulator from vendor documentation; none checked on a real device yet.
   - **Find host:** a hub or an uplink without CDP/LLDP reads as an access port (no single-MAC check). Not built: a controller shortcut. EOS port-channel parsing is tested on a hand-written sample only.
     - **Fixed (1.9.1):** a followed switch must answer with the CDP/LLDP name the previous hop reported before anything is read on it (prompt compared without domain, serial or case; a prompt with no usable name fails closed). Unit test and e2e (`find-host.spec`).
