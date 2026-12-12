@@ -110,6 +110,8 @@ export interface ImportWarning {
 }
 
 export interface ImportResult {
+  /** IDs present in the source, including devices skipped because they lack a name or address. */
+  sourceIds?: string[]
   folders: { path: string[] }[]
   sessions: ImportedSession[]
   warnings: ImportWarning[]

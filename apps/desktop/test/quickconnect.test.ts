@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseQuickConnect, quickMatches, quickSessionInput, type QuickTarget } from '../src/renderer/src/lib/quickconnect'
+import { endpoint, parseQuickConnect, quickMatches, quickSessionInput, type QuickTarget } from '../src/renderer/src/lib/quickconnect'
 
 const ok = (s: string): QuickTarget => {
   const r = parseQuickConnect(s)
@@ -136,4 +136,14 @@ describe('parseQuickConnect', () => {
     expect(Object.keys(quickSessionInput(ok('admin@127.0.0.1:2201'))).sort()).toEqual(['host', 'name', 'options', 'platform', 'port', 'protocol', 'username'])
     expect(quickSessionInput(ok('serial:COM3?baud=115200')).options.serial!.baudRate).toBe(115200)
   })
+})
+
+it('formats IPv6 and serial sessions consistently across connection pickers', () => {
+  expect(endpoint({ protocol: 'ssh', host: '2001:db8::1', port: 2222, username: 'ops' })).toBe('ops@[2001:db8::1]:2222')
+  expect(endpoint({ protocol: 'serial', host: 'COM3', port: 0, username: '' })).toBe('COM3')
+})
+
+it('limits saved suggestions after excluding temporary connections', () => {
+  const rows = Array.from({ length: 6 }, (_, i) => ({ name: 'lab-' + i, host: 'localhost', port: 22, username: '', ephemeral: i === 0 }))
+  expect(quickMatches('lab', rows, []).sessions).toEqual(rows.slice(1, 5))
 })

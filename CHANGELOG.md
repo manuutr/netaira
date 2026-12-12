@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.9.6 · 2026-12-12
+
+- **Quick connect is easier to find and edit.** Open it from the launcher, browse recent connections and protocol examples with the arrow keys, and replace the selected host or serial path. Saved IPv6 and serial addresses display consistently.
+- **Large inventories open faster.** Import previews reuse the folder index and compare linked sessions directly. Quick connect stops searching once it has four saved matches.
+- **NetBox re-sync keeps skipped devices.** A missing name or primary IP no longer puts a saved session on the removal list. Replacements with a different ID get their own session. Missing or duplicate IDs stop the import.
+- **Import previews handle conflicts more carefully.** Competing folder moves require review. Explicitly mapped CSV password columns stay out of session fields and warnings. OpenSSH imports respect an earlier `ProxyJump none` when a later block sets a proxy command.
+
 ## 1.9.5 · 2026-12-11
 
 - **The title bar's New menu works on Windows again.** Since 1.9.2 the "+" menu opened but its items took no hover and no clicks: the menu inherited the title bar's window-drag area, so Windows treated it as part of the title bar. No popup takes part in window dragging any more.

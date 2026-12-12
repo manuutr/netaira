@@ -1,10 +1,10 @@
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
-import { Check, CornerDownLeft, Loader2, Server, TriangleAlert, Zap } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Check, CornerDownLeft, Loader2, Server, TriangleAlert, X, Zap } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn, CommandFooter, CommandInputRow, CommandSurface, commandInput, commandRow } from '../../design'
 import { recentEndpoints } from '../../lib/quick-history'
 import { focusOrOpen, quickConnect } from '../../lib/connect'
-import { parseQuickConnect, quickMatches, type QuickTarget } from '../../lib/quickconnect'
+import { endpoint, parseQuickConnect, quickMatches, type QuickTarget } from '../../lib/quickconnect'
 import { useUi } from '../../store'
 
 const PROTO_LABEL: Record<QuickTarget['protocol'], string> = { ssh: 'SSH', telnet: 'Telnet', raw: 'Raw TCP', serial: 'Serial' }
@@ -16,7 +16,12 @@ export function describeTarget(t: QuickTarget): string {
   return [PROTO_LABEL[t.protocol], t.label, extra].join(' · ')
 }
 
-const EXAMPLES = ['admin@10.0.0.1:2222', 'ssh://admin@core-sw1', 'telnet://ts1:2003', 'serial:///dev/ttyUSB0?baud=115200']
+const EXAMPLES = [
+  ['SSH', 'admin@192.0.2.1:2222', '192.0.2.1'],
+  ['Telnet', 'telnet://lab-switch:2003', 'lab-switch'],
+  ['Raw TCP', 'raw://192.0.2.1:4001', '192.0.2.1'],
+  ['Serial', 'serial:///dev/ttyUSB0?baud=115200', '/dev/ttyUSB0']
+] as const
 
 /** Mod+O: connect to a host without saving it first. */
 export function QuickConnect(): React.JSX.Element {
@@ -26,9 +31,15 @@ export function QuickConnect(): React.JSX.Element {
   const [text, setText] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const history = useRef<HTMLDivElement>(null)
-  const acceptHistory = (endpoint: string) => {
+  const fillTarget = (endpoint: string, select?: string) => {
     setText(endpoint)
     input.current?.focus()
+    if (select) {
+      const start = endpoint.indexOf(select)
+      requestAnimationFrame(() => {
+        if (input.current?.value === endpoint) input.current.setSelectionRange(start, start + select.length)
+      })
+    }
   }
   useEffect(() => {
     if (open) { setText(''); setPending(null) }
@@ -40,7 +51,8 @@ export function QuickConnect(): React.JSX.Element {
   }, [open, state])
   const sessions = useUi((s) => s.sessions)
   // P2-6: saved sessions and recent endpoints that start with what is typed.
-  const matches = open ? quickMatches(text, sessions.filter((s) => !s.ephemeral), recentEndpoints()) : { sessions: [], recents: [] }
+  const recents = useMemo(() => open ? recentEndpoints() : [], [open])
+  const matches = useMemo(() => open ? quickMatches(text, sessions, recents) : { sessions: [], recents: [] }, [open, text, sessions, recents])
   const suggestions = matches.recents
   const anyMatch = matches.sessions.length + suggestions.length > 0
   const parsed = parseQuickConnect(text)
@@ -51,7 +63,10 @@ export function QuickConnect(): React.JSX.Element {
     const timer = setTimeout(() => setSettled(text), 700)
     return () => clearTimeout(timer)
   }, [text])
-  const showError = !!parsed && !parsed.ok && settled === text
+  const browse = !pending && (anyMatch || !text.trim())
+  const error = text.trim() && settled === text && !parsed?.ok && !anyMatch
+    ? parsed?.error ?? 'Enter a hostname, IP address or serial path.'
+    : null
   const close = () => useUi.getState().set({ quickOpen: false })
   const go = async () => {
     if (!parsed?.ok) return setSettled(text)
@@ -67,9 +82,8 @@ export function QuickConnect(): React.JSX.Element {
       onOpenChange={(o) => useUi.getState().set({ quickOpen: o })}
       title="Quick connect"
       description="Connect to a host without saving it"
-      aria-describedby="quick-connect-hint"
     >
-          <form
+          <form className="shrink-0"
             onSubmit={(e) => {
               e.preventDefault()
               go()
@@ -79,12 +93,14 @@ export function QuickConnect(): React.JSX.Element {
               <input
                 autoFocus
                 ref={input}
-                aria-autocomplete="list"
-                aria-controls={anyMatch && !pending ? 'quick-endpoints' : undefined}
+                aria-invalid={!!error}
+                aria-describedby={error ? 'quick-error' : undefined}
+                aria-controls={browse ? 'quick-endpoints' : undefined}
                 onKeyDown={(e) => {
-                  if (e.key === 'ArrowDown' && !pending && anyMatch) {
+                  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && browse) {
                     e.preventDefault()
-                    history.current?.querySelector('button')?.focus()
+                    const rows = history.current?.querySelectorAll('button')
+                    rows?.[e.key === 'ArrowDown' ? 0 : rows.length - 1]?.focus()
                   }
                 }}
                 spellCheck={false}
@@ -92,38 +108,37 @@ export function QuickConnect(): React.JSX.Element {
                 value={text}
                 readOnly={!!pending}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="user@host:port, telnet://host, serial:///dev/ttyUSB0"
+                placeholder="Enter user@host:port or find a saved session"
                 className={cn(commandInput, 'font-mono placeholder:font-sans')}
               />
+              {text && !pending && (
+                <button type="button" aria-label="Clear address" onClick={() => fillTarget('')} className="grid size-7 shrink-0 place-items-center rounded-md text-fg-muted hover:bg-hover hover:text-fg">
+                  <X className="size-4" />
+                </button>
+              )}
             </CommandInputRow>
           </form>
-          <div id="quick-connect-hint" className="px-4 py-3 text-sm" aria-live="polite">
-            {parsed?.ok ? (
-              <button type="button" disabled={!!pending} onClick={() => void go()} className="flex h-7 w-full cursor-default items-center gap-2.5 rounded-md bg-active px-2 text-left text-fg">
-                <span className="flex-1 truncate">
-                  {state === 'connected' ? 'Connected: ' : state === 'down' ? 'Connection failed: ' : pending ? 'Connecting: ' : 'Connect: '}<span className="font-mono text-xs text-fg-muted">{describeTarget(parsed.target)}</span>
-                </span>
-                {state === 'connected' ? <Check className="size-3.5 animate-evidence-in text-ok" /> : pending && state !== 'down' ? <Loader2 className="size-3.5 animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
-              </button>
-            ) : parsed && !parsed.ok && showError ? (
-              <p className="flex min-h-7 items-center gap-2.5 px-2 text-danger">
-                <TriangleAlert className="size-3.5 shrink-0" />
-                {parsed.error}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-1 px-2 py-1 text-xs text-fg-subtle">
-                <span>Not saved: use “Save as session” on the tab to keep it.</span>
-                <span className="flex flex-wrap gap-x-3 gap-y-1 font-mono">
-                  {EXAMPLES.map((x) => (
-                    <button key={x} type="button" className="cursor-default transition-colors duration-[var(--dur-fast)] hover:text-fg" onClick={() => setText(x)}>
-                      {x}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            )}
+          <div id="quick-connect-hint" className="min-h-0 overflow-y-auto px-3 py-3 text-sm">
+            <div aria-live="polite">
+              {parsed?.ok ? (
+                <button type="button" disabled={!!pending} onClick={() => void go()} className="flex h-7 w-full cursor-default items-center gap-2.5 rounded-md bg-active px-2 text-left text-fg">
+                  <span className="flex-1 truncate">
+                    {state === 'connected' ? 'Connected: ' : state === 'down' ? 'Connection failed: ' : pending ? 'Connecting: ' : 'Connect: '}<span className="font-mono text-xs text-fg-muted">{describeTarget(parsed.target)}</span>
+                  </span>
+                  {state === 'connected' ? <Check className="size-3.5 animate-evidence-in text-ok" /> : pending && state !== 'down' ? <Loader2 className="size-3.5 animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
+                </button>
+              ) : error ? (
+                <p id="quick-error" className="flex min-h-7 items-center gap-2.5 break-all px-2 text-danger">
+                  <TriangleAlert className="size-3.5 shrink-0" />
+                  {error}
+                </p>
+              ) : text.trim() && !anyMatch ? (
+                <p className="flex min-h-7 items-center px-2 text-xs text-fg-muted">Enter a hostname, IP address or serial path.</p>
+              ) : null}
+            </div>
+            {state === 'down' && <button type="button" className="mt-1 flex h-7 items-center rounded-md px-2 text-accent hover:bg-hover" onClick={() => { setPending(null); input.current?.focus() }}>Edit address</button>}
             {state === 'down' && <button className="mt-1 flex h-7 items-center rounded-md px-2 text-accent transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active" onClick={close}>Show connection details</button>}
-            {!pending && anyMatch && <div id="quick-endpoints" ref={history} onKeyDown={(e) => {
+            {browse && <div id="quick-endpoints" ref={history} onKeyDown={(e) => {
               if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
               const button = (e.target as HTMLElement).closest('button')
               if (!button) return
@@ -132,20 +147,37 @@ export function QuickConnect(): React.JSX.Element {
               const next = all[all.indexOf(button) + (e.key === 'ArrowDown' ? 1 : -1)]
               if (next) next.focus()
               else input.current?.focus()
-            }} className="mt-2 space-y-1 border-t border-line pt-2">
+            }} className={cn('space-y-1', parsed?.ok && 'mt-2 border-t border-line pt-2')}>
               {matches.sessions.length > 0 && <div role="group" aria-label="Saved sessions">
                 <p className="px-2 pb-0.5 text-2xs font-medium text-fg-subtle">Saved sessions</p>
                 {matches.sessions.map((s) => <button key={s.id} type="button" className={cn(commandRow, 'w-full transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg active:bg-active')} onClick={() => { close(); focusOrOpen(s) }}>
-                  <Server /><span className="truncate">{s.name}</span><span className="truncate font-mono text-2xs text-fg-subtle">{s.username ? s.username + '@' : ''}{s.host}:{s.port}</span>
+                  <Server /><span className="truncate">{s.name}</span><span className="truncate font-mono text-2xs text-fg-subtle">{endpoint(s)}</span>
                 </button>)}
               </div>}
               {suggestions.length > 0 && <div role="group" aria-label="Recent endpoints">
                 <p className="px-2 pb-0.5 text-2xs font-medium text-fg-subtle">Recent endpoints</p>
-                {suggestions.map((endpoint) => <button key={endpoint} type="button" className={cn(commandRow, 'w-full font-mono text-xs transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg active:bg-active')} onClick={() => acceptHistory(endpoint)}><span className="truncate">{endpoint}</span></button>)}
+                {suggestions.map((endpoint) => <button key={endpoint} type="button" className={cn(commandRow, 'w-full font-mono text-xs transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg focus-visible:bg-active focus-visible:text-fg active:bg-active')} onClick={() => fillTarget(endpoint)}><span className="truncate">{endpoint}</span></button>)}
               </div>}
+              {!text.trim() && (
+                <div role="group" aria-label="Connection examples" className={anyMatch ? 'mt-2 border-t border-line pt-2' : undefined}>
+                  <p className="px-2 pb-1 text-xs font-medium text-fg-muted">Choose an example to edit</p>
+                  {EXAMPLES.map(([protocol, example, host]) => (
+                    <button key={protocol} type="button" className={cn(commandRow, 'h-8 w-full hover:bg-hover hover:text-fg focus-visible:bg-active')} onClick={() => fillTarget(example, host)}>
+                      <span className="w-16 shrink-0 text-left font-medium text-fg">{protocol}</span>
+                      <span className="truncate font-mono text-xs">{example}</span>
+                      <CornerDownLeft aria-hidden className="ml-auto" />
+                    </button>
+                  ))}
+                  <p className="mt-2 px-2 text-xs text-fg-subtle">To keep a connection, choose “Save as session” on its tab.</p>
+                </div>
+              )}
             </div>}
           </div>
-          <CommandFooter hints={[['Enter', 'connect'], ['Esc', 'close']]} />
+          <CommandFooter hints={[
+            ...(browse ? [['↑ ↓', 'browse'] as [string, string]] : []),
+            ...(!pending && parsed?.ok ? [['Enter', 'connect'] as [string, string]] : []),
+            ['Esc', 'close']
+          ]} />
     </CommandSurface>
   )
 }

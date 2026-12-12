@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
-import { parseQuickConnect } from '../../lib/quickconnect'
+import { endpoint, parseQuickConnect } from '../../lib/quickconnect'
 import { describeTarget } from '../palette/QuickConnect'
 import { useUi } from '../../store'
 import { openImport } from '../import/store'
@@ -14,7 +14,7 @@ import { useShortcutMap } from '../../lib/actions'
 import { FirstRun, usePrivacyFirst } from '../onboarding/FirstRun'
 import { useOnboarding } from '../onboarding/store'
 import { recentSessions, useRecent } from '../menu/recent'
-import { LauncherSearch, endpoint } from './LauncherSearch'
+import { LauncherSearch } from './LauncherSearch'
 import { useGlass } from '../../design/glass'
 
 /** At rest the launcher lists this many recent sessions; the tree beside it has the rest (P1-6). */
@@ -106,12 +106,13 @@ export function Launcher({
               {(loaded || loadError) && (
                 <RestGroup heading="Connection actions">
                   <RestRow onClick={() => useUi.getState().set({ editing: { open: true } })}>
-                    <Plus />
-                    <span className="truncate">New host…</span>
+                    <ConnectionAction kind="new" />
+                  </RestRow>
+                  <RestRow onClick={() => useUi.getState().set({ quickOpen: true })}>
+                    <ConnectionAction kind="quick" />
                   </RestRow>
                   <RestRow onClick={() => openImport()}>
-                    <Import />
-                    <span className="truncate">Import sessions…</span>
+                    <ConnectionAction kind="import" />
                   </RestRow>
                 </RestGroup>
               )}
@@ -203,14 +204,17 @@ export function Launcher({
                   }
                   className={commandRow}
                 >
-                  <Plus />
-                  <span className="truncate">{quick ? `Add host ${q.trim()}…` : 'New host…'}</span>
+                  {quick ? <><Plus /><span className="truncate">Add host {q.trim()}…</span></> : <ConnectionAction kind="new" />}
                 </Command.Item>
                 {!q && (
-                  <Command.Item value="import sessions" keywords={['securecrt', 'mobaxterm', 'putty', 'ssh_config', 'csv', 'netbox']} onSelect={() => openImport()} className={commandRow}>
-                    <Import />
-                    <span className="truncate">Import sessions…</span>
-                  </Command.Item>
+                  <>
+                    <Command.Item value="quick connect" onSelect={() => useUi.getState().set({ quickOpen: true })} className={commandRow}>
+                      <ConnectionAction kind="quick" />
+                    </Command.Item>
+                    <Command.Item value="import sessions" keywords={['securecrt', 'mobaxterm', 'putty', 'ssh_config', 'csv', 'netbox']} onSelect={() => openImport()} className={commandRow}>
+                      <ConnectionAction kind="import" />
+                    </Command.Item>
+                  </>
                 )}
               </Command.Group>
             )}
@@ -263,6 +267,25 @@ function SessionLine({ s, path, address }: { s: Session; path: string; address: 
       <span className="truncate font-medium text-fg" title={s.name}>{s.name}</span>
       {path && <span className="hidden @[400px]/launcher:block col-start-2 row-span-2 row-start-1 truncate text-right text-2xs text-fg-subtle" title={path}>{path}</span>}
       <span className="col-start-1 row-start-2 truncate font-mono text-2xs text-fg-muted" title={address}>{address}</span>
+    </>
+  )
+}
+
+const connectionActions = {
+  new: { icon: Plus, label: 'New host…', hint: 'Save a device', action: 'session.new' },
+  quick: { icon: Zap, label: 'Quick connect…', hint: 'Connect without saving', action: 'session.quickConnect' },
+  import: { icon: Import, label: 'Import sessions…', hint: 'Files or NetBox', action: 'session.import' }
+}
+
+function ConnectionAction({ kind }: { kind: keyof typeof connectionActions }): React.JSX.Element {
+  const { icon: Icon, label, hint, action } = connectionActions[kind]
+  const shortcut = useShortcutMap()(action)
+  return (
+    <>
+      <Icon />
+      <span className="mr-auto truncate">{label}</span>
+      <span className="hidden @[440px]/launcher:block text-xs text-fg-muted">{hint}</span>
+      <span aria-hidden className="hidden @[320px]/launcher:flex w-24 justify-end">{shortcut && <Kbd keys={shortcut} />}</span>
     </>
   )
 }

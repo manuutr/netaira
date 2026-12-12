@@ -144,6 +144,11 @@ export function importCsv(text: string, mapping?: CsvMapping, options: CsvOption
   const header = rows[0]!.map(normHeader)
   // Columns that hold secrets. Only titles can tell; in a headerless file row 1 is data.
   const secret = new Set(hasHeader ? header.flatMap((h, i) => (isSecretHeader(h) ? [i] : [])) : [])
+  // An explicit password mapping also protects untitled columns and overrides auto-detection.
+  if (mapping?.password !== undefined) {
+    const at = typeof mapping.password === 'number' ? mapping.password : header.indexOf(normHeader(mapping.password))
+    if (at >= 0) secret.add(at)
+  }
   const col: Partial<Record<CsvField, number>> = {}
   if (hasHeader) {
     for (const [field, names] of Object.entries(ALIASES) as [CsvField, string[]][]) {
@@ -165,7 +170,7 @@ export function importCsv(text: string, mapping?: CsvMapping, options: CsvOption
     const at = typeof v === 'number' ? v : header.indexOf(normHeader(v))
     if (at < 0) b.warn(`column "${v}"`, `Mapped column for ${field} not found in the header`)
     else if (field !== 'password' && secret.has(at)) {
-      b.warn(`column "${rows[0]![at] ?? v}"`, `Not mapped to ${field}: the column holds passwords or secrets, which are never imported`)
+      b.warn(`column "${hasHeader ? rows[0]![at] ?? v : v}"`, `Not mapped to ${field}: the column holds passwords or secrets, which are never imported`)
     } else col[field] = at
   }
   if (col.host === undefined) {

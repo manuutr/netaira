@@ -242,7 +242,7 @@ export function importSshConfig(text: string): ImportResult {
         addNote(s, `ProxyJump: ${jump}`)
         b.warn(alias, `Could not parse ProxyJump "${jump}"`)
       } else hops = parsed.map((h) => ({ ref: h!.host, ...h!, label: hopLabel(h!) }))
-    } else if (proxyCmd && proxyCmd.toLowerCase() !== 'none') {
+    } else if (!jumpFirst && proxyCmd && proxyCmd.toLowerCase() !== 'none') {
       const h = proxyCommandHop(proxyCmd)
       if (h) hops = [{ ref: h.host, ...h, label: hopLabel(h) }]
       else {

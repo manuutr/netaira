@@ -174,3 +174,13 @@ describe('host:port in the host column (1.5)', () => {
     expect(r.sessions[0]).toMatchObject({ host: 'COM3:9600', protocol: 'serial' })
   })
 })
+
+it('keeps explicitly mapped password values out of sessions and warnings', () => {
+  const raw = 'switch,CANARY-SENSITIVE'
+  const bare = importCsv(raw, { host: 0, notes: 1, password: 1 })
+  const titled = importCsv('Host,Notes\n' + raw, { password: 'Notes' })
+  for (const result of [bare, titled]) {
+    expect(result.sessions[0]).toMatchObject({ host: 'switch', notes: '' })
+    expect(JSON.stringify(result)).not.toContain('CANARY-SENSITIVE')
+  }
+})

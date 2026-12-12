@@ -62,7 +62,16 @@ export interface PlanOptions {
 const lc = (s: string) => s.toLowerCase()
 
 export function folderPathOf(folderId: string | null, folders: Folder[]): string[] {
+  return folderPathLookup(folders)(folderId)
+}
+
+/** Build the folder index once for a whole preview. */
+export function folderPathLookup(folders: Folder[]) {
   const byId = new Map(folders.map((f) => [f.id, f]))
+  return (folderId: string | null) => pathFromIndex(folderId, byId)
+}
+
+function pathFromIndex(folderId: string | null, byId: Map<string, Folder>): string[] {
   const path: string[] = []
   const seen = new Set<string>()
   let cur = folderId ? byId.get(folderId) : undefined
@@ -77,7 +86,7 @@ export function folderPathOf(folderId: string | null, folders: Folder[]): string
 const stable = (v: unknown): string =>
   JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x))
 
-function diff(imp: ImportedSession, ex: Session, exPath: string[] | null): FieldChange[] {
+export function diffSession(imp: ImportedSession, ex: Session, exPath: string[] | null): FieldChange[] {
   const out: FieldChange[] = []
   const push = (field: DiffField, from: unknown, to: unknown) => out.push({ field, from, to })
   if (exPath && stable(exPath.map(lc)) !== stable(imp.folderPath.map(lc))) push('folderPath', exPath, imp.folderPath)
@@ -103,7 +112,8 @@ function diff(imp: ImportedSession, ex: Session, exPath: string[] | null): Field
 export function planImport(existing: Session[], result: ImportResult, options: PlanOptions = {}): ImportPlan {
   const folders = options.folders
   const pathOf = new Map<string, string[]>()
-  if (folders) for (const s of existing) pathOf.set(s.id, folderPathOf(s.folderId, folders))
+  const pathFor = folderPathLookup(folders ?? [])
+  if (folders) for (const s of existing) pathOf.set(s.id, pathFor(s.folderId))
   const keyOf = (path: string[], name: string) => (folders ? [...path, name].map(lc).join('\u0000') : lc(name))
 
   const byKey = new Map<string, Session[]>()
@@ -142,11 +152,22 @@ export function planImport(existing: Session[], result: ImportResult, options: P
     }
   })
 
+  // A move must be unique on both sides. Two destinations cannot both claim one saved session.
+  const destinations = new Map<string, number>()
+  if (folders) result.sessions.forEach((imp, i) => {
+    const name = lc(imp.name)
+    if (!outcome[i]) destinations.set(name, (destinations.get(name) ?? 0) + 1)
+  })
+
   // Pass 2: the rest are moved sessions (same name, other folder), likely renames, or new.
   result.sessions.forEach((imp, i) => {
     if (outcome[i]) return
     if (folders) {
       const moved = (byName.get(lc(imp.name)) ?? []).filter((s) => !claimed.has(s.id))
+      if (moved.length === 1 && destinations.get(lc(imp.name))! > 1) {
+        outcome[i] = { conflict: { imported: imp, reason: 'ambiguous', candidates: moved, message: `Multiple imported folders contain "${imp.name}", so its new folder is ambiguous` } }
+        return
+      }
       if (moved.length === 1) {
         claimed.add(moved[0]!.id)
         outcome[i] = { match: moved[0]! }
@@ -170,14 +191,14 @@ export function planImport(existing: Session[], result: ImportResult, options: P
     const o = outcome[i]!
     if ('conflict' in o) plan.conflicts.push(o.conflict)
     else if ('match' in o) {
-      const changes = diff(imp, o.match, folders ? pathOf.get(o.match.id)! : null)
+      const changes = diffSession(imp, o.match, folders ? pathOf.get(o.match.id)! : null)
       if (changes.length) plan.changed.push({ imported: imp, existing: o.match, changes })
       else plan.unchanged.push({ imported: imp, existing: o.match })
     } else plan.new.push({ imported: imp })
   })
 
   if (folders) {
-    const have = new Set(folders.map((f) => folderPathOf(f.id, folders).map(lc).join('\u0000')))
+    const have = new Set(folders.map((f) => pathFor(f.id).map(lc).join('\u0000')))
     plan.newFolders = result.folders.map((f) => f.path).filter((p) => !have.has(p.map(lc).join('\u0000')))
   }
   return plan

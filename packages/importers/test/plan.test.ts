@@ -100,10 +100,12 @@ describe('planImport', () => {
   })
 
   it('does not let two imports claim one existing session', () => {
-    const plan = planImport([ex('1', 'r1', 'f-lab')], result([imp('r1', ['DC1']), imp('r1', ['DC1', 'Core'])]), { folders })
-    expect(plan.changed).toHaveLength(1)
-    // The second row reaches the same host as the claimed session: the user decides.
-    expect(plan.conflicts.map((c) => c.reason)).toEqual(['same-target'])
+    const rows = [imp('r1', ['DC1']), imp('R1', ['DC1', 'Core'])]
+    for (const order of [rows, [...rows].reverse()]) {
+      const plan = planImport([ex('1', 'r1', 'f-lab')], result(order), { folders })
+      expect(plan.changed).toHaveLength(0)
+      expect(plan.conflicts.map((c) => c.reason)).toEqual(['ambiguous', 'ambiguous'])
+    }
   })
 
   it('settles exact matches before the moved fallback, whatever the row order', () => {

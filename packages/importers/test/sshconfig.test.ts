@@ -152,3 +152,9 @@ describe('ssh_config: OpenSSH parsing details (audit 2026-11-28)', () => {
     expect(byName(jumpFirst, 'a').jumpRef).toBe('jump2')
   })
 })
+
+it('honours ProxyJump none before a wildcard ProxyCommand', () => {
+  const result = importSshConfig('Host direct\n ProxyJump none\nHost *\n ProxyCommand ssh -W %h:%p gateway')
+  expect(result.sessions).toHaveLength(1)
+  expect(result.sessions[0]?.jumpRef).toBeUndefined()
+})
