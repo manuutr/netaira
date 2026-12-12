@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.9.5 · 2026-12-11
+
+- **The title bar's New menu works on Windows again.** Since 1.9.2 the "+" menu opened but its items took no hover and no clicks: the menu inherited the title bar's window-drag area, so Windows treated it as part of the title bar. No popup takes part in window dragging any more.
+
 ## 1.9.4 · 2026-12-10
 
 - The changes listed under 1.9.3 and 1.9.2. Neither was published: their release checks failed, on the glass slowing down machines without a graphics chip (1.9.2) and on a glass test that cannot run on Windows' software renderer (1.9.3).

@@ -10,6 +10,11 @@ test('the "+" menu starts things, shows shortcuts, and can be customised', async
   await plus.click()
   const menu = page.getByRole('menu', { name: 'New' })
   await expect(menu).toBeVisible()
+  // The menu sits inside the title bar's drag region in the DOM, and app-region is inherited: as `drag`
+  // Windows and macOS hit-test it as the caption, so real clicks and hover never reach it (1.9.4).
+  // Synthetic clicks skip that hit test, so check the computed value.
+  for (const el of [menu, menu.getByRole('menuitem').first()])
+    expect(await el.evaluate((e) => getComputedStyle(e).getPropertyValue('-webkit-app-region') || getComputedStyle(e).getPropertyValue('app-region'))).toBe('no-drag')
   for (const label of ['New session…', 'Quick connect…', 'Serial console…', 'Fleet investigation…', 'Packet capture…', 'Open layout…', 'Workspace chat'])
     await expect(menu.getByRole('menuitem', { name: label })).toBeVisible()
   // Each item shows its own key (New session is Mod+N).
