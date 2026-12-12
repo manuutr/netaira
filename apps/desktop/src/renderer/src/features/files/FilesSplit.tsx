@@ -1,10 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
 import { panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { activeTab, sessionById, useUi } from '../../store'
 import { FilesPanel } from './FilesPanel'
-import { useFiles } from './store'
+import { closeFiles, focusTerminal, useFiles } from './store'
 
 const handle =
   'relative h-px bg-line transition-colors duration-[var(--dur-fast)] data-[separator=hover]:bg-accent/50 data-[separator=hover]:delay-200 data-[separator=active]:bg-accent data-[separator=active]:delay-0 data-[separator=active]:duration-0 before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-[""]'
@@ -21,7 +21,12 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
       useFiles.setState({ open: true, wantFocus: false })
     }
   }), [])
-  useEffect(() => {
+  // A resize notification can lag a key press, or be coalesced with the resize before it.
+  // The closed divider is disabled, so only an explicit open request can reopen Files.
+  const syncCollapse = () => {
+    if (ref.current?.isCollapsed() && useFiles.getState().open) closeFiles()
+  }
+  useLayoutEffect(() => {
     const p = ref.current
     if (!p) return
     if (open && p.isCollapsed()) {
@@ -38,7 +43,22 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         {children}
       </Panel>
       {/* Closed: no handle to grab (the panel opens from the tab menu). */}
-      <Divider label="Resize files panel" group={group} before="terminals" after="files" horizontal={false} collapsible={ref} panel={ref} panelSide="after" className={open ? handle : 'pointer-events-none h-0'} disabled={!open} />
+      <Divider
+        label="Resize files panel"
+        group={group}
+        before="terminals"
+        after="files"
+        horizontal={false}
+        collapsible={ref}
+        panel={ref}
+        panelSide="after"
+        className={open ? handle : 'pointer-events-none h-0'}
+        disabled={!open}
+        onCollapsedChange={() => {
+          syncCollapse()
+          if (!useFiles.getState().open) focusTerminal()
+        }}
+      />
       <Panel
         id="files"
         panelRef={ref}
@@ -50,8 +70,7 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
           savePanelSize('files', size.inPixels, 180)
-          const isOpen = size.inPixels > 0
-          if (isOpen !== useFiles.getState().open) useFiles.setState({ open: isOpen })
+          if (size.inPixels === 0 && open) syncCollapse()
         }}
       >
         {open && <FilesPanel />}

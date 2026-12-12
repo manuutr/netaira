@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.7 · 2026-12-12
+
+- **Closing Files returns the keyboard to the terminal.** Resizing the Files panel and immediately pressing Enter on its divider could leave the panel marked open after it collapsed. The toolbar and keyboard shortcut now follow the panel’s actual state.
+- Includes the connection picker and inventory improvements below. Version 1.9.6 was never published because its macOS release test caught the Files issue.
+
 ## 1.9.6 · 2026-12-12
 
 - Updated the HTML sanitizer used by the built-in diff editor to DOMPurify 3.5.1.
