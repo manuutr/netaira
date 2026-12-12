@@ -741,6 +741,18 @@
   outline-offset: 2px;
 }
 
+/* app-region is inherited. A popup rendered inside the title bar (the New menu) sits in the top layer below
+   it, yet would inherit `drag`: Windows and macOS then hit-test it as the window caption, so it takes no hover
+   and no clicks. Synthetic input skips that hit test, so e2e cannot see it. Popups never drag the window. */
+[data-glass-popup],
+[popover],
+[role=menu],
+[role=listbox],
+[role=dialog] {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
 /* The kit's menus and lists are sized for a touch page (15 px text, 40 px rows); in Netaira they take the
    density of the app's own menus. The engine measures the DOM, so the glass follows. Popovers keep theirs. */
 [data-glass-popup]:has([role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option]) {
