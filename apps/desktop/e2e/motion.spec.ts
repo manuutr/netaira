@@ -124,6 +124,27 @@ test('the tab indicator slides on the smooth spring and settles on the selected 
   }
 })
 
+test('opening and closing Aira clips a connected terminal without animating layout dimensions', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const settled = () => page.evaluate(() => document.visibilityState === 'visible' && !document.documentElement.dataset.vt)
+  await expect.poll(settled).toBe(true)
+  const main = page.locator('[data-vt-main]')
+  const width = (await main.boundingBox())!.width
+  await watch(page)
+  for (const count of [1, 2]) {
+    await page.keyboard.press(`${MOD}+I`)
+    await expect.poll(async () => (await seen(page)).scripted.filter((keys) => keys.includes('translate') && keys.includes('clipPath')).length).toBe(count)
+    await expect.poll(settled).toBe(true)
+  }
+  for (const keys of (await seen(page)).scripted.filter((keys) => keys.includes('clipPath'))) {
+    expect(keys).not.toContain('width')
+    expect(keys).not.toContain('height')
+  }
+  expect((await main.boundingBox())!.width).toBeCloseTo(width, 0)
+})
+
 test('the assistant dock slides in as one spring motion pushing the terminal and, toggled mid-way, turns back from where it is', async ({ hop }) => {
   const { page } = hop
   await page.emulateMedia({ reducedMotion: 'no-preference' })

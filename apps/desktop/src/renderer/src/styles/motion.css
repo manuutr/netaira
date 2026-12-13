@@ -5,8 +5,7 @@
 
 /* ── View Transitions (design/view-transition.ts sets <html data-vt=kind data-vt-phase>) ── */
 
-/* The terminal area: its old image is a frozen xterm, so it is never shown; the new image is live,
-   unscaled and does not move. Every other part slides above it. */
+/* Keep terminal text unscaled. A wider snapshot covers the gap while a panel slides in. */
 :root[data-vt]:not([data-vt=theme]) [data-vt-main] { view-transition-name: hop-main; }
 :root:is([data-vt=panels], [data-vt=handoff]) .assistant-dock[data-shown=true] { view-transition-name: hop-dock; }
 :root:is([data-vt=panels], [data-vt=handoff]) .side-dock[data-shown=true] { view-transition-name: hop-sidebar; }
@@ -17,7 +16,7 @@
 ::view-transition-new(hop-main) { animation: none; width: 100%; height: 100%; object-fit: none; object-position: left top; }
 /* Panels push the terminal area (view-transition.ts pushMain): its group is clipped while it moves.
    Opening shows the old, wider terminal under the arriving card (the live one refits at the end). */
-::view-transition-group(hop-main) { overflow: clip; }
+:root[data-vt-main=old]::view-transition-group(hop-main) { width: var(--vt-main-width); }
 :root[data-vt-main=old]::view-transition-old(hop-main) { display: block; animation: none; width: 100%; height: 100%; object-fit: none; object-position: left top; }
 :root[data-vt-main=old]::view-transition-new(hop-main) { opacity: 0; }
 

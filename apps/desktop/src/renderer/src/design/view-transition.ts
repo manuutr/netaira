@@ -7,7 +7,7 @@ import { reducedMotion } from './theme'
  *
  * `kind` lands on <html data-vt> for the life of the transition; styles.css keys every
  * per-kind rule off it. The terminal area is named `hop-main`: its old image (a frozen xterm) is
- * never shown and its new image is live and unscaled, so terminal text never animates.
+ * used only under an opening panel. Both images stay unscaled so terminal text never stretches.
  *
  * The update runs synchronously, with no transition, without the API, or when called from inside
  * another transition's update (it then belongs to that transition). Under reduced motion only the
@@ -76,6 +76,9 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
   // The terminal area's box before the move: the panels push it on the same spring.
   const mainBefore = panels ? mainRect() : null
   let mainAfter: DOMRect | null = null
+  // An interrupted transition's cleanup can run after the next capture starts.
+  delete root.dataset.vtMain
+  root.style.removeProperty('--vt-main-width')
   root.dataset.vt = kind
   root.dataset.vtPhase = 'old'
   options.before?.()
@@ -97,16 +100,19 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
       depth--
     }
   }
+  let push: Animation | undefined
   const transition = document.startViewTransition(run)
   if (panels) panelsRunning = transition
   transition.ready.then(() => {
+    if (seq !== id) return
     if (panels) {
       const timing = movePanels(panels, shownAfter, held)
-      if (timing && mainBefore && mainAfter) pushMain(mainBefore, mainAfter, timing)
+      if (timing && mainBefore && mainAfter) push = pushMain(mainBefore, mainAfter, timing)
     }
     options.ready?.(transition)
   }, () => {})
   void transition.finished.catch(() => {}).finally(() => {
+    push?.cancel()
     releasePanels(held)
     if (panelsRunning === transition) panelsRunning = null
     options.done?.()
@@ -114,6 +120,7 @@ export function viewTransition(kind: VtKind, update: () => void, options: VtOpti
     delete root.dataset.vt
     delete root.dataset.vtPhase
     delete root.dataset.vtMain
+    root.style.removeProperty('--vt-main-width')
   })
   return transition
 }
@@ -172,23 +179,32 @@ function mainRect(): DOMRect | null {
 }
 
 /**
- * The terminal area follows the panels: its group moves and resizes from the old box to the new on
- * the panels' spring, clipped, with the terminal drawn unscaled from its top left. Opening shows the
- * old (wider) terminal under the arriving card; closing shows the new (wider) one being uncovered.
+ * Keep the wider snapshot at its native size. Only its visible edge and position move, so the
+ * browser needn't lay out the transition group and its images on every frame of the spring.
  */
-function pushMain(before: DOMRect, after: DOMRect, timing: { duration: number; easing: string; opening: boolean }): void {
+function pushMain(before: DOMRect, after: DOMRect, timing: { duration: number; easing: string }): Animation | undefined {
   if (Math.abs(before.width - after.width) < 1 && Math.abs(before.left - after.left) < 1) return
   const root = document.documentElement
-  if (timing.opening) root.dataset.vtMain = 'old'
-  const push = root.animate(
-    [
-      { translate: `${before.left - after.left}px ${before.top - after.top}px`, width: `${before.width}px`, height: `${before.height}px` },
-      { translate: '0px 0px', width: `${after.width}px`, height: `${after.height}px` }
-    ],
-    { duration: timing.duration, easing: timing.easing, fill: 'both', pseudoElement: '::view-transition-group(hop-main)' }
-  )
-  // A filling animation on root would still apply to the next transition's group: end it with this one.
-  void push.finished.then(() => push.cancel(), () => {})
+  const width = Math.max(before.width, after.width)
+  if (before.width > after.width) root.dataset.vtMain = 'old'
+  root.style.setProperty('--vt-main-width', `${width}px`)
+  // An empty workspace centers its connection form. Trim both margins equally until the
+  // form fills the available width. A live terminal always keeps its first column anchored.
+  const launcher = document.querySelector<HTMLElement>('[data-vt-main] [data-terminal-area] > [data-launcher] > :first-child')
+  const formWidth = launcher ? parseFloat(getComputedStyle(launcher).maxWidth) : width
+  const margin = Number.isFinite(formWidth) ? Math.max(0, (width - formWidth) / 2) : 0
+  const frame = (box: DOMRect) => {
+    const trim = width - box.width
+    const left = Math.min(trim / 2, margin)
+    return {
+      translate: `${box.left - after.left - left}px ${box.top - after.top}px`,
+      clipPath: `inset(0 ${trim - left}px 0 ${left}px round var(--panel-radius))`
+    }
+  }
+  // Leave the final clip in place until the pseudo-element disappears, including longer handoffs.
+  return root.animate([frame(before), frame(after)], {
+    duration: timing.duration, easing: timing.easing, fill: 'both', pseudoElement: '::view-transition-group(hop-main)'
+  })
 }
 
 /** Pin each shown, part-open panel's live element at its current reveal (inline clip-path). */

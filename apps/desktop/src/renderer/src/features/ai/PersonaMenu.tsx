@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocks } from '../trust/store'
 import { Tooltip } from '../../design'
 import { glassEscape } from '../../design/glass-escape'
+import { GlassButtonGroup, GlassButtonGroupItem } from '../../components/liquid-glass'
 import { ChevronDown } from 'lucide-react'
 import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuItem, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuSeparator, GlassMenuTrigger } from '../../components/liquid-glass/glass-menu'
 import { openSettings } from '../../lib/settings-nav'
@@ -26,21 +27,23 @@ export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: Aira
   const tip = readOnly ? READ_ONLY_BADGE : `${active.name}: ${AIRA_STATE_TEXT[state].toLowerCase()}`
   return (
     <GlassMenu open={open} onOpenChange={setOpen}>
-      <Tooltip label={tip} disabled={open}>
-        <GlassMenuTrigger asChild>
-          <button type="button"
-            onKeyDown={escape}
-            data-testid="ai-persona"
-            data-aira-header={state}
-            aria-label={`Assistant persona: ${active.name}${readOnly ? '. Read-only: can read and explain, not change' : ''}`}
-            className="flex min-w-0 max-w-full items-center gap-2 rounded-lg py-1 pr-1.5 text-sm font-semibold text-fg hover:bg-hover data-[state=open]:bg-hover"
-          >
-            <Aira state={state} avatar={active.avatar} lock={readOnly} size={28} />
-            <span data-persona-name="" className="min-w-0 truncate">{active.name}</span>
-            <ChevronDown aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
-          </button>
-        </GlassMenuTrigger>
-      </Tooltip>
+      <GlassButtonGroup aria-label="Persona" size="sm" className="ai-persona-glass min-w-0 max-w-[12rem] bg-raised text-fg">
+        <Tooltip label={tip} disabled={open}>
+          <GlassMenuTrigger asChild>
+            <GlassButtonGroupItem
+              onKeyDown={escape}
+              data-testid="ai-persona"
+              data-aira-header={state}
+              aria-label={`Assistant persona: ${active.name}${readOnly ? '. Read-only: can read and explain, not change' : ''}`}
+              className="min-w-0 gap-2 pl-1 pr-2.5 text-sm! font-semibold!"
+            >
+              <Aira state={state} avatar={active.avatar} lock={readOnly} size={26} />
+              <span data-persona-name="" className="min-w-0 truncate">{active.name}</span>
+              <ChevronDown aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
+            </GlassButtonGroupItem>
+          </GlassMenuTrigger>
+        </Tooltip>
+      </GlassButtonGroup>
       <GlassMenuContent align="start" className="min-w-56" onKeyDown={escape}>
         <GlassMenuGroup>
           <GlassMenuLabel>Persona</GlassMenuLabel>

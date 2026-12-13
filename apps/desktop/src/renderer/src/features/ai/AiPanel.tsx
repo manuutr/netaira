@@ -150,7 +150,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
   }, [aiOpen, tab?.tabId, conversation])
 
   return (
-    <div className="relative flex h-full flex-col bg-surface" onDragOver={(e) => {
+    <div className="ai-panel relative flex h-full flex-col bg-surface" onDragOver={(e) => {
       if (!e.dataTransfer.types.includes('Files')) return
       e.preventDefault()
       // Images go to a question (imagesTo); anything else is a capture.
@@ -324,7 +324,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
           <PlatformNotice tab={tab} />
           <PendingDeviceCheck tab={tab} platformKnown={session.platform !== 'auto'} busy={running || waiting} />
           <DeviceFindings tabId={tab.tabId} sessionName={session.name} />
-          <div className={cn('border-t border-line py-2', AI_INSET)}>
+          <div className={cn('pb-3 pt-1', AI_INSET)}>
             {notConfigured ? (
               <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
             ) : (

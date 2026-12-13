@@ -13,7 +13,7 @@ export const headerPill =
 
 /** The composer field: rounded, the send button inside it. */
 export const composerField =
-  'relative flex flex-col gap-1 rounded-xl border border-line-input bg-raised p-2 transition-colors duration-[var(--dur-fast)] focus-within:border-accent'
+  'ai-glass ai-composer relative flex flex-col gap-1 rounded-xl border border-line-input bg-raised p-2 transition-colors duration-[var(--dur-fast)] focus-within:border-accent'
 
 /** A suggested question: a pill chip with a small icon. */
 export const suggestionChip =
@@ -34,4 +34,4 @@ export const composerAction =
   'size-8 shrink-0 rounded-full disabled:bg-hover disabled:text-fg-subtle [&_svg]:size-4'
 
 export const questionBubble =
-  'ml-auto w-fit max-w-[88%] rounded-xl rounded-br-sm bg-accent/10 px-3 py-2 text-sm leading-relaxed text-fg [overflow-wrap:anywhere]'
+  'ai-question ml-auto w-fit max-w-[88%] rounded-xl rounded-br-sm bg-accent/10 px-3 py-2 text-sm leading-relaxed text-fg [overflow-wrap:anywhere]'
