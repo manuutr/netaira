@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { downloadInstaller, installerAsset, linuxPackage, parseSums } from '../src/main/update/manual'
+import { downloadInstaller, installerAsset, linuxPackage, nsisCacheDir, parseSums } from '../src/main/update/manual'
 
 describe('installerAsset: the release file this install came from', () => {
   const v = '1.3.1'
@@ -37,6 +38,13 @@ describe('installerAsset: the release file this install came from', () => {
     expect(linuxPackage({}, () => 'pacman')).toBeNull()
     expect(linuxPackage({}, () => null)).toBeNull()
   })
+})
+
+it('reads the packaged NSIS cache directory, including a quoted scoped app name, without accepting paths', () => {
+  expect(nsisCacheDir("provider: github\nupdaterCacheDirName: '@netairadesktop-updater'\r\n")).toBe('@netairadesktop-updater')
+  expect(nsisCacheDir('updaterCacheDirName: netaira-updater')).toBe('netaira-updater')
+  expect(nsisCacheDir('updaterCacheDirName: ../other-updater')).toBeUndefined()
+  expect(nsisCacheDir('updaterCacheDirName: C:\\other-updater')).toBeUndefined()
 })
 
 describe('parseSums', () => {
@@ -81,6 +89,49 @@ describe('downloadInstaller', () => {
     expect(readdirSync(f.dir)).toEqual([file])
     expect(seen.at(-1)).toBe(100)
   })
+
+  for (const scenario of ['reuse', 'ignore range', 'wrong range', 'corrupt cache', 'missing map', 'oversize block', 'bad checksum'] as const) {
+    it('Windows differential update with ' + scenario, async () => {
+      const f = fake()
+      const oldDir = mkdtempSync(join(tmpdir(), 'netaira-cache-'))
+      dirs.push(oldDir)
+      const previous = { path: join(oldDir, 'installer.exe'), version: '1.3.0' }
+      const first = Buffer.alloc(100_000, 65)
+      const last = Buffer.alloc(100_000, 66)
+      const changed = Buffer.from('new')
+      const installer = Buffer.concat([first, changed, last])
+      const cached = Buffer.concat([scenario === 'corrupt cache' ? last : first, Buffer.from('old'), last])
+      writeFileSync(previous.path, cached)
+      const hash = createHash('sha256').update(installer).digest('hex')
+      const requests: string[] = []
+      const fetch = async (url: string, range?: string) => {
+        if (url.endsWith('SHA256SUMS.txt')) return new Response(`${scenario === 'bad checksum' ? sha : hash}  ${file}`)
+        if (url.endsWith('.blockmap')) {
+          if (scenario === 'missing map') return new Response(null, { status: 404 })
+          const old = url.endsWith('/v1.3.0/Netaira-1.3.0-win-x64.exe.blockmap')
+          const sizes = [scenario === 'oversize block' ? 1e12 : first.length, 3, last.length]
+          const map = { version: '2', files: [{ offset: 0, sizes, checksums: ['a', old ? 'b' : 'c', 'd'] }] }
+          return new Response(new Uint8Array(gzipSync(JSON.stringify(map))))
+        }
+        requests.push(range ?? 'full')
+        if (!range || scenario === 'ignore range') return new Response(new Uint8Array(installer))
+        const span = scenario === 'wrong range' ? '0-2' : '100000-100002'
+        return new Response(new Uint8Array(changed), { status: 206, headers: { 'Content-Range': `bytes ${span}/${installer.length}` } })
+      }
+      const result = downloadInstaller({ fetch, dir: f.dir, previous }, { base, version: '1.3.1', file })
+      if (scenario === 'bad checksum') {
+        await expect(result).rejects.toThrow(/checksum/)
+        expect(readdirSync(f.dir)).toEqual([])
+      } else {
+        expect(readFileSync(await result).equals(installer)).toBe(true)
+        expect(readdirSync(f.dir)).toEqual([file])
+      }
+      expect(readFileSync(previous.path).equals(cached)).toBe(true)
+      const range = 'bytes=100000-100002'
+      expect(requests).toEqual(scenario === 'reuse' ? [range] :
+        scenario === 'missing map' || scenario === 'oversize block' ? ['full'] : [range, 'full'])
+    })
+  }
 
   it('a stalled download ends with an error and leaves nothing behind', async () => {
     const f = fake()

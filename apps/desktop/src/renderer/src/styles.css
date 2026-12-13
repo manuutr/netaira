@@ -753,6 +753,14 @@
   app-region: no-drag;
 }
 
+/* The notification popover stays open even when empty. Its viewport-sized backdrop inherits
+   no-drag and cancels Windows caption hit testing across the title bar. Only the popup itself
+   should subtract from the drag region. Leave the backdrop neutral, even over controls. */
+[popover]::backdrop {
+  -webkit-app-region: initial;
+  app-region: initial;
+}
+
 /* The kit's menus and lists are sized for a touch page (15 px text, 40 px rows); in Netaira they take the
    density of the app's own menus. The engine measures the DOM, so the glass follows. Popovers keep theirs. */
 [data-glass-popup]:has([role=menuitem], [role=menuitemradio], [role=menuitemcheckbox], [role=option]) {

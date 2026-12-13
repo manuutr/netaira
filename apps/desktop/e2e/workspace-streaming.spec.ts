@@ -59,6 +59,11 @@ test('the workspace chat streams its answer: the field leaves on the first words
   await expect(answers.first()).toContainText('should come up', { timeout: 20_000 })
   await expect(log.getByText('Esc to stop')).toHaveCount(0)
 
+  await log.getByRole('button', { name: 'Copy answer' }).click()
+  await expect(log.getByRole('button', { name: 'Copied', exact: true })).toBeVisible()
+  const copied = await page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get(): string } } }).__netairaTest.clipboard.get())
+  expect(copied).toBe(ANSWER(1))
+
   // Scrolled up mid-answer: the view holds and Jump to latest takes the reader back.
   llm.ollama.script.push({ text: ANSWER(2), tokenMs: 30 })
   await input.fill('And after that?')

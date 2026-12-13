@@ -50,6 +50,8 @@ In **Settings › Updates & privacy**, choose **Check now** or enable scheduled 
 
 Unsigned builds and every Linux package tell you when a newer release is available. Press **Update** in **Settings › Updates & privacy**: Netaira downloads the installer for your system from the GitHub release and checks it against the release's `SHA256SUMS.txt`. On Windows and macOS, **Install now** opens the installer and closes Netaira (only with no session open). On Linux the AppImage, deb or rpm goes to your Downloads folder, and Settings shows the command that installs it. Nothing downloads until you press Update. On signed Windows builds with a configured publisher, and signed Developer ID macOS builds, Netaira downloads the update in the background and installs it when you quit. An explicit restart waits until you close any live device sessions.
 
+Starting with 1.9.8, Windows and signed macOS builds can reuse parts of the previous installer. Netaira needs a matching cached installer and block maps on both releases. If either is missing or your network does not support partial downloads, it downloads the full file. The update from 1.9.7 still needs a full download. On Windows, **Install now** reuses the existing installation folder.
+
 The public packages check GitHub Releases anonymously. If you previously installed a private build, install the public package once to switch feeds. [Release downloads](https://github.com/manuutr/netaira/releases) · [Update feed configuration](../SIGNING.md#update-feed)
 
 ## First run

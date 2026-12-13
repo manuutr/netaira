@@ -10,6 +10,21 @@ test('title bar keeps its drag region and window controls, with all connections 
   await hop.connect('core-sw1')
   const region = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).getPropertyValue('-webkit-app-region'))
   expect(await region('[data-titlebar]')).toBe('drag')
+  expect(await region('[data-titlebar-drag]')).toBe('drag')
+  // A non-interactive backdrop can still erase the native caption region across the window.
+  // Exercise a real top-layer popover even on machines using the plain notification renderer.
+  const regions = await page.evaluate(() => {
+    const popup = document.createElement('div')
+    popup.popover = 'manual'
+    document.body.append(popup)
+    try {
+      popup.showPopover()
+      return [getComputedStyle(popup).getPropertyValue('app-region'), getComputedStyle(popup, '::backdrop').getPropertyValue('app-region')]
+    } finally {
+      popup.remove()
+    }
+  })
+  expect(regions).toEqual(['no-drag', 'none'])
   await expect(page.locator('[data-titlebar] [role=tab]')).toHaveCount(0)
   await expect(page.locator('#sidebar').getByRole('tab', { name: 'core-sw1' })).toBeVisible()
   for (const name of ['Toggle session sidebar', 'Split right', 'New', 'Toggle Aira']) {

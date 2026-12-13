@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
-import { mkdir, readdir, rename, rm } from 'node:fs/promises'
+import { deltaBytes, MAX_INSTALLER_BYTES, type PreviousInstaller } from './delta'
+export { MAX_INSTALLER_BYTES } from './delta'
+import { mkdir, open, readdir, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { InstallerAction } from '@shared/privacy'
 
@@ -24,6 +25,11 @@ export interface InstallerFacts {
   arch: string
   /** Linux: how this copy was installed (`APPIMAGE`, else resources/package-type). */
   linuxPackage: LinuxPackage
+}
+
+// A single folder under LOCALAPPDATA. Scoped package names can be quoted in app-update.yml.
+export function nsisCacheDir(config: string): string | undefined {
+  return /^updaterCacheDirName:[ \t]*['"]?([\w@.-]+-updater)['"]?\s*$/m.exec(config)?.[1]
 }
 
 /** A version as the release feed gives it: never a path. */
@@ -70,7 +76,8 @@ export function parseSums(text: string): Map<string, string> {
 }
 
 export interface DownloadDeps {
-  fetch: (url: string) => Promise<Response>
+  fetch: (url: string, range?: string) => Promise<Response>
+  previous?: PreviousInstaller
   /** Owner-only folder for downloads; emptied of older installers before each one. */
   dir: string
   /** Give up when no byte arrives for this long (default a minute): a stalled download must end. */
@@ -84,8 +91,6 @@ function within<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
   return Promise.race([p, late]).finally(() => clearTimeout(t))
 }
 
-/** No installer is near this; a bigger answer is not ours. */
-export const MAX_INSTALLER_BYTES = 800 * 1024 * 1024
 const MAX_SUMS_BYTES = 64 * 1024
 
 /** https only, except loopback (the e2e test's local release server). */
@@ -98,14 +103,55 @@ export function allowedUrl(u: string): boolean {
   }
 }
 
-async function get(d: DownloadDeps, url: string): Promise<Response> {
+async function get(d: DownloadDeps, url: string, range?: string): Promise<Response> {
   if (!allowedUrl(url)) throw new Error('The release address is not https.')
-  const r = await within(d.fetch(url), d.idleMs ?? 60_000, 'The release server did not answer.')
-  if (!r.ok) throw new Error(`The release server answered ${r.status}.`)
+  const r = await within(d.fetch(url, range), d.idleMs ?? 60_000, 'The release server did not answer.')
+  if (!r.ok) {
+    void r.body?.cancel().catch(() => {})
+    throw new Error(`The release server answered ${r.status}.`)
+  }
   // GitHub answers with a redirect to its file host. Where the fetch reports where it ended (Node's
   // does; main's httpsOnlyFetch checks every hop instead), the end must be https too.
   if (r.url && !allowedUrl(r.url)) throw new Error('The download was redirected away from https.')
   return r
+}
+
+async function* chunks(d: DownloadDeps, res: Response, limit: number) {
+  if (!res.body) throw new Error('The download was empty.')
+  const reader = res.body.getReader()
+  let got = 0
+  try {
+    if (Number(res.headers.get('content-length')) > limit) throw new Error('The download is larger than expected.')
+    for (;;) {
+      const { done, value } = await within(reader.read(), d.idleMs ?? 60_000, 'The download stalled.')
+      if (done) return
+      got += value.byteLength
+      if (got > limit) throw new Error('The download is larger than expected.')
+      yield value
+    }
+  } finally {
+    void reader.cancel().catch(() => {})
+  }
+}
+
+async function metadata(d: DownloadDeps, url: string, limit: number): Promise<Buffer> {
+  const parts = []
+  for await (const chunk of chunks(d, await get(d, url), limit)) parts.push(chunk)
+  return Buffer.concat(parts)
+}
+
+async function save(part: string, bytes: AsyncIterable<Uint8Array>, expected: string) {
+  const out = await open(part, 'wx', 0o600)
+  const hash = createHash('sha256')
+  try {
+    for await (const chunk of bytes) {
+      await out.writeFile(chunk)
+      hash.update(chunk)
+    }
+  } finally {
+    await out.close()
+  }
+  if (hash.digest('hex') !== expected) throw new Error('The download does not match the release checksum. It was deleted.')
 }
 
 /**
@@ -118,9 +164,7 @@ export async function downloadInstaller(
 ): Promise<string> {
   if (!VERSION.test(o.version) || !/^[\w.-]+$/.test(o.file)) throw new Error('Unexpected release file name.')
   const root = `${o.base.replace(/\/+$/, '')}/download/v${encodeURIComponent(o.version)}`
-  const sumsRes = await get(d, `${root}/SHA256SUMS.txt`)
-  const sumsText = await sumsRes.text()
-  if (sumsText.length > MAX_SUMS_BYTES) throw new Error('SHA256SUMS.txt is too large.')
+  const sumsText = (await metadata(d, `${root}/SHA256SUMS.txt`, MAX_SUMS_BYTES)).toString('utf8')
   const expected = parseSums(sumsText).get(o.file)
   if (!expected) throw new Error(`${o.file} is not listed in the release checksums.`)
 
@@ -128,37 +172,51 @@ export async function downloadInstaller(
   // One installer at a time: drop older downloads and leftovers.
   for (const name of await readdir(d.dir).catch(() => [] as string[])) await rm(join(d.dir, name), { force: true, recursive: true })
 
-  const res = await get(d, `${root}/${o.file}`)
-  const total = Number(res.headers.get('content-length') ?? 0)
-  if (total > MAX_INSTALLER_BYTES) throw new Error('The installer is larger than expected.')
-  if (!res.body) throw new Error('The download was empty.')
+  const url = `${root}/${o.file}`
   const part = join(d.dir, `${o.file}.part`)
-  const hash = createHash('sha256')
-  const out = createWriteStream(part, { mode: 0o600 })
-  let got = 0
   let shown = -1
-  const reader = res.body.getReader()
-  try {
-    for (;;) {
-      const { done, value } = await within(reader.read(), d.idleMs ?? 60_000, 'The download stalled.')
-      if (done) break
-      got += value.byteLength
-      if (got > MAX_INSTALLER_BYTES) throw new Error('The installer is larger than expected.')
-      hash.update(value)
-      if (!out.write(value)) await new Promise<void>((r) => out.once('drain', () => r()))
-      const pct = total > 0 ? Math.min(99, Math.floor((got / total) * 100)) : 0
-      if (pct !== shown) o.onProgress?.((shown = pct))
-    }
-    await new Promise<void>((resolve, reject) => out.end((e?: Error | null) => (e ? reject(e) : resolve())))
-  } catch (e) {
-    await reader.cancel().catch(() => undefined)
-    out.destroy()
-    await rm(part, { force: true })
-    throw e
+  const progress = (percent: number) => {
+    if (percent !== shown) o.onProgress?.((shown = percent))
   }
-  if (hash.digest('hex') !== expected) {
-    await rm(part, { force: true })
-    throw new Error('The download does not match the release checksum. It was deleted.')
+  async function* range(start: number, end: number, size: number) {
+    const res = await get(d, url, `bytes=${start}-${end - 1}`)
+    if (res.status !== 206 || res.headers.get('content-range') !== `bytes ${start}-${end - 1}/${size}`) {
+      void res.body?.cancel().catch(() => {})
+      throw new Error('The server did not send the requested installer range.')
+    }
+    yield* chunks(d, res, end - start)
+  }
+  async function* full() {
+    const res = await get(d, url)
+    const total = Number(res.headers.get('content-length'))
+    let got = 0
+    for await (const chunk of chunks(d, res, MAX_INSTALLER_BYTES)) {
+      got += chunk.length
+      yield chunk
+      progress(total > 0 ? Math.min(99, Math.floor(got * 100 / total)) : 0)
+    }
+  }
+  const previous = d.previous
+  let reconstructed = false
+  if (previous && VERSION.test(previous.version) && /^Netaira-[\w.-]+-win-(x64|arm64)\.exe$/.test(o.file)) {
+    const old = url.replace(`/v${o.version}/Netaira-${o.version}-`, `/v${previous.version}/Netaira-${previous.version}-`)
+    const map = (file: string) => metadata(d, file + '.blockmap', 4 * 1024 * 1024)
+    try {
+      await save(part, deltaBytes(previous.path, async () => [await map(old), await map(url)], range, progress), expected)
+      reconstructed = true
+    } catch {
+      // Missing maps, changed cache, proxy ignoring Range, or any checksum mismatch.
+      await rm(part, { force: true })
+      progress(0)
+    }
+  }
+  if (!reconstructed) {
+    try {
+      await save(part, full(), expected)
+    } catch (err) {
+      await rm(part, { force: true })
+      throw err
+    }
   }
   const final = join(d.dir, o.file)
   await rename(part, final)

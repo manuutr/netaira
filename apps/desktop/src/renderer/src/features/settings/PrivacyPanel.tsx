@@ -42,6 +42,7 @@ export function updateLine(u: UpdateStatus): string {
 
 /** What happens next with a downloaded installer: Windows and macOS open it, Linux names the step. */
 function fetchedNext(action: InstallerAction, file: string): string {
+  if (action === 'install' && file.endsWith('.exe')) return 'Install now closes Netaira and updates it in its existing folder.'
   if (action === 'install') return 'Install closes Netaira and opens the installer.'
   if (file.endsWith('.deb')) return `It is in your Downloads folder. Install it with: sudo apt install ./${file}`
   if (file.endsWith('.rpm')) return `It is in your Downloads folder. Install it with: sudo dnf install ./${file}`
@@ -210,7 +211,7 @@ export function PrivacyPanel(): React.JSX.Element {
             )}
           </div>
         </Row>
-        <Row label="" hint={ready ? 'Restart works only with no session open.' : fetched?.action === 'install' ? 'Install works only with no session open.' : offer ? 'Downloads the installer from the GitHub release and checks it against the release checksums. You run it.' : undefined}>
+        <Row label="" hint={ready ? 'Restart works only with no session open.' : fetched?.action === 'install' ? 'Install works only with no session open.' : offer ? 'Downloads the update from GitHub and checks its checksum. You choose when to install.' : undefined}>
           <div className="flex items-center gap-2">
             <Button size="sm" disabled={locks.updatesDisabled || busy === 'check' || update?.state.kind === 'checking' || update?.state.kind === 'downloading'} onClick={() => void checkNow()}>
               Check now

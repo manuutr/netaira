@@ -3,6 +3,7 @@ import { useLocks } from '../trust/store'
 import { Tooltip } from '../../design'
 import { glassEscape } from '../../design/glass-escape'
 import { GlassButtonGroup, GlassButtonGroupItem } from '../../components/liquid-glass'
+import { ChevronDown } from 'lucide-react'
 import { GlassMenu, GlassMenuContent, GlassMenuGroup, GlassMenuItem, GlassMenuLabel, GlassMenuRadioGroup, GlassMenuRadioItem, GlassMenuSeparator, GlassMenuTrigger } from '../../components/liquid-glass/glass-menu'
 import { openSettings } from '../../lib/settings-nav'
 import { PersonaAvatar } from './PersonaDialog'
@@ -11,8 +12,8 @@ import type { AiraState } from './aira-state'
 import { activatePersona, duplicatePersona, openPersonaGallery, usePersonaDialog, usePersonas } from './personas'
 
 /**
- * The assistant panel's title: the active persona's avatar and name. Its glass grows into a menu
- * (Liquid Glass: Grow) to switch persona, edit the active one or make a new one. The panel's
+ * The assistant panel title opens the persona menu
+ * to switch persona, edit the active one or make a new one. The panel's
  * accessible name stays "Assistant".
  */
 export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: AiraState; readOnly?: boolean }): React.JSX.Element {
@@ -26,7 +27,7 @@ export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: Aira
   const tip = readOnly ? READ_ONLY_BADGE : `${active.name}: ${AIRA_STATE_TEXT[state].toLowerCase()}`
   return (
     <GlassMenu open={open} onOpenChange={setOpen}>
-      <GlassButtonGroup aria-label="Persona" size="sm" className="min-w-0 max-w-[12rem] bg-raised text-fg">
+      <GlassButtonGroup aria-label="Persona" size="sm" className="ai-persona-glass min-w-0 max-w-[12rem] bg-raised text-fg">
         <Tooltip label={tip} disabled={open}>
           <GlassMenuTrigger asChild>
             <GlassButtonGroupItem
@@ -34,11 +35,11 @@ export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: Aira
               data-testid="ai-persona"
               data-aira-header={state}
               aria-label={`Assistant persona: ${active.name}${readOnly ? '. Read-only: can read and explain, not change' : ''}`}
-              className="min-w-0 gap-1.5 pl-0.5 pr-2.5 text-xs! @[22rem]:text-sm!"
+              className="min-w-0 gap-2 pl-1 pr-2.5 text-sm! font-semibold!"
             >
-              {/* Aira, live (G2): 24 px in the glass, 22 in a narrow panel (the class wins over the inline size). The pill is the affordance: no chevron. */}
-              <Aira state={state} avatar={active.avatar} lock={readOnly} size={24} className="size-[22px]! @[22rem]:size-6!" />
+              <Aira state={state} avatar={active.avatar} lock={readOnly} size={26} />
               <span data-persona-name="" className="min-w-0 truncate">{active.name}</span>
+              <ChevronDown aria-hidden className="size-3.5 shrink-0 text-fg-muted" />
             </GlassButtonGroupItem>
           </GlassMenuTrigger>
         </Tooltip>

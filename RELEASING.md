@@ -25,7 +25,7 @@ Git tags use `vX.Y.Z`. The GitHub release title is the version alone, for exampl
    - runs typecheck, unit tests and e2e on Linux, Windows and macOS;
    - packages on each OS and arch on native runners: Linux x64 and arm64 (`ubuntu-24.04-arm`), Windows x64 and arm64 (`windows-11-arm`), and macOS (one run for Apple Silicon and Intel). Each job checks the native modules and the CPU of the packaged binary, the fuses, and runs `--smoke` on its own arch. It signs where the secrets exist, see [docs/SIGNING.md](docs/SIGNING.md);
    - merges the Windows arm64 update feed into `latest.yml` and `beta.yml` (`scripts/release/cli.mjs merge`; see "Release files" below);
-   - writes one **draft** release with the installers, the update feeds (`latest*.yml`, `beta*.yml`), `SHA256SUMS.txt` and, with a GPG key, `.asc` signatures. The macOS zips (what Squirrel.Mac installs) are included only for a Developer ID build, and no block maps are published: without them a signed auto-update downloads in full.
+   - writes one **draft** release with the installers, the update feeds (`latest*.yml`, `beta*.yml`), `SHA256SUMS.txt` and, with a GPG key, `.asc` signatures. The macOS zips (what Squirrel.Mac installs) are included only for a Developer ID build. Publish the matching `.exe.blockmap` and `.zip.blockmap` files with each release. Windows and signed macOS updates can reuse unchanged blocks when both versions have maps. If you re-sign an installer after packaging, regenerate its map or remove it before uploading.
 
    As @manuutr, review the files and their checksums in the draft, then choose **Publish release**. A workflow rerun cannot replace an existing release. If an upload was interrupted, inspect the draft and add the missing verified assets before publishing.
 
