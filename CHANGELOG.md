@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.8 · 2026-12-12
+
+- **Window dragging works again on Windows.** Invisible popover backdrops no longer intercept the draggable area of the title bar.
+- **Aira is easier to read and use.** Workspace and device chats separate your questions from replies, bring attachments and model selection into the composer, and let you copy a finished answer with its Markdown intact. Glass accents return to the persona menu and composer.
+- **Opening and closing Aira takes less layout work.** The terminal stays at its native scale while the panel slides, and the connection form stays centered in an empty workspace.
+
 ## 1.9.7 · 2026-12-12
 
 - **Closing Files returns the keyboard to the terminal.** Resizing the Files panel and immediately pressing Enter on its divider could leave the panel marked open after it collapsed. The toolbar and keyboard shortcut now follow the panel’s actual state.
