@@ -13,7 +13,7 @@ export const headerPill =
 
 /** The composer field: rounded, the send button inside it. */
 export const composerField =
-  'flex items-end gap-1.5 rounded-xl border border-line-input bg-raised p-1.5 transition-colors duration-[var(--dur-fast)] focus-within:border-accent'
+  'relative flex flex-col gap-1 rounded-xl border border-line-input bg-raised p-2 transition-colors duration-[var(--dur-fast)] focus-within:border-accent'
 
 /** A suggested question: a pill chip with a small icon. */
 export const suggestionChip =
@@ -23,6 +23,15 @@ export const suggestionChip =
 export const ghostChip =
   'inline-flex max-w-full items-center gap-1 rounded-md border border-line px-2 py-1 text-left text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:border-line-strong hover:bg-hover hover:text-fg active:bg-active'
 
-/** An attach control under the composer: icon and label, icon only when the panel is narrow. */
+/** An attach control inside the composer: icon and label, icon only when the panel is narrow. */
 export const attachButton =
   'flex h-7 shrink-0 items-center gap-1.5 rounded-md px-1.5 text-xs text-fg-muted transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none disabled:text-fg-subtle'
+
+export const composerInput =
+  'max-h-40 min-h-10 w-full resize-none [field-sizing:content] bg-transparent px-1 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none'
+
+export const composerAction =
+  'size-8 shrink-0 rounded-full disabled:bg-hover disabled:text-fg-subtle [&_svg]:size-4'
+
+export const questionBubble =
+  'ml-auto w-fit max-w-[88%] rounded-xl rounded-br-sm bg-accent/10 px-3 py-2 text-sm leading-relaxed text-fg [overflow-wrap:anywhere]'

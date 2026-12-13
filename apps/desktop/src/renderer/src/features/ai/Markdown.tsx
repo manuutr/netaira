@@ -150,5 +150,5 @@ function block(b: Block, k: string, citeIn: CiteIn, tabId?: string): ReactNode {
 // the terminals (lib/cite). A new answer, tab or terminal output re-renders it as usual.
 export const Markdown = memo(function Markdown({ text, tabId, citeIn }: { text: string; tabId?: string; citeIn?: readonly string[] }): React.JSX.Element {
   const scope = citeIn ?? (tabId ? [tabId] : undefined)
-  return <div className="selectable text-sm leading-[1.6] text-fg-muted">{parseMarkdown(text).map((b, i) => block(b, String(i), scope, tabId))}</div>
+  return <div className="selectable text-sm leading-[1.6] text-fg">{parseMarkdown(text).map((b, i) => block(b, String(i), scope, tabId))}</div>
 })

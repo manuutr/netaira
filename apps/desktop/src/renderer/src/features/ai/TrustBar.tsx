@@ -75,7 +75,7 @@ export function TrustBar({ settings, usage, suggest }: { settings: Settings; usa
   // The words already name the provider ("Can't reach Anthropic"): the label is not said twice.
   const named = problem.level !== 'none' && problem.text.includes(providerName(settings.aiProvider))
   return (
-    <div data-testid="ai-trust" className="@container flex h-7 items-center gap-2 border-b border-line px-3 text-2xs text-fg-muted">
+    <div data-testid="ai-trust" className="@container flex min-h-8 items-center gap-2 border-b border-line px-3 pb-1 text-xs text-fg-muted">
       <Tooltip label={`Prompts go to ${dest.detail}. ${dest.local ? 'They stay on this machine.' : 'Netaira masks recognized device names, interface descriptions and secrets before sending. Route addresses and free text can still be visible.'}${fresh ? ` ${fresh.message}.` : ''} Click to check again.`}>
         <button data-testid="ai-destination" data-local={dest.local} onClick={() => void checkHealth()} className="flex min-w-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-1 transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active">
           {problem.level === 'warn' ? <span role="img" aria-label="needs attention" className="size-2 shrink-0 rounded-full bg-warn" /> : <StatusDot state={state} />}
@@ -103,8 +103,9 @@ export function TrustBar({ settings, usage, suggest }: { settings: Settings; usa
       <span className="ml-auto" />
       {usage && <BudgetMeter usage={usage} />}
       <Tooltip label="What left this machine: every request sent to the model, as sent.">
-        <Button variant="ghost" size="icon-sm" className="shrink-0" aria-label="What left this machine" data-testid="ai-egress" onClick={() => useTrust.getState().openEgress(true)}>
+        <Button variant="ghost" size="sm" className="shrink-0 px-1" aria-label="Request history, what left this machine" data-testid="ai-egress" onClick={() => useTrust.getState().openEgress(true)}>
           <ArrowUpFromLine />
+          {!usage && !suggestMode && problem.level === 'none' && <span className="hidden @[20rem]:inline">Request history</span>}
         </Button>
       </Tooltip>
     </div>

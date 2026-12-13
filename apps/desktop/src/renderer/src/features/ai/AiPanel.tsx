@@ -12,6 +12,7 @@ import { AssistantComposer } from './AssistantComposer'
 import { AiSetup } from './AiSetup'
 import { ScreenQuestions } from './ScreenQuestions'
 import { StreamingAnswer } from './StreamingAnswer'
+import { CopyAnswer } from './CopyAnswer'
 import { Markdown } from './Markdown'
 import { ProposalCard } from './ProposalCard'
 import { useAi, type Entry } from './store'
@@ -33,7 +34,7 @@ import { CaptureChat } from '../packets/CaptureChat'
 import { attachCapture, usePackets } from '../packets/store'
 import { attachImages, isImageFile } from './images'
 import { CAPTURE_DRAFT, WORKSPACE_DRAFT } from './drafts'
-import { AI_INSET } from './look'
+import { AI_INSET, questionBubble } from './look'
 import { useAiraState, useWorkspaceAiraState } from './useAiraState'
 import { MissingModel } from './MissingModel'
 import { DocumentSources } from './DocumentSources'
@@ -184,7 +185,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
       if (rest[0]) void attachCapture(rest[0])
     }}>
       {dragging && <div className="pointer-events-none absolute inset-1 z-10 grid place-items-center rounded-md border border-dashed border-accent bg-surface/95 text-sm font-medium text-fg">{dragging === 'images' ? `Drop images to ask about them${imagesTo === 'device' && session ? ` (${session.name})` : ''}` : 'Drop a PCAP or PCAPNG'}</div>}
-      <PanelHeader title={<PersonaMenu state={airaState} readOnly={readOnly} />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-11 gap-0.5 @[22rem]:gap-1', AI_INSET)}>
+      <PanelHeader title={<PersonaMenu state={airaState} readOnly={readOnly} />} titleClassName="mr-auto min-w-0 flex-initial overflow-visible" className={cn('@container h-12 gap-0.5 @[22rem]:gap-1', settings?.aiConfigured && !(session || captureId || captureChat) && 'border-b-0', AI_INSET)}>
         <Tooltip label="Attach packet capture"><Button variant="ghost" size="icon-sm" aria-label="Attach packet capture" disabled={captureBusy} onClick={() => void attachCapture()}><FileUp /></Button></Tooltip>
         {/* G10: read-only has one control, in the status bar; here it shows as Aira's lock and pose. The model is picked only in the composer (F18). */}
         {conversation === 'device' && tab && entries.length > 0 && (
@@ -240,8 +241,8 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
               switch (e.kind) {
                 case 'user':
                   return (
-                    <div key={e.id} data-entry="user" className="border-t border-line pt-3 text-sm text-fg animate-evidence-in first:border-0 first:pt-0">
-                      <div className="mb-0.5 text-2xs font-medium text-fg-subtle">You</div>
+                    <div key={e.id} data-entry="user" className={cn(questionBubble, 'animate-evidence-in')}>
+                      <div className="sr-only">You</div>
                       {e.images && e.images.length > 0 && (
                         <div className="mb-1 flex flex-wrap gap-1.5" data-testid="user-images">
                           {e.images.map((src, n) => <img key={n} src={src} alt={`Attached image ${n + 1}`} className="h-16 max-w-28 rounded border border-line object-cover" />)}
@@ -262,6 +263,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
                       {(i === 0 || entries[i - 1]?.kind === 'user') && e.persona && e.persona.name !== persona.name && <div data-persona-label="" className="-mb-1 text-2xs font-medium text-fg-subtle">{e.persona.name}</div>}
                       {e.thinking && <ThinkingBlock text={e.thinking} live={running && i === entries.length - 1 && !e.text} />}
                       {e.text && (running && i === entries.length - 1 ? <StreamingAnswer text={e.text} /> : <Markdown text={e.text} tabId={tab.tabId} />)}
+                      {e.text && !(running && i === entries.length - 1) && <CopyAnswer text={e.text} />}
                       {!(running && i === entries.length - 1) && <DocumentSources key={e.id} {...answerSources(entries, i)} />}
                     </div>
                   )

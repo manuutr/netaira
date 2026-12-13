@@ -86,7 +86,7 @@ export function AttachImageButton({ draftKey, focus }: { draftKey: string; focus
     <>
       <Tooltip label="Attach image" side="top">
         <button type="button" disabled={images.length >= IMAGE_LIMITS.perMessage} className={attachButton} onClick={() => file.current?.click()}>
-          <ImagePlus aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">Attach image</span>
+          <ImagePlus aria-hidden className="size-4" /><span className="sr-only @min-[350px]/attach:not-sr-only">Attach image</span>
         </button>
       </Tooltip>
       <input ref={file} data-testid="image-file" type="file" multiple accept={IMAGE_MEDIA_TYPES.join(',')} className="hidden" onChange={(e) => {

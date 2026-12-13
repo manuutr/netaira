@@ -1,7 +1,7 @@
 /*
  * AI colour and glass (docs/design/VISUAL-DIRECTION.md, "AI colour and glass (1.4)").
  * Only AI presence surfaces use this file: the Ask Netaira bar and card, its pane edge, the live
- * orb, the inline AI chips, the composer's focus ring and the "assistant at the wheel" rail.
+ * orb, the inline AI chips and the "assistant at the wheel" rail.
  * The terminal, sidebar, menus, dialogs and every safety control stay solid and single-accent.
  *
  * Cost: only opacity, transform/rotate and the registered --ai-angle animate; no JS frames.
@@ -142,24 +142,6 @@
 .ai-orb.ai-orb-live { box-shadow: var(--ai-glow); animation: ai-spin 3.2s linear infinite, breathe 2.4s ease-in-out infinite; }
 .contrast .ai-orb { background: var(--c-accent); }
 
-/* ---------- Composer focus ---------- */
-
-/* The assistant composer: a faint gradient ring while it has focus (over the accent border). */
-.ai-focus::after {
-  content: '';
-  position: absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1px;
-  background: var(--ai-gradient-linear);
-  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  mask-composite: exclude;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-std);
-}
-.ai-focus:focus-within::after { opacity: 0.85; }
-.contrast .ai-focus:focus-within::after { opacity: 1; }
 
 /* ---------- Assistant at the wheel ---------- */
 

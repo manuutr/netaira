@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
 import { Button, cn, Tooltip, PlatformChip } from '../../design'
-import { attachButton, composerField, ghostChip } from './look'
+import { attachButton, composerAction, composerField, composerInput, ghostChip } from './look'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { outputExcerpt } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
@@ -129,7 +129,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
       )}
       <ImageChips draftKey={tabId} focus={focusInput} />
       {/* Dropped images reach this draft through the panel's drop handler (AiPanel.tsx). */}
-      <div className={cn('ai-focus relative', composerField)}>
+      <div className={composerField}>
         {mOpen && <MentionList id="composer-mentions" items={mItems} index={Math.min(mIndex, Math.max(0, mItems.length - 1))} onPick={pickMention} className="absolute bottom-full left-0 mb-1" />}
         <textarea
           ref={input}
@@ -161,7 +161,7 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
                 return
               }
             }
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
               send()
             }
@@ -169,35 +169,34 @@ export function AssistantComposer({ tabId, sessionName, running }: { tabId: stri
             if (e.key === 'Escape' && !running) terminals.get(tabId)?.focus()
           }}
           placeholder={`${asking}${roomy ? ' @ adds devices' : ''}`}
-          className="max-h-40 min-h-7 min-w-0 flex-1 resize-none [field-sizing:content] bg-transparent px-1.5 py-1 text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
+          className={composerInput}
         />
-        {running ? (
-          <Tooltip label="Stop">
-            <Button size="icon-sm" variant="secondary" aria-label="Stop" className="rounded-lg" onClick={() => useAi.getState().cancel(tabId)}>
-              <CircleStop />
-            </Button>
+        <div className="@container/attach flex min-w-0 items-center gap-1">
+          <Tooltip label={attachment ? 'Replace attached output' : 'Attach command output'} side="top">
+            <button type="button" className={attachButton} onClick={attach}>
+              <Paperclip aria-hidden className="size-4" /><span className="sr-only @min-[560px]/attach:not-sr-only">{attachment ? 'Replace attached output' : 'Attach command output'}</span>
+            </button>
           </Tooltip>
-        ) : (
-          <Button size="icon-sm" variant="primary" aria-label="Send" className="rounded-lg disabled:bg-hover disabled:text-fg-subtle" disabled={!draft.trim() || !!blind} onClick={() => send()}>
-            <ArrowUp />
-          </Button>
-        )}
+          <AttachImageButton draftKey={tabId} focus={focusInput} />
+          {settings?.aiConfigured && <ModelPill settings={settings} />}
+          {running ? (
+            <Tooltip label="Stop">
+              <Button size="icon-sm" variant="secondary" aria-label="Stop" className={composerAction} onClick={() => useAi.getState().cancel(tabId)}>
+                <CircleStop />
+              </Button>
+            </Tooltip>
+          ) : (
+            <Button size="icon-sm" variant="primary" aria-label="Send" className={composerAction} disabled={!draft.trim() || !!blind} onClick={() => send()}>
+              <ArrowUp />
+            </Button>
+          )}
+        </div>
       </div>
       {(attachment || images.length > 0) && hasMentions(draft) && (
         <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Remove the {attachment ? 'attachment' : 'images'} to ask across devices.</p>
       )}
       <ImageStatus draftKey={tabId} />
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
-      {/* The attach row: icon and label; icons only when the panel is narrow (the label stays for screen readers, a tooltip for the pointer). */}
-      <div className="@container/attach mt-1 flex min-w-0 items-center gap-1">
-        <Tooltip label={attachment ? 'Replace attached output' : 'Attach command output'} side="top">
-          <button type="button" className={attachButton} onClick={attach}>
-            <Paperclip aria-hidden className="size-4" /><span className="sr-only @min-[400px]/attach:not-sr-only">{attachment ? 'Replace attached output' : 'Attach command output'}</span>
-          </button>
-        </Tooltip>
-        <AttachImageButton draftKey={tabId} focus={focusInput} />
-        {settings?.aiConfigured && <ModelPill settings={settings} />}
-      </div>
     </>
   )
 }
