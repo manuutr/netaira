@@ -1,5 +1,5 @@
 import { app, crashReporter, net, shell } from 'electron'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { hostname, userInfo } from 'node:os'
 import { readFileSync } from 'node:fs'
 import { chmod, copyFile, rm } from 'node:fs/promises'
@@ -13,7 +13,7 @@ import type { SettingsService } from './settings'
 import { CrashReporting, ensurePrivateDir } from './crash/service'
 import type { EgressLog } from './egress/store'
 import { UpdateService, type ManualInstaller, type UpdaterBackend } from './update/service'
-import { allowedUrl, downloadInstaller, installerAsset, linuxPackage } from './update/manual'
+import { allowedUrl, downloadInstaller, installerAsset, linuxPackage, nsisCacheDir } from './update/manual'
 import { decideUpdateMode, hasPublisherName } from './update/mode'
 import { registerPrivacyIpc } from './ipc/privacy'
 import { authenticodeVerifier } from './update/verify'
@@ -80,9 +80,10 @@ function packageType(): string | null {
  * redirect hop is https before following it. net.fetch would follow redirects without saying where
  * it ended up, and refuses `redirect: 'manual'`.
  */
-function httpsOnlyFetch(url: string): Promise<Response> {
+function httpsOnlyFetch(url: string, range?: string): Promise<Response> {
   return new Promise((resolve, reject) => {
     const req = net.request({ url, redirect: 'manual' })
+    if (range) req.setHeader('Range', range)
     req.on('redirect', (_status, _method, to) => {
       if (allowedUrl(to)) return req.followRedirect()
       req.abort()
@@ -99,6 +100,20 @@ function httpsOnlyFetch(url: string): Promise<Response> {
   })
 }
 
+// NSIS keeps its original installer in the updater cache, including on a first install.
+// Read the packaged directory name so renamed builds never borrow another app's cache.
+function previousInstaller() {
+  const local = process.env['LOCALAPPDATA']
+  if (process.platform !== 'win32' || !app.isPackaged || !local) return undefined
+  try {
+    const config = readFileSync(join(process.resourcesPath, 'app-update.yml'), 'utf8')
+    const dir = nsisCacheDir(config)
+    return dir ? { path: join(local, dir, 'installer.exe'), version: app.getVersion() } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The Update button's half in main (update/manual.ts): which file, where it goes (an owner-only
  * folder in the app's data), and how the system gets it. e2e: a local release server, and opening
@@ -110,7 +125,7 @@ function manualInstaller(e2e: boolean): ManualInstaller {
   return {
     asset: (version) => installerAsset(facts(), version),
     download: async (version, file, onProgress) => {
-      const path = await downloadInstaller({ fetch: httpsOnlyFetch, dir: join(app.getPath('userData'), 'updates') }, { base, version, file, onProgress })
+      const path = await downloadInstaller({ fetch: httpsOnlyFetch, previous: previousInstaller(), dir: join(app.getPath('userData'), 'updates') }, { base, version, file, onProgress })
       if (e2e || installerAsset(facts(), version)?.action !== 'show') return path
       // Linux: the package goes where the user looks for downloads, ready to run or install.
       const dest = join(app.getPath('downloads'), basename(path))
@@ -125,11 +140,21 @@ function manualInstaller(e2e: boolean): ManualInstaller {
         return
       }
       if (action === 'show') return void shell.showItemInFolder(path)
-      const err = await shell.openPath(path)
-      if (err) throw new Error(err)
+      if (process.platform === 'win32') {
+        // The user chose Install now. NSIS reuses the installed location and still shows its
+        // progress, finish page and any required system prompts. Never use silent mode here.
+        await new Promise<void>((resolve, reject) => {
+          const child = spawn(path, ['--updated'], { detached: true, stdio: 'ignore' })
+          child.once('error', reject)
+          child.once('spawn', () => { child.unref(); resolve() })
+        })
+      } else {
+        const err = await shell.openPath(path)
+        if (err) throw new Error(err)
+      }
       // The Windows installer replaces this app's files and the disk image holds its replacement:
       // let the system take over, then quit (no session is open: UpdateService.install checked).
-      if (action === 'install') setTimeout(() => app.quit(), 1500)
+      setTimeout(() => app.quit(), process.platform === 'win32' ? 0 : 1500)
     }
   }
 }

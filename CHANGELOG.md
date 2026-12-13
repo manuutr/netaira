@@ -5,6 +5,7 @@
 - **Window dragging works again on Windows.** Invisible popover backdrops no longer intercept the draggable area of the title bar.
 - **Aira is easier to read and use.** Workspace and device chats separate your questions from replies, bring attachments and model selection into the composer, and let you copy a finished answer with its Markdown intact. Glass accents return to the persona menu and composer.
 - **Opening and closing Aira takes less layout work.** The terminal stays at its native scale while the panel slides, and the connection form stays centered in an empty workspace.
+- **Smaller updates after 1.9.8.** Windows and signed macOS builds can reuse unchanged parts of a cached installer when both releases have block maps. Windows setup also skips the folder selection on updates. Upgrading from 1.9.7 still downloads the full installer.
 
 ## 1.9.7 · 2026-12-12
 

@@ -320,17 +320,18 @@ jobs:
         if: runner.os == 'macOS'
         env:
           SIGNED: ${{ secrets.MAC_CSC_LINK != '' && env.NETAIRA_DRY_RUN == '' }}
-        run: if [ "$SIGNED" != true ]; then rm -f apps/desktop/release/*.zip; fi
+        run: if [ "$SIGNED" != true ]; then rm -f apps/desktop/release/*.zip apps/desktop/release/*.zip.blockmap; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: netaira-${{ matrix.name }}
-          # The installers and the update feeds (latest*.yml / beta*.yml). No block maps: they only
-          # shorten signed auto-update downloads, and electron-updater downloads in full without them.
+          # Keep the NSIS and signed Mac zip maps so the next release can reuse unchanged blocks.
           path: |
             apps/desktop/release/*.AppImage
             apps/desktop/release/*.deb
             apps/desktop/release/*.rpm
             apps/desktop/release/*.exe
+            apps/desktop/release/*.exe.blockmap
+            apps/desktop/release/*.zip.blockmap
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
             apps/desktop/release/latest*.yml
