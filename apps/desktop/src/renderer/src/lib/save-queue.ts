@@ -54,6 +54,9 @@ export function queueSave(id: string, save: () => void, busy: () => boolean): vo
   }
 }
 
+/** Saves not finished yet (benchmarks wait for every one to land). */
+export const pendingSaves = (): number => jobs.size
+
 /** The tab is closing (it saves on its own) or gone: drop its pending save. */
 export function cancelSave(id: string): void {
   jobs.delete(id)

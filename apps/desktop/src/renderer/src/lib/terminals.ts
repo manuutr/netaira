@@ -1,4 +1,6 @@
 import { testClipboard } from './clipboard'
+import { glassOn } from '../design/glass'
+import { pendingSaves } from './save-queue'
 import type { Terminal } from '@xterm/xterm'
 import type { BlockController } from '../features/blocks/controller'
 
@@ -88,6 +90,9 @@ export function wireTerminalEvents(onState: Parameters<typeof window.netaira.ter
     const h = tabId ? terminals.get(tabId) : [...terminals.values()].at(-1)
     return h?.term ?? null
   },
+  /** Benchmarks: whether Liquid Glass draws, and scrollback saves still to land. */
+  glass: glassOn,
+  pendingSaves,
   /** Open tab ids, in creation order (benchmarks drive several tabs). */
   tabs(): string[] {
     return [...terminals.keys()]

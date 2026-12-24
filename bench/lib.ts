@@ -4,10 +4,11 @@
  * report.mjs turns into bench/results/<date>.json.
  */
 import { expect, type ElectronApplication, type Page } from '@playwright/test'
+import { spawn } from 'node:child_process'
 import { appendFileSync, mkdirSync, rmSync } from 'node:fs'
 import { loadavg } from 'node:os'
 import { join } from 'node:path'
-import { launchNetaira, showSessions, termTextOf, treeRow } from '../apps/desktop/e2e/fixtures'
+import { launchNetaira, showSessions, termTextOf, treeRow, waitForWorkspace } from '../apps/desktop/e2e/fixtures'
 import { makeEosDevice, makeIosDevice, startSim, startTelnetSim, type RunningSim } from '../packages/simulator/src/index.ts'
 
 export const RAW_DIR = join(__dirname, 'results', '.raw')
@@ -51,6 +52,7 @@ export interface Lab {
   app: ElectronApplication
   page: Page
   dir: string
+  /** With `isolate`, only `port` and `close` work (the device is in another process). */
   ios: RunningSim
   eos: RunningSim
   termText: () => Promise<string>
@@ -59,17 +61,35 @@ export interface Lab {
   close: () => Promise<void>
 }
 
+/** A simulator in its own process (sim-process.ts). */
+async function simProcess(kind: 'ios' | 'eos'): Promise<RunningSim> {
+  const p = spawn(process.execPath, [join(__dirname, 'sim-process.ts'), kind], { stdio: ['pipe', 'pipe', 'inherit'] })
+  const port = await new Promise<number>((resolve, reject) => {
+    p.stdout.on('data', (d: Buffer) => {
+      const m = /port (\d+)/.exec(String(d))
+      if (m) resolve(Number(m[1]))
+    })
+    p.on('exit', (c) => reject(new Error(`simulator exited with ${c}`)))
+  })
+  return { port, close: async () => void p.kill() } as unknown as RunningSim
+}
+
 /**
  * Netaira (the built `out/` app, e2e mode: hidden window, in-memory clipboard, stubbed dialogs)
  * with three seeded sessions on bench-enabled simulators: core-sw1 (IOS), dist-sw1 (EOS), telnet.
  */
-export async function lab(opts: { env?: Record<string, string>; renderer?: 'webgl' | 'dom' } = {}): Promise<Lab> {
-  const ios = await startSim({ device: makeIosDevice(), port: 0, bench: true })
-  const eos = await startSim({ device: makeEosDevice(), port: 0, bench: true })
+export async function lab(opts: { env?: Record<string, string>; renderer?: 'webgl' | 'dom'; /** Each device in its own process. */ isolate?: boolean; /** Liquid Glass off (default: as the GPU allows). */ glass?: 'off' } = {}): Promise<Lab> {
+  const ios = opts.isolate ? await simProcess('ios') : await startSim({ device: makeIosDevice(), port: 0, bench: true })
+  const eos = opts.isolate ? await simProcess('eos') : await startSim({ device: makeEosDevice(), port: 0, bench: true })
   const telnet = await startTelnetSim({ device: makeIosDevice(), port: 0 })
   const { app, page, dir } = await launchNetaira({ seedPorts: `${ios.port},${eos.port},${telnet.port}`, env: opts.env })
   if (opts.renderer === 'dom') await page.evaluate(() => localStorage.setItem('netaira:bench:renderer', 'dom'))
   else await page.evaluate(() => localStorage.removeItem('netaira:bench:renderer'))
+  if (opts.glass === 'off') {
+    await page.evaluate(() => localStorage.setItem('netaira:glass', 'off'))
+    await page.reload()
+    await waitForWorkspace(page)
+  }
   const termText = termTextOf(page)
   const open = async (name = 'core-sw1'): Promise<string> => {
     const before = await tabIds(page)

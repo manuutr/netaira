@@ -37,20 +37,21 @@ function rendererName(): string | null {
   }
 }
 
-/** Whether software glass was allowed for a test (e2e builds only). */
-function softwareAllowed(): boolean {
+/** A test's or benchmark's choice (e2e builds only): glass on software WebGL, or none at all. */
+function testChoice(): string | null {
   try {
-    return !!window.netaira?.testMode && localStorage.getItem('netaira:glass') === 'software'
+    return window.netaira?.testMode ? localStorage.getItem('netaira:glass') : null
   } catch {
-    return false
+    return null
   }
 }
 
 /** True when WebGL2 runs on a hardware GPU (or a test allowed software glass): the kit may draw. */
 export function glassGPU(): boolean {
   if (gpu !== null) return gpu
-  const name = rendererName()
-  gpu = name !== null && (!SOFTWARE.test(name) || softwareAllowed())
+  const choice = testChoice()
+  const name = choice === 'off' ? null : rendererName()
+  gpu = name !== null && (!SOFTWARE.test(name) || choice === 'software')
   return gpu
 }
 
