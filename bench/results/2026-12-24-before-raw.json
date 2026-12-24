@@ -1,0 +1,1911 @@
+{
+  "date": "2026-12-24T23:22:53.452Z",
+  "label": "before-raw",
+  "git": {
+    "sha": "d827ea0d",
+    "dirty": false
+  },
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "cores": 32,
+    "memGb": 31,
+    "load1End": 1.82
+  },
+  "context": {
+    "memory.processes": {
+      "main": 229.9140625,
+      "renderer": 1210.11328125,
+      "host": 146.73046875,
+      "gpu": 337.578125,
+      "other": 92.6171875,
+      "total": 2016.953125
+    },
+    "memory.renderers": {
+      "dom": 19,
+      "webgl": 1
+    },
+    "scroll.webgl.gpu": "ANGLE (Microsoft Corporation, D3D12 (Intel(R) UHD Graphics 770), OpenGL 4.1)",
+    "scroll.webgl.rasterization": "disabled_software",
+    "scroll.webgl.renderer": "webgl",
+    "scroll.webgl.buffer_lines": 100006,
+    "scroll.webgl.connected_tabs": 1,
+    "scroll.dom.gpu": "unknown",
+    "scroll.dom.rasterization": "disabled_software",
+    "scroll.dom.renderer": "dom",
+    "scroll.dom.buffer_lines": 100006,
+    "scroll.dom.connected_tabs": 1,
+    "recorder.selfcheck": {
+      "frames": 49,
+      "p50": 16.699999999999932,
+      "p95": 16.800000000000068,
+      "p99": 100,
+      "max": 100,
+      "dropped": 5,
+      "longTasks": 1,
+      "longTaskMs": 120,
+      "longFrames": 1,
+      "types": [
+        "element",
+        "event",
+        "first-input",
+        "interaction-contentful-paint",
+        "largest-contentful-paint",
+        "layout-shift",
+        "long-animation-frame",
+        "longtask",
+        "mark",
+        "measure",
+        "navigation",
+        "paint",
+        "resource",
+        "soft-navigation",
+        "visibility-state"
+      ]
+    },
+    "startup.packaged.samples": {
+      "first": [
+        {
+          "window": 417,
+          "paint": 546.800048828125,
+          "ready": 700.10009765625,
+          "palette": 788,
+          "main": {
+            "spawn": 22.044921875,
+            "whenReady": 282.05517578125,
+            "createWindow": 335.08154296875,
+            "readyToShow": 543.2099609375
+          }
+        },
+        {
+          "window": 380,
+          "paint": 500.10009765625,
+          "ready": 651.2001953125,
+          "palette": 744,
+          "main": {
+            "spawn": 15.214111328125,
+            "whenReady": 246.278564453125,
+            "createWindow": 300.617919921875,
+            "readyToShow": 497.781494140625
+          }
+        },
+        {
+          "window": 397,
+          "paint": 537.89990234375,
+          "ready": 687.099853515625,
+          "palette": 775,
+          "main": {
+            "spawn": 14.072021484375,
+            "whenReady": 247.9287109375,
+            "createWindow": 303.673095703125,
+            "readyToShow": 536.337158203125
+          }
+        },
+        {
+          "window": 366,
+          "paint": 494.60009765625,
+          "ready": 637.300048828125,
+          "palette": 727,
+          "main": {
+            "spawn": 14.882080078125,
+            "whenReady": 240.659423828125,
+            "createWindow": 286.745849609375,
+            "readyToShow": 492.10595703125
+          }
+        },
+        {
+          "window": 373,
+          "paint": 493.10009765625,
+          "ready": 638.900146484375,
+          "palette": 730,
+          "main": {
+            "spawn": 14.330078125,
+            "whenReady": 240.18212890625,
+            "createWindow": 293.89990234375,
+            "readyToShow": 489.3603515625
+          }
+        }
+      ],
+      "again": [
+        {
+          "window": 359,
+          "paint": 492.60009765625,
+          "ready": 683.10009765625,
+          "palette": 782,
+          "main": {
+            "spawn": 14.701904296875,
+            "whenReady": 257.81982421875,
+            "createWindow": 285.736572265625,
+            "readyToShow": 489.00927734375
+          }
+        },
+        {
+          "window": 347,
+          "paint": 470.89990234375,
+          "ready": 654.599853515625,
+          "palette": 740,
+          "main": {
+            "spawn": 15.577880859375,
+            "whenReady": 244.948974609375,
+            "createWindow": 272.389404296875,
+            "readyToShow": 468.132568359375
+          }
+        },
+        {
+          "window": 359,
+          "paint": 484.89990234375,
+          "ready": 683.39990234375,
+          "palette": 771,
+          "main": {
+            "spawn": 16.02294921875,
+            "whenReady": 251.83447265625,
+            "createWindow": 281.700927734375,
+            "readyToShow": 481.227783203125
+          }
+        },
+        {
+          "window": 335,
+          "paint": 451.699951171875,
+          "ready": 646.800048828125,
+          "palette": 736,
+          "main": {
+            "spawn": 15.614013671875,
+            "whenReady": 233.531982421875,
+            "createWindow": 261.17919921875,
+            "readyToShow": 451.540283203125
+          }
+        },
+        {
+          "window": 351,
+          "paint": 472.699951171875,
+          "ready": 675,
+          "palette": 763,
+          "main": {
+            "spawn": 14.947021484375,
+            "whenReady": 246.595703125,
+            "createWindow": 274.189697265625,
+            "readyToShow": 471.356201171875
+          }
+        }
+      ]
+    },
+    "startup.dev.samples": {
+      "first": [
+        {
+          "window": 334,
+          "paint": 632.699951171875,
+          "ready": 657.699951171875,
+          "palette": 714,
+          "main": {
+            "spawn": 13.7890625,
+            "whenReady": 247.72412109375,
+            "createWindow": 297.7587890625,
+            "readyToShow": 508.92822265625
+          }
+        },
+        {
+          "window": 321,
+          "paint": 601.199951171875,
+          "ready": 627.39990234375,
+          "palette": 682,
+          "main": {
+            "spawn": 14.4970703125,
+            "whenReady": 240.260498046875,
+            "createWindow": 285.656494140625,
+            "readyToShow": 481.040283203125
+          }
+        },
+        {
+          "window": 334,
+          "paint": 626.60009765625,
+          "ready": 652.300048828125,
+          "palette": 708,
+          "main": {
+            "spawn": 13.672119140625,
+            "whenReady": 241.95703125,
+            "createWindow": 291.60595703125,
+            "readyToShow": 502.792724609375
+          }
+        },
+        {
+          "window": 351,
+          "paint": 513.199951171875,
+          "ready": 671.5,
+          "palette": 731,
+          "main": {
+            "spawn": 13.89697265625,
+            "whenReady": 261.813232421875,
+            "createWindow": 314.020751953125,
+            "readyToShow": 511.90869140625
+          }
+        },
+        {
+          "window": 328,
+          "paint": 626,
+          "ready": 651.10009765625,
+          "palette": 707,
+          "main": {
+            "spawn": 14.18896484375,
+            "whenReady": 245.15283203125,
+            "createWindow": 290.19482421875,
+            "readyToShow": 498.206787109375
+          }
+        }
+      ],
+      "again": [
+        {
+          "window": 294,
+          "paint": 629.10009765625,
+          "ready": 660.300048828125,
+          "palette": 716,
+          "main": {
+            "spawn": 14.781005859375,
+            "whenReady": 237.395751953125,
+            "createWindow": 254.40478515625,
+            "readyToShow": 453.1875
+          }
+        },
+        {
+          "window": 299,
+          "paint": 619.800048828125,
+          "ready": 644.199951171875,
+          "palette": 698,
+          "main": {
+            "spawn": 13.18310546875,
+            "whenReady": 245.0859375,
+            "createWindow": 260.475341796875,
+            "readyToShow": 458.0966796875
+          }
+        },
+        {
+          "window": 300,
+          "paint": 635.89990234375,
+          "ready": 664.199951171875,
+          "palette": 728,
+          "main": {
+            "spawn": 13.19091796875,
+            "whenReady": 240.65966796875,
+            "createWindow": 256.50439453125,
+            "readyToShow": 466.544677734375
+          }
+        },
+        {
+          "window": 293,
+          "paint": 619.300048828125,
+          "ready": 645.10009765625,
+          "palette": 701,
+          "main": {
+            "spawn": 14.091064453125,
+            "whenReady": 245.6982421875,
+            "createWindow": 260.529052734375,
+            "readyToShow": 456.691162109375
+          }
+        },
+        {
+          "window": 290,
+          "paint": 631.39990234375,
+          "ready": 661.2998046875,
+          "palette": 721,
+          "main": {
+            "spawn": 14.404052734375,
+            "whenReady": 241.886474609375,
+            "createWindow": 256.437744140625,
+            "readyToShow": 462.271484375
+          }
+        }
+      ]
+    },
+    "throughput.webgl.renderer": "webgl",
+    "throughput.webgl.gpu": {
+      "2d_canvas": "enabled",
+      "direct_rendering_display_compositor": "disabled_off_ok",
+      "gpu_compositing": "enabled",
+      "multiple_raster_threads": "enabled_on",
+      "opengl": "enabled_on",
+      "rasterization": "disabled_software",
+      "raw_draw": "disabled_off_ok",
+      "skia_graphite": "disabled_off",
+      "trees_in_viz": "disabled_off",
+      "video_decode": "enabled",
+      "video_encode": "disabled_software",
+      "vulkan": "disabled_off",
+      "webgl": "enabled",
+      "webgpu": "enabled",
+      "webgpu_on_vk_via_gl_interop": "disabled_off",
+      "webnn": "disabled_off"
+    },
+    "throughput.dom.renderer": "dom",
+    "throughput.dom.gpu": {
+      "2d_canvas": "unavailable_software",
+      "direct_rendering_display_compositor": "disabled_off_ok",
+      "gpu_compositing": "disabled_software",
+      "multiple_raster_threads": "enabled_on",
+      "opengl": "disabled_off",
+      "rasterization": "disabled_software",
+      "raw_draw": "disabled_off_ok",
+      "skia_graphite": "disabled_off",
+      "trees_in_viz": "disabled_off",
+      "video_decode": "disabled_software",
+      "video_encode": "disabled_software",
+      "vulkan": "disabled_off",
+      "webgl": "unavailable_software",
+      "webgpu": "unavailable_software",
+      "webgpu_on_vk_via_gl_interop": "disabled_off",
+      "webnn": "unavailable_software"
+    }
+  },
+  "metrics": {
+    "hot.redact_1mb_ms": {
+      "value": 11.932337000000075,
+      "unit": "ms",
+      "better": "lower",
+      "load1": 1.08
+    },
+    "hot.clean_terminal_text_1mb_ms": {
+      "value": 15.982174999999984,
+      "unit": "ms",
+      "better": "lower",
+      "load1": 1.08
+    },
+    "hot.clean_terminal_text_plain_1mb_ms": {
+      "value": 1.233543999999938,
+      "unit": "ms",
+      "better": "lower",
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_version_ms": {
+      "value": 0.07283299999994597,
+      "unit": "ms",
+      "better": "lower",
+      "note": "1528 chars, 1 rows",
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_version_cold_ms": {
+      "value": 14.178666999999905,
+      "unit": "ms",
+      "better": "lower",
+      "note": "first parse: template compile included",
+      "info": true,
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_ip_interface_brief_ms": {
+      "value": 0.03407100000003993,
+      "unit": "ms",
+      "better": "lower",
+      "note": "1061 chars, 13 rows",
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_ip_interface_brief_cold_ms": {
+      "value": 0.4644980000000487,
+      "unit": "ms",
+      "better": "lower",
+      "note": "first parse: template compile included",
+      "info": true,
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_interfaces_ms": {
+      "value": 0.47544200000015735,
+      "unit": "ms",
+      "better": "lower",
+      "note": "18275 chars, 13 rows",
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_interfaces_cold_ms": {
+      "value": 2.4866759999999886,
+      "unit": "ms",
+      "better": "lower",
+      "note": "first parse: template compile included",
+      "info": true,
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_ip_route_ms": {
+      "value": 0.055249000000003434,
+      "unit": "ms",
+      "better": "lower",
+      "note": "1471 chars, 13 rows",
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_ip_route_cold_ms": {
+      "value": 2.5100179999999455,
+      "unit": "ms",
+      "better": "lower",
+      "note": "first parse: template compile included",
+      "info": true,
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_running-config_ms": {
+      "value": -1,
+      "unit": "ms",
+      "better": "lower",
+      "note": "no template",
+      "info": true,
+      "load1": 1.08
+    },
+    "hot.textfsm.eos_show_interfaces_status_ms": {
+      "value": 0.02769799999987299,
+      "unit": "ms",
+      "better": "lower",
+      "note": "650 chars, 7 rows",
+      "load1": 1.08
+    },
+    "hot.textfsm.eos_show_interfaces_status_cold_ms": {
+      "value": 2.8725140000001375,
+      "unit": "ms",
+      "better": "lower",
+      "note": "first parse: template compile included",
+      "info": true,
+      "load1": 1.08
+    },
+    "hot.textfsm.ios_show_ip_int_brief_4000_ms": {
+      "value": 3.033811999999898,
+      "unit": "ms",
+      "better": "lower",
+      "note": "339764 chars",
+      "load1": 1.08
+    },
+    "hot.guard_classify_us_per_cmd": {
+      "value": 4.422283333333326,
+      "unit": "µs",
+      "better": "lower",
+      "note": "15 commands × 200",
+      "load1": 1.08
+    },
+    "hot.guard_classify_eos_us_per_cmd": {
+      "value": 3.9533076666666602,
+      "unit": "µs",
+      "better": "lower",
+      "load1": 1.08
+    },
+    "latency.webgl.idle_p50_ms": {
+      "value": 26.600000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "load1": 1.15
+    },
+    "latency.webgl.idle_p95_ms": {
+      "value": 28.09999990463257,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "load1": 1.15
+    },
+    "latency.webgl.idle_max_ms": {
+      "value": 53.300000071525574,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "info": true,
+      "load1": 1.15
+    },
+    "latency.webgl.idle_recv_p50_ms": {
+      "value": 10.299999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 1.15
+    },
+    "latency.webgl.idle_parsed_p50_ms": {
+      "value": 10.799999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "load1": 1.15
+    },
+    "latency.webgl.flood_other_tab_p50_ms": {
+      "value": 44.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "load1": 1.13
+    },
+    "latency.webgl.flood_other_tab_p95_ms": {
+      "value": 79,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "load1": 1.13
+    },
+    "latency.webgl.flood_other_tab_max_ms": {
+      "value": 87.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "info": true,
+      "load1": 1.13
+    },
+    "latency.webgl.flood_other_tab_recv_p50_ms": {
+      "value": 30.399999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 1.13
+    },
+    "latency.dom.idle_p50_ms": {
+      "value": 26.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "load1": 1.04
+    },
+    "latency.dom.idle_p95_ms": {
+      "value": 28.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "load1": 1.04
+    },
+    "latency.dom.idle_max_ms": {
+      "value": 60.299999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "info": true,
+      "load1": 1.04
+    },
+    "latency.dom.idle_recv_p50_ms": {
+      "value": 10.799999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 1.04
+    },
+    "latency.dom.idle_parsed_p50_ms": {
+      "value": 11.100000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "load1": 1.04
+    },
+    "latency.dom.flood_other_tab_p50_ms": {
+      "value": 39.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "load1": 1.44
+    },
+    "latency.dom.flood_other_tab_p95_ms": {
+      "value": 67.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "load1": 1.44
+    },
+    "latency.dom.flood_other_tab_max_ms": {
+      "value": 79.79999995231628,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "info": true,
+      "load1": 1.44
+    },
+    "latency.dom.flood_other_tab_recv_p50_ms": {
+      "value": 26.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "load1": 1.44
+    },
+    "memory.idle.total_mb": {
+      "value": 779.33984375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "load1": 1.44
+    },
+    "memory.idle.main_mb": {
+      "value": 244.71484375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "load1": 1.44
+    },
+    "memory.idle.renderer_mb": {
+      "value": 200.7265625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "load1": 1.44
+    },
+    "memory.idle.session_host_mb": {
+      "value": 129.11328125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "load1": 1.44
+    },
+    "memory.idle.gpu_mb": {
+      "value": 112.484375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "load1": 1.44
+    },
+    "memory.tabs.main_mb": {
+      "value": 229.9140625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "load1": 2.97
+    },
+    "memory.tabs.renderer_mb": {
+      "value": 1210.11328125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "load1": 2.97
+    },
+    "memory.tabs.renderer_js_heap_mb": {
+      "value": 635.4206953048706,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "load1": 2.97
+    },
+    "memory.tabs.session_host_mb": {
+      "value": 146.73046875,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "load1": 2.97
+    },
+    "memory.tabs.gpu_mb": {
+      "value": 337.578125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "info": true,
+      "load1": 2.97
+    },
+    "memory.tabs.total_mb": {
+      "value": 2016.953125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "load1": 2.97
+    },
+    "memory.tabs.per_tab_mb": {
+      "value": 61.8806640625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "load1": 2.97
+    },
+    "memory.save_all.main_loop_max_ms": {
+      "value": 8.708095,
+      "unit": "ms",
+      "better": "lower",
+      "note": "main event-loop delay while the saves land",
+      "load1": 2.81
+    },
+    "memory.save_all.long_task_ms": {
+      "value": 1025,
+      "unit": "ms",
+      "better": "lower",
+      "note": "20 tabs saved at once",
+      "load1": 2.81
+    },
+    "memory.save_all.frame_max_ms": {
+      "value": 83.40000000000146,
+      "unit": "ms",
+      "better": "lower",
+      "note": "20 tabs saved at once",
+      "load1": 2.81
+    },
+    "memory.save_all.longest_task_ms": {
+      "value": 88,
+      "unit": "ms",
+      "better": "lower",
+      "note": "the longest single task",
+      "load1": 2.81
+    },
+    "scroll.webgl.fill_mb_per_s": {
+      "value": 12.86107089129825,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "100000 lines into a 110000-line scrollback",
+      "info": true,
+      "load1": 2.61
+    },
+    "scroll.webgl.fling.frame_p50_ms": {
+      "value": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.4
+    },
+    "scroll.webgl.fling.frame_p95_ms": {
+      "value": 16.799999999999272,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.4
+    },
+    "scroll.webgl.fling.frame_p99_ms": {
+      "value": 16.80000000000109,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.4
+    },
+    "scroll.webgl.fling.dropped_frames_pct": {
+      "value": 3.1553398058252426,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.4
+    },
+    "scroll.webgl.fling.long_tasks": {
+      "value": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.4
+    },
+    "scroll.webgl.fling.long_task_ms": {
+      "value": 235,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.4
+    },
+    "scroll.webgl.fling.long_animation_frames": {
+      "value": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.4
+    },
+    "scroll.webgl.jump.frame_p50_ms": {
+      "value": 16.700000000000728,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.03
+    },
+    "scroll.webgl.jump.frame_p95_ms": {
+      "value": 16.799999999999272,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.03
+    },
+    "scroll.webgl.jump.frame_p99_ms": {
+      "value": 16.80000000000109,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.03
+    },
+    "scroll.webgl.jump.dropped_frames_pct": {
+      "value": 0,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.03
+    },
+    "scroll.webgl.jump.long_tasks": {
+      "value": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.03
+    },
+    "scroll.webgl.jump.long_task_ms": {
+      "value": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.03
+    },
+    "scroll.webgl.jump.long_animation_frames": {
+      "value": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl, 100006 lines",
+      "load1": 2.03
+    },
+    "scroll.dom.fill_mb_per_s": {
+      "value": 13.83266648675601,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "100000 lines into a 110000-line scrollback",
+      "info": true,
+      "load1": 2.03
+    },
+    "scroll.dom.fling.frame_p50_ms": {
+      "value": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.87
+    },
+    "scroll.dom.fling.frame_p95_ms": {
+      "value": 16.800000000000182,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.87
+    },
+    "scroll.dom.fling.frame_p99_ms": {
+      "value": 16.800000000000182,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.87
+    },
+    "scroll.dom.fling.dropped_frames_pct": {
+      "value": 3.1553398058252426,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.87
+    },
+    "scroll.dom.fling.long_tasks": {
+      "value": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.87
+    },
+    "scroll.dom.fling.long_task_ms": {
+      "value": 236,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.87
+    },
+    "scroll.dom.fling.long_animation_frames": {
+      "value": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.87
+    },
+    "scroll.dom.jump.frame_p50_ms": {
+      "value": 16.69999999999891,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.66
+    },
+    "scroll.dom.jump.frame_p95_ms": {
+      "value": 16.799999999999272,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.66
+    },
+    "scroll.dom.jump.frame_p99_ms": {
+      "value": 16.80000000000109,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.66
+    },
+    "scroll.dom.jump.dropped_frames_pct": {
+      "value": 0,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.66
+    },
+    "scroll.dom.jump.long_tasks": {
+      "value": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.66
+    },
+    "scroll.dom.jump.long_task_ms": {
+      "value": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.66
+    },
+    "scroll.dom.jump.long_animation_frames": {
+      "value": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom, 100006 lines",
+      "load1": 1.66
+    },
+    "startup.packaged.first_launch.first_paint_ms": {
+      "value": 493.10009765625,
+      "median": 500.10009765625,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        546.800048828125,
+        500.10009765625,
+        537.89990234375,
+        494.60009765625,
+        493.10009765625
+      ],
+      "load1": 1.56
+    },
+    "startup.packaged.first_launch.ready_ms": {
+      "value": 637.300048828125,
+      "median": 651.2001953125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        700.10009765625,
+        651.2001953125,
+        687.099853515625,
+        637.300048828125,
+        638.900146484375
+      ],
+      "load1": 1.56
+    },
+    "startup.packaged.first_launch.palette_ms": {
+      "value": 727,
+      "median": 744,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        788,
+        744,
+        775,
+        727,
+        730
+      ],
+      "load1": 1.56
+    },
+    "startup.packaged.first_launch.palette_median_ms": {
+      "value": 744,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.first_launch.main_spawn_ms": {
+      "value": 14.882080078125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.first_launch.main_whenReady_ms": {
+      "value": 246.278564453125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.first_launch.main_createWindow_ms": {
+      "value": 300.617919921875,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.first_launch.main_readyToShow_ms": {
+      "value": 497.781494140625,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.returning.first_paint_ms": {
+      "value": 451.699951171875,
+      "median": 472.699951171875,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        492.60009765625,
+        470.89990234375,
+        484.89990234375,
+        451.699951171875,
+        472.699951171875
+      ],
+      "load1": 1.56
+    },
+    "startup.packaged.returning.ready_ms": {
+      "value": 646.800048828125,
+      "median": 675,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        683.10009765625,
+        654.599853515625,
+        683.39990234375,
+        646.800048828125,
+        675
+      ],
+      "load1": 1.56
+    },
+    "startup.packaged.returning.palette_ms": {
+      "value": 736,
+      "median": 763,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        782,
+        740,
+        771,
+        736,
+        763
+      ],
+      "load1": 1.56
+    },
+    "startup.packaged.returning.palette_median_ms": {
+      "value": 763,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.returning.main_spawn_ms": {
+      "value": 15.577880859375,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.returning.main_whenReady_ms": {
+      "value": 246.595703125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.returning.main_createWindow_ms": {
+      "value": 274.189697265625,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.packaged.returning.main_readyToShow_ms": {
+      "value": 471.356201171875,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 1.56
+    },
+    "startup.dev.first_launch.first_paint_ms": {
+      "value": 513.199951171875,
+      "median": 626,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        632.699951171875,
+        601.199951171875,
+        626.60009765625,
+        513.199951171875,
+        626
+      ],
+      "load1": 2
+    },
+    "startup.dev.first_launch.ready_ms": {
+      "value": 627.39990234375,
+      "median": 652.300048828125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        657.699951171875,
+        627.39990234375,
+        652.300048828125,
+        671.5,
+        651.10009765625
+      ],
+      "load1": 2
+    },
+    "startup.dev.first_launch.palette_ms": {
+      "value": 682,
+      "median": 708,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        714,
+        682,
+        708,
+        731,
+        707
+      ],
+      "load1": 2
+    },
+    "startup.dev.first_launch.palette_median_ms": {
+      "value": 708,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.first_launch.main_spawn_ms": {
+      "value": 13.89697265625,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.first_launch.main_whenReady_ms": {
+      "value": 245.15283203125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.first_launch.main_createWindow_ms": {
+      "value": 291.60595703125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.first_launch.main_readyToShow_ms": {
+      "value": 502.792724609375,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.returning.first_paint_ms": {
+      "value": 619.300048828125,
+      "median": 629.10009765625,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        629.10009765625,
+        619.800048828125,
+        635.89990234375,
+        619.300048828125,
+        631.39990234375
+      ],
+      "load1": 2
+    },
+    "startup.dev.returning.ready_ms": {
+      "value": 644.199951171875,
+      "median": 660.300048828125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        660.300048828125,
+        644.199951171875,
+        664.199951171875,
+        645.10009765625,
+        661.2998046875
+      ],
+      "load1": 2
+    },
+    "startup.dev.returning.palette_ms": {
+      "value": 698,
+      "median": 716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "best of 5 (report.mjs keeps the best run; median in the json)",
+      "runs": [
+        716,
+        698,
+        728,
+        701,
+        721
+      ],
+      "load1": 2
+    },
+    "startup.dev.returning.palette_median_ms": {
+      "value": 716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.returning.main_spawn_ms": {
+      "value": 14.091064453125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.returning.main_whenReady_ms": {
+      "value": 241.886474609375,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.returning.main_createWindow_ms": {
+      "value": 256.50439453125,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "startup.dev.returning.main_readyToShow_ms": {
+      "value": 458.0966796875,
+      "unit": "ms",
+      "better": "lower",
+      "note": "median of 5",
+      "info": true,
+      "load1": 2
+    },
+    "flood.webgl.plain.mb_per_s": {
+      "value": 38.622016057399776,
+      "median": 35.99975663452291,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "50.0 MB in 1.45 s, renderer=webgl",
+      "runs": [
+        35.99975663452291,
+        38.622016057399776,
+        34.556681173304625
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.plain.frame_p50_ms": {
+      "value": 16.69999999999891,
+      "median": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        16.699999999999818,
+        16.699999999999818,
+        16.69999999999891
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.plain.frame_p95_ms": {
+      "value": 16.700000000000728,
+      "median": 16.800000000000182,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        16.800000000000182,
+        16.800000000000182,
+        16.700000000000728
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.plain.frame_p99_ms": {
+      "value": 16.799999999999272,
+      "median": 16.800000000000182,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        33.30000000000018,
+        16.800000000000182,
+        16.799999999999272
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.plain.dropped_frames_pct": {
+      "value": 0,
+      "median": 0,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        1.2048192771084338,
+        0,
+        0
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.plain.long_tasks": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.plain.long_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.plain.long_animation_frames": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        1,
+        0,
+        0
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.mb_per_s": {
+      "value": 37.39746988554342,
+      "median": 33.89284340314744,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "20.0 MB in 0.53 s, renderer=webgl",
+      "runs": [
+        33.89284340314744,
+        31.721121162577912,
+        37.39746988554342
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.frame_p50_ms": {
+      "value": 16.69999999999891,
+      "median": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        16.699999999999818,
+        16.699999999999818,
+        16.69999999999891
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.frame_p95_ms": {
+      "value": 33.399999999999636,
+      "median": 33.399999999999636,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        50,
+        33.399999999999636,
+        33.399999999999636
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.frame_p99_ms": {
+      "value": 33.5,
+      "median": 33.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        83.39999999999964,
+        33.5,
+        33.5
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.dropped_frames_pct": {
+      "value": 8.333333333333334,
+      "median": 9.67741935483871,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        32.35294117647059,
+        8.333333333333334,
+        9.67741935483871
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.long_tasks": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.long_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.ansi.long_animation_frames": {
+      "value": 0,
+      "median": 3,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        3,
+        3,
+        0
+      ],
+      "load1": 1.92
+    },
+    "flood.webgl.debug.mb_per_s": {
+      "value": 45.724987810209676,
+      "median": 45.36200878572897,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "20.0 MB in 0.44 s, renderer=webgl",
+      "runs": [
+        45.724987810209676,
+        35.771972226244884,
+        45.36200878572897
+      ],
+      "load1": 1.84
+    },
+    "flood.webgl.debug.frame_p50_ms": {
+      "value": 16.69999999999891,
+      "median": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        16.699999999999818,
+        16.699999999999818,
+        16.69999999999891
+      ],
+      "load1": 1.84
+    },
+    "flood.webgl.debug.frame_p95_ms": {
+      "value": 16.700000000000728,
+      "median": 16.799999999999272,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        16.800000000000182,
+        16.700000000000728,
+        16.799999999999272
+      ],
+      "load1": 1.84
+    },
+    "flood.webgl.debug.frame_p99_ms": {
+      "value": 16.700000000000728,
+      "median": 16.799999999999272,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        16.800000000000182,
+        16.700000000000728,
+        16.799999999999272
+      ],
+      "load1": 1.84
+    },
+    "flood.webgl.debug.dropped_frames_pct": {
+      "value": 0,
+      "median": 0,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.84
+    },
+    "flood.webgl.debug.long_tasks": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.84
+    },
+    "flood.webgl.debug.long_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.84
+    },
+    "flood.webgl.debug.long_animation_frames": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=webgl",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.84
+    },
+    "flood.dom.plain.mb_per_s": {
+      "value": 38.51491448697738,
+      "median": 38.0460066862094,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "50.0 MB in 1.31 s, renderer=dom",
+      "runs": [
+        35.36572498677395,
+        38.51491448697738,
+        38.0460066862094
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.plain.frame_p50_ms": {
+      "value": 16.699999999999818,
+      "median": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        16.699999999999818,
+        16.699999999999818,
+        16.699999999999818
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.plain.frame_p95_ms": {
+      "value": 16.700000000000728,
+      "median": 16.799999999999955,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        16.799999999999955,
+        16.700000000000728,
+        16.800000000000182
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.plain.frame_p99_ms": {
+      "value": 16.800000000000182,
+      "median": 16.800000000000182,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        33.299999999999955,
+        16.800000000000182,
+        16.800000000000182
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.plain.dropped_frames_pct": {
+      "value": 0,
+      "median": 0,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        1.1904761904761905,
+        0,
+        0
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.plain.long_tasks": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.plain.long_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.plain.long_animation_frames": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.mb_per_s": {
+      "value": 30.048327662693755,
+      "median": 29.18880165150838,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "20.0 MB in 0.69 s, renderer=dom",
+      "runs": [
+        27.401242490284513,
+        30.048327662693755,
+        29.18880165150838
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.frame_p50_ms": {
+      "value": 16.699999999999818,
+      "median": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        16.700000000000273,
+        16.699999999999818,
+        16.699999999999818
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.frame_p95_ms": {
+      "value": 33.40000000000009,
+      "median": 33.400000000000546,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        33.40000000000009,
+        33.400000000000546,
+        33.400000000000546
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.frame_p99_ms": {
+      "value": 33.400000000000546,
+      "median": 33.400000000001455,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        66.80000000000018,
+        33.400000000000546,
+        33.400000000001455
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.dropped_frames_pct": {
+      "value": 17.94871794871795,
+      "median": 20,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        26.19047619047619,
+        17.94871794871795,
+        20
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.long_tasks": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.long_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.ansi.long_animation_frames": {
+      "value": 0,
+      "median": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        1,
+        0,
+        1
+      ],
+      "load1": 1.77
+    },
+    "flood.dom.debug.mb_per_s": {
+      "value": 43.82144976685182,
+      "median": 43.49741119929363,
+      "unit": "MB/s",
+      "better": "higher",
+      "note": "20.0 MB in 0.47 s, renderer=dom",
+      "runs": [
+        43.49741119929363,
+        43.82144976685182,
+        42.37311371302201
+      ],
+      "load1": 1.71
+    },
+    "flood.dom.debug.frame_p50_ms": {
+      "value": 16.69999999999891,
+      "median": 16.699999999999818,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        16.699999999999818,
+        16.699999999999818,
+        16.69999999999891
+      ],
+      "load1": 1.71
+    },
+    "flood.dom.debug.frame_p95_ms": {
+      "value": 16.700000000000728,
+      "median": 16.799999999999272,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        16.700000000000728,
+        16.800000000000182,
+        16.799999999999272
+      ],
+      "load1": 1.71
+    },
+    "flood.dom.debug.frame_p99_ms": {
+      "value": 16.733999999999924,
+      "median": 16.800000000000182,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        16.733999999999924,
+        16.800000000000182,
+        16.80000000000109
+      ],
+      "load1": 1.71
+    },
+    "flood.dom.debug.dropped_frames_pct": {
+      "value": 0,
+      "median": 0,
+      "unit": "%",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.71
+    },
+    "flood.dom.debug.long_tasks": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.71
+    },
+    "flood.dom.debug.long_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.71
+    },
+    "flood.dom.debug.long_animation_frames": {
+      "value": 0,
+      "median": 0,
+      "unit": "count",
+      "better": "lower",
+      "note": "renderer=dom",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.71
+    }
+  }
+}
