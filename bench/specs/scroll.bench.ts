@@ -79,7 +79,7 @@ for (const want of ['webgl', 'dom'] as const) {
       if (TABS > 1) {
         type Samples = { frames: number[]; long: number[]; loaf: number[] }
         const passes: Samples[] = []
-        const assistant = l.page.getByRole('button', { name: 'Toggle assistant', exact: true })
+        const assistant = l.page.getByRole('button', { name: 'Toggle Aira', exact: true })
         const palette = l.page.getByRole('dialog', { name: 'Command palette' })
         let open = (await assistant.getAttribute('aria-pressed')) === 'true'
         for (let i = 0; i < 4; i++) {

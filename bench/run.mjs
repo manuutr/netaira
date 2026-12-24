@@ -3,7 +3,7 @@
  * `npm run bench`: build, package (unpacked dir), run every benchmark headless and hidden, write
  * bench/results/<date>.json + .md, and compare against bench/baseline.json.
  *
- *   node bench/run.mjs [--no-build] [--no-package] [--grep <spec>] [--label <name>] [--quick]
+ *   node bench/run.mjs [--no-build] [--no-package] [--grep <spec.bench,…>] [--repeat <n>] [--label <name>] [--quick]
  *
  * Nothing pops up: Electron runs with NETAIRA_HIDDEN=1 (an off-screen, unfocusable window), the
  * e2e build keeps its clipboard in memory, and native dialogs are stubbed.
@@ -44,7 +44,8 @@ const env = {
   ...(has('--quick') ? { BENCH_STARTUP_RUNS: '2', BENCH_FLOOD_MB: '10', BENCH_ANSI_MB: '5', BENCH_SCROLL_LINES: '20000', BENCH_TABS: '5', BENCH_LATENCY_SAMPLES: '10', BENCH_REPEAT: '1' } : {})
 }
 const pw = ['playwright', 'test', '-c', 'bench/playwright.config.ts', '--grep-invert', 'soak']
-if (val('--grep')) pw.push(val('--grep'))
+if (val('--grep')) pw.push(...val('--grep').split(','))
+if (val('--repeat')) pw.push('--repeat-each', val('--repeat'))
 const status = run(npx, pw, { env, allowFail: true })
 run(process.execPath, [join(here, 'report.mjs'), ...(val('--label') ? ['--label', val('--label')] : [])])
 if (existsSync(join(here, 'baseline.json'))) run(process.execPath, [join(here, 'compare.mjs')], { allowFail: true })

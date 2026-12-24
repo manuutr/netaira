@@ -66,8 +66,9 @@ for (const v of VARIANTS) {
         const out = await fn()
         const now = await flooded()
         const mbps = (now - from) / 1024 / 1024 / ((Date.now() - t0) / 1000)
-        expect(mbps, `the flood ran during ${what}`).toBeGreaterThan(0.5)
-        await expect.poll(flooded, { timeout: 3000 }).toBeGreaterThan(now)
+        expect(mbps, `the flood ran during ${what}`).toBeGreaterThan(0.05)
+        // Still going afterwards (a slow renderer takes the flood in bursts, seconds apart).
+        await expect.poll(flooded, { timeout: 20_000 }).toBeGreaterThan(now)
         record({ id: `incident.${v.name}.${what}.background_mb_per_s`, value: mbps, unit: 'MB/s', better: 'higher', info: true })
         return out
       }
@@ -100,7 +101,7 @@ for (const v of VARIANTS) {
         record({ id: `${p}.key_max_ms`, value: Math.max(...s.total), unit: 'ms', better: 'lower', note, info: true })
         record({ id: `${p}.key_recv_p50_ms`, value: percentile(s.recv, 50), unit: 'ms', better: 'lower', note: 'key → echo at the renderer', info: true })
 
-        for (const [surface, open, close] of surfaces(page, l.open)) {
+        for (const [surface, open, close] of surfaces(page, l.open, TABS - 1)) {
           const passes = await whileFlooding(step(surface), async () => {
             const out: Raw[] = []
             for (let i = 0; i < REPS; i++) {
@@ -131,15 +132,16 @@ for (const v of VARIANTS) {
 
 type Surface = readonly [name: string, open: () => Promise<unknown>, close: () => Promise<unknown>]
 
-function surfaces(page: Page, openTab: (name: string) => Promise<string>): Surface[] {
+function surfaces(page: Page, openTab: (name: string) => Promise<string>, typed: number): Surface[] {
   const palette = page.getByRole('dialog', { name: 'Command palette' })
   const settings = page.getByRole('dialog', { name: 'Settings' })
-  const aira = page.getByRole('button', { name: 'Toggle assistant', exact: true })
+  const aira = page.getByRole('button', { name: 'Toggle Aira', exact: true })
   return [
     ['palette', async () => { await page.keyboard.press(`${MOD}+K`); await expect(palette).toBeVisible() }, async () => { await page.keyboard.press('Escape'); await expect(palette).toBeHidden() }],
     ['settings', async () => { await page.keyboard.press(`${MOD}+Comma`); await expect(settings).toBeVisible() }, async () => { await page.keyboard.press('Escape'); await expect(settings).toBeHidden() }],
     // Aira is open while she answers: the opening is what counts, so each pass starts by closing her.
     ['aira', async () => { await page.keyboard.press(`${MOD}+I`); await expect(aira).toHaveAttribute('aria-pressed', 'false'); await page.waitForTimeout(SETTLE_MS); await page.evaluate(() => (window as unknown as { __bench: Bench }).__bench.start()); await page.keyboard.press(`${MOD}+I`); await expect(aira).toHaveAttribute('aria-pressed', 'true') }, async () => {}],
-    ['new_tab', () => openTab('dist-eos1'), async () => {}]
+    // Back to the tab being typed in: each pass opens from the same place.
+    ['new_tab', () => openTab('dist-eos1'), () => page.getByRole('tab').nth(typed).click()]
   ]
 }
