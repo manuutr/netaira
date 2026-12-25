@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { fitSidePanels, panelSize, resetSidePanel, sidePanel, sidePanelKeyed } from '../../lib/panel-sizes'
+import { fitSidePanels, openSidePanel, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
@@ -23,28 +23,21 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
   }), [])
   useEffect(() => {
     // An automatic squeeze for this window, not a new preference: only a moved divider is saved.
-    shrinkToMin.device = () => {
-      if (!ref.current || ref.current.isCollapsed()) return
-      ref.current.resize(264)
-    }
+    shrinkToMin.device = () => squeezeSidePanel('device')
     keepWidth.device = () => () => {
       // Opened without room for its minimum (the other panel and the sessions took it), the panel
       // stayed collapsed while the store says open: once the room is back, it opens at its width.
-      if (ref.current?.isCollapsed() && useDevice.getState().open) ref.current.expand()
-      fitSidePanels()
+      if (ref.current?.isCollapsed() && useDevice.getState().open) openSidePanel('device')
+      else fitSidePanels()
     }
     return () => { shrinkToMin.device = undefined; keepWidth.device = undefined }
   }, [])
   useEffect(() => {
     const p = ref.current
     if (!p) return
-    if (open && p.isCollapsed()) {
-      p.expand()
-      const want = panelSize('device', 360, 264, 640)
-      if (p.getSize().inPixels < 264 || want !== 360) p.resize(want)
-    }
-    if (!open && !p.isCollapsed()) p.collapse()
-    fitSidePanels(open ? 'device' : undefined)
+    if (open) return openSidePanel('device')
+    if (!p.isCollapsed()) p.collapse()
+    fitSidePanels()
   }, [open])
   return (
     <Group orientation="horizontal" className="h-full" groupRef={group}>

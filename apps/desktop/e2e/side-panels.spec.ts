@@ -122,3 +122,104 @@ test('double-clicking a divider puts its panel back to the default width, for go
   await near(page, 'sidebar', 260)
   await near(page, 'ai', 500)
 })
+
+async function split(page: Page, key = 'D') {
+  const n = await page.locator('.xterm:visible').count()
+  await page.keyboard.press(`${MOD}+${key}`)
+  const launcher = page.locator('[data-launcher] input')
+  await expect(launcher).toBeFocused()
+  await launcher.fill('dist-eos1')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.xterm:visible')).toHaveCount(n + 1, { timeout: 15_000 })
+  await page.waitForTimeout(400)
+}
+
+test('three panes: the device panel opened beside Aira still takes her place', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1400, {})
+  await split(page)
+  await split(page)
+  await toggle(page, 'Toggle Aira', true)
+  await page.waitForTimeout(900)
+  await toggle(page, 'Toggle session sidebar', true)
+  await page.waitForTimeout(500)
+  await page.getByRole('button', { name: 'Show the device panel' }).first().click()
+  await expect(page.getByRole('button', { name: 'Toggle Aira' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator(PANEL.device)).toBeVisible()
+})
+
+test('Aira saved wide opens in a narrow window at what fits, and the sessions stay', async ({ hop }) => {
+  const { app, page } = hop
+  for (const ai of [560, 720]) {
+    await start(hop, 1000, {}, { sidebar: 260, ai })
+    await toggle(page, 'Toggle Aira', true)
+    await near(page, 'ai', 300)
+    await near(page, 'sidebar', 180)
+    await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'true')
+  }
+  // Closed wide, opened narrow.
+  await nudge(app, page, 1900)
+  await near(page, 'ai', 720)
+  await toggle(page, 'Toggle Aira', false)
+  await nudge(app, page, 1000)
+  await toggle(page, 'Toggle Aira', true)
+  await near(page, 'ai', 300)
+  await near(page, 'sidebar', 180)
+})
+
+test('a window changed while a divider is held: fitted on release, nothing saved', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1700, { ai: true })
+  const b = (await page.getByRole('separator', { name: DIVIDER.sidebar }).boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, 500)
+  await page.mouse.down()
+  await nudge(app, page, 1000)
+  await page.mouse.up()
+  await expect.poll(() => px(page, 'column')).toBeGreaterThan(495)
+  await near(page, 'sidebar', 180)
+  expect(await saved(page)).toMatchObject({ sidebar: 260, ai: 380 })
+})
+
+test('a key that moves nothing saves nothing', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1000, { ai: true })
+  await near(page, 'sidebar', 180)
+  await page.getByRole('separator', { name: DIVIDER.sidebar }).press('ArrowLeft')
+  await page.waitForTimeout(300)
+  expect(await saved(page)).toMatchObject({ sidebar: 260, ai: 380 })
+  await nudge(app, page, 1440)
+  await near(page, 'sidebar', 260)
+})
+
+test('the other two opens: a wide device panel and a wide sidebar take what fits', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1000, { device: true }, { sidebar: 260, device: 640 })
+  await near(page, 'sidebar', 180)
+  await near(page, 'device', 264, 40)
+  await start(hop, 1000, { sidebar: false, ai: true }, { sidebar: 480, ai: 380 })
+  await near(page, 'ai', 380)
+  await toggle(page, 'Toggle session sidebar', true)
+  await near(page, 'ai', 300)
+  await near(page, 'sidebar', 180)
+  await expect(page.getByRole('button', { name: 'Toggle Aira' })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the device panel dragged closed and open again in one go keeps where it was let go', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1700, { device: true }, { sidebar: 260, device: 440 })
+  await near(page, 'device', 440)
+  const b = (await page.getByRole('separator', { name: DIVIDER.device }).boundingBox())!
+  const x = b.x + b.width / 2
+  await page.mouse.move(x, 500)
+  await page.mouse.down()
+  await page.mouse.move(x + 420, 500, { steps: 10 })
+  await expect(page.locator(PANEL.device)).toHaveCount(0)
+  for (let to = x + 410; to > x + 150 && !(await page.locator(PANEL.device).count()); to -= 4) { await page.mouse.move(to, 500); await page.waitForTimeout(60) }
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  const now = await px(page, 'device')
+  expect(now).toBeLessThan(280)
+  expect((await saved(page)).device).toBe(now)
+  await nudge(app, page, 1710)
+  await near(page, 'device', now)
+})
