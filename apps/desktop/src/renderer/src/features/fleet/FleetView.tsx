@@ -263,16 +263,17 @@ function ScopeStep(): React.JSX.Element {
   const startBlocker = canStart || status === 'starting' ? undefined : !preview ? 'Preview the devices first' : !included.length ? 'Tick at least one device' : tooMany ? `At most ${preview.limits.maxDevices} devices per run` : !question.trim() ? 'Type a question' : mention?.errors.length ? 'Fix the device names in the question' : undefined
   return (
     // Mod+Enter from anywhere in the step: also right after picking devices or unticking one.
-    <div className="grid min-h-0 flex-1 grid-cols-[280px_minmax(0,1fr)] gap-0" onKeyDown={(e) => {
+    <div className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => {
       if (!isShortcut(e, 'Mod+Enter')) return
       e.preventDefault()
       if (preview) go()
       else if (pickedCount(picked) && !resolving) resolve()
     }}>
-      <div className="flex min-h-0 flex-col border-r border-line p-3">
+      <div className="grid min-h-0 flex-1 grid-cols-[280px_minmax(0,1fr)]">
+      <div className="flex min-h-0 flex-col border-r border-line px-4 py-3">
         <ScopePicker />
       </div>
-      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto p-3">
+      <div className="flex min-h-0 flex-col gap-3 overflow-y-auto px-4 py-3">
         <FromMentionsBlock startRef={startRef} />
         <label className="flex flex-col gap-1">
           <span className="text-xs font-medium text-fg-muted">Question</span>
@@ -308,7 +309,7 @@ function ScopeStep(): React.JSX.Element {
           <div className="flex flex-col gap-3" data-testid="fleet-scope">
             <table className="w-full text-sm">
               <caption className="pb-1 text-left text-xs font-medium text-fg-muted">
-                {included.length} of {runnable} devices selected{tooMany ? ` (at most ${preview.limits.maxDevices} per run)` : ''}
+                {included.length} of {runnable} device{runnable === 1 ? '' : 's'} selected{tooMany ? ` (at most ${preview.limits.maxDevices} per run)` : ''}
               </caption>
               <tbody>
                 {preview.devices.map((d) => {
@@ -387,24 +388,26 @@ function ScopeStep(): React.JSX.Element {
             </div>
           </div>
         )}
-        <div className="mt-auto flex items-center justify-end gap-2 pt-2">
-          {/* F02: a disabled start says why. */}
-          <Button
-            ref={startRef}
-            variant="primary"
-            onClick={go}
-            disabled={!canStart}
-            disabledReason={startBlocker ?? ''}
-            onKeyDown={(e) => {
-              // A held Enter (the one that sent the @ai line) must not start the run: one fresh press does.
-              if (e.key === 'Enter' && e.repeat) e.preventDefault()
-            }}
-          >
-            <Network />
-            Investigate {included.length ? `${included.length} device${included.length === 1 ? '' : 's'}` : ''}
-            {preview && <Kbd keys="Mod+Enter" className="ml-1" />}
-          </Button>
-        </div>
+      </div>
+      </div>
+      {/* The band every dialog's main button sits in (design/Dialog.tsx); it needs this step's state. */}
+      <div className="flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-4 py-2.5">
+        {/* F02: a disabled start says why. */}
+        <Button
+          ref={startRef}
+          variant="primary"
+          onClick={go}
+          disabled={!canStart}
+          disabledReason={startBlocker ?? ''}
+          onKeyDown={(e) => {
+            // A held Enter (the one that sent the @ai line) must not start the run: one fresh press does.
+            if (e.key === 'Enter' && e.repeat) e.preventDefault()
+          }}
+        >
+          <Network />
+          Investigate {included.length ? `${included.length} device${included.length === 1 ? '' : 's'}` : ''}
+          {preview && <Kbd keys="Mod+Enter" className="ml-1" />}
+        </Button>
       </div>
     </div>
   )
@@ -694,7 +697,7 @@ export function FleetView(): React.JSX.Element {
         e.preventDefault()
         void confirmStopLane(name)
       }}
-      title="Investigate across devices" description="One question, one read-only worker per device, one merged answer." fill offset="tall" className="h-[88vh] w-[min(1400px,96vw)]">
+      title="Investigate across devices" description="One question, one read-only worker per device, one merged answer." fill offset="tall" bodyClassName={step === 'scope' ? '' : undefined} className="h-[88vh] w-[min(1400px,96vw)]">
       {step === 'scope' ? <ScopeStep /> : <RunStep />}
     </Dialog>
   )

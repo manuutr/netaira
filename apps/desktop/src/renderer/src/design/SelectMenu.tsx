@@ -57,7 +57,8 @@ export function SelectMenu<V extends string>({
   const dec = (v: string) => (v === EMPTY ? '' : v) as V
   const current = all.flatMap((g) => g.options).find((o) => o.value === value)
   return (
-    <S.Root value={enc(value)} onValueChange={(v) => onValueChange(dec(v))} disabled={disabled}>
+    // An empty value no option stands for is "nothing picked": Radix then shows the placeholder.
+    <S.Root value={value === '' && !current ? '' : enc(value)} onValueChange={(v) => onValueChange(dec(v))} disabled={disabled}>
       <S.Trigger
         id={id}
         aria-label={aria['aria-label']}

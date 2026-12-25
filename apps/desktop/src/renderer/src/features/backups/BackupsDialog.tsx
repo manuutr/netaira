@@ -308,6 +308,8 @@ function HistoryView(): React.JSX.Element {
 
       {/* Diff */}
       <div className="@container/diff relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-line">
+        {/* Nothing to compare, show or export before the first backup: the message below says so. */}
+        {versions.length > 0 && <>
         {/* Row 1: what is compared */}
         <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-line bg-surface px-2 py-1.5">
           <span className="whitespace-nowrap pl-1 text-xs text-fg-subtle">Compare with</span>
@@ -322,7 +324,8 @@ function HistoryView(): React.JSX.Element {
           {/* Narrow: the side labels under the toolbar already say which side is which. */}
           <ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle @max-[719px]/diff:hidden" />
           <span className="whitespace-nowrap text-xs text-fg-subtle @max-[719px]/diff:hidden">{baseId === LIVE ? 'the selected version against the live config' : 'the selected version'}</span>
-          {baseId !== LIVE && (
+          {/* With one version, the message below offers it. */}
+          {versions.length > 1 && baseId !== LIVE && (
             <Button size="sm" variant="ghost" disabled={!connected || busy !== null} onClick={() => void compareLive()}>
               <Radio /> {busy === 'live' ? 'Reading…' : 'Compare with live'}
             </Button>
@@ -386,6 +389,7 @@ function HistoryView(): React.JSX.Element {
             </span>
           </Button>
         </div>
+        </>}
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
             {both && (
