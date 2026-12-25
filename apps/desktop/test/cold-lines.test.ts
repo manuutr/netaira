@@ -73,7 +73,7 @@ describe('packed history', () => {
     const t = new Terminal({ cols: 80, rows: 10, scrollback: 1000, allowProposedApi: true })
     await write(t, Array.from({ length: 500 }, (_, i) => `line ${i}\r\n`).join(''))
     expect(packHistory(t, 0)).toBe(true)
-    expect(packedIn(t)).toBe(32)
+    expect(packedIn(t)).toBe(8)
     expect(packHistory(t, 1e9)).toBe(false)
     expect(packedIn(t)).toBe(t.buffer.normal.baseY)
   })

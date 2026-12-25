@@ -203,7 +203,7 @@ export function packHistory(term: Terminal, ms: number): boolean {
     wrap(lines, line.constructor as LineClass)
     lines._array[at] = Packed.of(line)
     free(line)
-    if (++packed % 32 === 0 && performance.now() >= until) return true
+    if (++packed % 8 === 0 && performance.now() >= until) return true
   }
   return false
 }
@@ -211,7 +211,15 @@ export function packHistory(term: Terminal, ms: number): boolean {
 // ------------------------------------------------------------------ when
 
 const LOOK_MS = 2000
-const SLICE_MS = 4
+const SLICE_MS = 3
+/** Between two slices: idle periods follow one another, and slices back to back held a frame for 30 ms. */
+const GAP_MS = 12
+/** After a key or a click its answer comes first: what it opens is drawn over the next frames. */
+const HANDS_OFF_MS = 400
+let touched = -Infinity
+if (typeof window !== 'undefined') {
+  for (const e of ['keydown', 'pointerdown'] as const) window.addEventListener?.(e, () => void (touched = performance.now()), { capture: true, passive: true })
+}
 /** Terminals, and whether each may be packed now (off screen, and quiet). */
 const terms = new Map<Terminal, () => boolean>()
 let timer: ReturnType<typeof setTimeout> | null = null
@@ -223,8 +231,10 @@ const idle = (fn: () => void): void => {
 
 function look(): void {
   timer = null
+  const rest = touched + HANDS_OFF_MS - performance.now()
+  if (rest > 0) return void (timer = setTimeout(() => idle(look), rest))
   for (const [term, may] of terms) {
-    if (may() && packHistory(term, SLICE_MS)) return idle(look)
+    if (may() && packHistory(term, SLICE_MS)) return void (timer = setTimeout(() => idle(look), GAP_MS))
   }
   if (terms.size) timer = setTimeout(() => idle(look), LOOK_MS)
 }
