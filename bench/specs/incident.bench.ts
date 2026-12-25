@@ -76,8 +76,15 @@ for (const v of VARIANTS) {
       // Aira answers in her panel, beside the terminal.
       await page.keyboard.press(`${MOD}+I`)
       const composer = page.getByPlaceholder(/Ask about dist-eos1/)
-      await composer.fill('why is BGP down?')
-      await composer.press('Enter')
+      const running = page.getByText('Esc to stop').first()
+      /** Aira is answering: ask again when her answer ended (a slow pass outlasts one). */
+      const answering = async () => {
+        if (await running.isVisible()) return
+        await composer.fill('why is BGP down?')
+        await composer.press('Enter')
+        await expect(running).toBeVisible()
+      }
+      await answering()
       await expect(page.getByRole('log', { name: 'Assistant conversation' })).toContainText('Step 2')
       await write(page, flooder, 'bench flood 200000\r')
       await page.waitForTimeout(500)
@@ -91,10 +98,10 @@ for (const v of VARIANTS) {
         const p = `incident.${v.name}${rate === 1 ? '' : `.cpu${rate}x`}`
         const short = p.slice(`incident.${v.name}.`.length)
         const step = (s: string) => (short ? `${short}.${s}` : s)
+        await answering()
         await term.click()
         await typeSamples(page, 5)
         const s = await whileFlooding(step('typing'), () => typeSamples(page, SAMPLES))
-        await expect(page.getByText('Esc to stop').first(), 'Aira is still answering').toBeVisible()
         const note = `n=${s.total.length}, another tab flooding, Aira answering`
         record({ id: `${p}.key_p50_ms`, value: percentile(s.total, 50), unit: 'ms', better: 'lower', note })
         record({ id: `${p}.key_p95_ms`, value: percentile(s.total, 95), unit: 'ms', better: 'lower', note })
@@ -102,6 +109,7 @@ for (const v of VARIANTS) {
         record({ id: `${p}.key_recv_p50_ms`, value: percentile(s.recv, 50), unit: 'ms', better: 'lower', note: 'key → echo at the renderer', info: true })
 
         for (const [surface, open, close] of surfaces(page, l.open, TABS - 1)) {
+          await answering()
           const passes = await whileFlooding(step(surface), async () => {
             const out: Raw[] = []
             for (let i = 0; i < REPS; i++) {
