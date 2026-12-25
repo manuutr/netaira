@@ -555,6 +555,14 @@
 /* The source-list selection: a rounded fill behind the row (rows sit above it), not a rail. */
 [data-selection-face=tab] { background: var(--c-active); border-radius: var(--radius-md); z-index: 0; }
 .switch-thumb { transition: translate var(--spring-snappy-duration) var(--spring-snappy), scale var(--dur-fast) var(--ease-out); }
+/* Off, the track must stand out from the page and the knob from the track (3:1, WCAG 1.4.11, switch-contrast.spec):
+   a firmer edge in dark, a darker track in light, and in high contrast an outlined track with solid knobs. */
+[role=switch]:enabled .switch-off { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-fg-subtle) 80%, transparent); }
+[role=switch]:enabled:hover .switch-off { box-shadow: inset 0 0 0 1px var(--c-fg-subtle); }
+:root:not(.dark) [role=switch]:enabled .switch-off { background: #868c95; box-shadow: none; }
+:root:not(.dark) [role=switch]:enabled:hover .switch-off { background: var(--c-fg-subtle); }
+.contrast [role=switch]:enabled .switch-off { background: var(--c-app); box-shadow: inset 0 0 0 1px var(--c-line-input); }
+.contrast [role=switch][aria-checked=true] .switch-thumb { background: var(--c-accent-fg); }
 [role=switch][aria-checked=false] .switch-thumb { transform-origin: left; }
 [role=switch][aria-checked=true] .switch-thumb { transform-origin: right; }
 [role=switch]:enabled:active .switch-thumb { scale: 1.16 .92; }

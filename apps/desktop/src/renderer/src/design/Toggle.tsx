@@ -68,7 +68,7 @@ function FlatToggle({ checked, onChange, label, hint, disabled, inline, classNam
         inline ? 'h-4 w-7' : 'h-5 w-9',
         // Hover: the on track brightens, the off track's edge firms up. Press: the thumb squashes (styles.css).
         // Disabled: a faint track of its state (never opacity on the whole control).
-        checked ? 'bg-accent group-enabled/toggle:group-hover/toggle:brightness-110 group-disabled/toggle:bg-accent/30' : 'bg-line-input ring-1 ring-inset ring-line-input group-enabled/toggle:group-hover/toggle:ring-fg-subtle/60 group-disabled/toggle:bg-hover group-disabled/toggle:ring-line'
+        checked ? 'bg-accent group-enabled/toggle:group-hover/toggle:brightness-110 group-disabled/toggle:bg-accent/30' : 'switch-off bg-line-input ring-1 ring-inset ring-line-input group-disabled/toggle:bg-hover group-disabled/toggle:ring-line'
       )}
     >
       <span

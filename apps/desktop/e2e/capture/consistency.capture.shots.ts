@@ -8,7 +8,7 @@ import { setTheme } from '../support/axe'
  * Every dialog, settings page and panel in dark and light, with a metrics.json of the control sizes,
  * where the focus landed and which text is cut with no tooltip. For consistency rounds: run it before
  * and after, and compare. Not part of the e2e suite.
- *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] [SWEEP_SIZE=900x600] [SWEEP_LONG=1] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
+ *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] [SWEEP_SIZE=900x600] [SWEEP_LONG=1] [SWEEP_THEMES=dark,contrast] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
  */
 const OUT = process.env['SWEEP_OUT'] ?? join(__dirname, '../../test-results/consistency')
 mkdirSync(OUT, { recursive: true })
@@ -53,7 +53,7 @@ async function measure(page: Page, name: string) {
 async function shot(page: Page, name: string) {
   await page.waitForTimeout(450)
   await measure(page, name).catch((e) => console.log('measure', name, String(e)))
-  for (const t of ['dark', 'light'] as const) {
+  for (const t of (process.env['SWEEP_THEMES'] ?? 'dark,light').split(',') as Parameters<typeof setTheme>[1][]) {
     await setTheme(page, t)
     await page.waitForTimeout(150)
     await page.screenshot({ path: `${OUT}/${name}-${t}.png` })
