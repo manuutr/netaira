@@ -1,0 +1,2209 @@
+{
+  "date": "2026-12-25T04:31:16.994Z",
+  "label": "win-final-d",
+  "git": {
+    "sha": "",
+    "dirty": false
+  },
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.22631",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "cores": 32,
+    "memGb": 64,
+    "load1End": 0
+  },
+  "context": {
+    "incident.glass.gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "incident.glass.refresh_hz": 196,
+    "incident.glass.processes": {
+      "main": 195.515625,
+      "renderer": 723.015625,
+      "host": 99.08203125,
+      "gpu": 203.1171875,
+      "other": 52.7109375,
+      "total": 1273.44140625
+    },
+    "incident.glass.still_on": true,
+    "incident.glass.cpu4x.still_on": false,
+    "incident.no_glass.gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "incident.no_glass.refresh_hz": 197,
+    "incident.no_glass.processes": {
+      "main": 211.921875,
+      "renderer": 674.1796875,
+      "host": 117.015625,
+      "gpu": 137.98828125,
+      "other": 52.48046875,
+      "total": 1193.5859375
+    },
+    "incident.dom.gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4090 (0x00002684) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "incident.dom.refresh_hz": 190,
+    "incident.dom.processes": {
+      "main": 211.77734375,
+      "renderer": 866.203125,
+      "host": 111.87890625,
+      "gpu": 125.21484375,
+      "other": 52.6640625,
+      "total": 1367.73828125
+    }
+  },
+  "metrics": {
+    "incident.glass.total_mb": {
+      "value": 1273.44140625,
+      "median": 1273.44140625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs, no flood yet",
+      "runs": [
+        1278.421875,
+        1272.62109375,
+        1273.44140625
+      ],
+      "load1": 0
+    },
+    "incident.glass.typing.background_mb_per_s": {
+      "value": 5.1180043658196634,
+      "median": 5.1180043658196634,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        5.091690241805907,
+        5.147436187538488,
+        5.1180043658196634
+      ],
+      "load1": 0
+    },
+    "incident.glass.key_p50_ms": {
+      "value": 16.699999928474426,
+      "median": 16.699999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        17,
+        16.200000047683716,
+        16.699999928474426
+      ],
+      "load1": 0
+    },
+    "incident.glass.key_p95_ms": {
+      "value": 18.799999952316284,
+      "median": 18.799999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        18.90000009536743,
+        18.600000023841858,
+        18.799999952316284
+      ],
+      "load1": 0
+    },
+    "incident.glass.key_max_ms": {
+      "value": 25.899999976158142,
+      "median": 25.899999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "info": true,
+      "runs": [
+        25.899999976158142,
+        27.299999952316284,
+        20
+      ],
+      "load1": 0
+    },
+    "incident.glass.key_recv_p50_ms": {
+      "value": 13.700000047683716,
+      "median": 13.700000047683716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        13.700000047683716,
+        13.700000047683716,
+        13.799999952316284
+      ],
+      "load1": 0
+    },
+    "incident.glass.palette.background_mb_per_s": {
+      "value": 4.812756366956367,
+      "median": 4.812756366956367,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.776772893929459,
+        4.8693911939882195,
+        4.812756366956367
+      ],
+      "load1": 0
+    },
+    "incident.glass.palette.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 144 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.glass.palette.frame_max_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 144 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        50,
+        33.333333333333336,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.glass.palette.frames_over_20ms": {
+      "value": 1.2,
+      "median": 1.2,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1.4,
+        1.2,
+        1.2
+      ],
+      "load1": 0
+    },
+    "incident.glass.palette.dropped_frames_pct": {
+      "value": 3.3333333333333335,
+      "median": 3.3333333333333335,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 144 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        3.3333333333333335,
+        2.7027027027027026,
+        4
+      ],
+      "load1": 0
+    },
+    "incident.glass.settings.background_mb_per_s": {
+      "value": 4.697130660140469,
+      "median": 4.697130660140469,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.731755632431159,
+        4.689981834220452,
+        4.697130660140469
+      ],
+      "load1": 0
+    },
+    "incident.glass.settings.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.glass.settings.frame_max_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        66.66666666666667,
+        50,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.glass.settings.frames_over_20ms": {
+      "value": 0.8,
+      "median": 0.8,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        0.6,
+        0.8,
+        1
+      ],
+      "load1": 0
+    },
+    "incident.glass.settings.dropped_frames_pct": {
+      "value": 3.2467532467532467,
+      "median": 3.2467532467532467,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        4.026845637583893,
+        2.6490066225165565,
+        3.2467532467532467
+      ],
+      "load1": 0
+    },
+    "incident.glass.aira.background_mb_per_s": {
+      "value": 4.726683936808414,
+      "median": 4.726683936808414,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.726683936808414,
+        4.746989409128825,
+        4.7234750279562245
+      ],
+      "load1": 0
+    },
+    "incident.glass.aira.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 147 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.glass.aira.frame_max_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 147 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        50,
+        50,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.glass.aira.frames_over_20ms": {
+      "value": 1,
+      "median": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1,
+        1.2,
+        1
+      ],
+      "load1": 0
+    },
+    "incident.glass.aira.dropped_frames_pct": {
+      "value": 5.161290322580645,
+      "median": 5.161290322580645,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 147 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        6.4935064935064934,
+        4.487179487179487,
+        5.161290322580645
+      ],
+      "load1": 0
+    },
+    "incident.glass.new_tab.background_mb_per_s": {
+      "value": 4.301636004140961,
+      "median": 4.301636004140961,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.301636004140961,
+        4.366519816628911,
+        4.240950677223367
+      ],
+      "load1": 0
+    },
+    "incident.glass.new_tab.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 179 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.glass.new_tab.frame_max_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 179 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        50,
+        33.333333333333336,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.glass.new_tab.frames_over_20ms": {
+      "value": 1.6,
+      "median": 1.6,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1.6,
+        1.8,
+        1.6
+      ],
+      "load1": 0
+    },
+    "incident.glass.new_tab.dropped_frames_pct": {
+      "value": 3.763440860215054,
+      "median": 3.763440860215054,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 179 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        4.81283422459893,
+        3.260869565217391,
+        3.763440860215054
+      ],
+      "load1": 0
+    },
+    "incident.glass.glass_p50_ms": {
+      "value": 2.1999999284744263,
+      "median": 2.1999999284744263,
+      "unit": "ms",
+      "better": "lower",
+      "note": "203 frames that drew glass, up to the step-down if there was one",
+      "info": true,
+      "runs": [
+        2.200000047683716,
+        2.100000023841858,
+        2.1999999284744263
+      ],
+      "load1": 0
+    },
+    "incident.glass.glass_p95_ms": {
+      "value": 3.5,
+      "median": 3.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "203 frames that drew glass, up to the step-down if there was one",
+      "info": true,
+      "runs": [
+        3.5,
+        3.5,
+        3.3000000715255737
+      ],
+      "load1": 0
+    },
+    "incident.glass.glass_over_8ms_pct": {
+      "value": 0.49261083743842365,
+      "median": 0.49261083743842365,
+      "unit": "%",
+      "better": "lower",
+      "note": "203 frames that drew glass, up to the step-down if there was one",
+      "info": true,
+      "runs": [
+        0.546448087431694,
+        0,
+        0.49261083743842365
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.typing.background_mb_per_s": {
+      "value": 1.388064135087348,
+      "median": 1.388064135087348,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        1.371071683471476,
+        1.388064135087348,
+        1.4059423447318238
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.key_p50_ms": {
+      "value": 31.799999952316284,
+      "median": 31.799999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        31.799999952316284,
+        30,
+        32.40000009536743
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.key_p95_ms": {
+      "value": 47.39999997615814,
+      "median": 47.39999997615814,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        47.10000002384186,
+        47.89999997615814,
+        47.39999997615814
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.key_max_ms": {
+      "value": 65.5,
+      "median": 65.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "info": true,
+      "runs": [
+        65.5,
+        60.299999952316284,
+        70.10000002384186
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.key_recv_p50_ms": {
+      "value": 19.600000023841858,
+      "median": 19.600000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        19.40000009536743,
+        19.600000023841858,
+        19.899999976158142
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.palette.background_mb_per_s": {
+      "value": 0.8721331415808697,
+      "median": 0.8721331415808697,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.8721331415808697,
+        0.9417850293228226,
+        0.8684447547843372
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.palette.frame_p95_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 147 frames, another tab flooding",
+      "runs": [
+        33.333333333333336,
+        33.333333333333336,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.palette.frame_max_ms": {
+      "value": 233.33333333333334,
+      "median": 233.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 147 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        233.33333333333334,
+        233.33333333333334,
+        250.00000000000003
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.palette.frames_over_20ms": {
+      "value": 5.6,
+      "median": 5.6,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        5.8,
+        5.6,
+        5.4
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.palette.dropped_frames_pct": {
+      "value": 34.52914798206278,
+      "median": 34.52914798206278,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 147 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        34.52914798206278,
+        34.375,
+        34.666666666666664
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.settings.background_mb_per_s": {
+      "value": 0.8683001186445974,
+      "median": 0.8683001186445974,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.8542168127579376,
+        0.932472995148553,
+        0.8683001186445974
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.settings.frame_p95_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 138 frames, another tab flooding",
+      "runs": [
+        50,
+        50,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.settings.frame_max_ms": {
+      "value": 183.33333333333334,
+      "median": 183.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 138 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        183.33333333333334,
+        183.33333333333334,
+        166.66666666666669
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.settings.frames_over_20ms": {
+      "value": 7.4,
+      "median": 7.4,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        7.4,
+        6.8,
+        8.8
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.settings.dropped_frames_pct": {
+      "value": 31.8407960199005,
+      "median": 31.8407960199005,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 138 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        31.8407960199005,
+        29.901960784313726,
+        32.01970443349754
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.aira.background_mb_per_s": {
+      "value": 0.8143784585569761,
+      "median": 0.8143784585569761,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.8143377938864282,
+        0.8177081136856648,
+        0.8143784585569761
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.aira.frame_p95_ms": {
+      "value": 83.33333333333334,
+      "median": 83.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 131 frames, another tab flooding",
+      "runs": [
+        83.33333333333334,
+        83.33333333333334,
+        83.33333333333334
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.aira.frame_max_ms": {
+      "value": 283.33333333333337,
+      "median": 283.33333333333337,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 131 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        283.33333333333337,
+        266.6666666666667,
+        283.33333333333337
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.aira.frames_over_20ms": {
+      "value": 8.4,
+      "median": 8.4,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        9,
+        7,
+        8.4
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.aira.dropped_frames_pct": {
+      "value": 45.6,
+      "median": 45.6,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 131 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        45.6,
+        44.93927125506073,
+        47.389558232931726
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.new_tab.background_mb_per_s": {
+      "value": 0.7497030241184938,
+      "median": 0.7497030241184938,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.7497030241184938,
+        0.7825681372554348,
+        0.7293632319656225
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.new_tab.frame_p95_ms": {
+      "value": 116.66666666666667,
+      "median": 116.66666666666667,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 233 frames, another tab flooding",
+      "runs": [
+        116.66666666666667,
+        116.66666666666667,
+        133.33333333333334
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.new_tab.frame_max_ms": {
+      "value": 233.33333333333334,
+      "median": 233.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 233 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        233.33333333333334,
+        216.66666666666669,
+        233.33333333333334
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.new_tab.frames_over_20ms": {
+      "value": 10,
+      "median": 10,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        10.2,
+        10,
+        10
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.new_tab.dropped_frames_pct": {
+      "value": 40.101522842639596,
+      "median": 40.101522842639596,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 233 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        40.101522842639596,
+        38.578680203045685,
+        40.712468193384225
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.glass_p50_ms": {
+      "value": 12.599999904632568,
+      "median": 12.599999904632568,
+      "unit": "ms",
+      "better": "lower",
+      "note": "16 frames that drew glass, up to the step-down if there was one",
+      "info": true,
+      "runs": [
+        12.599999904632568,
+        12.600000023841858,
+        12.5
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.glass_p95_ms": {
+      "value": 14.700000047683716,
+      "median": 14.700000047683716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "16 frames that drew glass, up to the step-down if there was one",
+      "info": true,
+      "runs": [
+        14,
+        15.5,
+        14.700000047683716
+      ],
+      "load1": 0
+    },
+    "incident.glass.cpu4x.glass_over_8ms_pct": {
+      "value": 93.75,
+      "median": 93.75,
+      "unit": "%",
+      "better": "lower",
+      "note": "16 frames that drew glass, up to the step-down if there was one",
+      "info": true,
+      "runs": [
+        93.33333333333333,
+        93.75,
+        93.75
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.total_mb": {
+      "value": 1193.5859375,
+      "median": 1193.5859375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs, no flood yet",
+      "runs": [
+        1200.09765625,
+        1174.81640625,
+        1193.5859375
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.typing.background_mb_per_s": {
+      "value": 5.13425278760161,
+      "median": 5.13425278760161,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        5.13425278760161,
+        5.136001638991841,
+        5.12128675536861
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.key_p50_ms": {
+      "value": 16.600000023841858,
+      "median": 16.600000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        16.399999976158142,
+        16.600000023841858,
+        16.699999928474426
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.key_p95_ms": {
+      "value": 19.5,
+      "median": 19.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        18.800000071525574,
+        19.700000047683716,
+        19.5
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.key_max_ms": {
+      "value": 27.299999952316284,
+      "median": 27.299999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "info": true,
+      "runs": [
+        26.300000071525574,
+        39.699999928474426,
+        27.299999952316284
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.key_recv_p50_ms": {
+      "value": 13.800000071525574,
+      "median": 13.800000071525574,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        13.800000071525574,
+        14,
+        13.700000047683716
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.palette.background_mb_per_s": {
+      "value": 4.853684329875979,
+      "median": 4.853684329875979,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.853848320105268,
+        4.852539345613468,
+        4.853684329875979
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.palette.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 142 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.palette.frame_max_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 142 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        33.333333333333336,
+        33.333333333333336,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.palette.frames_over_20ms": {
+      "value": 1.2,
+      "median": 1.2,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1.2,
+        1,
+        1.2
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.palette.dropped_frames_pct": {
+      "value": 4.026845637583893,
+      "median": 4.026845637583893,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 142 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        4,
+        4.026845637583893,
+        4.054054054054054
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.settings.background_mb_per_s": {
+      "value": 4.865860934377437,
+      "median": 4.865860934377437,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.868684873606979,
+        4.865860934377437,
+        4.854722829391763
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.settings.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 148 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.settings.frame_max_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 148 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.settings.frames_over_20ms": {
+      "value": 0.8,
+      "median": 0.8,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        0.6,
+        1,
+        0.8
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.settings.dropped_frames_pct": {
+      "value": 0,
+      "median": 0,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 148 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.aira.background_mb_per_s": {
+      "value": 4.85075000664042,
+      "median": 4.85075000664042,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.852192849702624,
+        4.843097933189168,
+        4.85075000664042
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.aira.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.aira.frame_max_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        50,
+        33.333333333333336,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.aira.frames_over_20ms": {
+      "value": 1,
+      "median": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1,
+        1,
+        1.2
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.aira.dropped_frames_pct": {
+      "value": 3.870967741935484,
+      "median": 3.870967741935484,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        5.194805194805195,
+        3.225806451612903,
+        3.870967741935484
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.new_tab.background_mb_per_s": {
+      "value": 4.43532668083455,
+      "median": 4.43532668083455,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.4195688124587615,
+        4.43532668083455,
+        4.462147618199254
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.new_tab.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 175 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.new_tab.frame_max_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 175 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        50,
+        50,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.new_tab.frames_over_20ms": {
+      "value": 1,
+      "median": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1,
+        1,
+        1
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.new_tab.dropped_frames_pct": {
+      "value": 2.7777777777777777,
+      "median": 2.7777777777777777,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 175 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        3.278688524590164,
+        2.7472527472527473,
+        2.7777777777777777
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.typing.background_mb_per_s": {
+      "value": 1.4921757369039588,
+      "median": 1.4921757369039588,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        1.430240970960963,
+        1.4921757369039588,
+        1.5415001885492094
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.key_p50_ms": {
+      "value": 27.199999928474426,
+      "median": 27.199999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        29.600000023841858,
+        27.199999928474426,
+        26.299999952316284
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.key_p95_ms": {
+      "value": 42.39999997615814,
+      "median": 42.39999997615814,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        47.90000009536743,
+        42.39999997615814,
+        40.90000009536743
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.key_max_ms": {
+      "value": 54.10000002384186,
+      "median": 54.10000002384186,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "info": true,
+      "runs": [
+        58.09999990463257,
+        49.10000002384186,
+        54.10000002384186
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.key_recv_p50_ms": {
+      "value": 17.299999952316284,
+      "median": 17.299999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        17.299999952316284,
+        17.299999952316284,
+        17.40000009536743
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.palette.background_mb_per_s": {
+      "value": 0.9182897651363149,
+      "median": 0.9182897651363149,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.9144813274515087,
+        0.9182897651363149,
+        0.954888848697438
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.palette.frame_p95_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 151 frames, another tab flooding",
+      "runs": [
+        33.333333333333336,
+        50,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.palette.frame_max_ms": {
+      "value": 233.33333333333334,
+      "median": 233.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 151 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        233.33333333333334,
+        233.33333333333334,
+        233.33333333333334
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.palette.frames_over_20ms": {
+      "value": 5.2,
+      "median": 5.2,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        5.6,
+        5.2,
+        5
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.palette.dropped_frames_pct": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 151 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        34.07079646017699,
+        33.333333333333336,
+        31.363636363636363
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.settings.background_mb_per_s": {
+      "value": 0.9570525262253027,
+      "median": 0.9570525262253027,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.9347156266300588,
+        0.9570525262253027,
+        0.9839769014277914
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.settings.frame_p95_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 152 frames, another tab flooding",
+      "runs": [
+        33.333333333333336,
+        33.333333333333336,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.settings.frame_max_ms": {
+      "value": 166.66666666666669,
+      "median": 166.66666666666669,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 152 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        166.66666666666669,
+        166.66666666666669,
+        166.66666666666669
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.settings.frames_over_20ms": {
+      "value": 5.8,
+      "median": 5.8,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        7.4,
+        5.8,
+        5.2
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.settings.dropped_frames_pct": {
+      "value": 27.317073170731707,
+      "median": 27.317073170731707,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 152 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        27.586206896551722,
+        27.317073170731707,
+        25.123152709359605
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.aira.background_mb_per_s": {
+      "value": 0.8376531545672206,
+      "median": 0.8376531545672206,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.8203319000935868,
+        0.8376531545672206,
+        0.8747141465231753
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.aira.frame_p95_ms": {
+      "value": 83.33333333333334,
+      "median": 83.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 145 frames, another tab flooding",
+      "runs": [
+        66.66666666666667,
+        83.33333333333334,
+        83.33333333333334
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.aira.frame_max_ms": {
+      "value": 266.6666666666667,
+      "median": 266.6666666666667,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 145 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        266.6666666666667,
+        266.6666666666667,
+        266.6666666666667
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.aira.frames_over_20ms": {
+      "value": 6.4,
+      "median": 6.4,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        7.6,
+        6.4,
+        5.8
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.aira.dropped_frames_pct": {
+      "value": 41.05691056910569,
+      "median": 41.05691056910569,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 145 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        43.7246963562753,
+        39.91935483870968,
+        41.05691056910569
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.new_tab.background_mb_per_s": {
+      "value": 0.7760880741171751,
+      "median": 0.7760880741171751,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.7946773500226306,
+        0.7760880741171751,
+        0.7563833484312094
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.new_tab.frame_p95_ms": {
+      "value": 166.66666666666669,
+      "median": 166.66666666666669,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 203 frames, another tab flooding",
+      "runs": [
+        116.66666666666667,
+        166.66666666666669,
+        166.66666666666669
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.new_tab.frame_max_ms": {
+      "value": 216.66666666666669,
+      "median": 216.66666666666669,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 203 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        216.66666666666669,
+        233.33333333333334,
+        216.66666666666669
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.new_tab.frames_over_20ms": {
+      "value": 9.6,
+      "median": 9.6,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        9,
+        9.8,
+        9.6
+      ],
+      "load1": 0
+    },
+    "incident.no_glass.cpu4x.new_tab.dropped_frames_pct": {
+      "value": 43.36734693877551,
+      "median": 43.36734693877551,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 203 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        38.888888888888886,
+        43.36734693877551,
+        45.72192513368984
+      ],
+      "load1": 0
+    },
+    "incident.dom.total_mb": {
+      "value": 1367.73828125,
+      "median": 1367.73828125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs, no flood yet",
+      "runs": [
+        1419.89453125,
+        1337.94140625,
+        1367.73828125
+      ],
+      "load1": 0
+    },
+    "incident.dom.typing.background_mb_per_s": {
+      "value": 5.153593759590536,
+      "median": 5.153593759590536,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        5.149855672912784,
+        5.159231420751806,
+        5.153593759590536
+      ],
+      "load1": 0
+    },
+    "incident.dom.key_p50_ms": {
+      "value": 17,
+      "median": 17,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        17,
+        16.800000071525574,
+        17.199999928474426
+      ],
+      "load1": 0
+    },
+    "incident.dom.key_p95_ms": {
+      "value": 19.299999952316284,
+      "median": 19.299999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        19.299999952316284,
+        19,
+        19.699999928474426
+      ],
+      "load1": 0
+    },
+    "incident.dom.key_max_ms": {
+      "value": 26.699999928474426,
+      "median": 26.699999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "info": true,
+      "runs": [
+        20.399999976158142,
+        26.699999928474426,
+        29.100000023841858
+      ],
+      "load1": 0
+    },
+    "incident.dom.key_recv_p50_ms": {
+      "value": 13.899999976158142,
+      "median": 13.899999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        13.799999952316284,
+        13.899999976158142,
+        13.899999976158142
+      ],
+      "load1": 0
+    },
+    "incident.dom.palette.background_mb_per_s": {
+      "value": 4.83066394417474,
+      "median": 4.83066394417474,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.838669105235039,
+        4.825658172363463,
+        4.83066394417474
+      ],
+      "load1": 0
+    },
+    "incident.dom.palette.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 145 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.dom.palette.frame_max_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 145 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        33.333333333333336,
+        33.333333333333336,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.dom.palette.frames_over_20ms": {
+      "value": 1.2,
+      "median": 1.2,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1,
+        1.6,
+        1.2
+      ],
+      "load1": 0
+    },
+    "incident.dom.palette.dropped_frames_pct": {
+      "value": 3.9215686274509802,
+      "median": 3.9215686274509802,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 145 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        4.026845637583893,
+        3.9215686274509802,
+        3.3333333333333335
+      ],
+      "load1": 0
+    },
+    "incident.dom.settings.background_mb_per_s": {
+      "value": 4.816047596819524,
+      "median": 4.816047596819524,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.812771605591435,
+        4.816047596819524,
+        4.860653356895015
+      ],
+      "load1": 0
+    },
+    "incident.dom.settings.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 151 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.dom.settings.frame_max_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 151 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        33.333333333333336,
+        33.333333333333336,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.dom.settings.frames_over_20ms": {
+      "value": 0.8,
+      "median": 0.8,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        0.8,
+        0.4,
+        1.2
+      ],
+      "load1": 0
+    },
+    "incident.dom.settings.dropped_frames_pct": {
+      "value": 0.6622516556291391,
+      "median": 0.6622516556291391,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 151 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        0.6622516556291391,
+        0.6756756756756757,
+        0
+      ],
+      "load1": 0
+    },
+    "incident.dom.aira.background_mb_per_s": {
+      "value": 4.8239216951746275,
+      "median": 4.8239216951746275,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.81855797300565,
+        4.8239216951746275,
+        4.858442939479493
+      ],
+      "load1": 0
+    },
+    "incident.dom.aira.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 152 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.dom.aira.frame_max_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 152 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        50,
+        50,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.dom.aira.frames_over_20ms": {
+      "value": 1,
+      "median": 1,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1,
+        1,
+        1
+      ],
+      "load1": 0
+    },
+    "incident.dom.aira.dropped_frames_pct": {
+      "value": 5.095541401273885,
+      "median": 5.095541401273885,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 152 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        5.095541401273885,
+        5.128205128205129,
+        3.1847133757961785
+      ],
+      "load1": 0
+    },
+    "incident.dom.new_tab.background_mb_per_s": {
+      "value": 4.368663242665348,
+      "median": 4.368663242665348,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        4.443734363076797,
+        4.359096972084235,
+        4.368663242665348
+      ],
+      "load1": 0
+    },
+    "incident.dom.new_tab.frame_p95_ms": {
+      "value": 16.666666666666668,
+      "median": 16.666666666666668,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 182 frames, another tab flooding",
+      "runs": [
+        16.666666666666668,
+        16.666666666666668,
+        16.666666666666668
+      ],
+      "load1": 0
+    },
+    "incident.dom.new_tab.frame_max_ms": {
+      "value": 33.333333333333336,
+      "median": 33.333333333333336,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 182 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        33.333333333333336,
+        50,
+        33.333333333333336
+      ],
+      "load1": 0
+    },
+    "incident.dom.new_tab.frames_over_20ms": {
+      "value": 1.6,
+      "median": 1.6,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        1.6,
+        1.6,
+        1.2
+      ],
+      "load1": 0
+    },
+    "incident.dom.new_tab.dropped_frames_pct": {
+      "value": 2.6041666666666665,
+      "median": 2.6041666666666665,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 182 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        2.0833333333333335,
+        2.6041666666666665,
+        2.6737967914438503
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.typing.background_mb_per_s": {
+      "value": 1.4421238103955403,
+      "median": 1.4421238103955403,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        1.4340873567812742,
+        1.4421238103955403,
+        1.4996973716044113
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.key_p50_ms": {
+      "value": 32,
+      "median": 32,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        31.59999990463257,
+        32,
+        34.89999997615814
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.key_p95_ms": {
+      "value": 47,
+      "median": 47,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "runs": [
+        46.300000071525574,
+        47,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.key_max_ms": {
+      "value": 58.299999952316284,
+      "median": 58.299999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "n=100, another tab flooding, Aira answering",
+      "info": true,
+      "runs": [
+        58.299999952316284,
+        56.89999997615814,
+        73.70000004768372
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.key_recv_p50_ms": {
+      "value": 19.90000009536743,
+      "median": 19.90000009536743,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        19.90000009536743,
+        19.699999928474426,
+        22.100000023841858
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.palette.background_mb_per_s": {
+      "value": 0.9329022626224229,
+      "median": 0.9329022626224229,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.8477085515072471,
+        0.9329022626224229,
+        0.959991831001442
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.palette.frame_p95_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "runs": [
+        50,
+        66.66666666666667,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.palette.frame_max_ms": {
+      "value": 266.6666666666667,
+      "median": 266.6666666666667,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        266.6666666666667,
+        266.6666666666667,
+        266.6666666666667
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.palette.frames_over_20ms": {
+      "value": 5.2,
+      "median": 5.2,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        5.2,
+        5.4,
+        4.4
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.palette.dropped_frames_pct": {
+      "value": 36.86440677966102,
+      "median": 36.86440677966102,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        36.86440677966102,
+        37.06896551724138,
+        35.775862068965516
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.settings.background_mb_per_s": {
+      "value": 0.8425324115822677,
+      "median": 0.8425324115822677,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.8022642167472966,
+        0.8425324115822677,
+        0.922371694696899
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.settings.frame_p95_ms": {
+      "value": 50,
+      "median": 50,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "runs": [
+        50,
+        66.66666666666667,
+        50
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.settings.frame_max_ms": {
+      "value": 183.33333333333334,
+      "median": 183.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        183.33333333333334,
+        183.33333333333334,
+        166.66666666666669
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.settings.frames_over_20ms": {
+      "value": 5.2,
+      "median": 5.2,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        4.8,
+        6,
+        5.2
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.settings.dropped_frames_pct": {
+      "value": 30.516431924882628,
+      "median": 30.516431924882628,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 149 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        31.455399061032864,
+        30.516431924882628,
+        28.708133971291865
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.aira.background_mb_per_s": {
+      "value": 0.8637104847634486,
+      "median": 0.8637104847634486,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.8120255618125332,
+        0.8637104847634486,
+        0.9662636938531464
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.aira.frame_p95_ms": {
+      "value": 83.33333333333334,
+      "median": 83.33333333333334,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 142 frames, another tab flooding",
+      "runs": [
+        100,
+        83.33333333333334,
+        83.33333333333334
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.aira.frame_max_ms": {
+      "value": 266.6666666666667,
+      "median": 266.6666666666667,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 142 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        266.6666666666667,
+        283.33333333333337,
+        266.6666666666667
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.aira.frames_over_20ms": {
+      "value": 5.4,
+      "median": 5.4,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        5.8,
+        5.4,
+        4
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.aira.dropped_frames_pct": {
+      "value": 45.21072796934866,
+      "median": 45.21072796934866,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 142 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        47.19101123595506,
+        45.21072796934866,
+        44.96124031007752
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.new_tab.background_mb_per_s": {
+      "value": 0.7646019507304387,
+      "median": 0.7646019507304387,
+      "unit": "MB/s",
+      "better": "higher",
+      "info": true,
+      "runs": [
+        0.7646019507304387,
+        0.7584414647580697,
+        0.8117587276297406
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.new_tab.frame_p95_ms": {
+      "value": 116.66666666666667,
+      "median": 116.66666666666667,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 238 frames, another tab flooding",
+      "runs": [
+        133.33333333333334,
+        116.66666666666667,
+        116.66666666666667
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.new_tab.frame_max_ms": {
+      "value": 216.66666666666669,
+      "median": 216.66666666666669,
+      "unit": "ms",
+      "better": "lower",
+      "note": "5 opens, 238 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        216.66666666666669,
+        216.66666666666669,
+        200
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.new_tab.frames_over_20ms": {
+      "value": 12.4,
+      "median": 12.4,
+      "unit": "count",
+      "better": "lower",
+      "note": "frames over 20 ms, per opening",
+      "info": true,
+      "runs": [
+        11.8,
+        12.4,
+        12.6
+      ],
+      "load1": 0
+    },
+    "incident.dom.cpu4x.new_tab.dropped_frames_pct": {
+      "value": 44.54976303317535,
+      "median": 44.54976303317535,
+      "unit": "%",
+      "better": "lower",
+      "note": "5 opens, 238 frames, another tab flooding",
+      "info": true,
+      "runs": [
+        45.09345794392523,
+        44.54976303317535,
+        43.198090692124104
+      ],
+      "load1": 0
+    }
+  }
+}
