@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Switch as GlassSwitch } from '../components/liquid-glass/controls/Switch'
+import { glassTokens } from '../components/liquid-glass/controls/glass/tokens'
 import { cn } from './cn'
 import { useGlassControls } from './glass'
 import { useAccentHex, useNameInside } from './glass-controls'
@@ -18,6 +19,9 @@ type ToggleProps = {
 
 /** How long the glass switch may show a state its caller has not taken before it is put back. */
 const SETTLE_MS = 1000
+
+// The kit's light track hides its white knob (1.7:1): the plain switch's off color instead (.switch-off in styles.css, 3:1).
+glassTokens.light.track = '#868c95'
 
 /**
  * The one on/off control (round 2): a switch, optionally with its label beside it.
