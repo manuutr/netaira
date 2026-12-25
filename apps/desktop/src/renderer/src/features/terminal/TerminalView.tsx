@@ -38,7 +38,11 @@ import { promptState, type AnyPlatform } from '@shared/cli'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
 import { outputFeed, terminals } from '../../lib/terminals'
 import { pauseSelectionDraws } from '../../lib/xterm-paused'
-import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
+import { keepPacked, peek } from '../../lib/cold-lines'
+import { softwareGL } from '../../design/glass-gpu'
+import { contextsIn, freeContext, hiddenWithContext, notHidden } from '../../lib/gl-contexts'
+import { cancelSave, queueSave, registerFlush, type Save } from '../../lib/save-queue'
+import { SlicedSerializer } from '../../lib/serialize-slices'
 import { sessionById, syncTabState, useUi, type Tab } from '../../store'
 import { sessionSettings, useOverrides } from '../overrides/store'
 import { useThemes } from '../themes/store'
@@ -236,19 +240,67 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     searchRef.current = search
     search.onDidChangeResults(({ resultIndex, resultCount }) => setResults({ index: resultIndex, count: resultCount }))
 
-    term.onWriteParsed(() => (dirty = true))
+    /** Counts what moves or changes rows: a sliced save that sees it move starts over. */
+    let changes = 0
+    let parsedAt = 0
+    term.onWriteParsed(() => {
+      dirty = true
+      parsedAt = performance.now()
+      changes++
+    })
+    term.onResize(() => changes++)
+    let slicing: { at: number; text: SlicedSerializer } | null = null
     const saveScrollback = () => {
+      if (slicing) {
+        slicing = null
+        dirty = true
+      }
       if (!dirty || !useUi.getState().settings?.termRestoreScrollback || !term.element) return
       dirty = false
-      const data = serialize.serialize({ scrollback: 5000 })
+      const data = peek(() => serialize.serialize({ scrollback: 5000 }))
       return window.netaira.scrollback.save(tab.sessionId, data).catch(() => {})
     }
     // Main asks for an immediate save before the window closes or Netaira quits (review L8).
-    const offFlush = registerFlush(tab.tabId, saveScrollback)
+    const offFlush = registerFlush(tab.tabId, async () => {
+      // A hidden tab may still be owed output (lib/output-feed): it is history too.
+      if (outputFeed.waiting(tab.tabId)) {
+        outputFeed.drain(tab.tabId)
+        await new Promise<void>((r) => term.write('', r))
+      }
+      return saveScrollback()
+    })
+    // Off screen and quiet: its history is kept packed (lib/cold-lines).
+    const offPacked = keepPacked(term, () => !activeRef.current && !slicing && performance.now() - parsedAt > 1000)
+    /** The periodic save, in slices (lib/save-queue). */
+    const slicedSave: Save = {
+      now: () => void saveScrollback(),
+      slice: (ms) => {
+        if (!useUi.getState().settings?.termRestoreScrollback || !term.element || (!slicing && !dirty)) {
+          slicing = null
+          return 'done'
+        }
+        if (!slicing) {
+          dirty = false
+          slicing = { at: changes, text: new SlicedSerializer(term, 5000) }
+        }
+        if (slicing.at !== changes) {
+          slicing = null
+          dirty = true
+          return 'changed'
+        }
+        const text = slicing.text
+        const data = peek(() => text.next(ms))
+        if (data === null) return 'more'
+        slicing = null
+        void window.netaira.scrollback.save(tab.sessionId, data).catch(() => {})
+        return 'done'
+      }
+    }
     // "Clear scrollback" also clears what is saved, so old history does not come back on reconnect.
     // term.clear() fires no write, so mark the buffer changed by hand.
     clearRef.current = () => {
       term.clear()
+      changes++
       tableCols = 0
       historyCols = 0
       fitRef.current?.()
@@ -275,6 +327,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           if (webgl || disposed || glFailed) return
           // Benchmarks (e2e builds only) can force the DOM renderer to measure the fallback path.
           if (window.netaira.testMode && localStorage.getItem('netaira:bench:renderer') === 'dom') return
+          // Remote desktops, virtual machines, blocked GPU drivers.
+          if (softwareGL()) return
           try {
             const addon = new WebglAddon()
             addon.onContextLoss(() => {
@@ -288,7 +342,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             webgl = addon
             el.dataset.renderer = 'webgl'
           } catch {
-            // No WebGL (e.g. software rendering): xterm falls back to the DOM renderer.
+            // No WebGL: xterm falls back to the DOM renderer.
             glFailed = true
           }
         },
@@ -296,7 +350,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           const addon = webgl
           webgl = null
           el.dataset.renderer = 'dom'
-          addon?.dispose()
+          if (!addon) return
+          const contexts = contextsIn(el)
+          addon.dispose()
+          contexts.forEach(freeContext)
         }
       }
       removeCaret = installCaret(term, () => !!sessionSettings(tab.sessionId)?.termSmoothCaret)
@@ -646,7 +703,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (disposed) return
       ctl.live = true
       dirty = false
-      periodicSave = () => queueSave(tab.tabId, saveScrollback, () => performance.now() - lastOutputAt < 1000)
+      periodicSave = () => queueSave(tab.tabId, slicedSave, () => performance.now() - lastOutputAt < 1000)
       try {
         const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
         // Closed while opening: the close went out before the open landed, so close again.
@@ -801,6 +858,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       clearInterval(saveTimer)
       cancelSave(tab.tabId)
       offFlush()
+      offPacked()
       saveScrollback()
       clearTimeout(fitTimer)
       ro.disconnect()
@@ -817,6 +875,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       outputFeed.drop(tab.tabId)
       dropSignals(tab.tabId)
       highlighter?.flush()
+      glRef.current?.release()
       glRef.current = null
       folderReports.dispose()
       clearTimeout(folderTimer)
@@ -834,9 +893,17 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   // A hidden terminal gives its WebGL context back after a while (quick tab switches keep it).
   useEffect(() => {
     if (active) return void glRef.current?.acquire()
-    const t = window.setTimeout(() => glRef.current?.release(), GL_RELEASE_MS)
-    return () => clearTimeout(t)
-  }, [active])
+    const release = () => {
+      notHidden(tab.tabId)
+      glRef.current?.release()
+    }
+    hiddenWithContext(tab.tabId, release)
+    const t = window.setTimeout(release, GL_RELEASE_MS)
+    return () => {
+      notHidden(tab.tabId)
+      clearTimeout(t)
+    }
+  }, [active, tab.tabId])
 
   useEffect(() => {
     if (!active) return

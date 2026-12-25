@@ -37,6 +37,17 @@ function rendererName(): string | null {
   }
 }
 
+let name: string | null | undefined
+
+/**
+ * True when WebGL2 runs on the CPU (or not at all). Terminals then draw with xterm's DOM renderer: one
+ * blink of the cursor is a 100 ms frame of software WebGL, every 600 ms.
+ */
+export function softwareGL(): boolean {
+  if (name === undefined) name = rendererName()
+  return name === null || SOFTWARE.test(name)
+}
+
 /** A test's or benchmark's choice (e2e builds only): glass on software WebGL, or none at all. */
 function testChoice(): string | null {
   try {
@@ -50,8 +61,8 @@ function testChoice(): string | null {
 export function glassGPU(): boolean {
   if (gpu !== null) return gpu
   const choice = testChoice()
-  const name = choice === 'off' ? null : rendererName()
-  gpu = name !== null && (!SOFTWARE.test(name) || choice === 'software')
+  // Software glass is still WebGL2: where there is none, there is no glass either.
+  gpu = choice !== 'off' && (!softwareGL() || (choice === 'software' && name !== null))
   return gpu
 }
 

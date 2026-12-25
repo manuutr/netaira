@@ -2,12 +2,22 @@
  * Periodic scrollback saves, one at a time. Serializing a tab's history is one synchronous task of
  * tens of milliseconds; tabs opened together (a restored workspace, a multi-device run) had their
  * 30 s timers aligned and serialized all at once, a visible freeze (bench: 20 tabs, 1.3 s of long
- * tasks in a burst). The queue runs one save per idle period and puts off a tab that is receiving
- * output, so a flood is never interrupted by its own save.
+ * tasks in a burst). The queue works on one save at a time, a slice per idle period, and puts off a
+ * tab that is receiving output, so a flood is never interrupted by its own save.
  */
 
+export interface Save {
+  /**
+   * Work on it for about `ms`. 'more': call again. 'changed': the terminal changed under it and what
+   * was done is void; it is started over later. 'done': handed to main (or nothing to save).
+   */
+  slice: (ms: number) => 'more' | 'changed' | 'done'
+  /** All of it, in one go. */
+  now: () => void
+}
+
 interface Job {
-  save: () => void
+  save: Save
   /** Output arrived just now: try again later. */
   busy: () => boolean
   /** First queued (a busy tab is still saved after MAX_DEFER_MS). */
@@ -15,7 +25,11 @@ interface Job {
 }
 
 const MAX_DEFER_MS = 30_000
+/** Leaves room in a 16.7 ms frame for the frame itself. */
+const SLICE_MS = 6
 const jobs = new Map<string, Job>()
+/** The save under way: it goes on before another starts. */
+let active: string | null = null
 let scheduled = false
 
 const idle = (fn: () => void): void => {
@@ -26,26 +40,34 @@ const idle = (fn: () => void): void => {
 function pump(): void {
   scheduled = false
   const now = performance.now()
-  for (const [id, job] of jobs) {
-    if (job.busy() && now - job.since < MAX_DEFER_MS) continue
-    jobs.delete(id)
+  const under = active && jobs.get(active)
+  for (const [id, job] of under ? [[active!, under] as const] : jobs) {
+    const late = now - job.since >= MAX_DEFER_MS
+    active = null
+    if (job.busy() && !late) continue
     try {
-      job.save()
+      // A tab that never pauses is still saved now and then, in one go: slices would not finish.
+      const r = late ? job.save.now() : job.save.slice(SLICE_MS)
+      if (r === 'more') active = id
+      // Started over at the back of the line, with its first request's time.
+      if (r !== 'more') jobs.delete(id)
+      if (r === 'changed') jobs.set(id, job)
     } catch {
       // A failed save is retried at the next period.
+      jobs.delete(id)
     }
     break
   }
   if (!jobs.size) return
   scheduled = true
   // Only busy tabs left: look again in a while instead of spinning through idle periods.
-  const allBusy = [...jobs.values()].every((j) => j.busy())
+  const allBusy = !active && [...jobs.values()].every((j) => j.busy())
   if (allBusy) setTimeout(() => idle(pump), 1000)
   else idle(pump)
 }
 
-/** Queue a save for `id` (one pending per tab: a newer request replaces the older one). */
-export function queueSave(id: string, save: () => void, busy: () => boolean): void {
+/** Queue a save for `id` (one pending per tab: a newer request takes the older one's place). */
+export function queueSave(id: string, save: Save, busy: () => boolean): void {
   const since = jobs.get(id)?.since ?? performance.now()
   jobs.set(id, { save, busy, since })
   if (!scheduled) {
