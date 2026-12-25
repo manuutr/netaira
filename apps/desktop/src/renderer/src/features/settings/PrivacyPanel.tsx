@@ -89,6 +89,16 @@ function PrivacyFacts(): React.JSX.Element {
   )
 }
 
+/** What did not happen, by action (`run`). One crash dump passes its own. */
+const FAILED: Record<string, string> = {
+  check: 'Could not check for updates',
+  restart: 'Could not restart',
+  fetch: 'Could not download the update',
+  install: 'Could not install the update',
+  test: 'Could not send a test crash report',
+  'dumps-all': 'Could not delete the crash dumps'
+}
+
 const INSTALL_LABEL: Record<InstallerAction, string> = { install: 'Install now', show: 'Show in folder' }
 
 export function PrivacyPanel(): React.JSX.Element {
@@ -106,15 +116,15 @@ export function PrivacyPanel(): React.JSX.Element {
       useUi.getState().setSettings(await window.netaira.settings.update(patch))
       await usePrivacy.getState().load()
     } catch (e) {
-      notifyError('Could not save', e)
+      notifyError('Could not save that setting', e)
     }
   }
-  const run = async (what: string, fn: () => Promise<void>) => {
+  const run = async (what: string, fn: () => Promise<void>, failed = FAILED[what] ?? 'Could not finish') => {
     setBusy(what)
     try {
       await fn()
     } catch (e) {
-      notifyError('Failed', e)
+      notifyError(failed, e)
     } finally {
       setBusy(null)
     }
@@ -155,7 +165,7 @@ export function PrivacyPanel(): React.JSX.Element {
         else if (r.reason !== 'cancelled') toast.error('Crash dump not sent')
       } else await window.netaira.crash.deleteDump(id)
       await usePrivacy.getState().refreshCrash()
-    })
+    }, send ? 'Could not send the crash dump' : 'Could not delete the crash dump')
 
   const dsnValid = dsn.trim() === '' || /^https?:\/\/[A-Za-z0-9]{8,64}@[^\s/]+(\/[^\s]*)?\/\d+$/.test(dsn.trim())
   const commitDsn = () => {

@@ -178,7 +178,7 @@ function ServerForm({ server, onDone }: { server?: OutsideServerInfo; onDone: (s
       })
       onDone(true)
     } catch (e) {
-      notifyError('Server not saved', e)
+      notifyError('Could not save the server', e)
     } finally {
       setBusy(false)
     }

@@ -591,7 +591,7 @@ export function MultiDialog(): React.JSX.Element {
       const p = await window.netaira.multi.preview({ mode, targets: picked, command, ...(mode === 'run' ? { perPlatform } : {}) })
       useMulti.setState({ preview: p, step: 'preview' })
     } catch (e) {
-      notifyError('Could not preview', e)
+      notifyError('Could not preview the run', e)
     } finally {
       setBusy(false)
     }
@@ -606,7 +606,7 @@ export function MultiDialog(): React.JSX.Element {
       attachRun(runId)
     } catch (e) {
       useMulti.setState({ running: false, step: 'preview' })
-      notifyError('Could not start', e)
+      notifyError('Could not start the run', e)
     } finally {
       setBusy(false)
     }
@@ -633,7 +633,7 @@ export function MultiDialog(): React.JSX.Element {
           output: result?.output
         }
       }))
-      toast('Run report copied')
+      toast.success('Run report copied')
     } catch (e) {
       notifyError('Could not copy the run report', e)
     }

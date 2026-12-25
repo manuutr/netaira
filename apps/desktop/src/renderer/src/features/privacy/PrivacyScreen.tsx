@@ -109,7 +109,7 @@ export function PrivacyStep({ onDone, submitLabel = 'Continue', value: controlle
       await savePrivacyChoice(value, locks)
       onDone?.()
     } catch (e) {
-      notifyError('Could not save', e)
+      notifyError('Could not save your choice', e)
     } finally {
       setBusy(false)
     }
@@ -147,7 +147,7 @@ export function FirstRunPrivacy(): React.JSX.Element | null {
       onOpenChange={(o) => {
         if (o) return
         setClosed(true)
-        void savePrivacyChoice(shown, locks).catch((e) => notifyError('Could not save', e))
+        void savePrivacyChoice(shown, locks).catch((e) => notifyError('Could not save your choice', e))
       }}
       title="What leaves this machine"
       className="w-[min(640px,94vw)]"

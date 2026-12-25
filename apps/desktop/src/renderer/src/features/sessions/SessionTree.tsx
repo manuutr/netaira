@@ -311,7 +311,7 @@ export function SessionTree(): React.JSX.Element {
         setFocusKey(`tree:s:${c.id}`)
       }
     } catch (e) {
-      notifyError('Duplicate failed', e)
+      notifyError('Could not duplicate the session', e)
     }
   }
 
@@ -349,7 +349,7 @@ export function SessionTree(): React.JSX.Element {
       await reload()
       setSelected([])
     } catch (e) {
-      notifyError('Delete failed', e)
+      notifyError('Could not delete', e)
     }
   }
 
@@ -361,7 +361,7 @@ export function SessionTree(): React.JSX.Element {
       await reload()
       if (done) toast(done)
     } catch (e) {
-      notifyError('Update failed', e)
+      notifyError('Could not change the sessions', e)
     }
   }
 
@@ -387,7 +387,7 @@ export function SessionTree(): React.JSX.Element {
       } else if (r.kind === 'folder') await window.netaira.sessions.saveFolder({ id: r.folder!.id, name, parentId: r.folder!.parentId })
       await reload()
     } catch (e) {
-      notifyError('Rename failed', e)
+      notifyError('Could not rename', e)
     }
   }
 
@@ -547,7 +547,7 @@ export function SessionTree(): React.JSX.Element {
           if (r.folderId) setCollapsed((c) => new Set([...c].filter((x) => x !== r.folderId)))
           toast(`Moved ${n === 1 ? (d.items.length === 1 ? d.row.label : '1 item') : `${n} items`} to ${r.name}`)
         })
-        .catch((err) => notifyError('Move failed', err))
+        .catch((err) => notifyError('Could not move', err))
     }
     const cancel = () => {
       drag.current = null

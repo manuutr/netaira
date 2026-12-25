@@ -39,7 +39,7 @@ export function DataPanel(): React.JSX.Element {
       setPass2('')
       toast.success('Exported', { description: `${plural(r.counts.sessions, 'session')}, ${plural(r.counts.credentials, 'profile')}${r.counts.secrets ? ` (${r.counts.secrets} with secrets)` : ''} → ${r.file}` })
     } catch (e) {
-      notifyError('Export failed', e)
+      notifyError('Could not export', e)
     } finally {
       setBusy(false)
     }
@@ -50,7 +50,7 @@ export function DataPanel(): React.JSX.Element {
       const f = await window.netaira.data.pickImport()
       if (f) setFile(f)
     } catch (e) {
-      notifyError('Cannot import that file', e)
+      notifyError('Could not read that file', e)
     }
   }
 
@@ -174,7 +174,7 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
     try {
       reviewImport(await window.netaira.sync.previewIncoming())
     } catch (e) {
-      notifyError('Cannot read the sync file', e)
+      notifyError('Could not read the sync file', e)
     }
   }
   if (!sync.enabled)
@@ -236,7 +236,7 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
           <Button variant="ghost" onClick={() => void window.netaira.sync.disable()}>
             Turn off
           </Button>
-          <Button onClick={() => void window.netaira.sync.syncNow().catch((e) => notifyError('Sync failed', e))}>
+          <Button onClick={() => void window.netaira.sync.syncNow().catch((e) => notifyError('Could not write the sync file', e))}>
             <RefreshCw /> {sync.incoming ? 'Overwrite with this machine' : 'Write now'}
           </Button>
         </RowEnd>
@@ -334,10 +334,10 @@ export function ImportReviewDialog(): React.JSX.Element {
       setP(null)
       await useUi.getState().load()
       toast.success(mode === 'merge' ? 'Imported (merged)' : 'Imported (replaced)', {
-        description: `${plural(r.sessions, 'session')}, ${plural(r.credentials, 'profile')}, ${plural(r.knownHosts, 'host key')} added${r.hostKeyConflicts ? `; ${r.hostKeyConflicts} differing host key(s) left unchanged` : ''}${r.retargeted ? `; credentials removed from ${plural(r.retargeted, 'retargeted session')}` : ''}${r.deleted ? `; ${r.deleted} deleted elsewhere` : ''}`
+        description: `${plural(r.sessions, 'session')}, ${plural(r.credentials, 'profile')}, ${plural(r.knownHosts, 'host key')} added${r.hostKeyConflicts ? `; ${plural(r.hostKeyConflicts, 'differing host key')} left unchanged` : ''}${r.retargeted ? `; credentials removed from ${plural(r.retargeted, 'retargeted session')}` : ''}${r.deleted ? `; ${r.deleted} deleted elsewhere` : ''}`
       })
     } catch (e) {
-      notifyError('Import failed', e)
+      notifyError('Could not import', e)
     } finally {
       setBusy(false)
     }
@@ -471,7 +471,7 @@ export function wireSync(): () => void {
       duration: 30_000,
       action: {
         label: 'Review',
-        onClick: () => void window.netaira.sync.previewIncoming().then(reviewImport, (e) => notifyError('Cannot read the sync file', e))
+        onClick: () => void window.netaira.sync.previewIncoming().then(reviewImport, (e) => notifyError('Could not read the sync file', e))
       }
     })
   })

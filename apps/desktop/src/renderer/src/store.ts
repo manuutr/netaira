@@ -402,7 +402,7 @@ export const useUi = create<UiState>((set, get) => {
         set({ closed: s.closed.slice(0, -1) })
         // Quick-connect sessions end with their tab (ids from main's EphemeralSessions start with "quick-").
         const quick = JSON.stringify(last.layout).includes('"quick-')
-        toast(`Cannot reopen ${last.title}`, {
+        toast(`Could not reopen ${last.title}`, {
           description: quick ? 'Quick connect tabs are not kept. Connect again, or use Save as session next time.' : 'Its sessions have been deleted.'
         })
         return

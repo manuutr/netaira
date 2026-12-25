@@ -112,7 +112,7 @@ export function EgressDialog(): React.JSX.Element {
       const r = await window.netaira.egress.exportTo(q.trim() ? rows.map((x) => x.id) : [])
       if (r.file) toast.success(`Exported ${r.rows} request${r.rows === 1 ? '' : 's'}`, { description: r.file })
     } catch (e) {
-      toast.error('Export failed', { description: errText(e) })
+      toast.error('Could not export the requests', { description: errText(e) })
     }
   }
 

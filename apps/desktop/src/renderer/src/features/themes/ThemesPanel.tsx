@@ -88,7 +88,7 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
       <span className="text-2xs text-fg-subtle" aria-hidden>
         {label}
       </span>
-      <input type="color" aria-label={`${label} colour`} value={value} onChange={(e) => onChange(e.target.value)} className="h-7 w-8 cursor-default rounded-md border border-line-input bg-surface p-0.5" />
+      <input type="color" aria-label={`${label} color`} value={value} onChange={(e) => onChange(e.target.value)} className="h-7 w-8 cursor-default rounded-md border border-line-input bg-surface p-0.5" />
       <Input
         aria-label={`${label} hex`}
         value={text}
@@ -311,7 +311,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
             <ChevronRight aria-hidden className="size-3.5 transition-transform duration-[var(--dur-fast)] group-open/generator:rotate-90 motion-reduce:transition-none" />
             Create a theme
           </summary>
-          <Row k="themeGenerator" label="Base and accent" hint="Lightness is tuned until every colour passes WCAG AA.">
+          <Row k="themeGenerator" label="Base and accent" hint="Lightness is tuned until every color passes WCAG AA.">
             <div className="flex flex-wrap items-center gap-3">
               <ColorField label="Base" value={base} onChange={setBase} />
               <ColorField label="Accent" value={accent} onChange={setAccent} />

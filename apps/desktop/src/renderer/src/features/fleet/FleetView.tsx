@@ -293,7 +293,7 @@ function ScopeStep(): React.JSX.Element {
             <span className="inline-flex">
               <Button onClick={resolve} disabled={!pickedCount(picked) || resolving} aria-busy={resolving}>
                 {resolving && <span className="delayed-skeleton inline-flex"><Loader2 className="animate-spin" /></span>}
-                {picked.seed ? 'Walk neighbours' : 'Preview devices'}
+                {picked.seed ? 'Walk neighbors' : 'Preview devices'}
                 {!preview && !!pickedCount(picked) && <Kbd keys="Mod+Enter" className="ml-1" />}
               </Button>
             </span>
@@ -335,7 +335,7 @@ function ScopeStep(): React.JSX.Element {
                       <td className="text-xs text-fg-muted">
                         {d.excluded ??
                           (d.match ? (
-                            <span data-testid="scope-match" className="text-2xs" title="A neighbour name is device data: check it is the device you mean before ticking it">
+                            <span data-testid="scope-match" className="text-2xs" title="A neighbor name is device data: check it is the device you mean before ticking it">
                               {d.match.by} match: "<span className={dataText}>{d.match.neighbor}</span>" seen from <span className={dataText}>{d.match.seenFrom}</span>
                             </span>
                           ) : (
@@ -349,7 +349,7 @@ function ScopeStep(): React.JSX.Element {
             </table>
             {preview.unmatched.length > 0 && (
               <div data-testid="fleet-unmatched">
-                <div className="pb-1 text-xs font-medium text-fg-muted">Neighbours not in your sessions (never contacted)</div>
+                <div className="pb-1 text-xs font-medium text-fg-muted">Neighbors not in your sessions (never contacted)</div>
                 <ul className="flex flex-col">
                   {preview.unmatched.map((u, i) => (
                     <li key={i} className="flex h-6 items-center gap-2 border-t border-line text-xs">

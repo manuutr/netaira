@@ -178,7 +178,7 @@ function HistoryView(): React.JSX.Element {
       const r = await window.netaira.backups.exportVersion(selected, includeSecrets)
       if (r.file) toast.success('Exported', { description: r.file })
     } catch (e) {
-      toast.error('Export failed', { description: errText(e) })
+      toast.error('Could not export the backup', { description: errText(e) })
     }
   }
 

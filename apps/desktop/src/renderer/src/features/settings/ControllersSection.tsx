@@ -142,7 +142,7 @@ function AddController({ onDone }: { onDone: (saved: boolean) => void }): React.
       } else await window.netaira.controllers.save({ kind, name: name.trim(), host: host.trim(), port: 443, credentialId, pin: cert!.pin })
       onDone(true)
     } catch (e) {
-      notifyError('Controller not saved', e)
+      notifyError('Could not save the controller', e)
     } finally {
       setBusy(null)
     }

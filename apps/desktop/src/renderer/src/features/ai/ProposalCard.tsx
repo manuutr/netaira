@@ -128,7 +128,7 @@ const copiedOf = (e: ProposalEntry, section: 'commands' | 'rollback' | 'verify',
 
 function CopiedFlag({ from }: { from: string }): React.JSX.Element {
   return (
-    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for Aira to relay: check it is what you want.`}>
+    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbor name) for Aira to relay: check it is what you want.`}>
       <span
         data-testid="copied-flag"
         className="shrink-0"
@@ -170,14 +170,14 @@ function ChangeRecordActions({ e, tabId }: { e: ProposalEntry; tabId: string }):
       await writeClipboard(markdown())
       toast.success('Change record copied')
     } catch (x) {
-      notifyError('Not copied', x)
+      notifyError('Could not copy the change record', x)
     }
   }
   const save = async () => {
     try {
       if (await window.netaira.app.saveChangeRecord(changeRecordFileName(record.device, Date.now()), markdown())) toast.success('Change record saved')
     } catch (x) {
-      notifyError('Not saved', x)
+      notifyError('Could not save the change record', x)
     }
   }
   return (

@@ -92,7 +92,7 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
       <Row
         k="termHighlightSets"
         label="Rule sets"
-        hint="Your own patterns, painted over the built-in colours while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides."
+        hint="Your own patterns, painted over the built-in colors while output highlighting is on. Sets turned on here apply everywhere; a host or folder can choose its own under Overrides."
       >
         <div className="space-y-1.5">
           <ul className="divide-y divide-line" aria-label="Highlight rule sets">
@@ -130,7 +130,7 @@ export function HighlightRulesSection({ form, up }: { form: Settings; up: Up }):
 function BuiltinSet({ set, form, onCopy, onExport }: { set: HighlightRuleSet; form: Settings; onCopy: () => void; onExport: () => void }): React.JSX.Element {
   return (
     <>
-      <Row label={set.name} hint="Examples that add emphasis the built-in colours do not. Copy them to your own sets to change them.">
+      <Row label={set.name} hint="Examples that add emphasis the built-in colors do not. Copy them to your own sets to change them.">
         <div className="space-y-1.5">
           <ul className="space-y-0.5 text-xs" aria-label={`${set.name} rules`}>
             {set.rules.map((r) => (
@@ -276,7 +276,7 @@ function RuleRow({ rule: r, index, count, error, onChange, onMove, onRemove }: {
         </p>
       )}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <SlotSelect label={`Rule ${n} colour`} value={r.fg} none="Default colour" onChange={(fg) => onChange({ fg })} />
+        <SlotSelect label={`Rule ${n} color`} value={r.fg} none="Default color" onChange={(fg) => onChange({ fg })} />
         <SlotSelect label={`Rule ${n} background`} value={r.bg} none="No background" onChange={(bg) => onChange({ bg })} />
         <Toggle inline label="Bold" checked={r.bold} onChange={(v) => onChange({ bold: v })} />
         <Toggle inline label="Underline" checked={r.underline} onChange={(v) => onChange({ underline: v })} />
@@ -308,7 +308,7 @@ function SlotSelect({ label, value, none, onChange }: { label: string; value: Pa
   )
 }
 
-/** A line of sample text, highlighted exactly as the terminal would (built-in colours, then these rules). */
+/** A line of sample text, highlighted exactly as the terminal would (built-in colors, then these rules). */
 function PreviewRow({ rules, form }: { rules: HighlightRule[]; form: Settings }): React.JSX.Element {
   const [sample, setSample] = useState(SAMPLE)
   const t = terminalTheme(form.termTheme)

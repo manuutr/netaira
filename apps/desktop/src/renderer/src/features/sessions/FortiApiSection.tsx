@@ -84,7 +84,7 @@ export function FortiApiSection({ sessionId, vendor = 'fortios' }: { sessionId: 
       setCert(null)
       setToken('')
     } catch (e) {
-      notifyError('API access not saved', e)
+      notifyError('Could not save API access', e)
     } finally {
       setBusy(null)
     }

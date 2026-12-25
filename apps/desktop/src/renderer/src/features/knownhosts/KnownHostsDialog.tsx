@@ -46,13 +46,13 @@ export function KnownHostsDialog(): React.JSX.Element {
       const r = await window.netaira.knownHosts.importOpenSsh()
       const extra = [r.alreadyKnown && `${r.alreadyKnown} already known`, r.hashed && `${r.hashed} hashed (skipped)`, r.skipped && `${r.skipped} other lines skipped`].filter(Boolean)
       if (r.conflicts.length)
-        toast.warning(`Imported ${r.added} keys; ${r.conflicts.length} host(s) differ from what Netaira trusts`, {
+        toast.warning(`Imported ${r.added} host key${r.added === 1 ? '' : 's'}; ${r.conflicts.length} differ${r.conflicts.length === 1 ? 's' : ''} from what Netaira trusts`, {
           description: `Left unchanged: ${r.conflicts.slice(0, 5).map((c) => `${c.host}:${c.port}`).join(', ')}${r.conflicts.length > 5 ? '…' : ''}`
         })
-      else toast.success(`Imported ${r.added} host keys`, { description: extra.join(' · ') || r.file })
+      else toast.success(`Imported ${r.added} host key${r.added === 1 ? '' : 's'}`, { description: extra.join(' · ') || r.file })
       void load()
     } catch (e) {
-      notifyError('Import failed', e)
+      notifyError('Could not import the host keys', e)
     }
   }
 

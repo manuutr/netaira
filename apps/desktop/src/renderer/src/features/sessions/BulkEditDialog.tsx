@@ -80,7 +80,7 @@ export function BulkEditDialog(): React.JSX.Element {
       toast.success(`Updated ${list.length} sessions`)
       close()
     } catch (e) {
-      notifyError('Bulk edit failed', e)
+      notifyError('Could not change the sessions', e)
     } finally {
       setSaving(false)
     }
