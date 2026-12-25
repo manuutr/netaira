@@ -142,7 +142,8 @@ test('opening and closing Aira clips a connected terminal without animating layo
     expect(keys).not.toContain('width')
     expect(keys).not.toContain('height')
   }
-  expect((await main.boundingBox())!.width).toBeCloseTo(width, 0)
+  // Within a pixel: Aira's divider (1 px) comes and goes, and the panels round in whole pixels.
+  expect(Math.abs((await main.boundingBox())!.width - width)).toBeLessThan(1)
 })
 
 test('the assistant dock slides in as one spring motion pushing the terminal and, toggled mid-way, turns back from where it is', async ({ hop }) => {

@@ -249,3 +249,51 @@ test('the window changes: side panels keep their width, give way for the termina
   await sizeWindow(app, page, 1440, 900)
   await expect.poll(() => off(300, 400)).toBeLessThanOrEqual(3)
 })
+
+test('a width is yours only when you move the divider: mouse and keys are kept, a squeeze is not', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1440, 900)
+  await page.evaluate(() => localStorage.setItem('hopline.panelSizes', JSON.stringify({ ai: 380, sidebar: 260 })))
+  await page.reload()
+  await hop.connect('core-sw1')
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('hopline.panelSizes') ?? '{}') as Record<string, number>)
+  const px = (selector: string) => page.locator(selector).evaluate((e) => e.getBoundingClientRect().width)
+  const [aira, sessions] = ['aside[aria-label="Assistant"]', 'aside[aria-label="Sessions"]']
+  const toggle = async (name: string, on: boolean) => {
+    const b = page.getByRole('button', { name })
+    if (((await b.getAttribute('aria-pressed')) === 'true') !== on) await b.click()
+    await expect(b).toHaveAttribute('aria-pressed', String(on))
+    await page.waitForTimeout(500)
+  }
+  await toggle('Toggle Aira', true)
+
+  // Narrow: squeezed, closed and opened again, the terminal keeps its room and nothing is saved.
+  await sizeWindow(app, page, 1000, 900)
+  await expect.poll(() => px(aira)).toBeLessThan(305)
+  await toggle('Toggle Aira', false)
+  await toggle('Toggle Aira', true)
+  await toggle('Toggle session sidebar', false)
+  await toggle('Toggle session sidebar', true)
+  expect(await px('[data-terminal-column]')).toBeGreaterThan(495)
+  expect(await saved()).toEqual({ ai: 380, sidebar: 260 })
+  await sizeWindow(app, page, 1440, 900)
+  await expect.poll(() => px(sessions)).toBeGreaterThan(257)
+
+  // The mouse, then the keys. The other panel's width is not touched.
+  const box = (await page.getByRole('separator', { name: 'Resize session sidebar' }).boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, 500)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 60, 500, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => Math.abs((await saved()).sidebar! - 320)).toBeLessThanOrEqual(4)
+  expect((await saved()).ai).toBe(380)
+  await page.getByRole('separator', { name: 'Resize assistant panel' }).press('Shift+ArrowLeft')
+  await expect.poll(async () => Math.abs((await saved()).ai! - 476)).toBeLessThanOrEqual(3)
+  // The sidebar again, right after Aira's: hers stays as the keys left it.
+  const ai = (await saved()).ai
+  await page.getByRole('separator', { name: 'Resize session sidebar' }).press('ArrowRight')
+  await expect.poll(async () => Math.abs((await saved()).sidebar! - 336)).toBeLessThanOrEqual(4)
+  expect((await saved()).ai).toBe(ai)
+  await page.reload()
+  await expect.poll(async () => Math.abs((await px(sessions)) - 336)).toBeLessThanOrEqual(4)
+})
