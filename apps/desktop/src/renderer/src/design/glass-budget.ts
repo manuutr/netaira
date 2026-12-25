@@ -9,9 +9,9 @@
 /** Glass may take this much of a frame (16.7 ms at 60 Hz). */
 export const GLASS_MS = 8
 /**
- * The glass frames looked at, and how many over GLASS_MS are too many. Measured in the incident
- * benchmark: 0 % of them on a fast desktop, 3 % with its CPU at half speed, 76 % at a quarter, where
- * glass alone takes typing past 50 ms.
+ * The glass frames looked at, and how many over GLASS_MS are too many. In the incident benchmark under
+ * 1 % of them are on a fast desktop and nearly all on the same one at a quarter of its CPU speed, where
+ * glass alone takes typing past 50 ms (docs/PERFORMANCE.md › Glass).
  */
 export const WINDOW = 60
 export const TOO_MANY = 15

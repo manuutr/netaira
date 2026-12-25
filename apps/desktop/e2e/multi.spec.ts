@@ -208,3 +208,18 @@ test('the Preview shortcut works right after picking a folder, not only in the c
   await page.keyboard.press('Enter')
   await expect(dialog.getByTestId('multi-progress')).toHaveText('2 of 3 answered', { timeout: 20_000 })
 })
+
+test('opened again, typing replaces the last command', async ({ hop }) => {
+  const { page } = hop
+  const box = page.getByRole('dialog').getByLabel('Show command')
+  await hop.connect('core-sw1')
+  for (const command of ['show version', 'show clock']) {
+    await page.keyboard.press(`${MOD}+M`)
+    await expect(box).toBeFocused()
+    if (command === 'show clock') await expect.poll(() => box.evaluate((b: HTMLTextAreaElement) => b.selectionEnd - b.selectionStart)).toBe('show version'.length)
+    await page.keyboard.type(command)
+    await expect(box).toHaveValue(command)
+    await page.keyboard.press('Escape')
+    await expect(box).toHaveCount(0)
+  }
+})

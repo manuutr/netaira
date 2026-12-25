@@ -642,6 +642,16 @@ export function MultiDialog(): React.JSX.Element {
   // The preview takes the place of what had the focus. When all it sends is read-only, the next key is
   // on Run; configuration never gets that: its tick and button are walked to.
   const runButton = useRef<HTMLButtonElement>(null)
+  // The last command comes back selected, so that typing replaces it: a new one was added to its end.
+  // Only on opening; coming Back from the preview is for editing it.
+  useEffect(() => {
+    if (!open) return
+    const id = requestAnimationFrame(() => {
+      const box = document.activeElement
+      if (box instanceof HTMLTextAreaElement && box.closest('[data-testid=multi-dialog]')) box.select()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [open])
   const readsOnly = step === 'preview' && !busy && !!preview?.counts.read && !preview.counts.config && !preview.needsConfirm
   useEffect(() => {
     if (readsOnly) runButton.current?.focus()

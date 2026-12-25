@@ -605,7 +605,7 @@ export function SettingsDialog(): React.JSX.Element {
                     </Button>
                   </div>
                 </Row>
-                <Row k="termScrollback" label="Scrollback" hint="Per tab. Up to about 25 MB of memory per 10,000 lines.">
+                <Row k="termScrollback" label="Scrollback" hint="Per tab. 10,000 lines of 200 columns take about 24 MB on screen, less in hidden tabs.">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={500} max={200000} step={1000} value={form.termScrollback} onChange={(e) => up('termScrollback', Math.min(200_000, Math.max(500, Math.round(Number(e.target.value)))))} className="w-28" aria-label="Scrollback lines" />
                     <span className="text-xs text-fg-subtle">lines</span>
