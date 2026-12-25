@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CONTROLLER_LABEL, MERAKI_REGION_LABEL, type ControllerCert, type ControllerInfo, type ControllerKind, type MerakiChoice, type MerakiRegion } from '@shared/controllers'
 import { Button, Input, Label, SelectMenu } from '../../design'
 import { notifyError } from '../../lib/connect'
+import { askConfirm } from '../../lib/confirm'
 import { useUi } from '../../store'
 import type { CredentialInfo } from '@shared/types'
 import { Row } from './parts'
@@ -23,6 +24,7 @@ export function ControllersSection(): React.JSX.Element {
   useEffect(() => void reload(), [])
 
   const remove = async (c: ControllerInfo) => {
+    if (!(await askConfirm(`Remove ${c.name}?`, 'Aira stops asking it. Its address and settings are deleted; the credential profile stays.', 'Remove', { keepFocus: true }))) return
     try {
       await window.netaira.controllers.remove(c.id)
       await reload()

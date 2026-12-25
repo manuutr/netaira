@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { OutsideServerInfo, OutsideToolListing, OutsideTransport } from '@shared/mcp-client'
 import { Badge, Button, cn, dataText, Disclosure, Input, Label, PasswordInput, Segmented, Toggle } from '../../design'
 import { notifyError } from '../../lib/connect'
+import { askConfirm } from '../../lib/confirm'
 import { Row } from './parts'
 
 /**
@@ -73,6 +74,7 @@ function ServerCard({ s, onChange, onEdit }: { s: OutsideServerInfo; onChange: (
     onChange()
   }
   const remove = async () => {
+    if (!(await askConfirm(`Remove ${s.name}?`, 'Its connection details, saved secrets and the tools you turned on are deleted.', 'Remove', { keepFocus: true }))) return
     await act('Could not remove the server', () => window.netaira.mcpClient.remove(s.id))
     onChange()
   }

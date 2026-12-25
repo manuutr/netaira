@@ -63,7 +63,7 @@ function canStartOver(): boolean {
   const c = shownConversation()
   if (c === 'workspace') {
     const w = useWorkspaceChat.getState()
-    return w.turns.length > 0 && !w.pendingId && !w.resetting
+    return w.turns.length > 0 && !w.pendingId
   }
   const tab = deviceTab()
   const thread = tab && useAi.getState().byTab[tab.tabId]

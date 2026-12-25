@@ -75,7 +75,7 @@ export function PendingDeviceCheck({ tab, platformKnown, busy }: { tab: Tab; pla
 }
 
 export function WorkspaceChat() {
-  const { turns, draft, pendingId, waitingForModel, focusRequest, resetting, setupRequest } = useWorkspaceChat()
+  const { turns, draft, pendingId, waitingForModel, focusRequest, setupRequest } = useWorkspaceChat()
   const configured = useUi((s) => !!s.settings?.aiConfigured)
   const settings = useUi((s) => s.settings)
   const sessions = useUi((s) => s.sessions)
@@ -201,7 +201,7 @@ export function WorkspaceChat() {
             {!configured && <Button variant="ghost" size="sm" className="ml-auto" onClick={() => { setModelSetup(true); focusModelSetup() }}><MessageSquare />Connect a model</Button>}
             {configured && settings && <ModelPill settings={settings} />}
             {pendingId ? <Button size="icon-sm" aria-label="Stop" className={composerAction} onClick={() => void stopWorkspaceQuestion()}><CircleStop /></Button> :
-              <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className={composerAction} disabled={!draft.trim() || resetting || !!blind}><ArrowUp /></Button>}
+              <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className={composerAction} disabled={!draft.trim() || !!blind}><ArrowUp /></Button>}
           </div>
         </form>
         <SendNextNote queued={next.queued} />

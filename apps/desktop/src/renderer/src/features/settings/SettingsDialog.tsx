@@ -202,6 +202,15 @@ export function SettingsDialog(): React.JSX.Element {
     })
   }
 
+  const deleteHistory = async () => {
+    try {
+      await window.netaira.scrollback.clear()
+      toast.success('Saved terminal history deleted')
+    } catch (e) {
+      notifyError('Could not delete the saved history', e)
+    }
+  }
+
   /** What a commit leads to: Undo for a loosened safeguard, the offer to delete saved history. */
   const after = (before: Settings | null, next: Settings, patch: Partial<Settings>) => {
     if (!before) return
@@ -212,11 +221,7 @@ export function SettingsDialog(): React.JSX.Element {
     }
     // History saved so far stays on disk unless deleted: offer that when restoring is turned off.
     if (before.termRestoreScrollback && !next.termRestoreScrollback) {
-      void askConfirm('Delete saved terminal history?', 'History is no longer restored. What is already saved stays on disk, encrypted.', 'Delete history', { keepFocus: true }).then(async (yes) => {
-        if (!yes) return
-        await window.netaira.scrollback.clear()
-        toast.success('Saved terminal history deleted')
-      })
+      void askConfirm('Delete saved terminal history?', 'History is no longer restored. What is already saved stays on disk, encrypted.', 'Delete history', { keepFocus: true }).then((yes) => { if (yes) void deleteHistory() })
     }
   }
 
@@ -599,7 +604,7 @@ export function SettingsDialog(): React.JSX.Element {
               <Section title="History and input">
                 <Row k="termRestoreScrollback" label="Restore history" hint="The last 5,000 lines per session, encrypted on disk. Needs the keychain or a master password.">
                   <RowEnd>
-                    <Button size="sm" variant="ghost" onClick={() => void window.netaira.scrollback.clear().then(() => toast.success('Saved terminal history deleted'))}>
+                    <Button size="sm" variant="ghost" onClick={() => void askConfirm('Delete saved terminal history?', 'The saved lines of every session are deleted. Open terminals keep what they show.', 'Delete history', { keepFocus: true }).then((yes) => { if (yes) void deleteHistory() })}>
                       Delete saved history
                     </Button>
                     <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />

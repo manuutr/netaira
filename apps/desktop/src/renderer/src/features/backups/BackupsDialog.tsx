@@ -2,6 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronDown, Columns2, D
 import { DropdownMenu as DM } from 'radix-ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
+import { askConfirm } from '../../lib/confirm'
 import type { BackupRetention, BackupSchedule, BackupText, BackupVersion } from '@shared/backups'
 import { nextSlot } from '@shared/backup-schedule'
 import { stanzaStyle, stripNoise } from '@shared/config-text'
@@ -502,6 +503,16 @@ function SchedulesView(): React.JSX.Element {
       toast.error('Could not save the schedule', { description: errText(e) })
     }
   }
+  const removeSchedule = async (s: BackupSchedule) => {
+    const name = targets.find((t) => t.value === `${s.kind}:${s.target}`)?.label ?? 'its target'
+    if (!(await askConfirm(`Delete the schedule for ${name}?`, 'Its automatic backups stop. Backups already taken stay.', 'Delete', { keepFocus: true }))) return
+    try {
+      await window.netaira.backups.removeSchedule(s.id)
+      await load()
+    } catch (e) {
+      toast.error('Could not delete the schedule', { description: errText(e) })
+    }
+  }
   const add = () => {
     const first = targets[0]
     if (!first) return void toast.info('Create a folder or tag a session first', { description: 'Schedules back up every session in a folder (with its subfolders) or with a tag.' })
@@ -586,7 +597,7 @@ function SchedulesView(): React.JSX.Element {
                 <Toggle inline label="Enabled" checked={s.enabled} onChange={(v) => void save({ ...s, enabled: v })} />
                 <span className="flex-1" />
                 <Tooltip label="Delete schedule">
-                  <Button size="icon-sm" variant="ghost" aria-label="Delete schedule" onClick={() => void window.netaira.backups.removeSchedule(s.id).then(load)}>
+                  <Button size="icon-sm" variant="ghost" aria-label="Delete schedule" onClick={() => void removeSchedule(s)}>
                     <Trash2 />
                   </Button>
                 </Tooltip>

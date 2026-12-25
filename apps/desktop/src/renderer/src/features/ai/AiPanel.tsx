@@ -78,7 +78,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
   const captureId = usePackets((s) => s.view?.id)
   const scope = useWorkspaceChat((s) => s.scope)
   const workspaceHasTurns = useWorkspaceChat((s) => !!s.turns.length)
-  const workspaceBusy = useWorkspaceChat((s) => !!s.pendingId || s.resetting)
+  const workspaceBusy = useWorkspaceChat((s) => !!s.pendingId)
   const conversation = captureChat ? 'capture' : !tab || !session ? 'workspace' : scope
   // Where dropped images go: the capture question while an attached capture's conversation is showing,
   // the device question when the device chat is showing, otherwise the workspace question. A drop

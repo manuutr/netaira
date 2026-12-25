@@ -106,6 +106,7 @@ test('persona: Aira by default; create one with an uploaded avatar, switch from 
   const terse = row.locator('[data-persona="builtin:terse"]')
   await expect(terse).toContainText('edited')
   await terse.getByRole('button', { name: 'Reset Terse' }).click()
+  await page.getByRole('alertdialog', { name: /Reset Terse/ }).or(page.getByRole('dialog', { name: /Reset Terse/ })).getByRole('button', { name: 'Reset' }).click()
   await expect(terse).not.toContainText('edited')
   expect((await settings(page)).assistantPersonas.some((p) => p.id === 'builtin:terse')).toBe(false)
   await row.getByRole('button', { name: 'Delete Nightshift' }).click()

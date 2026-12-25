@@ -10,7 +10,8 @@ import type { AgentImage } from '@shared/images'
 import { useTrust } from '../trust/store'
 import { useDrafts, WORKSPACE_DRAFT } from './drafts'
 import { visionBlock, wireImage, type DraftImage } from './images'
-import { personaStamp, useAi, type PersonaStamp } from './store'
+import { CLEAR_UNDO_MS, personaStamp, useAi, type PersonaStamp } from './store'
+import { toast } from '../../lib/notify'
 
 // A live connection can outlive edits to its saved endpoint. Reuse only a matching connection.
 const tabEndpoints = new Map<string, string>()
@@ -49,13 +50,12 @@ interface WorkspaceChatState {
   /** The pending question's images, until it is sent (it can wait for a model connection). */
   pendingImages: AgentImage[]
   waitingForModel: boolean
-  resetting: boolean
   /** Show the model setup in the workspace chat (Ask Netaira's "Connect a model" without a tab). */
   setupRequest: boolean
 }
 
 export const useWorkspaceChat = create<WorkspaceChatState>(() => ({
-  turns: [], draft: '', scope: 'device', focusRequest: false, pendingId: null, pendingImages: [], waitingForModel: false, resetting: false, setupRequest: false
+  turns: [], draft: '', scope: 'device', focusRequest: false, pendingId: null, pendingImages: [], waitingForModel: false, setupRequest: false
 }))
 
 export function showWorkspaceChat() {
@@ -76,7 +76,8 @@ export function selectDeviceChat() {
 const askedImages = new Map<string, DraftImage[]>()
 
 function updateTurn(id: string, edit: (t: WorkspaceTurn) => WorkspaceTurn) {
-  useWorkspaceChat.setState((s) => ({ turns: s.turns.map((t) => t.id === id ? edit(t) : t) }))
+  const map = (turns: WorkspaceTurn[]) => turns.map((t) => (t.id === id ? edit(t) : t))
+  useWorkspaceChat.setState((s) => ({ turns: map(s.turns) }))
 }
 
 async function dispatchWorkspaceQuestion(id: string, question: string) {
@@ -84,6 +85,10 @@ async function dispatchWorkspaceQuestion(id: string, question: string) {
   useWorkspaceChat.setState({ waitingForModel: false, pendingImages: [] })
   try {
     markChecklist('assistant')
+    if (staleInMain) {
+      await commitWorkspaceClear()
+      if (useWorkspaceChat.getState().pendingId !== id) return // stopped meanwhile
+    }
     const reply = await window.netaira.workspaceChat.ask({ question, ...(images.length ? { images } : {}) })
     askedImages.delete(id)
     if (useWorkspaceChat.getState().pendingId === id) updateTurn(id, ({ streamed: _, ...t }) => ({ ...t, reply }))
@@ -97,7 +102,7 @@ async function dispatchWorkspaceQuestion(id: string, question: string) {
 export function askWorkspace(text: string) {
   const state = useWorkspaceChat.getState()
   const question = text.trim()
-  if (!question || question.length > WORKSPACE_QUESTION_MAX || state.pendingId || state.resetting) return
+  if (!question || question.length > WORKSPACE_QUESTION_MAX || state.pendingId) return
   // The composer's images (ImageAttachments.tsx); not sent when the window can tell the model can't read them.
   const images = useDrafts.getState().byTab[WORKSPACE_DRAFT]?.images ?? []
   if (images.length && visionBlock(useUi.getState().settings, useTrust.getState().health)) return
@@ -130,17 +135,50 @@ export async function stopWorkspaceQuestion() {
   } catch (e) { notifyError('Could not stop the question', e) }
 }
 
-export async function resetWorkspaceChat() {
-  const { pendingId, resetting } = useWorkspaceChat.getState()
-  if (pendingId || resetting) return
-  useWorkspaceChat.setState({ resetting: true })
-  try {
-    await window.netaira.workspaceChat.reset()
-    useWorkspaceChat.setState({ turns: [], draft: '' })
-    useDrafts.getState().clear(WORKSPACE_DRAFT)
-    askedImages.clear()
-  } catch (e) { notifyError('Could not start a new conversation', e) }
-  finally { useWorkspaceChat.setState({ resetting: false }) }
+/** The conversation a clear took away, until its undo ends. Main still has it too: it forgets on commit. */
+let cleared: WorkspaceTurn[] | null = null
+/** Main holds a conversation this window no longer shows: the next question must not go into it. */
+let staleInMain = false
+const CLEAR_TOAST = 'workspace-clear'
+
+/** Make a clear final: main forgets the conversation. A failed one is tried again before the next question. */
+async function commitWorkspaceClear(): Promise<void> {
+  if (cleared) {
+    for (const t of cleared) askedImages.delete(t.id)
+    cleared = null
+    toast.dismiss(CLEAR_TOAST)
+  }
+  if (!staleInMain) return
+  await window.netaira.workspaceChat.reset()
+  staleInMain = false
+}
+
+/** New conversation, with an undo like a device conversation's (store.ts › clear). An unsent draft stays. */
+export function resetWorkspaceChat() {
+  const { pendingId, turns } = useWorkspaceChat.getState()
+  if (pendingId || !turns.length) return
+  // One undo at a time, for the latest clear.
+  if (cleared) for (const t of cleared) askedImages.delete(t.id)
+  cleared = turns
+  staleInMain = true
+  useWorkspaceChat.setState({ turns: [] })
+  const commit = () => { if (cleared === turns) void commitWorkspaceClear().catch(() => {}) }
+  toast('Conversation cleared', {
+    id: CLEAR_TOAST,
+    duration: CLEAR_UNDO_MS,
+    action: { label: 'Undo', onClick: () => undoWorkspaceClear(turns) },
+    onAutoClose: commit,
+    onDismiss: commit
+  })
+}
+
+function undoWorkspaceClear(turns: WorkspaceTurn[]) {
+  if (!cleared || cleared[0]?.id !== turns[0]?.id || useWorkspaceChat.getState().turns.length) return
+  const back = cleared
+  cleared = null
+  staleInMain = false
+  toast.dismiss(CLEAR_TOAST)
+  useWorkspaceChat.setState({ turns: back })
 }
 
 function saveHandoff(turnId: string, sessionId: string, handoff: Handoff) {
