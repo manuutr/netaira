@@ -127,7 +127,7 @@ export function FirstRun({ lead = false }: { lead?: boolean } = {}): React.JSX.E
       <div className="space-y-2">
         {/* One fact, one place: adding or importing hosts is the launcher's (its Connection actions,
             above it, or below when the steps lead), so the step offers only a device to connect to now. */}
-        <p className="text-xs text-fg-muted">{__NETAIRA_DEV_LAB__ ? `Try the lab, or add a host ${lead ? 'below' : 'above'}.` : `Add a host or import sessions ${lead ? 'below' : 'above'}.`}</p>
+        <p className="text-xs text-fg-muted">{__NETAIRA_DEV_LAB__ ? `Try the lab, or add a session ${lead ? 'below' : 'above'}.` : `Add a session or import ${lead ? 'below' : 'above'}.`}</p>
         <div className="flex flex-wrap items-center gap-2">
           {target && (
             <GlassButton size="sm" material="tinted" className={cta} onClick={() => openSession(target)}>

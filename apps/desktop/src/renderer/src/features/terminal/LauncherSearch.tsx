@@ -99,7 +99,7 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
           onQuery(q)
         }}
         onAction={(item, layer) => act(item, layer, query.current)}
-        empty={<EmptyState title="No saved session matches." hint="Type user@host to connect, or add a host" shortcut="session.new" />}
+        empty={<EmptyState title="No saved session matches." hint="Type user@host to connect, or add a session" shortcut="session.new" />}
       />
     </div>
   )

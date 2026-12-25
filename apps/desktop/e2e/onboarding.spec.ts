@@ -108,7 +108,7 @@ test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip set
     // One place to add a host: the launcher's Connection actions. The step points there instead
     // of repeating them (1.9.1).
     await expect(steps.getByRole('button', { name: /Add host|Import/ })).toHaveCount(0)
-    await expect(steps).toContainText('Try the lab, or add a host')
+    await expect(steps).toContainText('Try the lab, or add a session')
     // An option in the plain launcher, a button in the glass one (design/glass-gpu.ts).
     await page.locator('[data-launcher]').getByText('New session…', { exact: true }).click()
     const dlg = page.getByRole('dialog', { name: 'New session' })

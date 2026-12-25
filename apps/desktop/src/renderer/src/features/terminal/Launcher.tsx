@@ -69,7 +69,7 @@ export function Launcher({
   const listed = q.trim() ? sessions : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
   // Drawn like the terminal it stands in for: top-left, on the terminal's own background, no card.
   return (
-    <div className="@container/launcher flex h-full w-full overflow-auto bg-term" data-launcher="">
+    <div className="@container/launcher flex h-full w-full overflow-y-auto overflow-x-hidden bg-term" data-launcher="">
       <div className={cn('mx-auto w-full max-w-[680px]', compact ? 'px-3 pt-3' : privacyFirst ? 'px-6 py-6' : 'px-6 pt-[clamp(24px,7vh,60px)] pb-4')}>
         {privacyFirst && <FirstRun lead />}
         {!compact && (
@@ -155,7 +155,7 @@ export function Launcher({
           </div>
           <Command.List className="-mx-1 mt-1 max-h-[min(360px,50vh)] overflow-auto py-1">
             <Command.Empty className="px-2 py-2 text-sm text-fg-subtle">
-              {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a host" shortcut="session.new" />}
+              {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a session" shortcut="session.new" />}
             </Command.Empty>
             {listed.length > 0 && (
               <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>

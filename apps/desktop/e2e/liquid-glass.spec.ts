@@ -1,4 +1,4 @@
-import { allowSoftwareGlass, expect, test } from './fixtures'
+import { allowSoftwareGlass, expect, sizeWindow, test } from './fixtures'
 
 /**
  * The vendored Liquid Glass kit (components/liquid-glass) under the production CSP: every renderer it
@@ -49,4 +49,14 @@ test('every liquid glass component renders on the design page under the producti
   await expect(sw).not.toBeChecked()
 
   expect(errors.filter((e) => !/Autofill/.test(e))).toEqual([])
+})
+
+test('the start screen has no sideways scrollbar in a small window with glass on', async ({ hop }) => {
+  const { app, page } = hop
+  await allowSoftwareGlass(page)
+  await sizeWindow(app, page, 700, 600)
+  const launcher = page.locator('[data-launcher]')
+  // The search field's canvas paints past its box; it must not widen what the wheel can scroll.
+  await expect(launcher.locator('canvas').first()).toBeAttached()
+  expect(await launcher.evaluate((el) => getComputedStyle(el).overflowX)).toBe('hidden')
 })
