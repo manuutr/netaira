@@ -305,7 +305,7 @@ export function deserialize(data: unknown, open: (sessionId: string) => string |
 
 // ---- status glyphs --------------------------------------------------------------------------
 
-export type Glyph = 'approval' | 'auth' | 'down' | 'reconnecting' | 'config' | 'answered' | 'working' | 'unknown' | 'bell' | 'watch' | 'unread' | 'connecting'
+export type Glyph = 'approval' | 'signin' | 'auth' | 'down' | 'reconnecting' | 'config' | 'answered' | 'working' | 'unknown' | 'bell' | 'watch' | 'unread' | 'connecting'
 
 /**
  * Highest priority first. Configuration mode and a dropped, reconnecting or refused connection are
@@ -316,7 +316,7 @@ export type Glyph = 'approval' | 'auth' | 'down' | 'reconnecting' | 'config' | '
  * read, then a run still working, sit below approval, auth and down (and below the live connection
  * states), above plain new output.
  */
-export const GLYPH_PRIORITY: Glyph[] = ['config', 'auth', 'down', 'reconnecting', 'approval', 'answered', 'bell', 'working', 'watch', 'unread', 'unknown', 'connecting']
+export const GLYPH_PRIORITY: Glyph[] = ['config', 'signin', 'auth', 'down', 'reconnecting', 'approval', 'answered', 'bell', 'working', 'watch', 'unread', 'unknown', 'connecting']
 
 export interface GlyphInput {
   state: 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'down'
@@ -326,6 +326,8 @@ export interface GlyphInput {
   /** Auto-detect could not identify the device: the AI is blocked on it. */
   platformUnknown?: boolean
   bell?: boolean
+  /** It reconnected as far as its password, and waits for someone to type it. */
+  signIn?: boolean
   unread?: boolean
   /** An assistant run is in progress in this tab. */
   assistantWorking?: boolean
@@ -339,6 +341,7 @@ export interface GlyphInput {
 export function glyphsFor(t: GlyphInput): Glyph[] {
   const on: Record<Glyph, boolean> = {
     approval: !!t.needsApproval,
+    signin: !!t.signIn,
     auth: t.state === 'down' && /authentication/i.test(t.detail ?? ''),
     down: t.state === 'down' || t.state === 'idle',
     reconnecting: t.state === 'reconnecting',

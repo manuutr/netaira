@@ -98,7 +98,11 @@ export function Dialog({
     opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
     ;(onOpenAutoFocus ?? defaultAutoFocus)(e)
   }
-  const closeAutoFocus = onCloseAutoFocus ?? ((e: Event) => restoreFocus(e, opener.current))
+  // The caller may send it somewhere (and preventDefault); otherwise it goes back.
+  const closeAutoFocus = (e: Event) => {
+    onCloseAutoFocus?.(e)
+    if (!e.defaultPrevented) restoreFocus(e, opener.current)
+  }
   // Escape works from the moment it opens (design/early-escape.ts).
   // A Liquid Glass list opened from the dialog (GlassSelect) lives outside it in the DOM and is not a
   // Radix layer. Its Escape closes only the list: the dialog stays, and since the list ignores a key

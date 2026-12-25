@@ -49,6 +49,8 @@ export interface Tab {
   unsaved?: boolean
   /** BEL received while the pane was not focused. */
   bell?: boolean
+  /** A reconnect waits for its password until this tab is focused (features/prompts/waiting.ts). */
+  signIn?: boolean
   /** Output arrived while the pane was not visible. */
   unread?: boolean
   /** The session's endpoint when this tab was opened (lib/endpoint): an edited session no longer matches. */
@@ -112,6 +114,8 @@ interface UiState {
   /** Open a terminal in a new tab. */
   addTab: (t: Tab) => void
   updateTab: (info: Partial<Tab> & { tabId: string }) => void
+  /** The tabs whose reconnect waits for its password; no others do. */
+  setSignIn: (tabIds: string[]) => void
   /** Close one terminal (and its pane). */
   closeTab: (tabId: string) => void
   /** Focus a terminal: its workspace becomes active and its pane focused. */
@@ -263,6 +267,9 @@ export const useUi = create<UiState>((set, get) => {
       const p = pane(t.tabId)
       const ws: Workspace = { id: nodeId('w'), root: p, focusedPaneId: p.id, zoomedPaneId: null }
       commit({ tabs: [...get().tabs, t], workspaces: [...get().workspaces, ws], activeWsId: ws.id })
+    },
+    setSignIn: (ids) => {
+      if (get().tabs.some((t) => !!t.signIn !== ids.includes(t.tabId))) set({ tabs: get().tabs.map((t) => (!!t.signIn === ids.includes(t.tabId) ? t : { ...t, signIn: ids.includes(t.tabId) })) })
     },
     updateTab: (info) => set({ tabs: get().tabs.map((t) => (t.tabId === info.tabId ? { ...t, ...info } : t)) }),
 

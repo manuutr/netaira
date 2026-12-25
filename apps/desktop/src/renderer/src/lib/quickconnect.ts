@@ -193,6 +193,25 @@ export function parseQuickConnect(input: string): QuickParse | null {
   return { ok: true, target: { protocol, host, port, username, platform: platform as SessionPlatform, bare, label } }
 }
 
+/** What an address typed into a host field says besides the host. */
+export interface HostParts { host: string; protocol: 'ssh' | 'telnet' | 'raw'; username?: string; port?: number }
+
+/**
+ * Read `user@host:port` or `ssh://…` typed into a form's Host field, as quick connect does: it was
+ * saved whole as the host name, which no DNS knows. `null`: a plain host (or nothing), as it is.
+ */
+export function hostParts(text: string): ({ ok: true } & HostParts) | { ok: false; error: string } | null {
+  const t = text.trim()
+  if (!/[@:/]/.test(t) || isIpv6(t)) return null
+  const p = parseQuickConnect(t)
+  if (!p) return { ok: false, error: `Invalid host "${t}"` }
+  if (!p.ok) return p
+  const { protocol, host, port, username } = p.target
+  if (protocol === 'serial') return { ok: false, error: 'Choose Serial console as the protocol for a serial port' }
+  const said = /:\d+\/?(\?.*)?$/.test(t) || port !== DEFAULT_PORT[protocol] || /^[a-z]+:\/\//i.test(t)
+  return { ok: true, host, protocol, ...(username ? { username } : {}), ...(said ? { port } : {}) }
+}
+
 /** The unsaved session main registers for a quick connect. */
 export function quickSessionInput(t: QuickTarget): QuickSessionInput {
   return { name: t.label, host: t.host, port: t.port, protocol: t.protocol, platform: t.platform, username: t.username, options: t.serial ? { serial: t.serial } : {} }

@@ -1,6 +1,6 @@
 import { environmentOf, type SessionEnvironment } from '@shared/environment'
 import { useFieldLabel } from '../../design/useFieldLabel'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Folder, RefreshCw } from 'lucide-react'
 import { SERIAL_DEFAULTS, SESSION_COLORS, type SerialPortInfo, type SerialSettings, type SessionInput } from '@shared/types'
 import { Button, cn, Dialog, Input, Label, Select, Toggle, Tooltip, Checkbox } from '../../design'
@@ -9,6 +9,7 @@ import { SelectMenu } from '../../design/SelectMenu'
 import { platformGroups } from '../../lib/platforms'
 import { COLOR_CLASS } from './colors'
 import { notifyError } from '../../lib/connect'
+import { hostParts } from '../../lib/quickconnect'
 import { useUi } from '../../store'
 import { KIND_LABEL } from '../credentials/CredentialDialog'
 import { ForwardsEditor, forwardsProblem } from '../forwards/ForwardsEditor'
@@ -46,7 +47,17 @@ function Field({ label, children, className }: { label: string; children: React.
   )
 }
 
+/** An address typed whole (`admin@10.0.0.1:2222`) goes to the fields it belongs to. */
+function readHost(f: SessionInput, nameTouched: boolean): SessionInput {
+  const p = f.protocol === 'serial' ? null : hostParts(f.host)
+  if (!p?.ok) return f
+  const protocol = p.protocol === 'ssh' ? f.protocol : p.protocol
+  return { ...f, protocol, host: p.host, port: p.port ?? (protocol === f.protocol ? f.port : DEFAULT_PORT[protocol]), username: p.username ?? f.username, name: nameTouched ? f.name : p.host }
+}
+
 export function SessionDialog(): React.JSX.Element {
+  /** The session just added: its row takes the focus as the dialog closes, one Enter from connected. */
+  const added = useRef<string | null>(null)
   const { editing, folders, credentials, vault } = useUi()
   const [form, setForm] = useState<SessionInput>(empty)
   const [newCred, setNewCred] = useState<{ name: string; username: string; password: string } | null>(null)
@@ -59,6 +70,7 @@ export function SessionDialog(): React.JSX.Element {
 
   useEffect(() => {
     if (editing.open) {
+      added.current = null
       const s = editing.session
       setForm({ ...empty, ...s } as SessionInput)
       setNewCred(null)
@@ -104,6 +116,7 @@ export function SessionDialog(): React.JSX.Element {
   const [fwdStrict, setFwdStrict] = useState(false)
 
   const save = async () => {
+    const input = readHost(form, nameTouched)
     const fwdProblem = form.protocol === 'ssh' ? forwardsProblem(form.options.ssh?.forwards) : null
     if (fwdProblem) {
       // Inline, not a toast: every forward field shows its problem and the first one gets focus.
@@ -121,14 +134,15 @@ export function SessionDialog(): React.JSX.Element {
       let credentialId = form.credentialId
       if (newCred) {
         const c = await window.netaira.credentials.save({
-          name: newCred.name || `${newCred.username}@${form.host}`,
+          name: newCred.name || `${newCred.username}@${input.host}`,
           username: newCred.username,
           kind: 'password',
           secret: newCred.password
         })
         credentialId = c.id
       }
-      await window.netaira.sessions.save({ ...form, name: form.name || form.host, credentialId })
+      const saved = await window.netaira.sessions.save({ ...input, name: input.name || input.host, credentialId })
+      if (!form.id) added.current = saved.id
       await useUi.getState().load()
       close()
     } catch (e) {
@@ -138,9 +152,10 @@ export function SessionDialog(): React.JSX.Element {
     }
   }
 
-  const valid = form.host.trim() && (isSerial || (form.port > 0 && form.port < 65536))
+  const address = isSerial ? null : hostParts(form.host)
+  const valid = form.host.trim() && address?.ok !== false && (isSerial || (form.port > 0 && form.port < 65536))
   // F02: the disabled primary says why (the Button's disabledReason).
-  const why = saving ? undefined : !form.host.trim() ? (isSerial ? 'Pick a serial port' : 'Enter a host') : !valid ? 'Enter a port from 1 to 65535' : undefined
+  const why = saving ? undefined : !form.host.trim() ? (isSerial ? 'Pick a serial port' : 'Enter a host') : address?.ok === false ? address.error : !valid ? 'Enter a port from 1 to 65535' : undefined
   const setHost = (host: string) => setForm((f) => ({ ...f, host, ...(nameTouched ? {} : { name: host }) }))
 
   return (
@@ -148,6 +163,10 @@ export function SessionDialog(): React.JSX.Element {
       open={editing.open}
       onOpenChange={(o) => !o && close()}
       title={form.id ? `Edit ${form.name}` : 'New session'}
+      onCloseAutoFocus={(e) => {
+        // Not shown (the sidebar is hidden, its folder collapsed): the focus goes back as usual.
+        if (added.current && !window.dispatchEvent(new CustomEvent('netaira:show-session', { detail: added.current, cancelable: true }))) e.preventDefault()
+      }}
       footer={
         <>
           <Button variant="secondary" onClick={close}>
@@ -206,7 +225,7 @@ export function SessionDialog(): React.JSX.Element {
         ) : (
           <>
             <Field label="Host" className="col-span-3">
-              <Input autoFocus value={form.host} onChange={(e) => setHost(e.target.value)} placeholder="10.0.0.1 or hostname" />
+              <Input autoFocus value={form.host} onChange={(e) => setHost(e.target.value)} onBlur={() => setForm((f) => readHost(f, nameTouched))} aria-invalid={address?.ok === false || undefined} placeholder="10.0.0.1 or hostname" />
             </Field>
             <Field label="Port" className="col-span-1">
               <Input type="number" value={form.port} onChange={(e) => up('port', Number(e.target.value))} />

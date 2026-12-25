@@ -246,6 +246,19 @@ export function SessionTree(): React.JSX.Element {
       if (!renamingRef.current) find()?.focus()
     })
   }
+  // A session just added (SessionDialog): its row, selected and focused, so Enter connects.
+  useEffect(() => {
+    const onShow = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      const key = `tree:s:${id}`
+      if (!treeRef.current || !rowsRef.current.some((r) => r.key === key)) return
+      e.preventDefault()
+      setSelected([sKey(id)])
+      focusRow(key)
+    }
+    window.addEventListener('netaira:show-session', onShow)
+    return () => window.removeEventListener('netaira:show-session', onShow)
+  }, [])
   const tabbable = rows.some((r) => r.key === focusKey) ? focusKey : (rows[0]?.key ?? null)
 
   const reload = () => useUi.getState().load()
