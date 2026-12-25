@@ -1,7 +1,11 @@
+import type { Page } from '@playwright/test'
 import { MOD, allowSoftwareGlass, expect, showSessions, sizeWindow, test, treeRow } from './fixtures'
 
 /** Real inventories have FQDNs: the name is what tells two devices apart, so it gives way last. */
 const NAME = 'fra1-dc-core-switch-01.rack-b12.emea.corp.example.net'
+
+/** The sidebar at this width after the next reload, whatever screen the window first opened on (it grows with the window). */
+const sidebarWidth = (page: Page, px: number) => page.evaluate((w) => localStorage.setItem('hopline.panelSizes', JSON.stringify({ sidebar: w })), px)
 
 test('long names: the switcher shows them whole; a narrow sidebar drops the platform badge first', async ({ hop }) => {
   const { app, page } = hop
@@ -10,6 +14,7 @@ test('long names: the switcher shows them whole; a narrow sidebar drops the plat
     const { sessions } = await window.netaira.sessions.list()
     await window.netaira.sessions.save({ ...sessions.find((s) => s.name === 'dist-eos1')!, name, host: 'fra1-dc-core-switch-01.rack-b12.emea.corp.example.net' })
   }, NAME)
+  await sidebarWidth(page, 200)
   await page.reload()
   await showSessions(page)
   const row = treeRow(page, NAME)
@@ -42,6 +47,7 @@ test('many tags: two whole rows and a count; the tag in the filter stays in view
     const tags = Array.from({ length: 14 }, (_, i) => `rack-${i + 1}`)
     await window.netaira.sessions.save({ ...sessions.find((s) => s.name === 'dist-eos1')!, tags })
   })
+  await sidebarWidth(page, 260)
   await page.reload()
   await showSessions(page)
   const filter = page.getByRole('group', { name: 'Filter by tag' })

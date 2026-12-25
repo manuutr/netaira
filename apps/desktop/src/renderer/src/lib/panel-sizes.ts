@@ -37,7 +37,7 @@ export function savePanelSize(id: string, px: number, min: number): void {
 
 const RESET_EVENT = 'netaira:panel-sizes-reset'
 
-/** Forget every remembered size; open panels go back to their default size at once. */
+/** Forget every remembered size; open panels go back to their default size at once, closed ones when they open. */
 export function resetPanelSizes(): void {
   try {
     localStorage.removeItem(KEY)

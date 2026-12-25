@@ -210,3 +210,21 @@ test('a squeezed window: the device panel opened last always shows, even when it
   await expect(device).toBeVisible()
   await expect.poll(() => device.evaluate((e) => Math.round(e.getBoundingClientRect().width))).toBeGreaterThanOrEqual(264)
 })
+
+for (const [button, region, wide, normal] of [['Toggle Aira', 'Assistant', 520, 380], ['Toggle session sidebar', 'Sessions', 330, 260]] as const) {
+  test(`sizes reset while the ${region} panel is closed: it opens at its default width`, async ({ hop }) => {
+    const { app, page } = hop
+    await sizeWindow(app, page, 1440, 900)
+    await page.evaluate(() => localStorage.setItem('hopline.panelSizes', JSON.stringify({ ai: 520, sidebar: 330 })))
+    await page.reload()
+    const toggle = page.getByRole('button', { name: button })
+    const width = () => page.locator(`aside[aria-label="${region}"]`).evaluate((e) => e.getBoundingClientRect().width)
+    if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+    await expect.poll(async () => Math.abs((await width()) - wide)).toBeLessThanOrEqual(8)
+    await toggle.click()
+    await expect.poll(width).toBeLessThan(20)
+    await page.evaluate(() => { localStorage.removeItem('hopline.panelSizes'); window.dispatchEvent(new Event('netaira:panel-sizes-reset')) })
+    await toggle.click()
+    await expect.poll(async () => Math.abs((await width()) - normal)).toBeLessThanOrEqual(8)
+  })
+}

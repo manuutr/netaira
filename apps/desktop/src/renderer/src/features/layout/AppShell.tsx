@@ -107,8 +107,11 @@ export function AppShell(): React.JSX.Element {
     const key = which === 'sidebar' ? 'sidebarOpen' : 'aiOpen'
     if (open === shown.current[which] || open === useUi.getState()[key]) return
     shown.current[which] = open
+    fresh.current[which] = false
     useUi.getState().set({ [key]: open })
   }
+  // Sizes were reset while the panel was closed (or still opening): it opens at its default.
+  const fresh = useRef({ sidebar: false, ai: false })
   useLayoutEffect(() => {
     if (sidebarOpen === shownSidebar) return
     // A divider already collapsed or expanded the panel: nothing left to animate.
@@ -118,6 +121,8 @@ export function AppShell(): React.JSX.Element {
       showSidebar(open)
       const p = left.current
       if (open && p?.isCollapsed()) p.expand()
+      if (open && fresh.current.sidebar) p?.resize(260)
+      if (open) fresh.current.sidebar = false
       if (!open && p && !p.isCollapsed()) p.collapse()
     })
   }, [sidebarOpen, shownSidebar])
@@ -130,6 +135,8 @@ export function AppShell(): React.JSX.Element {
       showAi(open)
       const p = right.current
       if (open && p?.isCollapsed()) p.expand()
+      if (open && fresh.current.ai) p?.resize(380)
+      if (open) fresh.current.ai = false
       if (!open && p && !p.isCollapsed()) p.collapse()
     })
   }, [aiOpen, shownAi])
@@ -174,12 +181,13 @@ export function AppShell(): React.JSX.Element {
     const off = installMakeRoom(narrowestPane)
     return () => { off(); shrinkToMin.ai = undefined; keepWidth.ai = undefined }
   }, [])
-  // Settings → Appearance → Panel sizes → Reset: open side panels go back to their defaults.
+  // Settings → Appearance → Panel sizes → Reset: side panels go back to their defaults, a closed one when it opens.
   useEffect(
     () =>
       onPanelSizesReset(() => {
-        if (left.current && !left.current.isCollapsed()) left.current.resize(260)
-        if (right.current && !right.current.isCollapsed()) right.current.resize(380)
+        fresh.current = { sidebar: !!left.current?.isCollapsed(), ai: !!right.current?.isCollapsed() }
+        if (!fresh.current.sidebar) left.current?.resize(260)
+        if (!fresh.current.ai) right.current?.resize(380)
       }),
     []
   )

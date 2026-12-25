@@ -218,6 +218,10 @@
   - **P2, fixed.** The session, credential and persona forms lost everything typed on one Esc or a stray click. They now ask "Discard changes to …?" with Keep editing as the default (`lib/unsaved.ts`, shared with the snippet editor). The change plan already keeps its draft per tab.
   - **P3, fixed.** Bulk edit and overrides ask too, and only when a value changed. So do the controller and outside tool forms in Settings, which also went when you changed section, searched, followed a link or pressed Done; and a typed API token in the session form (`useInnerDraft`).
   - **P2, fixed.** Removing FortiOS or PAN-OS API access deleted its token and trusted certificate on one click; it asks (missed by the deletes round).
+- **First CI run of #186 to #206 (2026-12-25, unreleased).** Linux passed; Windows and macOS found:
+  - **P2.** Reset panel sizes skipped a closed panel, and one still opening: it came back at its old width. It now opens at its default.
+  - Tests only: Run on many is ⌘⇧M on macOS; two layout tests depended on the runner's screen; the packed-history comparison needs more than 5 s on the Windows runner.
+  - `semver` pinned to 7.8.6 for GHSA-rfgr-cjwv-66j6 (electron-updater and app-builder-lib ask for ~7.7.3). Drop the pin once they move.
 - **Review of #202 to #205 (2026-12-25, unreleased).** Independent review: nothing weakens the guard, approvals, read-only or redaction. Fixed:
   - **P2.** Esc while a form was saving closed it, and a save that then failed lost the text. It stays open until the save ends.
   - **P3.** Two refused shortcut saves at once left one looking changed; a fleet Stop that failed early kept its button off; Save in the session form dropped a typed API token; a device that connected during a cleared chat waited after Undo; a link to the page already open asked to discard for nothing; the snapshot questions sent the keyboard to the terminal.
