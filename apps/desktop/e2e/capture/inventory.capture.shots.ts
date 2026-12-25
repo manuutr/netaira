@@ -36,7 +36,7 @@ test('large inventory', async ({ hop }) => {
     await page.screenshot({ path: `${OUT}/${name}.png` })
   }
   const search = page.getByRole('textbox', { name: /Search sessions/ }).or(page.getByRole('searchbox', { name: /Search sessions/ }))
-  await timed('01-reload', async () => void (await page.reload()), () => expect(page.getByRole('treeitem').filter({ hasText: 'site-39' })).toBeAttached({ timeout: 60_000 }))
+  await timed('01-reload', async () => void (await page.reload()), () => expect(page.getByRole('treeitem').filter({ hasText: 'site-01' })).toBeAttached({ timeout: 60_000 }))
   await timed('02-search', () => search.fill('core-s3'), () => expect(page.getByText(/^\d+ matches$/)).toBeVisible())
   await timed('03-search-clear', () => search.fill(''), () => expect(page.getByText(/^\d+ matches$/)).toHaveCount(0))
   await timed('04-switcher', () => page.keyboard.press(`${MOD}+P`), () => expect(page.getByRole('option').first()).toBeVisible())

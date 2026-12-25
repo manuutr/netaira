@@ -97,3 +97,50 @@ test('too many devices: the dialogs say so where the devices would be, and the l
   await check.getByRole('option', { name: '#many' }).click()
   await expect(check.getByRole('alert')).toHaveText(/^That is 70 devices; one check reads at most 32/)
 })
+
+test('a large inventory: the sidebar draws the rows in view, and the keyboard reaches every one', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(async () => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id: _id, ...rest } = sessions.find((s) => s.name === 'dist-eos1')!
+    for (let i = 0; i < 240; i++) await window.netaira.sessions.save({ ...rest, name: `leaf-${i}` })
+  })
+  await page.reload()
+  await showSessions(page)
+  const items = page.getByRole('treeitem')
+  await expect(items.first()).toBeVisible()
+  expect(await items.count()).toBeLessThan(110)
+  const area = page.locator('[data-tree-scroller]')
+  const full = await area.evaluate((e) => e.scrollHeight)
+  const focused = () => page.evaluate(() => document.activeElement?.querySelector('[data-tree-label]')?.textContent)
+  await treeRow(page, 'core-sw1').click()
+  await page.keyboard.press('End')
+  await expect.poll(focused).toBe('leaf-239')
+  await expect(treeRow(page, 'leaf-239')).toBeInViewport()
+  await expect(treeRow(page, 'leaf-235')).toBeInViewport()
+  // Up past the edge of what was drawn, key by key.
+  for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowUp')
+  await expect.poll(focused).toBe('leaf-179')
+  await expect(treeRow(page, 'leaf-179')).toBeInViewport()
+  // Scrolled away, the focused row stays: the next key goes on from it.
+  await area.evaluate((e) => (e.scrollTop = 0))
+  await expect(treeRow(page, 'core-sw1')).toBeInViewport()
+  await page.keyboard.press('ArrowUp')
+  await expect.poll(focused).toBe('leaf-178')
+  await expect(treeRow(page, 'leaf-178')).toBeInViewport()
+  await page.keyboard.press('F2')
+  await area.evaluate((e) => (e.scrollTop = 0))
+  await page.waitForTimeout(200)
+  await page.keyboard.type('renamed')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => page.evaluate(async () => (await window.netaira.sessions.list()).sessions.some((s) => s.name === 'renamed'))).toBe(true)
+  expect(Math.abs((await area.evaluate((e) => e.scrollHeight)) - full)).toBeLessThan(2)
+  // No blank stretch at any scroll position.
+  for (const at of [0.2, 0.5, 0.8, 1]) {
+    await area.evaluate((e, f) => (e.scrollTop = (e.scrollHeight - e.clientHeight) * f), at)
+    await expect.poll(() => area.evaluate((e) => {
+      const b = e.getBoundingClientRect()
+      return [0.1, 0.5, 0.9].every((y) => !!document.elementFromPoint(b.left + b.width / 2, b.top + b.height * y)?.closest('[role=treeitem]'))
+    })).toBe(true)
+  }
+})

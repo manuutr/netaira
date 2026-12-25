@@ -8,6 +8,7 @@ import { toast } from '../../lib/notify'
 import { SESSION_COLORS, type Session, type SessionColor } from '@shared/types'
 import { Button, cn, CountBadge, EmptyState, Loading, Input, PanelHeader, Tooltip } from '../../design'
 import { useListMotion } from '../../design/useListMotion'
+import { rowSlots, useRowWindow } from '../../lib/row-window'
 import { FocusFrame } from '../../design/FocusFrame'
 import { SessionStatusWithUnsaved } from '../layout/StatusGlyph'
 import { openImport } from '../import/store'
@@ -177,6 +178,9 @@ function TagFilter({ tags, on, onToggle, onClear }: { tags: string[]; on: (tag: 
   )
 }
 
+/** Every row takes 28 px: h-7, or a section's h-6 and its 4 px margin. */
+const ROW_HEIGHT = 28
+
 interface DropView {
   /** Row the indicator is drawn on; null = the empty area (top level). */
   key: string | null
@@ -247,7 +251,14 @@ export function SessionTree(): React.JSX.Element {
   const openIds = useMemo(() => new Set(openKey ? openKey.split(' ') : []), [openKey])
   const rows = useMemo(() => visibleRows({ folders, sessions, collapsed, query: q, tags: tagFilter, sessionOrder, open: openIds }), [folders, sessions, collapsed, q, tagFilter, sessionOrder, openIds])
   const rowKeys = useMemo(() => rows.map((r) => r.key).join('|'), [rows])
-  useListMotion(treeRef, 'data-row-key', rowKeys)
+  // A large inventory draws only the rows near the view, plus the ones something points at.
+  const range = useRowWindow(areaRef, rows.length, ROW_HEIGHT)
+  const slots = useMemo(() => {
+    if (!range) return null
+    const kept = new Set([focusKey, renaming, menuRow])
+    return rowSlots(rows.length, range, [0, ...rows.flatMap((r, i) => (kept.has(r.key) || (activeId && r.section === 'tree' && r.session?.id === activeId) ? [i] : []))])
+  }, [rows, range, focusKey, renaming, menuRow, activeId])
+  useListMotion(treeRef, 'data-row-key', rowKeys, range ? range.join('-') : undefined)
   useLayoutEffect(() => {
     orderRef.current = sessionOrder
     renamingRef.current = renaming
@@ -1145,7 +1156,7 @@ export function SessionTree(): React.JSX.Element {
           <EmptyState title={q ? `No session matches “${q}”.` : 'No session has these tags.'} hint="Quick connect" shortcut="session.quickConnect" action={<Button size="sm" onClick={() => { setQ(''); setTagFilter(new Set()) }}>Clear filters</Button>} />
         ) : (
           <div id="session-tree" ref={treeRef} role="tree" aria-label="Sessions" aria-multiselectable onKeyDown={onKeyDown} className="relative flex flex-col">
-            {rows.map(renderRow)}
+            {slots ? slots.map((s) => ('row' in s ? renderRow(rows[s.row]!) : <div key={`gap:${s.at}`} aria-hidden className="shrink-0" style={{ height: s.gap * ROW_HEIGHT }} />)) : rows.map(renderRow)}
             {activeId && rows.some((r) => r.section === 'tree' && r.session?.id === activeId) && <FocusFrame selector="[data-active-session]" identity={activeId + rowKeys} rail />}
           </div>
         )}
