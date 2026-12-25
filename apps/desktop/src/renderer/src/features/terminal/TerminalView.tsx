@@ -676,7 +676,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           await new Promise<void>((r) => term.write(saved.data, r))
           if (disposed) return
           const when = fmtWhen(saved.savedAt)
-          await new Promise<void>((r) => term.write(`\x1b[0m\r\n\x1b[2mrestored history from ${when}\x1b[0m\r\n`, r))
+          await new Promise<void>((r) => term.write(`\x1b[0m\r\n\x1b[90mrestored history from ${when}\x1b[0m\r\n`, r))
           if (disposed) return
           const marker = term.registerMarker(-1)
           if (marker) {

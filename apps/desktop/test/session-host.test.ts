@@ -370,7 +370,7 @@ describe('verdict tokens', () => {
     // The device just sent that line: wait until it is quiet.
     expect(port.text()).toBe('Last login: today\r\nleaf1#')
     await tick(600)
-    expect(port.text()).toBe('Last login: today\r\nleaf1#\r\x1b[2K\x1b[2m[netaira] forward L 127.0.0.1:1 → h:2: listening\x1b[0m\r\nleaf1#')
+    expect(port.text()).toBe('Last login: today\r\nleaf1#\r\x1b[2K\x1b[90m[netaira] forward L 127.0.0.1:1 → h:2: listening\x1b[0m\r\nleaf1#')
   })
 
   it('never splits a line the device is still sending', async () => {
@@ -380,7 +380,7 @@ describe('verdict tokens', () => {
     await tick(100)
     t.emit('data', Buffer.from('...\r\n[OK]\r\nleaf1#'))
     await tick(600)
-    expect(port.text()).toBe('Building configuration...\r\n[OK]\r\nleaf1#\r\x1b[2K\x1b[2m[netaira] forward D 127.0.0.1:1080 (SOCKS5): listening\x1b[0m\r\nleaf1#')
+    expect(port.text()).toBe('Building configuration...\r\n[OK]\r\nleaf1#\r\x1b[2K\x1b[90m[netaira] forward D 127.0.0.1:1080 (SOCKS5): listening\x1b[0m\r\nleaf1#')
   })
 
   it('writes a notice on its own lines when the cursor is at a line start, and holds it while the agent types', async () => {
@@ -389,7 +389,7 @@ describe('verdict tokens', () => {
     const notice = (tab as unknown as { notice: (s: string) => void }).notice.bind(tab)
     notice('one')
     await tick()
-    expect(port.text()).toBe('banner\r\n\r\n\x1b[2m[netaira] one\x1b[0m\r\n')
+    expect(port.text()).toBe('banner\r\n\r\n\x1b[90m[netaira] one\x1b[0m\r\n')
     tab.lock = { owner: 'agent' } as unknown as HostTab['lock']
     notice('two')
     await tick(250)

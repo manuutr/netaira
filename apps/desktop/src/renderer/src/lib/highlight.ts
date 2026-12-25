@@ -291,11 +291,11 @@ const ESCAPES = /\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\
 // eslint-disable-next-line no-control-regex
 const SGR = /\x1b\[([0-9;]*)m/g
 /**
- * Netaira's own status line from the session host (dim `[netaira] …`). The host batches output, so
+ * Netaira's own status line from the session host (grey `[netaira] …`). The host batches output, so
  * it can share a chunk with the device's reply (a paced paste stopping at `% Invalid input`): its
- * dim colour is not the device colouring its output, and its text is written as it is.
+ * grey is not the device colouring its output, and its text is written as it is.
  */
-const NOTICE = /\x1b\[2m\[netaira\] [^\x1b]*\x1b\[0m/g
+const NOTICE = /\x1b\[90m\[netaira\] [^\x1b]*\x1b\[0m/g
 // eslint-disable-next-line no-control-regex
 const ALT_ON = /\x1b\[\?(?:1049|1047|47)h/
 // eslint-disable-next-line no-control-regex
