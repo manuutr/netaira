@@ -1,4 +1,5 @@
-import { MOD, expect, test } from './fixtures'
+import { createServer, type AddressInfo } from 'node:net'
+import { MOD, expect, test, showSessions, treeRow } from './fixtures'
 
 test('connects to the simulator and runs a command', async ({ hop }) => {
   await hop.connect('core-sw1')
@@ -143,10 +144,31 @@ test('exit ends the session without logging back in', async ({ hop }) => {
   expect(await hop.termText()).not.toMatch(/Reconnecting/)
   // P1-12: a pane-level strip says so, and its Reconnect button logs back in.
   const strip = hop.page.getByRole('status').filter({ hasText: 'Disconnected' })
-  await expect(strip).toContainText('session ended by the device')
+  await expect(strip).toContainText('Session ended by the device')
   await strip.getByRole('button', { name: /Reconnect/ }).click()
   await expect(strip).toBeHidden()
   await expect.poll(hop.termText, { timeout: 15_000 }).toMatch(/core-sw1[#>]\s*$/)
+})
+
+test('a connection that never opened says so, reason first, without the name the tab shows', async ({ hop }) => {
+  const { page } = hop
+  const closes = createServer((c) => { c.on('error', () => {}); c.end() })
+  await new Promise<void>((r) => closes.listen(0, '127.0.0.1', r))
+  const port = (closes.address() as AddressInfo).port
+  await page.evaluate(async (port) => {
+    const { id: _id, ...rest } = (await window.netaira.sessions.list()).sessions.find((s) => s.name === 'core-sw1')!
+    await window.netaira.sessions.save({ ...rest, name: 'edge-r9', port, credentialId: null })
+  }, port)
+  await page.reload()
+  await showSessions(page)
+  await treeRow(page, 'edge-r9').first().dblclick()
+  const strip = page.locator('[data-connection-strip]')
+  await expect(strip).toContainText('Could not connect')
+  await expect(strip).toContainText('Closed before SSH started (wrong port, an access list, or no free vty line?)')
+  await expect(strip).not.toContainText('edge-r9 (')
+  // The terminal keeps the whole line, with the address that was tried.
+  await expect.poll(hop.termText).toContain(`edge-r9 (127.0.0.1:${port})`)
+  closes.close()
 })
 
 test('F21: a lost link counts down in the strip only, and the terminal says so once', async ({ hop }) => {

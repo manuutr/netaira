@@ -196,6 +196,10 @@
 - **Sidebar drag round (2026-12-25, unreleased).**
   - **P2, fixed.** A drag never scrolled the sidebar, so a folder out of view was hard to reach. Held near the top or bottom edge, the list scrolls.
   - **P2, fixed.** Dropping a session or folder in the wrong place had no way back. "Moved … to …" offers Undo for 8 s, which returns each item to the folder it came from.
+- **Failure-states round (2026-12-25, unreleased).** Seven ways a connection fails, read on screen (`e2e/capture/failures.capture.shots.ts`).
+  - **P2, fixed.** The pane's bar began with the session's name and address, so a long name pushed the reason out of view. The reason leads; the tooltip and the terminal keep the address. A jump host's name stays: it is the news.
+  - **P2, fixed.** A connection that never opened was called "Disconnected". It says "Could not connect".
+  - **P3, fixed.** "Connection lost before handshake" names the usual causes: wrong port, an access list, no free vty line.
 - **Benchmarks against 0.7 (2026-12-24).** On the Linux box, 1.9.8 was already slower than `bench/baseline.json` before the incident-speed work: startup about 45 to 69 %, floods 21 to 30 %, and redaction and the guard too. It came in between the two versions and has not been taken apart. The incident-speed work was judged against 1.9.8 and leaves the old baseline as it is, so `bench:compare` keeps showing the gap.
 - **Incident speed, left open (2026-12-25).** On a CPU four times slower, opening a surface beside a flood still takes 33 to 167 ms p95 (docs/PERFORMANCE.md › Incident), with and without glass. The main process pauses 12 to 14 ms while 20 scrollback saves land on Linux, up from about 8. Packing hidden history can take 13 to 34 ms in a stretch; spacing it out cost 200 MB and was reverted.
 - **A scroll in the same frame as new output is lost (P3, xterm 6.0.0).** `scrollLines` right after a write is parsed never moves the view (40 of 40, in 1.9.8 too); two frames later it always does. On a busy terminal a notch of the wheel can go missing. Found through `e2e/autocomplete.spec.ts`, which now waits for the echo to be drawn.

@@ -14,6 +14,7 @@ import { useAiraActivity } from '../ai/useAiraState'
 import { ConnectionDetails } from '../layout/ConnectionDetails'
 import { elapsed, fmtTime } from '../../lib/time'
 import { decideBy, useChangeWindow, windowTone } from './change-window'
+import { failureReason, wasConnected } from '../../lib/failure'
 
 export function EchoLatency({ id }: { id: string }) {
   const sample = useSignals((s) => s[id]?.vitals)
@@ -182,8 +183,9 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   // Terse state, detail in the tooltip (review F21): the host sends the reason only, the countdown
   // comes from `retryAt`/`retryWait` (one source, shown here and nowhere else).
   const auth = /authentication failed/i.test(tab.detail ?? '') && session
-  const detail = auth ? 'Authentication failed for ' + (session.username ? session.username + '@' : '') + session.name : tab.detail
-  const detailHint = auth ? detail + '. Check the credentials or the device’s AAA configuration.' : detail
+  const detail = auth ? 'Authentication failed for ' + (session.username ? session.username + '@' : '') + session.name : failureReason(tab.detail, session ?? {})
+  // The tooltip has the whole of it, with the address that was tried.
+  const detailHint = auth ? detail + '. Check the credentials or the device’s AAA configuration.' : tab.detail
   const wait = v?.retryWait ? v.retryWait / 1000 : retry || 1
   const status = tab.state === 'connected' ? steps.at(-1) ?? 'Connected' : steps.join(' › ') || 'Connecting…'
   // P2-2: "Authenticated as admin" is news for a few seconds after connect, then the strip is quiet
@@ -203,7 +205,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const indicator = retry !== null
     ? <svg aria-hidden data-retry-ring width="14" height="14" viewBox="0 0 16 16" className="-mx-0.5 shrink-0"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>
     : <StatusDot state={tab.state} />
-  const headline = retry !== null ? `Reconnecting in ${retry}s` : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : 'Disconnected'
+  const headline = retry !== null ? `Reconnecting in ${retry}s` : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : steps.length && !wasConnected(steps) ? 'Could not connect' : 'Disconnected'
   return <>
   <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     {indicator}

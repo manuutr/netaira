@@ -7,6 +7,7 @@ import { focusOrOpen, quickConnect } from '../../lib/connect'
 import { endpoint, parseQuickConnect, quickMatches, type QuickTarget } from '../../lib/quickconnect'
 import { useUi } from '../../store'
 import { reconnectTab } from '../terminal/ConnectionStrip'
+import { failureReason } from '../../lib/failure'
 
 const PROTO_LABEL: Record<QuickTarget['protocol'], string> = { ssh: 'SSH', telnet: 'Telnet', raw: 'Raw TCP', serial: 'Serial' }
 
@@ -15,13 +16,6 @@ export function describeTarget(t: QuickTarget): string {
   const s = t.serial
   const extra = s ? `${s.dataBits}${s.parity[0]!.toUpperCase()}${s.stopBits}${s.flow !== 'none' ? ' ' + s.flow : ''}` : PLATFORM_LABELS[t.platform]
   return [PROTO_LABEL[t.protocol], t.label, extra].join(' · ')
-}
-
-/** Why it failed, without the address (it is in the box above): "Connection refused". */
-export function failReason(detail: string | undefined, label: string): string {
-  const d = (detail ?? '').trim()
-  const why = d.startsWith(label + ':') ? d.slice(label.length + 1).trim() : d
-  return why ? why[0]!.toUpperCase() + why.slice(1) : 'Connection failed'
 }
 
 const EXAMPLES = [
@@ -140,7 +134,7 @@ export function QuickConnect(): React.JSX.Element {
               {failed && parsed?.ok && (
                 <p id="quick-failed" className="mb-1 flex min-h-7 items-center gap-2.5 px-2 text-danger">
                   <TriangleAlert className="size-3.5 shrink-0" />
-                  {failReason(failed.detail, parsed.target.label)}
+                  {failureReason(failed.detail, { name: parsed.target.label }) || 'Connection failed'}
                 </p>
               )}
               {parsed?.ok ? (

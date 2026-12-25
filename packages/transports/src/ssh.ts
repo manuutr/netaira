@@ -189,6 +189,8 @@ export function mapSshError(e: SshError, where: string, authStarted = false): Tr
     text = `${msg.replace(/^Handshake failed: /, '')} (the device may need legacy algorithms)`
   } else if (e.level === 'handshake' || e.level === 'protocol') {
     c = 'protocol'
+    // The other side hung up before any SSH: a wrong port, or a device turning this address or one more login away.
+    if (/lost before handshake/i.test(msg)) text = 'closed before SSH started (wrong port, an access list, or no free vty line?)'
   } else if (code === 'ECONNRESET' || code === 'EPIPE') {
     c = authStarted ? 'auth' : 'other'
     text = authStarted ? 'connection reset during authentication' : 'connection reset'
