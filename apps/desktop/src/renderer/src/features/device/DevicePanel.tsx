@@ -283,7 +283,7 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
           const note = b ? (b.truncated ? 'too large' : b.counts ? 'route counts' : b.status === 'ok' ? `${b.rows ?? '—'} rows` : b.status) : ''
           const hint = b?.truncated ? 'Larger than Netaira keeps (64 KB): it cannot be compared. Discard and leave it out.' : b?.counts ? `The routing table is larger than Netaira keeps (64 KB), so route counts per protocol are compared instead (${b.command}).` : b?.reason
           return (
-            <li key={c.id} className="flex min-w-0 items-baseline gap-2 text-xs">
+            <li key={c.id} className="flex min-h-6 min-w-0 items-center gap-2 text-xs">
               {before ? (
                 <span className="w-32 shrink-0 text-fg">{c.label}</span>
               ) : (

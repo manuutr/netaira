@@ -57,8 +57,9 @@ function GlassCheckbox({
   const change = (v: boolean) => onChange?.({ target: { checked: v }, currentTarget: { checked: v } } as ChangeEvent<HTMLInputElement>)
   return (
     <label className={cn('flex items-start gap-2 text-sm', disabled ? 'text-fg-subtle' : 'cursor-default text-fg', className)}>
-      {/* The kit's canvas reaches past the box: clipped 8 px out, so it never widens a scrolling form. */}
-      <span className="relative flex shrink-0 self-start overflow-clip [overflow-clip-margin:8px]">
+      {/* The kit's canvas reaches past the box: clipped 8 px out, so it never widens a scrolling form.
+          One line tall, so the box is centred on the label's first line at any text size. */}
+      <span className="relative flex h-[1lh] shrink-0 items-center self-start overflow-clip [overflow-clip-margin:8px]">
         <GlassBox size="sm" label="" checked={checked} onChange={change} disabled={disabled} color={accent} />
       </span>
       <span className="min-w-0">
@@ -76,7 +77,7 @@ const FlatCheckbox = forwardRef<HTMLInputElement, CheckboxProps>(function FlatCh
     if (input.current) input.current.indeterminate = indeterminate
   }, [indeterminate])
   const box = (
-    <span className={cn('relative flex size-3.5 shrink-0 items-center justify-center self-start', label ? 'mt-0.5' : '')}>
+    <span className="relative flex size-3.5 shrink-0 items-center justify-center">
       <input
         ref={input}
         type="checkbox"
@@ -93,7 +94,7 @@ const FlatCheckbox = forwardRef<HTMLInputElement, CheckboxProps>(function FlatCh
   if (!label) return <span className={cn('inline-flex', className)}>{box}</span>
   return (
     <label className={cn('flex items-start gap-2 text-sm', disabled ? 'text-fg-subtle' : 'cursor-default text-fg', className)}>
-      {box}
+      <span className="flex h-[1lh] shrink-0 items-center self-start">{box}</span>
       <span className="min-w-0">
         <span className="block">{label}</span>
         {description && <span className="block text-xs text-fg-muted">{description}</span>}

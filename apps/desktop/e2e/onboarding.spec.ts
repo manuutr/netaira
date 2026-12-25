@@ -1,4 +1,4 @@
-import { MOD, expect, launchNetaira, showSessions, termTextOf, test } from './fixtures'
+import { MOD, expect, launchNetaira, showSessions, sizeWindow, termTextOf, test } from './fixtures'
 import { rmSync } from 'node:fs'
 
 const prompt = /core-sw1#\s*$/
@@ -237,5 +237,20 @@ test('first run: Ask Aira in step 3 opens her panel with the composer ready, and
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Meet Aira in the narrowest sidebar: both buttons are whole', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 900, 600)
+  await hop.connect('core-sw1')
+  await showSessions(page)
+  const card = page.locator('[data-meet-aira-card]')
+  await expect(card).toBeVisible()
+  await page.waitForTimeout(400)
+  const right = (await card.boundingBox())!
+  for (const name of ['Ask Aira', 'Done']) {
+    const b = (await card.getByRole('button', { name, exact: true }).boundingBox())!
+    expect(b.x + b.width).toBeLessThanOrEqual(right.x + right.width - 4)
   }
 })

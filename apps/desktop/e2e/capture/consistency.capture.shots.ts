@@ -1,14 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { MOD, allowSoftwareGlass, expect, showSessions, test, treeRow } from '../fixtures'
+import { MOD, allowSoftwareGlass, expect, showSessions, sizeWindow, test, treeRow } from '../fixtures'
 import { setTheme } from '../support/axe'
 
 /**
  * Every dialog, settings page and panel in dark and light, with a metrics.json of the control sizes,
  * where the focus landed and which text is cut with no tooltip. For consistency rounds: run it before
  * and after, and compare. Not part of the e2e suite.
- *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
+ *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] [SWEEP_SIZE=900x600] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
  */
 const OUT = process.env['SWEEP_OUT'] ?? join(__dirname, '../../test-results/consistency')
 mkdirSync(OUT, { recursive: true })
@@ -28,7 +28,23 @@ async function measure(page: Page, name: string) {
     const small = [...root.querySelectorAll<HTMLElement>('button,[role=button],a')].filter((e) => { const r = e.getBoundingClientRect(); return vis(e) && (r.width < 24 || r.height < 20) }).map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)} ${nm(e)}` })
     const a = document.activeElement
     const r = root.getBoundingClientRect()
-    return { box: `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`, focus: a ? `${a.tagName}:${nm(a)}` : 'none', ctl, cut, small }
+    // Boxes that scroll sideways, and controls outside the window or cut by a box that cannot scroll to them.
+    const label = (e: Element) => `${e.tagName.toLowerCase()}[${nm(e)}]`
+    const sideways = [...document.querySelectorAll<HTMLElement>('body *')].filter((e) => vis(e) && /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1).map(label)
+    const lost = [...root.querySelectorAll<HTMLElement>('button,input,select,textarea,[role=combobox]')].filter(vis).filter((e) => {
+      const b = e.getBoundingClientRect()
+      let l = 0, t = 0, rt = innerWidth, bt = innerHeight
+      for (let p = e.parentElement; p; p = p.parentElement) {
+        const cs = getComputedStyle(p)
+        if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+        const c = p.getBoundingClientRect()
+        // What a box can scroll to counts as reachable from there up.
+        if (/auto|scroll/.test(cs.overflowY)) { if (b.right > c.right + 2 || b.left < c.left - 2) return true; return false }
+        l = Math.max(l, c.left); t = Math.max(t, c.top); rt = Math.min(rt, c.right); bt = Math.min(bt, c.bottom)
+      }
+      return b.left < l - 2 || b.right > rt + 2 || b.top < t - 2 || b.bottom > bt + 2
+    }).map(label)
+    return { sideways, lost, box: `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`, focus: a ? `${a.tagName}:${nm(a)}` : 'none', ctl, cut, small }
   })
   rows.push({ name, ...m })
   writeFileSync(`${OUT}/metrics.json`, JSON.stringify(rows, null, 1))
@@ -62,6 +78,8 @@ async function clear(page: Page) {
 test('consistency sweep', async ({ hop }) => {
   test.setTimeout(900_000)
   const { page } = hop
+  const size = /^(\d+)x(\d+)$/.exec(process.env['SWEEP_SIZE'] ?? '')
+  if (size) await sizeWindow(hop.app, page, Number(size[1]), Number(size[2]))
   if (process.env['SWEEP_GLASS']) await allowSoftwareGlass(page)
   const step = async (name: string, f: () => Promise<void>) => { try { await f(); await shot(page, name) } catch (e) { console.log('STEP FAILED', name, String(e).split('\n').slice(0, 3).join(' ')) } await clear(page) }
   await step('00-empty', async () => {})
