@@ -21,6 +21,7 @@ import { impliedSessions, isRunning, newInvestigation, pickedCount, resolveScope
 import { reducedMotion } from '../terminal/theme'
 import { fixMention } from './mentions'
 import { fleetSummary } from './summary'
+import { natural } from '../../lib/natural'
 
 /**
  * Fleet run (F10, read-only): pick a scope, ask one question, watch one lane per device and the
@@ -97,7 +98,7 @@ function ScopePicker(): React.JSX.Element {
   const [q, setQ] = useState('')
   const f = q.trim().toLowerCase()
   const hit = (...t: string[]) => !f || t.some((x) => x.toLowerCase().includes(f))
-  const tags = useMemo(() => [...new Set(sessions.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b)), [sessions])
+  const tags = useMemo(() => [...new Set(sessions.flatMap((s) => s.tags))].sort(natural), [sessions])
   const set = (p: Partial<Picked>) => useFleet.setState({ picked: { ...useFleet.getState().picked, ...p }, preview: null })
   const toggle = (kind: 'sessions' | 'folders' | 'tags', id: string) => {
     const list = picked[kind]

@@ -20,6 +20,7 @@ import { fleetSummary } from '../fleet/summary'
 import { showPackets, usePackets } from '../packets/store'
 import { ago } from '../../lib/time'
 import { closedSessions } from '../palette/rank'
+import { useListTop } from '../../lib/use-list-top'
 
 const row = commandRow
 const group = commandGroup
@@ -74,6 +75,7 @@ export function SessionSwitcher(): React.JSX.Element {
   const capture = usePackets((s) => s.view?.name)
   const [value, setValue] = useState('')
   const [query, setQuery] = useState('')
+  const list = useListTop(query)
   useEffect(() => { if (open) setQuery('') }, [open])
   const set = useUi.getState().set
 
@@ -131,7 +133,7 @@ export function SessionSwitcher(): React.JSX.Element {
             <CommandInputRow icon={<Search />}>
               <Command.Input value={query} onValueChange={setQuery} autoFocus placeholder="Go to session…" className={commandInput} />
             </CommandInputRow>
-            <Command.List className="max-h-[min(440px,60vh)] overflow-auto p-1">
+            <Command.List ref={list} className="max-h-[min(440px,60vh)] overflow-auto p-1">
               <Command.Empty><EmptyState title="No session matches." hint={query ? 'Try a device name or address.' : 'Save a device to open it here.'} action={<Button size="sm" onClick={() => query ? setQuery('') : set({ switcherOpen: false, editing: { open: true } })}>{query ? 'Clear search' : 'Add a device'}</Button>} /></Command.Empty>
               {needs.length > 0 && (
                 <Command.Group heading="Needs you" className={group}>

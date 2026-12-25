@@ -7,6 +7,7 @@ import type { MultiPreviewRow, TargetSpec } from '@shared/productivity'
 import { compareOutputs, stripEcho } from '@shared/output-diff'
 import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList, Tooltip, PlatformChip, uiNum, CheckMark } from '../../design'
 import { sentence } from '../../lib/sentence'
+import { errorText } from '../../lib/errors'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { copyTicketReport } from '../../lib/command-evidence'
@@ -16,6 +17,7 @@ import { useUi } from '../../store'
 import { mergeTables } from './tables'
 import { attachRun, isFinal, subscribeMulti, useMulti, type TargetResult } from './store'
 import { parserSource } from '@netaira/parsers/match'
+import { natural } from '../../lib/natural'
 
 type Kind = keyof Required<TargetSpec>
 
@@ -84,7 +86,7 @@ export function TargetPicker({ picked, onPick }: { picked: Required<TargetSpec>;
   const [q, setQ] = useState('')
   const f = q.trim().toLowerCase()
   const hit = (...t: string[]) => !f || t.some((x) => x.toLowerCase().includes(f))
-  const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b))
+  const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort(natural)
   const items: PickItem[] = [
     ...tabs.filter((t) => hit(t.title)).map((t): PickItem => ({ kind: 'tabs', id: t.tabId, icon: <TerminalSquare />, label: t.title, hint: t.state === 'connected' ? undefined : t.state })),
     ...folders.filter((x) => hit(x.name)).map((x): PickItem => ({ kind: 'folders', id: x.id, icon: <FolderIcon />, label: x.name })),
@@ -147,11 +149,21 @@ function Compose(): React.JSX.Element {
   const { mode, command, perPlatform, concurrency, picked, resolved, info } = useMulti()
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => input.current?.focus(), [mode])
-  // Resolve the picked groups to devices (in main) whenever the picks change.
+  const [refused, setRefused] = useState('')
+  // Resolve the picked groups to devices (in main) whenever the picks change. A refusal (too many devices)
+  // stays on screen until the picks change, and the devices of the last picks go.
   useEffect(() => {
     let live = true
+    setRefused('')
     if (!total(picked)) return void useMulti.setState({ resolved: [] })
-    window.netaira.multi.resolve(picked).then((r) => live && useMulti.setState({ resolved: r }), (e) => notifyError('Could not list the devices', e))
+    window.netaira.multi.resolve(picked).then(
+      (r) => live && useMulti.setState({ resolved: r }),
+      (e) => {
+        if (!live) return
+        useMulti.setState({ resolved: [] })
+        setRefused(errorText(e))
+      }
+    )
     return () => void (live = false)
   }, [picked])
   const excluded = resolved.filter((t) => t.excluded)
@@ -202,9 +214,10 @@ function Compose(): React.JSX.Element {
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="sticky top-0 flex h-7 items-center justify-between gap-3 border-b border-line bg-overlay px-2.5 text-2xs text-fg-subtle">
-            <span className="shrink-0" data-testid="multi-count">{resolved.length ? `${resolved.length - excluded.length} device${resolved.length - excluded.length === 1 ? '' : 's'}` : 'No devices picked'}</span>
+            <span className="shrink-0" data-testid="multi-count">{resolved.length ? `${resolved.length - excluded.length} device${resolved.length - excluded.length === 1 ? '' : 's'}` : refused ? '' : 'No devices picked'}</span>
             <span className="min-w-0 truncate" title="Open tabs are reused; others connect in the background with their stored credentials">Open tabs are reused; others connect in the background with their stored credentials</span>
           </div>
+          {refused && <p role="alert" className="px-2.5 py-2 text-xs text-warn-ink">{sentence(refused)}</p>}
           {resolved.map((t) => (
             <div key={t.key} className="flex h-7 items-center gap-2 px-2.5 text-xs">
               <span className={cn('min-w-0 flex-1 truncate', t.excluded ? 'text-fg-subtle line-through' : 'text-fg')}>{t.name}</span>

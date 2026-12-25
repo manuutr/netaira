@@ -1,3 +1,4 @@
+import { byName } from './lib/natural'
 import { errorText } from './lib/errors'
 import { toast } from './lib/notify'
 import { create } from 'zustand'
@@ -255,6 +256,9 @@ export const useUi = create<UiState>((set, get) => {
           window.netaira.settings.get(),
           window.netaira.vault.status()
         ])
+        // Sorted once, here: the switcher, the palette and the device pickers list them as they come.
+        folders.sort((a, b) => a.sort - b.sort || byName(a, b))
+        sessions.sort(byName)
         set({ folders, sessions, credentials, settings, vault, loaded: true, loadError: null })
       } catch (e) {
         // Shown in the sidebar and the launcher instead of "No sessions yet", which would be a lie.

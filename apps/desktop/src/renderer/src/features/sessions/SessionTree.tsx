@@ -129,6 +129,54 @@ export function TagChip({ tag, active, words, onClick }: { tag: string; active?:
   )
 }
 
+const tagAction = 'h-5 cursor-default rounded-[3px] px-1 text-2xs text-fg-subtle hover:text-fg'
+
+/** The tags in use: two whole rows, and past that a button that says how many there are. Tags in the filter come first. */
+function TagFilter({ tags, on, onToggle, onClear }: { tags: string[]; on: (tag: string) => boolean; onToggle: (tag: string) => void; onClear?: () => void }): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  const [all, setAll] = useState(false)
+  const [more, setMore] = useState(false)
+  const key = tags.join('\n')
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    // Two rows of 20 px chips and the gap between them.
+    const check = () => setMore(el.scrollHeight > 46)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [key])
+  // Only while collapsed: expanded, a chip must not jump away from the pointer that pressed it.
+  const shown = more && !all ? [...tags.filter(on), ...tags.filter((t) => !on(t))] : tags
+  return (
+    <div role="group" aria-label="Filter by tag" data-tag-filter className="shrink-0 px-2 pt-2">
+      <div ref={box} className={cn('flex flex-wrap gap-1', all ? 'max-h-40 overflow-y-auto' : 'max-h-11 overflow-hidden')}>
+        {shown.map((tag) => (
+          <TagChip key={tag} tag={tag} active={on(tag)} onClick={() => onToggle(tag)} />
+        ))}
+      </div>
+      {(more || onClear) && (
+        <div className="flex gap-1 pt-1">
+          {more && (
+            <button type="button" aria-expanded={all} onClick={() => {
+              if (box.current) box.current.scrollTop = 0
+              setAll(!all)
+            }} className={cn(tagAction, '-ml-1')}>
+              {all ? 'Show fewer' : `Show all ${tags.length} tags`}
+            </button>
+          )}
+          {onClear && (
+            <button type="button" onClick={onClear} className={cn(tagAction, !more && '-ml-1')}>
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 interface DropView {
   /** Row the indicator is drawn on; null = the empty area (top level). */
   key: string | null
@@ -1069,16 +1117,7 @@ export function SessionTree(): React.JSX.Element {
         />
       </div>
       {tagList.length > 0 && (
-        <div role="group" aria-label="Filter by tag" data-tag-filter className="flex max-h-16 shrink-0 flex-wrap gap-1 overflow-auto px-2 pt-2">
-          {tagList.map(({ tag }) => (
-            <TagChip key={tag} tag={tag} active={tagFilter.has(tag) || searchTags.has(tag)} onClick={() => toggleTag(tag)} />
-          ))}
-          {tagFilter.size > 0 && (
-            <button type="button" onClick={() => setTagFilter(new Set())} className="h-5 cursor-default rounded-[3px] px-1 text-2xs text-fg-subtle hover:text-fg">
-              Clear
-            </button>
-          )}
-        </div>
+        <TagFilter tags={tagList.map((t) => t.tag)} on={(t) => tagFilter.has(t) || searchTags.has(t)} onToggle={toggleTag} onClear={tagFilter.size > 0 ? () => setTagFilter(new Set()) : undefined} />
       )}
       {filtering && sessions.length > 0 && (
         <div aria-live="polite" className="shrink-0 px-3 pt-1.5 text-2xs text-fg-subtle">

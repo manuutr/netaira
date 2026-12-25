@@ -6,6 +6,7 @@ import { layoutSummary } from '../../lib/saved-layouts'
 import { useUi } from '../../store'
 import { openSavedLayout } from './open'
 import { deleteLayout, renameLayout, saveLayoutAs, updateLayout, useLayouts } from './store'
+import { byName } from '../../lib/natural'
 
 /** Saved layouts: open, update with the current tabs, rename, delete; and save the current window. */
 export function LayoutsDialog(): React.JSX.Element {
@@ -20,7 +21,7 @@ export function LayoutsDialog(): React.JSX.Element {
   }
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    const sorted = [...items].sort((a, b) => a.name.localeCompare(b.name))
+    const sorted = [...items].sort(byName)
     return needle ? sorted.filter((l) => l.name.toLowerCase().includes(needle)) : sorted
   }, [items, q])
 

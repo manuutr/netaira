@@ -4,7 +4,7 @@ import { scrubTerminalText } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
 import { Command, defaultFilter } from 'cmdk'
 import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
@@ -17,6 +17,8 @@ import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
+import { natural } from '../../lib/natural'
+import { useListTop } from '../../lib/use-list-top'
 
 function Item({ onSelect, icon, children, shortcut, value, keywords }: { onSelect: () => void; icon: ReactNode; children: ReactNode; shortcut?: string; value: string; keywords?: string[] }): React.JSX.Element {
   // The rows arrive with the palette, as one surface: no per-row stagger on a surface opened all day.
@@ -96,15 +98,7 @@ export function CommandPalette(): React.JSX.Element | null {
   useActionsVersion()
   const [search, setSearch] = useState('')
   const [picked, setPicked] = useState<PaletteGroup | null>(null)
-  // A new query highlights its first result: show it. The list kept the last scroll offset, which
-  // left the highlighted row hidden under the input.
-  const list = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const el = list.current
-    if (!el) return
-    const id = requestAnimationFrame(() => { el.scrollTop = 0 })
-    return () => cancelAnimationFrame(id)
-  }, [search, picked])
+  const list = useListTop(search, picked)
   const [commandChosen, setCommandChosen] = useState(false)
   useEffect(() => {
     if (paletteOpen) {
@@ -166,7 +160,7 @@ export function CommandPalette(): React.JSX.Element | null {
   const normalized = (label: string) => label.replace(/[…&]/g, '').trim().toLowerCase()
   const matchingAction = actions.some((a) => normalized(titleOf(a)) === normalized(search))
   const settingRows = matchingAction ? SETTINGS.filter((def) => normalized(def.label) !== normalized(search)) : SETTINGS
-  const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b))
+  const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort(natural)
   // G1: a device with an open tab is listed once, under Open connections; picking it focuses that tab.
   const devices = closedSessions(sessions, tabs)
   const query = parsePalette(search).query.trim()

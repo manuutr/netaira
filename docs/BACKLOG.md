@@ -187,7 +187,12 @@
   - **P2, fixed.** A narrow sidebar never dropped the platform badge, though the code said so: `.platform-chip` sat outside the CSS layers and beat the utility. Names get that room now.
   - **P2, fixed.** Go to session cut the name as much as the address and folder. The name gives way last.
   - **P3, fixed.** With glass on, the Overrides switches touched the value beside them, and the kit's switches drew a blue focus ring. "Workspace" in Aira's scope switch was cut beside a long device name.
-  - **P3, open.** The sidebar's tag filter cuts its third row in half when tags are long; it scrolls.
+- **Large-inventory round (2026-12-25, unreleased).** 800 sessions, 40 sites, 30 tags (`e2e/capture/inventory.capture.shots.ts`).
+  - **P2, fixed.** Picking more devices than a run or a check may reach said "No devices picked", or kept listing the last picks, with the reason only in a toast. The reason now stays where the devices would be. Main always refused such a run.
+  - **P2, fixed.** Go to session and the launcher could keep an old scroll position while typing, so the best match was out of view. They share the palette's fix (`useListTop`).
+  - **P3, fixed.** One order for names (`lib/natural.ts`, rack-2 before rack-10); only the sidebar had it.
+  - **P3, fixed.** The tag filter shows two whole rows and "Show all 30 tags"; tags in the filter come first.
+  - **P3, open.** Every session row is in the page (about 17,000 elements with 800 sessions). Opening a list took 0.3 to 0.5 s in the test build, screenshot tooling included. A windowed list would fix it.
 - **Benchmarks against 0.7 (2026-12-24).** On the Linux box, 1.9.8 was already slower than `bench/baseline.json` before the incident-speed work: startup about 45 to 69 %, floods 21 to 30 %, and redaction and the guard too. It came in between the two versions and has not been taken apart. The incident-speed work was judged against 1.9.8 and leaves the old baseline as it is, so `bench:compare` keeps showing the gap.
 - **Incident speed, left open (2026-12-25).** On a CPU four times slower, opening a surface beside a flood still takes 33 to 167 ms p95 (docs/PERFORMANCE.md › Incident), with and without glass. The main process pauses 12 to 14 ms while 20 scrollback saves land on Linux, up from about 8. Packing hidden history can take 13 to 34 ms in a stretch; spacing it out cost 200 MB and was reverted.
 - **A scroll in the same frame as new output is lost (P3, xterm 6.0.0).** `scrollLines` right after a write is parsed never moves the view (40 of 40, in 1.9.8 too); two frames later it always does. On a busy terminal a notch of the wheel can go missing. Found through `e2e/autocomplete.spec.ts`, which now waits for the echo to be drawn.

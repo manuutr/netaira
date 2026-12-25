@@ -7,6 +7,7 @@ import { folderPath } from '../../lib/connect'
 import { useUi } from '../../store'
 import { errorText, Toggle } from '../settings/parts'
 import { announce, closeImport, refreshNetBoxSource, useImport } from './store'
+import { natural } from '../../lib/natural'
 
 type Group = SessionImportStatus | 'gone'
 const GROUPS: { id: Group; label: string; dot: string; hint: string }[] = [
@@ -366,7 +367,7 @@ export function ReviewBody({ review }: { review: Review }): React.JSX.Element {
   const folders = useUi((s) => s.folders)
   const [collapsed, setCollapsed] = useState<ReadonlySet<Group>>(new Set(['unchanged']))
   const options = useMemo(
-    () => folders.map((f) => ({ id: f.id, label: folderPath(folders, f.id) })).sort((a, b) => a.label.localeCompare(b.label)),
+    () => folders.map((f) => ({ id: f.id, label: folderPath(folders, f.id) })).sort((a, b) => natural(a.label, b.label)),
     [folders]
   )
   const prompts = review.picked.filter((r) => r.platformPrompt)

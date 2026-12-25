@@ -12,6 +12,7 @@ import { summarizeChanges, type ChangeSummary, type LineChange } from './changes
 import { DiffView, type DiffHandle } from './DiffView'
 import { backupNow, useBackups } from './store'
 import { GlassActionButton } from '../../components/liquid-glass'
+import { byName } from '../../lib/natural'
 
 const LIVE = '__live__'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -97,7 +98,7 @@ function HistoryView(): React.JSX.Element {
   // A context-menu item opens this dialog on pointer-up; the click that follows must not pick a row.
   const openedAt = useRef(performance.now())
 
-  const sorted = useMemo(() => [...sessions].sort((a, b) => a.name.localeCompare(b.name)), [sessions])
+  const sorted = useMemo(() => [...sessions].sort(byName), [sessions])
   const sid = sessionId ?? sorted[0]?.id ?? null
   const session = sessions.find((s) => s.id === sid)
   const connected = tabs.some((t) => t.sessionId === sid && t.state === 'connected')

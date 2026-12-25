@@ -1,6 +1,7 @@
 import { Command } from 'cmdk'
 import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useListTop } from '../../lib/use-list-top'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
@@ -45,6 +46,7 @@ export function Launcher({
   const folders = useUi((s) => s.folders)
   const clearedAt = useRecent((s) => s.clearedAt)
   const [q, setQ] = useState('')
+  const list = useListTop(q)
   const input = useRef<HTMLInputElement>(null)
   // The empty workspace (no tab open): the glass field. An empty split keeps the compact list, and so
   // does the high-contrast theme (glass bends what is behind it, the opposite of what it is for).
@@ -153,7 +155,7 @@ export function Launcher({
               </Button>
             )}
           </div>
-          <Command.List className="-mx-1 mt-1 max-h-[min(360px,50vh)] overflow-auto py-1">
+          <Command.List ref={list} className="-mx-1 mt-1 max-h-[min(360px,50vh)] overflow-auto py-1">
             <Command.Empty className="px-2 py-2 text-sm text-fg-subtle">
               {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a session" shortcut="session.new" />}
             </Command.Empty>

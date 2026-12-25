@@ -1,5 +1,6 @@
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
 import type { Folder, Session } from '@shared/types'
+import { byName, natural } from '../../lib/natural'
 
 /**
  * Pure helpers behind the session tree: the flat list of visible rows (which drives rendering,
@@ -98,7 +99,7 @@ export function highlight(text: string, words: string[]): Segment[] {
 export function allTags(sessions: Session[]): { tag: string; count: number }[] {
   const n = new Map<string, number>()
   for (const s of sessions) for (const t of s.tags) n.set(t, (n.get(t) ?? 0) + 1)
-  return [...n].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+  return [...n].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || natural(a.tag, b.tag))
 }
 
 // ------------------------------------------------------------------ rows
@@ -114,8 +115,6 @@ export interface RowsInput {
   /** Sessions with an open connection: Open connections lists them, so Recent does not (G14). */
   open?: ReadonlySet<string>
 }
-
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
 
 /**
  * The rows the tree shows, top to bottom. Without a filter: Favorites, Recent, then folders and
