@@ -54,7 +54,7 @@ export function PromptHost(): React.JSX.Element {
       }
     >
       <form onSubmit={(e) => (e.preventDefault(), done(current()))}>
-        <Input ref={input} autoFocus type={shown?.secret ? 'password' : 'text'} value={v} onChange={(e) => setV(e.target.value)} />
+        <Input ref={input} autoFocus aria-label={shown?.title} type={shown?.secret ? 'password' : 'text'} value={v} onChange={(e) => setV(e.target.value)} />
       </form>
     </Dialog>
   )

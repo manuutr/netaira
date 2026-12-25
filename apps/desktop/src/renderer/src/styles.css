@@ -792,3 +792,11 @@
 
 /* The kit's focus ring is its own blue; ours is one colour everywhere. */
 [data-reel] input { --tw-ring-color: var(--c-ring); }
+
+/* The kit pairs `outline-none` with `focus-visible:outline-2`. Tailwind's `outline-none` also turns the
+   outline's style off, so that ring was never drawn: the keyboard had no mark there. Ours, drawn. */
+[class*='outline-none'][class*='focus-visible:outline-2']:not([data-glass-host]):focus-visible {
+  outline: var(--ring-width) solid var(--c-ring);
+}
+/* These rows touch and their card clips: the ring goes inside. */
+[data-privacy-facts] button:focus-visible { outline-offset: -3px; }
