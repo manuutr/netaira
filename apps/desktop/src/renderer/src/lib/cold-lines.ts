@@ -40,9 +40,12 @@ const isEmpty = (o: object): boolean => {
   for (const _ in o) return false
   return true
 }
-/** 32 bits as two characters: a string costs a tenth of a small typed array. */
-const pair = (n: number): string => String.fromCharCode(n >>> 16, n & 0xffff)
+/** 32 bits are two characters: a string costs a tenth of a small typed array. */
 const unpair = (s: string, i: number): number => ((s.charCodeAt(i) << 16) | s.charCodeAt(i + 1)) >>> 0
+
+/** Written once per line and reused: packing a tab must not leave its size in garbage. */
+let scratch = new Uint16Array(6 * 256)
+const chars = (n: number): string => String.fromCharCode.apply(null, scratch.subarray(0, n) as unknown as number[])
 
 /** One line, as few objects as it takes. */
 export class Packed {
@@ -63,8 +66,9 @@ export class Packed {
     const d = line._data
     let used = line.length
     while (used && d[(used - 1) * CELL] === BLANK && !d[(used - 1) * CELL + 1] && !d[(used - 1) * CELL + 2]) used--
+    if (scratch.length < used * 5) scratch = new Uint16Array(used * 5)
     let plain = true
-    let runs = ''
+    let n = 0
     let extended: [number, number, unknown][] | null = null
     let from = 0
     for (let i = 0; i < used; i++) {
@@ -74,7 +78,11 @@ export class Packed {
       const fg = d[i * CELL + 1]!
       const bg = d[i * CELL + 2]!
       if (i + 1 === used || d[(i + 1) * CELL + 1] !== fg || d[(i + 1) * CELL + 2] !== bg) {
-        runs += String.fromCharCode(i + 1 - from) + pair(fg) + pair(bg)
+        scratch[n++] = i + 1 - from
+        scratch[n++] = fg >>> 16
+        scratch[n++] = fg
+        scratch[n++] = bg >>> 16
+        scratch[n++] = bg
         from = i + 1
       }
       if (bg & HAS_EXTENDED) {
@@ -84,12 +92,12 @@ export class Packed {
         else (extended ??= []).push([i, i + 1, attrs])
       }
     }
+    const runs = chars(n)
     let text = ''
     let content: Uint32Array | null = null
     if (plain) {
-      const codes = new Array<number>(used)
-      for (let i = 0; i < used; i++) codes[i] = d[i * CELL]! & 0xffff
-      text = String.fromCharCode(...codes)
+      for (let i = 0; i < used; i++) scratch[i] = d[i * CELL]!
+      text = chars(used)
     } else {
       content = new Uint32Array(used)
       for (let i = 0; i < used; i++) content[i] = d[i * CELL]!
