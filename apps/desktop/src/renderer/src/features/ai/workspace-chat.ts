@@ -78,6 +78,8 @@ const askedImages = new Map<string, DraftImage[]>()
 function updateTurn(id: string, edit: (t: WorkspaceTurn) => WorkspaceTurn) {
   const map = (turns: WorkspaceTurn[]) => turns.map((t) => (t.id === id ? edit(t) : t))
   useWorkspaceChat.setState((s) => ({ turns: map(s.turns) }))
+  // A device check started before a clear can still end during its undo.
+  if (cleared) cleared = map(cleared)
 }
 
 async function dispatchWorkspaceQuestion(id: string, question: string) {
@@ -160,23 +162,25 @@ export function resetWorkspaceChat() {
   // One undo at a time, for the latest clear.
   if (cleared) for (const t of cleared) askedImages.delete(t.id)
   cleared = turns
+  // An older conversation main still has to forget stays that way, whatever happens to this one.
+  const wasStale = staleInMain
   staleInMain = true
   useWorkspaceChat.setState({ turns: [] })
-  const commit = () => { if (cleared === turns) void commitWorkspaceClear().catch(() => {}) }
+  const commit = () => { if (cleared?.[0]?.id === turns[0]?.id) void commitWorkspaceClear().catch(() => {}) }
   toast('Conversation cleared', {
     id: CLEAR_TOAST,
     duration: CLEAR_UNDO_MS,
-    action: { label: 'Undo', onClick: () => undoWorkspaceClear(turns) },
+    action: { label: 'Undo', onClick: () => undoWorkspaceClear(turns, wasStale) },
     onAutoClose: commit,
     onDismiss: commit
   })
 }
 
-function undoWorkspaceClear(turns: WorkspaceTurn[]) {
+function undoWorkspaceClear(turns: WorkspaceTurn[], wasStale: boolean) {
   if (!cleared || cleared[0]?.id !== turns[0]?.id || useWorkspaceChat.getState().turns.length) return
   const back = cleared
   cleared = null
-  staleInMain = false
+  staleInMain = wasStale
   toast.dismiss(CLEAR_TOAST)
   useWorkspaceChat.setState({ turns: back })
 }

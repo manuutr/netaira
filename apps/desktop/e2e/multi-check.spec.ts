@@ -104,6 +104,7 @@ test('check across devices: before on three devices, a shut interface on one, a 
 
   // Discard drops the snapshots: the dialog starts over at the picks.
   await dlg.getByRole('button', { name: 'Discard' }).click()
+  await page.getByRole('alertdialog', { name: /Discard the before/ }).or(page.getByRole('dialog', { name: /Discard the before/ })).getByRole('button', { name: 'Discard' }).click()
   await expect(dlg.getByTestId('multicheck-dialog')).toHaveAttribute('data-step', 'pick')
 })
 
@@ -140,6 +141,9 @@ test('check these devices from a tag in the palette and from a session\'s menu: 
   expect(new Set(rows.map((r) => r.sessionName))).toEqual(new Set(['edge-ios', 'edge-eos']))
   expect(rows.every((r) => r.kind === 'read')).toBe(true)
   await dlg.getByRole('button', { name: 'Discard' }).click()
+  await page.getByRole('alertdialog', { name: /Discard the before/ }).or(page.getByRole('dialog', { name: /Discard the before/ })).getByRole('button', { name: 'Discard' }).click()
+  await expect(dlg.getByTestId('multicheck-dialog')).toHaveAttribute('data-step', 'pick')
+  await expect(dlg).toBeVisible() // the question has faded out: Esc is this dialog's again
   await page.keyboard.press('Escape')
   await expect(dlg).toBeHidden()
 

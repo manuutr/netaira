@@ -24,7 +24,7 @@ export function ControllersSection(): React.JSX.Element {
   useEffect(() => void reload(), [])
 
   const remove = async (c: ControllerInfo) => {
-    if (!(await askConfirm(`Remove ${c.name}?`, 'Aira stops asking it. Its address and settings are deleted; the credential profile stays.', 'Remove', { keepFocus: true }))) return
+    if (!(await askConfirm(`Remove ${c.name}?`, 'Aira stops asking it. Its settings are deleted; the credential profile stays.', 'Remove', { keepFocus: true }))) return
     try {
       await window.netaira.controllers.remove(c.id)
       await reload()

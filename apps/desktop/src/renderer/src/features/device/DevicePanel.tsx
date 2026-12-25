@@ -17,6 +17,10 @@ import { NeighborDiagram } from './NeighborDiagram'
 import { fmtDelta, fmtValue, sparkPoints, trends, type TrendRow } from './trends'
 import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, findHost, followHost, listenWatches, loadNeighbors, loadPlan, saveNotes, setFollow, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
 import { ago, elapsed, fmtTime } from '../../lib/time'
+import { askConfirm } from '../../lib/confirm'
+
+/** Why losing a before snapshot asks first. */
+const LOST_BEFORE = 'After a change, the device cannot be read as it was before it.'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors', icon: <Network /> },
@@ -300,8 +304,8 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
         {before ? (
           <>
             <Button variant="primary" size="sm" disabled={busy} onClick={() => void compareNow(tabId)}>Compare now</Button>
-            <Button size="sm" disabled={busy} onClick={() => void takeBefore(tabId)}>Retake before</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discardBefore(tabId)}>Discard</Button>
+            <Button size="sm" disabled={busy} onClick={() => void askConfirm('Replace the before snapshot?', LOST_BEFORE, 'Replace').then((yes) => { if (yes) void takeBefore(tabId) })}>Retake before</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void askConfirm('Discard the before snapshot?', LOST_BEFORE, 'Discard').then((yes) => { if (yes) void discardBefore(tabId) })}>Discard</Button>
           </>
         ) : (
           <Tooltip label="Read-only commands on this tab. Kept in memory until Netaira quits.">

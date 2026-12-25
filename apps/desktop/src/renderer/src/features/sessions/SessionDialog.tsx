@@ -117,7 +117,7 @@ export function SessionDialog(): React.JSX.Element {
       options: p === 'serial' ? { ...f.options, serial: { ...SERIAL_DEFAULTS, ...f.options.serial } } : f.options
     }))
   const close = () => useUi.getState().set({ editing: { open: false } })
-  const leave = useUnsaved(editing.open && JSON.stringify([form, newCred, tagText]) !== opened.current, form.id ? form.name : 'the new session')
+  const leave = useUnsaved(editing.open && !saving && JSON.stringify([form, newCred, tagText]) !== opened.current, form.id ? form.name : 'the new session')
   const [fwdStrict, setFwdStrict] = useState(false)
 
   const save = async () => {

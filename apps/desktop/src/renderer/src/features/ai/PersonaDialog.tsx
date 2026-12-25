@@ -65,7 +65,7 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
   }
 
   // A duplicate opens filled in: only what was typed since counts.
-  const leave = useUnsaved(open && (name !== (initial?.name ?? '') || about !== (initial?.about ?? '') || avatar !== (initial?.avatar ?? 'builtin:aira')), editing ? initial?.name ?? 'the persona' : 'the new persona')
+  const leave = useUnsaved(open && !busy && (name !== (initial?.name ?? '') || about !== (initial?.about ?? '') || avatar !== (initial?.avatar ?? 'builtin:aira')), editing ? initial?.name ?? 'the persona' : 'the new persona')
 
   const footer = (
     <>

@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, CircleSlash, Loader2, RotateCcw, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { errorText } from '../../lib/errors'
+import { askConfirm } from '../../lib/confirm'
 import { partitionFindings, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
 import { Badge, Button, Checkbox, cn, dataText, Dialog, PlatformChip, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
@@ -253,16 +254,23 @@ export function MultiCheckDialog(): React.JSX.Element {
       setBusy(false)
     }
   }
-  const takeBefore = () =>
-    call('Could not take the before snapshots', async () => {
+  // What the devices looked like before a change cannot be read again: losing it asks first.
+  const mayLose = async (title: string, verb: string) =>
+    !state || (await askConfirm(title, 'After a change, the devices cannot be read as they were before it.', verb, { keepFocus: true }))
+  const takeBefore = async () => {
+    if (!(await mayLose('Replace the before snapshots?', 'Replace'))) return
+    await call('Could not take the before snapshots', async () => {
       const st = await window.netaira.multiCheck.before({ targets: picked, checks })
       useMultiCheck.setState({ state: st, step: 'check' })
     })
-  const discard = () =>
-    call('Could not discard', async () => {
+  }
+  const discard = async () => {
+    if (!(await mayLose('Discard the before snapshots?', 'Discard'))) return
+    await call('Could not discard', async () => {
       await window.netaira.multiCheck.discard()
       useMultiCheck.setState({ state: null, step: 'pick' })
     })
+  }
   const copy = () => {
     if (!state) return
     void writeClipboard(multiCheckTicket(state, platformLabel)).then(

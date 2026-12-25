@@ -139,7 +139,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
   const valid = name.trim().length > 0 && !needsKey && (kind !== 'password' || source !== '1password' || refValid)
   const locked = vault?.locked && (kind === 'password' || kind === 'key')
 
-  const dirty = open && (name !== (editing?.name ?? '') || username !== (editing?.username ?? '') || !!secret || !!passphrase || !!picked || reference !== savedRef.current)
+  const dirty = open && !busy && (name !== (editing?.name ?? '') || username !== (editing?.username ?? '') || !!secret || !!passphrase || !!picked || reference !== savedRef.current)
   const leave = useUnsaved(dirty, editing ? editing.name : 'the new profile')
 
   return (
