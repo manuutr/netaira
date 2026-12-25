@@ -1,5 +1,6 @@
 import { environmentOf, type SessionEnvironment } from '@shared/environment'
 import { useFieldLabel } from '../../design/useFieldLabel'
+import { useUnsaved } from '../../lib/unsaved'
 import { useEffect, useRef, useState } from 'react'
 import { Folder, RefreshCw } from 'lucide-react'
 import { SERIAL_DEFAULTS, SESSION_COLORS, type SerialPortInfo, type SerialSettings, type SessionInput } from '@shared/types'
@@ -63,6 +64,8 @@ export function SessionDialog(): React.JSX.Element {
   const [newCred, setNewCred] = useState<{ name: string; username: string; password: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [tagText, setTagText] = useState('')
+  /** What the form opened with: anything else is an unsaved edit. */
+  const opened = useRef('')
   /** The name follows the host until it is typed in (F23). */
   const [nameTouched, setNameTouched] = useState(false)
   /** Tags, colour, SSH options, forwards, logging and notes: collapsed unless the session uses them. */
@@ -73,6 +76,7 @@ export function SessionDialog(): React.JSX.Element {
       added.current = null
       const s = editing.session
       setForm({ ...empty, ...s } as SessionInput)
+      opened.current = JSON.stringify([{ ...empty, ...s }, null, (s?.tags ?? []).join(', ')])
       setNewCred(null)
       setTagText((s?.tags ?? []).join(', '))
       setNameTouched(!!s?.name)
@@ -113,6 +117,7 @@ export function SessionDialog(): React.JSX.Element {
       options: p === 'serial' ? { ...f.options, serial: { ...SERIAL_DEFAULTS, ...f.options.serial } } : f.options
     }))
   const close = () => useUi.getState().set({ editing: { open: false } })
+  const leave = useUnsaved(editing.open && JSON.stringify([form, newCred, tagText]) !== opened.current, form.id ? form.name : 'the new session')
   const [fwdStrict, setFwdStrict] = useState(false)
 
   const save = async () => {
@@ -161,7 +166,7 @@ export function SessionDialog(): React.JSX.Element {
   return (
     <Dialog
       open={editing.open}
-      onOpenChange={(o) => !o && close()}
+      onOpenChange={(o) => !o && leave(close)}
       title={form.id ? `Edit ${form.name}` : 'New session'}
       onCloseAutoFocus={(e) => {
         // Not shown (the sidebar is hidden, its folder collapsed): the focus goes back as usual.

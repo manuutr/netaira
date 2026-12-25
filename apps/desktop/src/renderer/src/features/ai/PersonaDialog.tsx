@@ -2,6 +2,7 @@ import { ImageUp, LayoutGrid } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { BUILTIN_AVATARS, isBuiltinPersona, PERSONA_LIMITS, personaProblem, type Persona } from '@shared/persona'
 import { Button, cn, Dialog, Input, Kbd, Label, Popover, PopoverClose, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
+import { useUnsaved } from '../../lib/unsaved'
 import { isMac } from '../../lib/keys'
 import { AVATARS, avatarSrc, downscaleAvatar } from './avatars'
 import { newPersonaId, savePersona, usePersonaDialog, usePersonaGallery } from './personas'
@@ -63,6 +64,9 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
     if (ok) onDone()
   }
 
+  // A duplicate opens filled in: only what was typed since counts.
+  const leave = useUnsaved(open && (name !== (initial?.name ?? '') || about !== (initial?.about ?? '') || avatar !== (initial?.avatar ?? 'builtin:aira')), editing ? initial?.name ?? 'the persona' : 'the new persona')
+
   const footer = (
     <>
       <Button variant="ghost" data-testid="persona-template" onClick={() => usePersonaGallery.getState().show((t) => {
@@ -84,7 +88,7 @@ function PersonaForm({ open, initial, editing, onDone }: { open: boolean; initia
   )
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onDone()} title={editing ? 'Edit persona' : 'New persona'} description="How the assistant introduces itself and answers. It never changes what the assistant is allowed to do." footer={footer}>
+    <Dialog open={open} onOpenChange={(o) => !o && leave(onDone)} title={editing ? 'Edit persona' : 'New persona'} description="How the assistant introduces itself and answers. It never changes what the assistant is allowed to do." footer={footer}>
     <div
       className="space-y-3"
       onKeyDown={(e) => {

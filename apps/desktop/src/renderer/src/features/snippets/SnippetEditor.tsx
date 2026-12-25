@@ -6,6 +6,7 @@ import type { SnippetInput, SnippetScope } from '@shared/productivity'
 import { snippetVars } from '@shared/snippets'
 import { Badge, Button, cn, Dialog, Input, Label, Segmented, SelectMenu, Toggle, Tooltip, useRovingList } from '../../design'
 import { askConfirm } from '../../lib/confirm'
+import { useUnsaved } from '../../lib/unsaved'
 import { notifyError } from '../../lib/connect'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
@@ -38,27 +39,11 @@ export function SnippetEditor(): React.JSX.Element {
 
   const dirty = editor.open && JSON.stringify(form) !== base.current && !!(form.name.trim() || form.body.trim())
   /** Leave the current form (another snippet, New, Close) only after asking when it has unsaved edits. */
-  const asking = useRef(false)
-  const cancelledAt = useRef(0)
-  const leave = async (then: () => void) => {
-    // The Esc that cancels the question also reaches this dialog a moment later (its layer is on top
-    // again by then): a close right after "Cancel" is that same key, not a new request.
-    if (asking.current || Date.now() - cancelledAt.current < 250) return
-    if (dirty) {
-      asking.current = true
-      const ok = await askConfirm(`Discard changes to “${form.name.trim() || 'the new snippet'}”?`, 'Your edits are not saved.', 'Discard')
-      asking.current = false
-      if (!ok) {
-        cancelledAt.current = Date.now()
-        return
-      }
-    }
-    then()
-  }
-  const close = () => void leave(() => useSnippets.setState({ editor: { open: false } }))
+  const leave = useUnsaved(dirty, form.name.trim() ? `“${form.name.trim()}”` : 'the new snippet')
+  const close = () => leave(() => useSnippets.setState({ editor: { open: false } }))
   const pick = (id: string) => {
     if (id === editor.id) return
-    void leave(() => useSnippets.setState({ editor: { open: true, id } }))
+    leave(() => useSnippets.setState({ editor: { open: true, id } }))
   }
 
   const scopes = useMemo(() => {
