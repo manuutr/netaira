@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { panelSize, savePanelSize } from '../../lib/panel-sizes'
+import { panelSize, savePanelSize, sidePanel } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
@@ -15,6 +15,7 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
   const open = useDevice((s) => s.open)
   const ref = useRef<PanelImperativeHandle | null>(null)
   const group = useRef<GroupImperativeHandle | null>(null)
+  useEffect(() => sidePanel('device', ref, 360, 264, 640), [])
   // A closed tab's readings go with it (main keeps a before snapshot by session until Netaira quits).
   useEffect(() => useUi.subscribe((cur, prev) => {
     if (cur.tabs === prev.tabs) return
@@ -59,6 +60,7 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
       </Panel>
       <Divider label="Resize device panel" group={group} before="terminal-column" after="device" horizontal collapsible={ref} panel={ref} panelSide="after" className={open ? handle : 'pointer-events-none w-0'} disabled={!open} />
       <Panel
+        groupResizeBehavior="preserve-pixel-size"
         id="device"
         panelRef={ref}
         defaultSize={0}

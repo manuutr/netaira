@@ -29,7 +29,7 @@ import { useUi } from '../../store'
 import { cn } from '../../design'
 import { useToastObstacle } from '../../lib/toast-avoid'
 import { Divider } from '../../design/Divider'
-import { onPanelSizesReset, panelSize, savePanelSize } from '../../lib/panel-sizes'
+import { fitSidePanels, onPanelSizesReset, panelSize, savePanelSize, sidePanel } from '../../lib/panel-sizes'
 import { installBuiltinActions } from '../actions/builtin'
 import { ShortcutSheet } from '../actions/ShortcutSheet'
 import { ButtonBar } from '../snippets/ButtonBar'
@@ -69,6 +69,13 @@ const handle = cn(
   'data-[separator=hover]:after:bg-accent/50 data-[separator=hover]:after:delay-200 data-[separator=active]:after:bg-accent data-[separator=active]:after:delay-0 data-[separator=active]:after:duration-0 focus-visible:after:bg-accent'
 )
 
+/** Opens a closed panel at its saved width (its default after a reset), not at the one it closed with. */
+function openAt(p: PanelImperativeHandle | null, px: number): void {
+  if (!p?.isCollapsed()) return
+  p.expand()
+  if (Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
+}
+
 export function AppShell(): React.JSX.Element {
   const { sidebarOpen, aiOpen } = useUi()
   const left = useRef<PanelImperativeHandle | null>(null)
@@ -107,11 +114,8 @@ export function AppShell(): React.JSX.Element {
     const key = which === 'sidebar' ? 'sidebarOpen' : 'aiOpen'
     if (open === shown.current[which] || open === useUi.getState()[key]) return
     shown.current[which] = open
-    fresh.current[which] = false
     useUi.getState().set({ [key]: open })
   }
-  // Sizes were reset while the panel was closed (or still opening): it opens at its default.
-  const fresh = useRef({ sidebar: false, ai: false })
   useLayoutEffect(() => {
     if (sidebarOpen === shownSidebar) return
     // A divider already collapsed or expanded the panel: nothing left to animate.
@@ -120,9 +124,7 @@ export function AppShell(): React.JSX.Element {
       const open = useUi.getState().sidebarOpen
       showSidebar(open)
       const p = left.current
-      if (open && p?.isCollapsed()) p.expand()
-      if (open && fresh.current.sidebar) p?.resize(260)
-      if (open) fresh.current.sidebar = false
+      if (open) openAt(p, panelSize('sidebar', 260, 180, 480))
       if (!open && p && !p.isCollapsed()) p.collapse()
     })
   }, [sidebarOpen, shownSidebar])
@@ -134,9 +136,7 @@ export function AppShell(): React.JSX.Element {
       const open = useUi.getState().aiOpen
       showAi(open)
       const p = right.current
-      if (open && p?.isCollapsed()) p.expand()
-      if (open && fresh.current.ai) p?.resize(380)
-      if (open) fresh.current.ai = false
+      if (open) openAt(p, panelSize('ai', 380, 300, 720))
       if (!open && p && !p.isCollapsed()) p.collapse()
     })
   }, [aiOpen, shownAi])
@@ -181,13 +181,26 @@ export function AppShell(): React.JSX.Element {
     const off = installMakeRoom(narrowestPane)
     return () => { off(); shrinkToMin.ai = undefined; keepWidth.ai = undefined }
   }, [])
+  // The window changed: side panels keep their width, or give way until the terminals have room.
+  useEffect(() => {
+    const el = document.querySelector('[role="main"]')
+    if (!el) return
+    const off = [sidePanel('sidebar', left, 260, 180, 480), sidePanel('ai', right, 380, 300, 720)]
+    let width = el.clientWidth
+    const watch = new ResizeObserver(() => {
+      if (el.clientWidth === width || !el.clientWidth) return
+      width = el.clientWidth
+      fitSidePanels(width)
+    })
+    watch.observe(el)
+    return () => { watch.disconnect(); off.forEach((f) => f()) }
+  }, [])
   // Settings → Appearance → Panel sizes → Reset: side panels go back to their defaults, a closed one when it opens.
   useEffect(
     () =>
       onPanelSizesReset(() => {
-        fresh.current = { sidebar: !!left.current?.isCollapsed(), ai: !!right.current?.isCollapsed() }
-        if (!fresh.current.sidebar) left.current?.resize(260)
-        if (!fresh.current.ai) right.current?.resize(380)
+        if (left.current && !left.current.isCollapsed()) left.current.resize(260)
+        if (right.current && !right.current.isCollapsed()) right.current.resize(380)
       }),
     []
   )
@@ -240,6 +253,8 @@ export function AppShell(): React.JSX.Element {
       <Group role="main" aria-label="Device workspace" orientation="horizontal" className="h-full" groupRef={group}>
         <Panel
           id="sidebar"
+          // A side panel keeps its width when the window changes: the room goes to the terminals.
+          groupResizeBehavior="preserve-pixel-size"
           panelRef={left}
           defaultSize={panelSize('sidebar', 260, 180, 480)}
           minSize={180}
@@ -285,6 +300,7 @@ export function AppShell(): React.JSX.Element {
         <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} onCollapsedChange={() => syncFromPanel('ai')} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
         <Panel
           id="ai"
+          groupResizeBehavior="preserve-pixel-size"
           panelRef={right}
           defaultSize={panelSize('ai', 380, 300, 720)}
           minSize={300}

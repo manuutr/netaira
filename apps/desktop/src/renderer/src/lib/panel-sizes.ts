@@ -22,9 +22,53 @@ export function panelSize(id: string, fallback: number, min: number, max: number
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback
 }
 
+/**
+ * The window changed: what the panels report until it settles is what fits, not what was chosen,
+ * so none of it is saved.
+ */
+let fittingUntil = 0
+let fitting = 0
+const HOLD = 250
+
+/** The width the terminals keep before a side panel gives way (as make-room.ts). */
+const TERMINALS = 520
+
+/** Widths for the open side panels: as chosen, or squeezed evenly towards their minimum so the terminals keep `floor`. */
+export function fitWidths(total: number, panels: readonly { want: number; min: number }[], floor = TERMINALS): number[] {
+  const over = panels.reduce((n, p) => n + p.want, floor - total)
+  const slack = panels.reduce((n, p) => n + Math.max(0, p.want - p.min), 0)
+  const share = over > 0 && slack > 0 ? Math.min(1, over / slack) : 0
+  return panels.map((p) => Math.round(p.want - share * Math.max(0, p.want - p.min)))
+}
+
+interface SidePanel { current: { isCollapsed(): boolean; getSize(): { inPixels: number }; resize(px: number): void } | null }
+const sides = new Map<string, { ref: SidePanel; fallback: number; min: number; max: number }>()
+
+/** A panel beside the terminals, for `fitSidePanels`. */
+export function sidePanel(id: string, ref: SidePanel, fallback: number, min: number, max: number): () => void {
+  sides.set(id, { ref, fallback, min, max })
+  return () => void sides.delete(id)
+}
+
+/** After the window changed to `total` wide: every open side panel at its chosen width, or what fits. */
+export function fitSidePanels(total: number): void {
+  fittingUntil = performance.now() + HOLD
+  cancelAnimationFrame(fitting)
+  // A frame later: the panels take the new window size first, and report their old share until then.
+  fitting = requestAnimationFrame(() => fit(total))
+}
+
+function fit(total: number): void {
+  const open = [...sides].filter(([, s]) => s.ref.current && !s.ref.current.isCollapsed())
+  const widths = fitWidths(total, open.map(([id, s]) => ({ want: panelSize(id, s.fallback, s.min, s.max), min: s.min })))
+  open.forEach(([, s], i) => {
+    if (Math.abs(s.ref.current!.getSize().inPixels - widths[i]!) > 1) s.ref.current!.resize(widths[i]!)
+  })
+}
+
 /** Remember an open panel's size (a collapsed panel keeps the size it had). */
 export function savePanelSize(id: string, px: number, min: number): void {
-  if (!(px >= min)) return
+  if (!(px >= min) || performance.now() < fittingUntil) return
   try {
     const all = read()
     if (all[id] === Math.round(px)) return

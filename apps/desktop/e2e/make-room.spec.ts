@@ -228,3 +228,24 @@ for (const [button, region, wide, normal] of [['Toggle Aira', 'Assistant', 520, 
     await expect.poll(async () => Math.abs((await width()) - normal)).toBeLessThanOrEqual(8)
   })
 }
+
+test('the window changes: side panels keep their width, give way for the terminal, and come back', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1440, 900)
+  await page.evaluate(() => localStorage.setItem('hopline.panelSizes', JSON.stringify({ ai: 400, sidebar: 300 })))
+  await page.reload()
+  await hop.connect('core-sw1')
+  const toggle = page.getByRole('button', { name: 'Toggle Aira' })
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
+  const px = (selector: string) => page.locator(selector).evaluate((e) => e.getBoundingClientRect().width)
+  const off = async (sidebar: number, ai: number) => Math.max(Math.abs((await px('aside[aria-label="Sessions"]')) - sidebar), Math.abs((await px('aside[aria-label="Assistant"]')) - ai))
+  await expect.poll(() => off(300, 400)).toBeLessThanOrEqual(3)
+  await sizeWindow(app, page, 2200, 900)
+  await expect.poll(() => off(300, 400)).toBeLessThanOrEqual(3)
+  expect(await px('[data-terminal-column]')).toBeGreaterThan(1450)
+  await sizeWindow(app, page, 1000, 900)
+  await expect.poll(() => off(180, 300)).toBeLessThanOrEqual(3)
+  await page.waitForTimeout(400)
+  await sizeWindow(app, page, 1440, 900)
+  await expect.poll(() => off(300, 400)).toBeLessThanOrEqual(3)
+})

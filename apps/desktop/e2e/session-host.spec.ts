@@ -65,14 +65,15 @@ test('closing a hidden tab that still has output waiting saves that output with 
   await hop.connect('core-sw1')
   await page.keyboard.type('terminal length 0\r')
   await expect.poll(hop.termText).toMatch(/length 0[\s\S]*core-sw1#\s*$/)
-  await page.keyboard.type('show tech-support\r')
   await hop.connect('dist-eos1')
+  // The flood starts with the tab already hidden: started before, it was at times over by then.
   // Close it in the same turn its queue is seen to be long, noting what reaches the terminal from then on.
   const seen = await page.evaluate(async () => {
     type Term = { write: (d: string, cb?: () => void) => void }
     const w = window as unknown as { __netairaTest: { tabs: () => string[]; raw: (id: string) => Term; feedWaiting: (id: string) => number }; __after: string }
     const t = w.__netairaTest
     const id = t.tabs()[0]!
+    window.netaira.term.write(id, 'show tech-support\r')
     for (let i = 0; t.feedWaiting(id) < 200_000; i++) {
       if (i > 2000) throw new Error('the hidden tab never fell behind')
       await new Promise((r) => setTimeout(r, 5))
