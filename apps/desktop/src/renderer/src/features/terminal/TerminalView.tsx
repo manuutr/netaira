@@ -909,13 +909,15 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     if (!active) return
     // Focus follows the pane, unless a divider was focused before the frame came: taking it back
     // would send that key (Home, an arrow) to the device instead. Only a divider: an overlay that
-    // hands focus back on close must still land here.
+    // hands focus back on close must still land here. A dialog that opened with the tab (a reconnect
+    // asking for its password) keeps it too: the password was typed into the terminal behind it.
     const before = document.activeElement
     requestAnimationFrame(() => {
       fitRef.current?.()
       const now = document.activeElement
       const movedToDivider = now !== before && now?.getAttribute('role') === 'separator'
-      if (focused && !movedToDivider) termRef.current?.focus()
+      const inDialog = !!now?.closest('[role=dialog]:not([data-state=closed]):not([data-ending-style]), [role=alertdialog]:not([data-state=closed])')
+      if (focused && !movedToDivider && !inDialog) termRef.current?.focus()
     })
   }, [active, focused])
 

@@ -29,6 +29,9 @@ test('a background reconnect never takes the keyboard: its password question wai
   // Its tab focused: it asks there, and the password goes where it was asked.
   await page.getByRole('tab').first().click()
   await expect(dialog.locator('input')).toBeFocused()
+  // And it keeps the keyboard: the terminal took it back a frame after its tab came forward.
+  await page.waitForTimeout(500)
+  await expect(dialog.locator('input')).toBeFocused()
   await page.keyboard.type('admin')
   await page.keyboard.press('Enter')
   await expect.poll(hop.termText).toMatch(/Reconnected after/)
