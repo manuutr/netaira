@@ -39,6 +39,8 @@ test('@ai works after Ctrl+Z leaves config mode, after Up-arrow, and with a lead
   await page.keyboard.type(' @ai and with a leading space?\r')
   // In the panel: the typed line is still in the terminal for a moment.
   await expect(page.getByTestId('ai').getByText('and with a leading space?')).toBeVisible()
+  // Typed faster than the device echoes, and still nothing of it is left on the prompt.
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   expect(await hop.termText()).not.toMatch(/Invalid input/)
 })
 

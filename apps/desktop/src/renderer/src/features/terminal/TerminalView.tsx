@@ -75,6 +75,8 @@ function accentHex(): string {
 
 /** How long a hidden terminal keeps its WebGL renderer before falling back to idle DOM rendering. */
 const GL_RELEASE_MS = 5_000
+/** Local "@ai" echo waits at most this long for a device that does not echo. */
+const ECHO_WAIT_MS = 500
 /** Pasted lines the pre-flight classifies (a long paste is still shown, the rest unchecked). */
 const MAX_PREFLIGHT = 500
 
@@ -444,6 +446,29 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // When the device last wrote, and when we last sent it a key (for the fresh-prompt check below).
       let lastKeyAt = 0
       let lastOutputAt = 0
+      // "@ai" is drawn here, not by the device. Drawn before the device has echoed the key sent just
+      // before it (a leading space, Ctrl+U), that echo lands on top and erasing leaves a stray character:
+      // it waits for the device's next output, or ECHO_WAIT_MS from one that stays silent.
+      let owedEcho = ''
+      let echoTimer: number | undefined
+      let silentSince = -1
+      const drawEcho = () => {
+        clearTimeout(echoTimer)
+        echoTimer = undefined
+        if (!owedEcho || disposed) return
+        const text = owedEcho
+        owedEcho = ''
+        term.write(text, () => showMention())
+      }
+      const echoLocally = (text: string) => {
+        const awaiting = lastKeyAt > lastOutputAt && silentSince !== lastKeyAt
+        owedEcho += text
+        if (!awaiting) return drawEcho()
+        echoTimer ??= window.setTimeout(() => {
+          silentSince = lastKeyAt
+          drawEcho()
+        }, ECHO_WAIT_MS)
+      }
       let ac: TermAutocomplete | null = null
       terminals.set(tab.tabId, {
         term,
@@ -456,6 +481,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           lastOutputAt = performance.now()
           ac?.output(d)
           hl.push(d)
+          drawEcho()
         },
         visible: () => activeRef.current,
         ghost: () => ({ text: ac?.ghost ?? '', latencies: ac?.latencies ?? [], work: ac?.work ?? [], live: ac?.harvest.values ?? {} }),
@@ -527,7 +553,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           // Only trusted when the screen is current: device output after our last keystroke.
           atLineStart: () => lastOutputAt > lastKeyAt && isBarePrompt(before)
         })
-        if (o.echo) term.write(o.echo, showMention)
+        if (o.echo) echoLocally(o.echo)
         else if (mention && ai.capture === null) showMention()
         if (o.send) {
           lastKeyAt = performance.now()
