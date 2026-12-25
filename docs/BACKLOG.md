@@ -163,7 +163,7 @@
   - **P2, fixed.** Run on many devices opens with the last command selected: a new one was typed onto its end. A session just added takes the focus, one Enter from connected. Escape leaves the Device panel. A read-only preview puts the next key on Run. A run where a device failed no longer says "3 of 3 done". Netaira's own `[netaira]` lines were 3.2:1 on the light theme; they are 4.5:1.
   - **P2, fixed (2026-12-25).** Enter in Aira's box did nothing while the previous answer finished. The question now waits in the box and goes when she has answered; Esc or typing takes it back, and a stopped or failed run sends nothing. Same in the workspace chat.
   - **P3, fixed (2026-12-25).** "New host…" opened a dialog titled "New session"; both say session.
-  - **Open, P3.** Asking from Ask Aira with the panel open shows the same answer twice.
+  - **P3, fixed (2026-12-25).** Asking from Ask Aira with the panel open on the same conversation showed the answer twice. It now goes to the panel, with the keyboard.
 - **Consistency round (2026-12-25, unreleased).** Every dialog, settings page and panel captured in dark and light, with and without glass (`e2e/capture/consistency.capture.shots.ts`), then compared side by side.
   - **P1, fixed.** Ctrl+Shift+V in the terminal pasted twice on Linux: once from our key handler, once from the browser's own paste on the same key. Windows takes the same path and has not been checked by hand. The e2e paste tests also reached the real clipboard this way.
   - **P2, fixed.** With glass on, the switches in Settings fell to the left of their column.

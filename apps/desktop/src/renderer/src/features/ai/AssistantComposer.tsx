@@ -138,6 +138,7 @@ export const AssistantComposer = memo(function AssistantComposer({ tabId, sessio
         {mOpen && <MentionList id="composer-mentions" items={mItems} index={Math.min(mIndex, Math.max(0, mItems.length - 1))} onPick={pickMention} className="absolute bottom-full left-0 mb-1" />}
         <textarea
           ref={input}
+          data-aira-composer=""
           value={draft}
           rows={1}
           aria-autocomplete="list"

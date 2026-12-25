@@ -66,6 +66,8 @@ It shows the same pieces the panel does: the user line, `LiveStatus` while the r
 
 The thread is the tab's own thread, asked through the same `ask` and run on the same main loop. The panel therefore shows the whole conversation, and **Continue in panel** opens it there.
 
+When the panel is already open on that conversation, there is no card: the question goes there, the bar closes and the keyboard moves to the panel's box. It is asked as a panel question, without the bar's command rows.
+
 ### Command rows
 
 Asked from the bar, `AgentRequest.summon` adds a few lines to the system prompt. The model is asked to put commands for the user in one ```` ```cli ```` fence. After the final answer, main extracts the commands (`shared/cli-extract.ts`, which suggest mode uses too) and classifies them with the guard. It then emits them as the tab's suggestions.

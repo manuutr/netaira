@@ -166,3 +166,23 @@ test('summon: opens from the palette and the AI menu; Run keeps the keyboard in 
     await expect(bar).toBeHidden()
   }
 })
+
+test('summon: with the panel open on the same conversation, the answer shows there only', async ({ hop }) => {
+  const { page } = hop
+  await useModel(hop)
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+I`)
+  const composer = page.getByPlaceholder(/Ask about core-sw1/)
+  const log = page.getByRole('log', { name: 'Assistant conversation' })
+  await expect(composer.last()).toBeVisible()
+  await page.locator('.xterm-helper-textarea').first().focus()
+  hop.llm.ollama.script.push({ text: 'Two uplinks are up.' })
+  await page.keyboard.press(`${MOD}+L`)
+  const bar = page.getByRole('region', { name: 'Ask Aira' })
+  await bar.getByRole('textbox', { name: 'Ask Aira' }).fill('which uplinks are up?')
+  await page.keyboard.press('Enter')
+  await expect(bar).toHaveCount(0)
+  await expect(log).toContainText('Two uplinks are up.')
+  await expect(page.getByText('Two uplinks are up.')).toHaveCount(1)
+  await expect(composer).toBeFocused()
+})

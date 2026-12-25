@@ -32,6 +32,7 @@ import { deriveChips, removeLastChip, type Chip } from './chips'
 import { cardCommands, withoutCliFences, withoutCliFencesLive } from './commands'
 import { TAP_IDLE, tapStep, type TapEvent, type TapKey } from './doubletap'
 import { doubleTapEnabled } from './prefs'
+import { usePackets } from '../packets/store'
 import { closeSummon, markAsked, openSummon, refreshLast, useSummon } from './store'
 
 /**
@@ -149,6 +150,21 @@ function openPanel(scope: 'device' | 'workspace', setup = false): void {
   if (setup) focusModelSetup()
 }
 
+/** The panel is open on the conversation a question from the bar joins: the answer shows there, not twice. */
+function panelShows(scope: 'device' | 'workspace', tabId: string | null): boolean {
+  const ui = useUi.getState()
+  if (!ui.aiOpen || usePackets.getState().chat) return false
+  const tab = ui.tabs.find((t) => t.tabId === ui.activeTabId)
+  const shown = tab && sessionById(ui, tab.sessionId) ? useWorkspaceChat.getState().scope : 'workspace'
+  return shown === scope && (scope === 'workspace' || ui.activeTabId === tabId)
+}
+
+/** The question went to the panel: the bar leaves and the keyboard goes on in the panel's box. */
+function handToPanel(): void {
+  closeSummon()
+  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('aside[aria-label="Assistant"] textarea:is([aria-label="Workspace question"], [data-aira-composer])')?.focus())
+}
+
 function SummonBar(): React.JSX.Element | null {
   const { tabId, paneId, collapsed, removed, draft, ctx, from, wsFrom, wsAt } = useSummon()
   const tab = useUi((s) => (tabId ? s.tabs.find((t) => t.tabId === tabId) : undefined))
@@ -254,6 +270,7 @@ function SummonBar(): React.JSX.Element | null {
   const send = () => {
     const text = draft.trim()
     if (!canSend || !text) return
+    const inPanel = panelShows(deviceScope ? 'device' : 'workspace', tabId)
     if (deviceScope && tabId) {
       const parts: string[] = []
       if (has('last') && ctx.last) parts.push(ctx.last.text)
@@ -262,13 +279,14 @@ function SummonBar(): React.JSX.Element | null {
       markAsked('device')
       // The attachments go once: a follow-up does not send them again.
       useSummon.setState({ draft: '', removed: [...removed, 'selection', 'last'] })
-      void useAi.getState().ask(tabId, text + note, parts.join('\n\n') || undefined, text, { summon: true, ...(images.length ? { images } : {}) })
+      void useAi.getState().ask(tabId, text + note, parts.join('\n\n') || undefined, text, { ...(inPanel ? {} : { summon: true }), ...(images.length ? { images } : {}) })
       if (images.length) useDrafts.getState().edit(tabId, { images: [], imageNote: undefined })
     } else {
       markAsked('workspace')
       useSummon.setState({ draft: '' })
       askWorkspace(text)
     }
+    if (inPanel) handToPanel()
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
