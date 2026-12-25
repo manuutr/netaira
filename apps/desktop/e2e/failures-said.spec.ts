@@ -26,3 +26,20 @@ test('an action or a button that fails says so, and a shortcut that was not save
   await expect(toast('Could not save the shortcut')).toBeVisible()
   await expect(dlg.getByRole('button', { name, exact: true })).toBeVisible()
 })
+
+test('Esc while a form is saving leaves it open: a save that fails has its text and its reason', async ({ hop }) => {
+  const { app, page } = hop
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('credentials:save')
+    ipcMain.handle('credentials:save', async () => { await new Promise((r) => setTimeout(r, 900)); throw new Error('database is locked') })
+  })
+  const settings = await openSettings(page)
+  await settings.getByRole('tab', { name: 'Credentials' }).click()
+  await settings.getByRole('button', { name: /New profile|Add profile|New credential/ }).first().click()
+  const form = page.getByRole('dialog', { name: 'New credential profile' })
+  await form.locator('input').first().fill('lab admin')
+  await form.getByRole('button', { name: 'Add profile' }).click()
+  await page.keyboard.press('Escape')
+  await expect(form.getByText('database is locked')).toBeVisible()
+  await expect(form.locator('input').first()).toHaveValue('lab admin')
+})

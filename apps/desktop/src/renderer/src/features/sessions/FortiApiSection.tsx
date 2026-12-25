@@ -105,7 +105,7 @@ export function FortiApiSection({ sessionId, vendor = 'fortios' }: { sessionId: 
     }
   }
 
-  useInnerDraft(editing && !busy && !!token.trim(), 'API access')
+  useInnerDraft(editing && !!token.trim(), 'API access')
 
   if (info === undefined) return <div className="col-span-6" />
 

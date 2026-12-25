@@ -218,6 +218,12 @@
   - **P2, fixed.** The session, credential and persona forms lost everything typed on one Esc or a stray click. They now ask "Discard changes to …?" with Keep editing as the default (`lib/unsaved.ts`, shared with the snippet editor). The change plan already keeps its draft per tab.
   - **P3, fixed.** Bulk edit and overrides ask too, and only when a value changed. So do the controller and outside tool forms in Settings, which also went when you changed section, searched, followed a link or pressed Done; and a typed API token in the session form (`useInnerDraft`).
   - **P2, fixed.** Removing FortiOS or PAN-OS API access deleted its token and trusted certificate on one click; it asks (missed by the deletes round).
+- **Review of #202 to #205 (2026-12-25, unreleased).** Independent review: nothing weakens the guard, approvals, read-only or redaction. Fixed:
+  - **P2.** Esc while a form was saving closed it, and a save that then failed lost the text. It stays open until the save ends.
+  - **P3.** Two refused shortcut saves at once left one looking changed; a fleet Stop that failed early kept its button off; Save in the session form dropped a typed API token; a device that connected during a cleared chat waited after Undo; a link to the page already open asked to discard for nothing; the snapshot questions sent the keyboard to the terminal.
+  - **P2, reading time.** Every message left after 4 s, errors too. Now by length, 4 to 15 s, errors and messages with a button 8 s at least (`readingTime` in `lib/notify.ts`).
+  - **P3.** The credential form said "Password" twice; the first is its Source.
+  - Checked on Windows: #204, #205 and the credential, persona and overrides questions.
 - **Silent failures round (2026-12-25, unreleased).** Rule: what you pressed either works or says "Could not …" (`lib/report.ts`, checked by `message-style.test.ts`).
   - **P2, fixed.** Any palette, menu or shortcut action that failed said nothing; `runNow` in `lib/actions.ts` says it for all of them.
   - **P2, fixed.** Same for lock the vault, revoke the agent token, remove the API key, turn off folder sync, the Stop buttons (Aira, fleet, many devices, capture, TFTP), new folder, delete or move a snippet, and opening links.

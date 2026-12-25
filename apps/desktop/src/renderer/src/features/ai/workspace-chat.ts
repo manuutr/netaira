@@ -183,6 +183,8 @@ function undoWorkspaceClear(turns: WorkspaceTurn[], wasStale: boolean) {
   staleInMain = wasStale
   toast.dismiss(CLEAR_TOAST)
   useWorkspaceChat.setState({ turns: back })
+  // Its connection may have come up, or gone, while the conversation was away.
+  followHandoffs(back, useUi.getState(), [])
 }
 
 function saveHandoff(turnId: string, sessionId: string, handoff: Handoff) {
@@ -254,6 +256,20 @@ export function openRecommendedDevice(turnId: string, device: WorkspaceDeviceSug
   } else dispatchHandoff(turn, tab, device)
 }
 
+/** Device checks waiting for their connection: sent once it is ready, failed once it is gone. */
+function followHandoffs(turns: WorkspaceTurn[], ui: Pick<ReturnType<typeof useUi.getState>, 'tabs' | 'sessions'>, tabsBefore: Tab[]) {
+  for (const turn of turns) {
+    for (const device of turn.reply?.devices ?? []) {
+      const handoff = turn.handoffs[device.sessionId]
+      if (handoff?.status !== 'waiting') continue
+      const tab = ui.tabs.find((t) => t.tabId === handoff.tabId && t.sessionId === device.sessionId)
+      if (!tab || !ui.sessions.some((s) => s.id === device.sessionId) || (tab.state === 'down' && tabsBefore.find((t) => t.tabId === tab.tabId)?.state !== 'down')) {
+        saveHandoff(turn.id, device.sessionId, { ...handoff, status: 'failed', error: tab?.detail || 'Connection closed before the question was sent.' })
+      } else dispatchHandoff(turn, tab, device)
+    }
+  }
+}
+
 export function wireWorkspaceChat() {
   // The answer streams onto the pending turn; a snapshot replaces the last (main sends the whole text
   // so far). Main sends none after a stop, and a turn that is no longer pending takes none.
@@ -278,16 +294,7 @@ export function wireWorkspaceChat() {
       if (turn) void dispatchWorkspaceQuestion(turn.id, turn.question)
     }
     if (ui.tabs === before.tabs && ui.sessions === before.sessions) return
-    for (const turn of turns) {
-      for (const device of turn.reply?.devices ?? []) {
-        const handoff = turn.handoffs[device.sessionId]
-        if (handoff?.status !== 'waiting') continue
-        const tab = ui.tabs.find((t) => t.tabId === handoff.tabId && t.sessionId === device.sessionId)
-        if (!tab || !ui.sessions.some((s) => s.id === device.sessionId) || (tab.state === 'down' && before.tabs.find((t) => t.tabId === tab.tabId)?.state !== 'down')) {
-          saveHandoff(turn.id, device.sessionId, { ...handoff, status: 'failed', error: tab?.detail || 'Connection closed before the question was sent.' })
-        } else dispatchHandoff(turn, tab, device)
-      }
-    }
+    followHandoffs(turns, ui, before.tabs)
   })
   // “Attach to AI” can originate in a command block or in terminal history.
   useDrafts.subscribe((s, prev) => {

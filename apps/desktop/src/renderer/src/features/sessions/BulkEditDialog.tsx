@@ -59,7 +59,7 @@ export function BulkEditDialog(): React.JSX.Element {
   }, [ids])
 
   const close = () => useUi.getState().set({ bulkEdit: null })
-  const leave = useUnsaved(!!ids && !saving && values !== opened.current, `${list.length} sessions`)
+  const leave = useUnsaved(!!ids && values !== opened.current, `${list.length} sessions`, saving)
   const tick = (f: Field, v = true) => setOn((s) => (v ? new Set(s).add(f) : new Set([...s].filter((x) => x !== f))))
   const present = useMemo(() => [...new Set(list.flatMap((s) => s.tags))].sort(), [list])
   const parsedAdd = addTags.split(/[\s,]+/).map((t) => t.trim().toLowerCase()).filter(Boolean)

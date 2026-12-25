@@ -29,7 +29,8 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await row.click({ button: 'right' })
   await (await sessionMenuItem(page, 'Back up config')).click()
-  await expect(page.getByText('Backed up core-sw1').last()).toBeVisible()
+  // The first backup's message can still be up: count the versions.
+  await expect.poll(() => page.evaluate(async () => (await window.netaira.backups.list()).length)).toBe(2)
 
   // History with the diff viewer.
   await row.click({ button: 'right' })

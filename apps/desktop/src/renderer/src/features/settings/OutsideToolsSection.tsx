@@ -170,7 +170,7 @@ function ServerForm({ server, onDirty, onDone }: { server?: OutsideServerInfo; o
   const [busy, setBusy] = useState(false)
   const typed = JSON.stringify([name, url, token, command, args, env])
   const [opened] = useState(typed)
-  const dirty = typed !== opened && !busy
+  const dirty = typed !== opened
   useLayoutEffect(() => {
     onDirty(dirty)
     return () => onDirty(false)

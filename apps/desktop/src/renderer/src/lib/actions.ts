@@ -123,7 +123,8 @@ export const useKeymap = create<KeymapState>((set, get) => ({
   load: async () => {
     const km = await window.netaira?.keymap?.get().catch(() => ({}))
     // Main already drops reserved combos; again here, so nothing that arrives can bind them (L10).
-    set({ overrides: withoutReserved(km ?? {}), loaded: true })
+    stored = withoutReserved(km ?? {})
+    set({ overrides: stored, loaded: true })
   },
   setKeys: async (id, keys) => {
     const next = { ...get().overrides }
@@ -137,12 +138,15 @@ export const useKeymap = create<KeymapState>((set, get) => ({
   }
 }))
 
-/** Shown at once; not saved, the keys go back to what they were (the change would be gone at the next start). */
+/** What main has: a save that failed goes back to it, not to another change still on its way. */
+let stored: Keymap = {}
+
+/** Shown at once; not saved, the keys go back to what is stored (the change would be gone at the next start). */
 async function saveKeys(next: Keymap): Promise<void> {
-  const before = useKeymap.getState().overrides
   useKeymap.setState({ overrides: next })
   const saved = await orSay('Could not save the shortcut', window.netaira.keymap.set(next).then(() => true))
-  if (!saved && useKeymap.getState().overrides === next) useKeymap.setState({ overrides: before })
+  if (saved) stored = next
+  else if (useKeymap.getState().overrides === next) useKeymap.setState({ overrides: stored })
 }
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => physicalId(x) === physicalId(b[i]!))

@@ -118,7 +118,9 @@ export function SessionDialog(): React.JSX.Element {
     }))
   const close = () => useUi.getState().set({ editing: { open: false } })
   const inner = useInnerDrafts()
-  const leave = useUnsaved(!!inner || (editing.open && !saving && JSON.stringify([form, newCred, tagText]) !== opened.current), form.id ? form.name : 'the new session')
+  const leave = useUnsaved(!!inner || (editing.open && JSON.stringify([form, newCred, tagText]) !== opened.current), form.id ? form.name : 'the new session', saving)
+  // Save saves the session, not the API token still typed in its own form.
+  const leaveInner = useUnsaved(!!inner, inner ?? '', saving)
   const [fwdStrict, setFwdStrict] = useState(false)
 
   const save = async () => {
@@ -178,7 +180,7 @@ export function SessionDialog(): React.JSX.Element {
           <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={!valid || saving} disabledReason={why ?? ''} onClick={() => void save()}>
+          <Button variant="primary" disabled={!valid || saving} disabledReason={why ?? ''} onClick={() => leaveInner(() => void save())}>
             {form.id ? 'Save' : 'Add session'}
           </Button>
         </>
@@ -188,7 +190,7 @@ export function SessionDialog(): React.JSX.Element {
         className="grid grid-cols-6 gap-3"
         onSubmit={(e) => {
           e.preventDefault()
-          if (valid) void save()
+          if (valid) leaveInner(() => void save())
         }}
       >
         {isSerial ? (

@@ -150,12 +150,15 @@ export function SettingsDialog(): React.JSX.Element {
   // openSettings(target): go to the tab, then land on the row (or the section) once it is drawn.
   useEffect(() => {
     if (!nav) return
-    leave(() => {
+    const go = () => {
       setQ('')
       setTab(nav.tab)
       const focus = nav.via === 'link' ? 'heading' : 'control'
       setPending(nav.key ? { selector: `[data-setting-key="${nav.key}"]`, n: nav.n, focus } : nav.section ? { selector: `[data-settings-section="${nav.section}"]`, n: nav.n, focus } : null)
-    })
+    }
+    // On the same page its forms stay: nothing to ask about.
+    if (nav.tab === tab) go()
+    else leave(go)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav])
   useEffect(() => {

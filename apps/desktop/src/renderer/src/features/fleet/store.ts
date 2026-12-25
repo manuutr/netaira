@@ -283,7 +283,9 @@ export async function startRun(): Promise<void> {
     early = []
     useFleet.setState({ runId })
     for (const e of held) if (e.runId === runId) applyFleetEvent(e)
-    if (useFleet.getState().stopAsked) void orSay('Could not stop the run', window.netaira.fleet.cancel(runId))
+    if (useFleet.getState().stopAsked)
+      // Not stopped: the button is there to press again.
+      void orSay('Could not stop the run', window.netaira.fleet.cancel(runId).then(() => true)).then((ok) => { if (!ok && useFleet.getState().runId === runId) useFleet.setState({ stopAsked: false }) })
   } catch (e) {
     // A scope is used once: pick it again.
     useFleet.setState({ status: 'idle', step: 'scope', preview: null, selected: [] })

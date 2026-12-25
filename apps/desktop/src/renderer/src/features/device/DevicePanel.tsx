@@ -19,6 +19,9 @@ import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, fi
 import { ago, elapsed, fmtTime } from '../../lib/time'
 import { askConfirm } from '../../lib/confirm'
 
+/** Discard goes away with the snapshot: the keyboard moves to the button in its place. */
+const focusTake = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-take-before]')?.focus())
+
 /** Why losing a before snapshot asks first. */
 const LOST_BEFORE = 'After a change, the device cannot be read as it was before it.'
 
@@ -304,12 +307,12 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
         {before ? (
           <>
             <Button variant="primary" size="sm" disabled={busy} onClick={() => void compareNow(tabId)}>Compare now</Button>
-            <Button size="sm" disabled={busy} onClick={() => void askConfirm('Replace the before snapshot?', LOST_BEFORE, 'Replace').then((yes) => { if (yes) void takeBefore(tabId) })}>Retake before</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void askConfirm('Discard the before snapshot?', LOST_BEFORE, 'Discard').then((yes) => { if (yes) void discardBefore(tabId) })}>Discard</Button>
+            <Button size="sm" disabled={busy} onClick={() => void askConfirm('Replace the before snapshot?', LOST_BEFORE, 'Replace', { keepFocus: true }).then((yes) => { if (yes) void takeBefore(tabId) })}>Retake before</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void askConfirm('Discard the before snapshot?', LOST_BEFORE, 'Discard', { keepFocus: true }).then((yes) => { if (yes) void discardBefore(tabId).then(focusTake) })}>Discard</Button>
           </>
         ) : (
           <Tooltip label="Read-only commands on this tab. Kept in memory until Netaira quits.">
-            <Button variant="primary" size="sm" disabled={busy || plan.checks.every((c) => skip.includes(c.id))} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
+            <Button data-take-before variant="primary" size="sm" disabled={busy || plan.checks.every((c) => skip.includes(c.id))} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
           </Tooltip>
         )}
       </div>

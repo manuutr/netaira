@@ -97,6 +97,17 @@ describe('workspace chat and device handoffs', () => {
     expect(useWorkspaceChat.getState().turns[0]!.handoffs.core?.status).toBe('failed')
   })
 
+  it('a device that connected during a clear gets its check on Undo', async () => {
+    const id = await newTurn()
+    openRecommendedDevice(id, device)
+    const tab = currentTab()
+    expect(useWorkspaceChat.getState().turns[0]!.handoffs.core?.status).toBe('waiting')
+    resetWorkspaceChat()
+    useUi.setState((s) => ({ tabs: s.tabs.map((t) => (t.tabId === tab.tabId ? { ...t, state: 'connected' as const } : t)) }))
+    undo()
+    expect(useWorkspaceChat.getState().turns[0]!.handoffs.core?.status).toBe('sent')
+  })
+
   it('waits for connection and platform, follows the chosen tab and sends only once', async () => {
     useUi.setState({ sessions: [{ ...saved, platform: 'auto' }] })
     const id = await newTurn()

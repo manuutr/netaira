@@ -139,8 +139,8 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
   const valid = name.trim().length > 0 && !needsKey && (kind !== 'password' || source !== '1password' || refValid)
   const locked = vault?.locked && (kind === 'password' || kind === 'key')
 
-  const dirty = open && !busy && (name !== (editing?.name ?? '') || username !== (editing?.username ?? '') || !!secret || !!passphrase || !!picked || reference !== savedRef.current)
-  const leave = useUnsaved(dirty, editing ? editing.name : 'the new profile')
+  const dirty = open && (name !== (editing?.name ?? '') || username !== (editing?.username ?? '') || !!secret || !!passphrase || !!picked || reference !== savedRef.current)
+  const leave = useUnsaved(dirty, editing ? editing.name : 'the new profile', busy)
 
   return (
     <Dialog
@@ -187,7 +187,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
 
         {kind === 'password' && (
           <div className="col-span-2 flex items-center justify-between gap-3">
-            <span className="text-xs text-fg-muted">Password</span>
+            <span className="text-xs text-fg-muted">Source</span>
             <Segmented
               label="Password source"
               size="sm"
