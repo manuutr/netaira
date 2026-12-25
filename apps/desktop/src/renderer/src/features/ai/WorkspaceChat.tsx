@@ -7,6 +7,7 @@ import { AI_INSET, composerAction, composerField, composerInput, questionBubble 
 import { folderPath } from '../../lib/connect'
 import { useUi, type Tab } from '../../store'
 import { AiSetup } from './AiSetup'
+import { focusModelSetup } from './setup-parts'
 import { ChatLiveProgress } from './ChatLiveProgress'
 import { useStickToBottom } from './useStickToBottom'
 import { JumpToLatest } from './JumpToLatest'
@@ -190,7 +191,7 @@ export function WorkspaceChat() {
             }} />
           <div className="@container/attach flex min-w-0 items-center gap-1">
             <AttachImageButton draftKey={WORKSPACE_DRAFT} focus={focusInput} />
-            {!configured && <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setModelSetup(true)}><MessageSquare />Connect a model</Button>}
+            {!configured && <Button variant="ghost" size="sm" className="ml-auto" onClick={() => { setModelSetup(true); focusModelSetup() }}><MessageSquare />Connect a model</Button>}
             {configured && settings && <ModelPill settings={settings} />}
             {pendingId ? <Button size="icon-sm" aria-label="Stop" className={composerAction} onClick={() => void stopWorkspaceQuestion()}><CircleStop /></Button> :
               <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className={composerAction} disabled={!draft.trim() || resetting || !!blind}><ArrowUp /></Button>}

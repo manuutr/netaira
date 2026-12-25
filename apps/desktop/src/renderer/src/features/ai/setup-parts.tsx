@@ -151,3 +151,17 @@ export function providerLabel(s: Settings): { icon: React.JSX.Element; text: str
   const m = s.aiProvider === 'anthropic' ? ANTHROPIC_MODELS.find((x) => x.id === model) : undefined
   return { icon: <Cloud className="size-3" />, text: (m?.label ?? model).replace(/^Claude /, ''), title: `${cloud.label} ${m?.label ?? model} (cloud)` }
 }
+
+/**
+ * "Connect a model" was pressed: that button leaves, and the form takes the keyboard it had. The form
+ * may be on screen already, or still on its way. Never taken from somewhere else (the terminal).
+ */
+export function focusModelSetup(frames = 60): void {
+  requestAnimationFrame(() => {
+    const now = document.activeElement
+    if (now?.closest('form[aria-label="Connect a model"]')) return
+    if (!now || now === document.body)
+      [...document.querySelectorAll<HTMLElement>('form[aria-label="Connect a model"] [role=radio][aria-checked=true]')].find((r) => r.checkVisibility())?.focus()
+    if (frames > 0) focusModelSetup(frames - 1)
+  })
+}

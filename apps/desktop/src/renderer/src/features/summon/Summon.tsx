@@ -1,3 +1,4 @@
+import { focusModelSetup } from '../ai/setup-parts'
 import { Check, CircleAlert, Copy, CornerDownLeft, PanelRight, Play, ShieldAlert, X } from 'lucide-react'
 import { viewTransition } from '../../design/view-transition'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -145,6 +146,7 @@ function openPanel(scope: 'device' | 'workspace', setup = false): void {
     selectDeviceChat()
     useUi.getState().set({ aiOpen: true })
   }
+  if (setup) focusModelSetup()
 }
 
 function SummonBar(): React.JSX.Element | null {

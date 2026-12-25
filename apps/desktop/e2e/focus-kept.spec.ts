@@ -51,3 +51,17 @@ test('asking Aira with no model yet leads to the form by keyboard', async ({ hop
   await page.keyboard.press('Enter')
   await expect(page.getByRole('form', { name: 'Connect a model' }).getByRole('radio', { name: 'Anthropic' })).toBeFocused()
 })
+
+test('and when that form is on screen already', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  const anthropic = page.getByRole('form', { name: 'Connect a model' }).getByRole('radio', { name: 'Anthropic' })
+  if (!(await anthropic.isVisible())) await page.keyboard.press(`${MOD}+I`)
+  await expect(anthropic).toBeVisible()
+  await page.locator('.xterm').first().click()
+  await page.keyboard.press(`${MOD}+L`)
+  await expect(page.getByRole('button', { name: 'Connect a model' })).toBeFocused()
+  await page.waitForTimeout(1500)
+  await page.keyboard.press('Enter')
+  await expect(anthropic).toBeFocused()
+})
