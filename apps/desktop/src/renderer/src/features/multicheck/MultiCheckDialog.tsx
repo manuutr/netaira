@@ -1,5 +1,7 @@
 import { ArrowLeft, Check, CircleSlash, Loader2, RotateCcw, Square, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { errorText } from '../../lib/errors'
+import { askConfirm } from '../../lib/confirm'
 import { partitionFindings, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
 import { Badge, Button, Checkbox, cn, dataText, Dialog, PlatformChip, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
@@ -13,6 +15,7 @@ import { CheckResult, OUTCOME } from '../device/DevicePanel'
 import { toggleCheck, useDevice } from '../device/store'
 import { TargetPicker } from '../multi/MultiDialog'
 import { subscribeMultiCheck, useMultiCheck } from './store'
+import { orSay } from '../../lib/report'
 
 const time = (at: number) => fmtTime(at, true)
 const total = (p: { tabs: string[]; sessions: string[]; folders: string[]; tags: string[] }) => p.tabs.length + p.sessions.length + p.folders.length + p.tags.length
@@ -23,10 +26,19 @@ function Pick(): React.JSX.Element {
   const picked = useMultiCheck((s) => s.picked)
   const pick = useMultiCheck((s) => s.pick)
   const skip = useDevice((s) => s.skip)
+  const [refused, setRefused] = useState('')
   useEffect(() => {
     let live = true
+    setRefused('')
     if (!total(picked)) return void useMultiCheck.setState({ pick: null })
-    window.netaira.multiCheck.resolve(picked).then((r) => live && useMultiCheck.setState({ pick: r }), (e) => notifyError('Could not list the devices', e))
+    window.netaira.multiCheck.resolve(picked).then(
+      (r) => live && useMultiCheck.setState({ pick: r }),
+      (e) => {
+        if (!live) return
+        useMultiCheck.setState({ pick: null })
+        setRefused(errorText(e))
+      }
+    )
     return () => void (live = false)
   }, [picked])
   const devices = pick?.devices ?? []
@@ -49,9 +61,10 @@ function Pick(): React.JSX.Element {
         </fieldset>
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="sticky top-0 flex h-7 items-center justify-between gap-3 border-b border-line bg-overlay px-2.5 text-2xs text-fg-subtle">
-            <span className="shrink-0" data-testid="multicheck-count">{devices.length ? plural(readable, 'device') : 'No devices picked'}</span>
+            <span className="shrink-0" data-testid="multicheck-count">{devices.length ? plural(readable, 'device') : refused ? '' : 'No devices picked'}</span>
             <span className="min-w-0 truncate">Read over background connections with stored credentials</span>
           </div>
+          {refused && <p role="alert" className="px-2.5 py-2 text-xs text-warn-ink">{sentence(refused)}</p>}
           <ul aria-label="Picked devices">
             {devices.map((d) => (
               <li key={d.sessionId} data-device={d.name} className="flex h-7 items-center gap-2 px-2.5 text-xs">
@@ -242,16 +255,23 @@ export function MultiCheckDialog(): React.JSX.Element {
       setBusy(false)
     }
   }
-  const takeBefore = () =>
-    call('Could not take the before snapshots', async () => {
+  // What the devices looked like before a change cannot be read again: losing it asks first.
+  const mayLose = async (title: string, verb: string) =>
+    !state || (await askConfirm(title, 'After a change, the devices cannot be read as they were before it.', verb, { keepFocus: true }))
+  const takeBefore = async () => {
+    if (!(await mayLose('Replace the before snapshots?', 'Replace'))) return
+    await call('Could not take the before snapshots', async () => {
       const st = await window.netaira.multiCheck.before({ targets: picked, checks })
       useMultiCheck.setState({ state: st, step: 'check' })
     })
-  const discard = () =>
-    call('Could not discard', async () => {
+  }
+  const discard = async () => {
+    if (!(await mayLose('Discard the before snapshots?', 'Discard'))) return
+    await call('Could not discard', async () => {
       await window.netaira.multiCheck.discard()
       useMultiCheck.setState({ state: null, step: 'pick' })
     })
+  }
   const copy = () => {
     if (!state) return
     void writeClipboard(multiCheckTicket(state, platformLabel)).then(
@@ -292,7 +312,7 @@ export function MultiCheckDialog(): React.JSX.Element {
               Discard
             </Button>
             {running ? (
-              <Button variant="danger" onClick={() => void window.netaira.multiCheck.cancel()}>
+              <Button variant="danger" onClick={() => void orSay('Could not stop the check', window.netaira.multiCheck.cancel())}>
                 <Square /> Stop
               </Button>
             ) : (

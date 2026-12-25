@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Switch as GlassSwitch } from '../components/liquid-glass/controls/Switch'
+import { glassTokens } from '../components/liquid-glass/controls/glass/tokens'
 import { cn } from './cn'
 import { useGlassControls } from './glass'
 import { useAccentHex, useNameInside } from './glass-controls'
@@ -18,6 +19,9 @@ type ToggleProps = {
 
 /** How long the glass switch may show a state its caller has not taken before it is put back. */
 const SETTLE_MS = 1000
+
+// The kit's light track hides its white knob (1.7:1): the plain switch's off color instead (.switch-off in styles.css, 3:1).
+glassTokens.light.track = '#868c95'
 
 /**
  * The one on/off control (round 2): a switch, optionally with its label beside it.
@@ -68,7 +72,7 @@ function FlatToggle({ checked, onChange, label, hint, disabled, inline, classNam
         inline ? 'h-4 w-7' : 'h-5 w-9',
         // Hover: the on track brightens, the off track's edge firms up. Press: the thumb squashes (styles.css).
         // Disabled: a faint track of its state (never opacity on the whole control).
-        checked ? 'bg-accent group-enabled/toggle:group-hover/toggle:brightness-110 group-disabled/toggle:bg-accent/30' : 'bg-line-input ring-1 ring-inset ring-line-input group-enabled/toggle:group-hover/toggle:ring-fg-subtle/60 group-disabled/toggle:bg-hover group-disabled/toggle:ring-line'
+        checked ? 'bg-accent group-enabled/toggle:group-hover/toggle:brightness-110 group-disabled/toggle:bg-accent/30' : 'switch-off bg-line-input ring-1 ring-inset ring-line-input group-disabled/toggle:bg-hover group-disabled/toggle:ring-line'
       )}
     >
       <span

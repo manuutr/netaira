@@ -382,17 +382,20 @@
  * state, and a platform is not a state. A UI label, so the UI face, not mono; the fixed width keeps
  * the tree's chip column aligned whatever the code ("XE", "AUTO").
  */
-.platform-chip {
-  display: inline-block;
-  width: 3.5em;
-  flex-shrink: 0;
-  text-align: center;
-  border-radius: var(--radius-full);
-  font: 500 var(--text-2xs)/1.55 var(--font-ui);
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-fg-muted);
-  background: var(--c-active);
+/* In a layer: outside one it beat every utility, so "hide in a narrow sidebar" never hid it. */
+@layer components {
+  .platform-chip {
+    display: inline-block;
+    width: 3.5em;
+    flex-shrink: 0;
+    text-align: center;
+    border-radius: var(--radius-full);
+    font: 500 var(--text-2xs)/1.55 var(--font-ui);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-fg-muted);
+    background: var(--c-active);
+  }
 }
 [data-row-key], [data-ws-id], .list-exit-face { transform-origin: top left; }
 .list-exit-face {
@@ -552,6 +555,14 @@
 /* The source-list selection: a rounded fill behind the row (rows sit above it), not a rail. */
 [data-selection-face=tab] { background: var(--c-active); border-radius: var(--radius-md); z-index: 0; }
 .switch-thumb { transition: translate var(--spring-snappy-duration) var(--spring-snappy), scale var(--dur-fast) var(--ease-out); }
+/* Off, the track must stand out from the page and the knob from the track (3:1, WCAG 1.4.11, switch-contrast.spec):
+   a firmer edge in dark, a darker track in light, and in high contrast an outlined track with solid knobs. */
+[role=switch]:enabled .switch-off { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-fg-subtle) 80%, transparent); }
+[role=switch]:enabled:hover .switch-off { box-shadow: inset 0 0 0 1px var(--c-fg-subtle); }
+:root:not(.dark) [role=switch]:enabled .switch-off { background: #868c95; box-shadow: none; }
+:root:not(.dark) [role=switch]:enabled:hover .switch-off { background: var(--c-fg-subtle); }
+.contrast [role=switch]:enabled .switch-off { background: var(--c-app); box-shadow: inset 0 0 0 1px var(--c-line-input); }
+.contrast [role=switch][aria-checked=true] .switch-thumb { background: var(--c-accent-fg); }
 [role=switch][aria-checked=false] .switch-thumb { transform-origin: left; }
 [role=switch][aria-checked=true] .switch-thumb { transform-origin: right; }
 [role=switch]:enabled:active .switch-thumb { scale: 1.16 .92; }
@@ -666,13 +677,18 @@
   border-top: 1px solid var(--c-line);
   border-radius: 0;
 }
-[data-settings-page="general"] [data-settings-control] {
-  align-items: flex-end;
-}
-[data-settings-page="general"] [data-settings-control] > [role="radiogroup"],
-[data-setting-tips] [data-settings-control] > [role="switch"]:only-child,
-[data-setting-tips] [data-settings-control] > button:only-child {
+/* One edge for what a row does: switches and action buttons sit at the right (RowEnd groups them with
+   a badge or a second button), fields and choices start at the left. The glass switch is a span. */
+[data-setting-tips] [data-settings-control] > :is([role="switch"], [data-glass-toggle], button):only-child {
   align-self: flex-end;
+}
+/* What is not a row (a paragraph, a list, a disclosure) keeps the rows' inset and divider. */
+[data-setting-tips] [data-settings-fields]:has(> [data-settings-row]) > :not([data-settings-row]) {
+  padding: 8px 12px;
+}
+[data-setting-tips] [data-settings-fields]:has(> [data-settings-row]) > * + :not([data-settings-row]),
+[data-setting-tips] [data-settings-fields] > :not([data-settings-row]) + [data-settings-row] {
+  border-top: 1px solid var(--c-line);
 }
 
 /* The connection strip's session tab (design C): an accent underline under the focused pane's
@@ -784,3 +800,16 @@
   padding-right: 10px;
   font-size: var(--text-sm);
 }
+
+/* The kit's focus ring is its own blue; ours is one colour everywhere. */
+[data-reel] input { --tw-ring-color: var(--c-ring); }
+
+/* The kit pairs `outline-none` with `focus-visible:outline-2`. Tailwind's `outline-none` also turns the
+   outline's style off, so that ring was never drawn: the keyboard had no mark there. Ours, drawn. */
+[class*='outline-none'][class*='focus-visible:outline-2']:not([data-glass-host]):focus-visible {
+  outline: var(--ring-width) solid var(--c-ring);
+}
+/* These rows touch and their card clips: the ring goes inside. */
+[data-privacy-facts] button:focus-visible { outline-offset: -3px; }
+/* The kit's switches and checkboxes draw their ring in the kit's blue; ours is one colour. */
+[class*='focus-visible:outline-[#3291FF]']:focus-visible { outline-color: var(--c-ring); }

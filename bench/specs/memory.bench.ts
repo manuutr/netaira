@@ -3,7 +3,7 @@
  * RSS (Electron's app metrics; workingSetSize is RSS on Linux), plus the renderer's JS heap.
  * Also times the periodic scrollback save of all those tabs (renderer serialize + main encrypt).
  */
-import { test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { context, installRecorder, frameStats, lab, processMemory, record, rendererOf, runFlood } from '../lib'
 
 const TABS = Number(process.env['BENCH_TABS'] ?? 20)
@@ -26,7 +26,6 @@ test(`memory: ${TABS} tabs × ${LINES} lines`, async () => {
     }
     // Let GC and the host's buffers settle.
     await new Promise((r) => setTimeout(r, 5000))
-    await l.page.evaluate(() => (window as unknown as { gc?: () => void }).gc?.())
     const m = await processMemory(l.app)
     const heap = await l.page.evaluate(() => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize ?? 0)
     const note = `${TABS} tabs × ${LINES} lines`
@@ -38,6 +37,20 @@ test(`memory: ${TABS} tabs × ${LINES} lines`, async () => {
     record({ id: 'memory.tabs.total_mb', value: m.total, unit: 'MB', better: 'lower', note })
     record({ id: 'memory.tabs.per_tab_mb', value: (m.total - idle.total) / TABS, unit: 'MB', better: 'lower', note })
     context('memory.processes', m)
+    // The same after a full collection: what is really held (the figures above include garbage, as a user sees).
+    const cdp = await l.page.context().newCDPSession(l.page)
+    await cdp.send('HeapProfiler.collectGarbage')
+    await new Promise((r) => setTimeout(r, 2000))
+    const held = await processMemory(l.app)
+    record({ id: 'memory.tabs_gc.total_mb', value: held.total, unit: 'MB', better: 'lower', note: `${note}, after a full GC` })
+    record({ id: 'memory.tabs_gc.renderer_mb', value: held.renderer, unit: 'MB', better: 'lower', note: `${note}, after a full GC` })
+    const grid = await l.page.evaluate((ids) => {
+      const t = (window as unknown as { __netairaTest: { raw: (id: string) => import('@xterm/xterm').Terminal } }).__netairaTest
+      return ids.map((id) => ({ cols: t.raw(id).cols, lines: t.raw(id).buffer.active.length }))
+    }, tabs)
+    context('memory.grid', grid[0])
+    // A smaller figure only counts with every line still there.
+    for (const g of grid) expect(g.lines).toBeGreaterThanOrEqual(LINES)
     const renderers: Record<string, number> = {}
     for (const id of tabs) {
       const r = await rendererOf(l.page, id)
@@ -60,9 +73,12 @@ test(`memory: ${TABS} tabs × ${LINES} lines`, async () => {
       b.start()
       const t0 = performance.now()
       window.dispatchEvent(new Event('netaira:bench:save-scrollback'))
-      // Long enough for a queued save of every tab (lib/save-queue runs one per idle period).
-      await new Promise((r) => setTimeout(r, 8000))
-      return { ms: performance.now() - t0, raw: b.stop() }
+      // Until every tab's save landed: a slower queue must not win by not finishing.
+      const pending = () => (window as unknown as { __netairaTest: { pendingSaves: () => number } }).__netairaTest.pendingSaves()
+      while (pending() && performance.now() - t0 < 60_000) await new Promise((r) => setTimeout(r, 50))
+      if (pending()) throw new Error(`${pending()} scrollback saves never landed`)
+      await new Promise((r) => setTimeout(r, 500))
+      return { ms: performance.now() - t0 - 500, raw: b.stop() }
     })
     const mainLag = await l.app.evaluate(() => {
       const h = (globalThis as unknown as { __benchLoop: { disable: () => void; max: number } }).__benchLoop
@@ -71,6 +87,7 @@ test(`memory: ${TABS} tabs × ${LINES} lines`, async () => {
     })
     record({ id: 'memory.save_all.main_loop_max_ms', value: mainLag, unit: 'ms', better: 'lower', note: 'main event-loop delay while the saves land' })
     const s = frameStats(save.raw)
+    record({ id: 'memory.save_all.landed_ms', value: save.ms, unit: 'ms', better: 'lower', note: 'until every save landed', info: true })
     record({ id: 'memory.save_all.long_task_ms', value: s.longTaskMs, unit: 'ms', better: 'lower', note: `${TABS} tabs saved at once` })
     record({ id: 'memory.save_all.frame_max_ms', value: s.max, unit: 'ms', better: 'lower', note: `${TABS} tabs saved at once` })
     record({ id: 'memory.save_all.longest_task_ms', value: save.raw.long.length ? Math.max(...save.raw.long) : 0, unit: 'ms', better: 'lower', note: 'the longest single task' })

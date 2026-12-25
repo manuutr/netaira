@@ -1,3 +1,4 @@
+import { byName } from './lib/natural'
 import { errorText } from './lib/errors'
 import { toast } from './lib/notify'
 import { create } from 'zustand'
@@ -49,6 +50,8 @@ export interface Tab {
   unsaved?: boolean
   /** BEL received while the pane was not focused. */
   bell?: boolean
+  /** A reconnect waits for its password until this tab is focused (features/prompts/waiting.ts). */
+  signIn?: boolean
   /** Output arrived while the pane was not visible. */
   unread?: boolean
   /** The session's endpoint when this tab was opened (lib/endpoint): an edited session no longer matches. */
@@ -112,6 +115,8 @@ interface UiState {
   /** Open a terminal in a new tab. */
   addTab: (t: Tab) => void
   updateTab: (info: Partial<Tab> & { tabId: string }) => void
+  /** The tabs whose reconnect waits for its password; no others do. */
+  setSignIn: (tabIds: string[]) => void
   /** Close one terminal (and its pane). */
   closeTab: (tabId: string) => void
   /** Focus a terminal: its workspace becomes active and its pane focused. */
@@ -251,6 +256,9 @@ export const useUi = create<UiState>((set, get) => {
           window.netaira.settings.get(),
           window.netaira.vault.status()
         ])
+        // Sorted once, here: the switcher, the palette and the device pickers list them as they come.
+        folders.sort((a, b) => a.sort - b.sort || byName(a, b))
+        sessions.sort(byName)
         set({ folders, sessions, credentials, settings, vault, loaded: true, loadError: null })
       } catch (e) {
         // Shown in the sidebar and the launcher instead of "No sessions yet", which would be a lie.
@@ -263,6 +271,9 @@ export const useUi = create<UiState>((set, get) => {
       const p = pane(t.tabId)
       const ws: Workspace = { id: nodeId('w'), root: p, focusedPaneId: p.id, zoomedPaneId: null }
       commit({ tabs: [...get().tabs, t], workspaces: [...get().workspaces, ws], activeWsId: ws.id })
+    },
+    setSignIn: (ids) => {
+      if (get().tabs.some((t) => !!t.signIn !== ids.includes(t.tabId))) set({ tabs: get().tabs.map((t) => (!!t.signIn === ids.includes(t.tabId) ? t : { ...t, signIn: ids.includes(t.tabId) })) })
     },
     updateTab: (info) => set({ tabs: get().tabs.map((t) => (t.tabId === info.tabId ? { ...t, ...info } : t)) }),
 
@@ -395,7 +406,7 @@ export const useUi = create<UiState>((set, get) => {
         set({ closed: s.closed.slice(0, -1) })
         // Quick-connect sessions end with their tab (ids from main's EphemeralSessions start with "quick-").
         const quick = JSON.stringify(last.layout).includes('"quick-')
-        toast(`Cannot reopen ${last.title}`, {
+        toast(`Could not reopen ${last.title}`, {
           description: quick ? 'Quick connect tabs are not kept. Connect again, or use Save as session next time.' : 'Its sessions have been deleted.'
         })
         return

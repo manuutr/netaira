@@ -32,6 +32,28 @@ test('a paste written for another device says so and needs an explicit choice', 
   await ok.getByRole('button', { name: 'Cancel' }).click()
 })
 
+test('Ctrl+Shift+V pastes once: the browser does not paste the same text again', async ({ hop }) => {
+  test.skip(process.platform === 'darwin', 'macOS pastes with ⌘V, through the native event only')
+  const { page } = hop
+  await hop.connect('core-sw1')
+  // A native paste would read the real clipboard: counted here and swallowed, never sent.
+  await page.evaluate(() => {
+    const w = window as unknown as { __nativePastes: number }
+    w.__nativePastes = 0
+    window.addEventListener('paste', (e) => {
+      w.__nativePastes++
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }, true)
+  })
+  await setClipboard(page, 'show clock')
+  await page.keyboard.press('Control+Shift+V')
+  await expect.poll(hop.termText).toMatch(/core-sw1#show clock\s*$/)
+  await page.waitForTimeout(300)
+  expect(await page.evaluate(() => (window as unknown as { __nativePastes: number }).__nativePastes)).toBe(0)
+  expect((await hop.termText()).match(/show clock/g)).toHaveLength(1)
+})
+
 test('a paced paste stops at the first line the device rejects and names it', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')

@@ -114,6 +114,32 @@ test('sidebar geometry: the tag chips take their own row above the tree, even wi
   expect(await page.locator('[data-tree-scroller]').evaluate((el) => getComputedStyle(el).borderTopColor)).not.toBe('rgba(0, 0, 0, 0)')
 })
 
+test('a tag filter pressed from the keyboard stays in view while the list is collapsed', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(async () => {
+    const s = await window.netaira.sessions.save({ folderId: null, name: 'tagged', host: '10.0.0.1', port: 22, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {}, tags: [] })
+    await window.netaira.sessions.bulkUpdate([s.id], { addTags: Array.from({ length: 24 }, (_, i) => `site-${String(i).padStart(2, '0')}`) })
+  })
+  await page.reload()
+  const chips = page.locator('[data-tag-filter]')
+  const chip = chips.getByRole('button', { name: 'site-20', exact: true })
+  const inView = () => chip.evaluate((el) => {
+    const c = el.getBoundingClientRect(), b = el.parentElement!.getBoundingClientRect()
+    return c.top >= b.top - 1 && c.bottom <= b.bottom + 1
+  })
+  await expect(chips.getByRole('button', { name: /^Show all/ })).toBeVisible()
+  await chips.getByRole('button', { name: 'site-00', exact: true }).focus()
+  for (let i = 0; i < 20; i++) await page.keyboard.press('Tab')
+  await expect(chip).toBeFocused()
+  // On: it moves to the front. Off: back to its place. Focused and in view both times.
+  for (const pressed of ['true', 'false']) {
+    await page.keyboard.press('Space')
+    await expect(chip).toHaveAttribute('aria-pressed', pressed)
+    await expect(chip).toBeFocused()
+    await expect.poll(inView).toBe(true)
+  }
+})
+
 test('the active connection sits on a rounded selection fill behind its row', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')

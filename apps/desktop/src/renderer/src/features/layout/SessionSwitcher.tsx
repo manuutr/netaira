@@ -20,9 +20,13 @@ import { fleetSummary } from '../fleet/summary'
 import { showPackets, usePackets } from '../packets/store'
 import { ago } from '../../lib/time'
 import { closedSessions } from '../palette/rank'
+import { useListTop } from '../../lib/use-list-top'
 
 const row = commandRow
 const group = commandGroup
+
+/** The name tells two devices apart: the address and the folder give way first. */
+const nameCls = 'max-w-[65%] shrink-0 truncate text-fg'
 
 function Secondary({ s }: { s: Session | undefined }): React.JSX.Element | null {
   const folders = useUi((x) => x.folders)
@@ -47,7 +51,7 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
       <span className="flex w-4 shrink-0 justify-center">
         <SessionStatus tabs={[tab]} />
       </span>
-      <span className="truncate text-fg">{tab.title}</span>
+      <span className={nameCls}>{tab.title}</span>
       <Secondary s={session} />
       <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">{lastOutput.get(tab.tabId) ? ago(lastOutput.get(tab.tabId)!) : ''}</span>
     </Command.Item>
@@ -55,9 +59,9 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
 }
 
 /**
- * Mod+P: "Go to session or host", and anywhere else worth jumping to. Fuzzy over what needs you
+ * Mod+P: "Go to session", and anywhere else worth jumping to. Fuzzy over what needs you
  * first (the activity list), then open connections, saved layouts, the Workspace chat, the fleet run
- * and the open packet capture, then saved hosts. Enter focuses an open session (or connects a
+ * and the open packet capture, then saved sessions. Enter focuses an open session (or connects a
  * host); Alt+Enter opens it in a split to the right. A "needs you" row only navigates.
  */
 export function SessionSwitcher(): React.JSX.Element {
@@ -71,6 +75,7 @@ export function SessionSwitcher(): React.JSX.Element {
   const capture = usePackets((s) => s.view?.name)
   const [value, setValue] = useState('')
   const [query, setQuery] = useState('')
+  const list = useListTop(query)
   useEffect(() => { if (open) setQuery('') }, [open])
   const set = useUi.getState().set
 
@@ -103,8 +108,8 @@ export function SessionSwitcher(): React.JSX.Element {
     <CommandSurface
       open={open}
       onOpenChange={(o) => set({ switcherOpen: o })}
-      title="Go to session or host"
-      description="Search open connections and saved hosts"
+      title="Go to session"
+      description="Search open connections and saved sessions"
       onCloseAutoFocus={(e) => {
         // Focus goes to the terminal we switched to, not back to the one we came from.
         e.preventDefault()
@@ -126,10 +131,10 @@ export function SessionSwitcher(): React.JSX.Element {
             }}
           >
             <CommandInputRow icon={<Search />}>
-              <Command.Input value={query} onValueChange={setQuery} autoFocus placeholder="Go to session or host…" className={commandInput} />
+              <Command.Input value={query} onValueChange={setQuery} autoFocus placeholder="Go to session…" className={commandInput} />
             </CommandInputRow>
-            <Command.List className="max-h-[min(440px,60vh)] overflow-auto p-1">
-              <Command.Empty><EmptyState title="No session or host matches." hint={query ? 'Try a device name or address.' : 'Save a device to open it here.'} action={<Button size="sm" onClick={() => query ? setQuery('') : set({ switcherOpen: false, editing: { open: true } })}>{query ? 'Clear search' : 'Add a device'}</Button>} /></Command.Empty>
+            <Command.List ref={list} className="max-h-[min(440px,60vh)] overflow-auto p-1">
+              <Command.Empty><EmptyState title="No session matches." hint={query ? 'Try a device name or address.' : 'Save a device to open it here.'} action={<Button size="sm" onClick={() => query ? setQuery('') : set({ switcherOpen: false, editing: { open: true } })}>{query ? 'Clear search' : 'Add a device'}</Button>} /></Command.Empty>
               {needs.length > 0 && (
                 <Command.Group heading="Needs you" className={group}>
                   {needs.map((n) => (
@@ -181,7 +186,7 @@ export function SessionSwitcher(): React.JSX.Element {
                   </Command.Item>
                 )}
               </Command.Group>
-              <Command.Group heading="Hosts" className={group}>
+              <Command.Group heading="Sessions" className={group}>
                 {/* A host with an open connection is already listed above, under the name its tab shows (G1). */}
                 {closedSessions(sessions, tabs).map((s) => (
                   <Command.Item
@@ -192,7 +197,7 @@ export function SessionSwitcher(): React.JSX.Element {
                     className={row}
                   >
                     <Server />
-                    <span className="truncate text-fg">{s.name}</span>
+                    <span className={nameCls}>{s.name}</span>
                     <Secondary s={s} />
                   </Command.Item>
                 ))}

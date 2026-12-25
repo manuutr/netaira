@@ -46,7 +46,7 @@ async function exercise(page: Page): Promise<void> {
   const ov = page.getByRole('dialog', { name: /Overrides for/ })
   await expect(ov).toBeVisible()
   await ov.locator('[data-override="termFontSize"]').getByRole('switch').click()
-  await page.keyboard.press('Escape')
+  await ov.getByRole('button', { name: 'Cancel' }).click() // Esc would ask: a value changed
   await expect(ov).toBeHidden()
   await page.keyboard.press(`${MOD}+Comma`)
   await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()

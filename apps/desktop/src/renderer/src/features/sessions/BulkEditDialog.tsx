@@ -1,9 +1,10 @@
 import { environmentOf, ENVIRONMENT_LABEL, ENVIRONMENTS, type SessionEnvironment } from '@shared/environment'
 import { SESSION_PLATFORM_LABELS, SESSION_PLATFORMS } from '@netaira/guard'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
+import { useUnsaved } from '../../lib/unsaved'
 import { SESSION_COLORS, type SessionColor, type SessionPlatform, type SessionPatch } from '@shared/types'
-import { Button, cn, Dialog, Input, Label, Select } from '../../design'
+import { Checkbox, Button, cn, Dialog, Input, Label, Select } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
 import { COLOR_CLASS } from './colors'
@@ -34,9 +35,16 @@ export function BulkEditDialog(): React.JSX.Element {
   const [addTags, setAddTags] = useState('')
   const [removeTags, setRemoveTags] = useState<ReadonlySet<string>>(new Set())
   const [saving, setSaving] = useState(false)
+  // Values, not ticks: a field is ticked by a click in it, which changes nothing yet.
+  const values = JSON.stringify([folderId, platform, username, credentialId, color, environment, addTags, [...removeTags]])
+  const opened = useRef('')
 
   useEffect(() => {
     if (!ids) return
+    opened.current = JSON.stringify([
+      common(list.map((s) => s.folderId ?? '')) ?? '', common(list.map((s) => s.platform)) ?? 'auto', common(list.map((s) => s.username)) ?? '',
+      common(list.map((s) => s.credentialId ?? '')) ?? '', common(list.map((s) => s.color)) ?? null, common(list.map((s) => environmentOf(s) ?? '')) ?? '', '', []
+    ])
     setOn(new Set())
     setFolderId(common(list.map((s) => s.folderId ?? '')) ?? '')
     setPlatform(common(list.map((s) => s.platform)) ?? 'auto')
@@ -51,6 +59,7 @@ export function BulkEditDialog(): React.JSX.Element {
   }, [ids])
 
   const close = () => useUi.getState().set({ bulkEdit: null })
+  const leave = useUnsaved(!!ids && values !== opened.current, `${list.length} sessions`, saving)
   const tick = (f: Field, v = true) => setOn((s) => (v ? new Set(s).add(f) : new Set([...s].filter((x) => x !== f))))
   const present = useMemo(() => [...new Set(list.flatMap((s) => s.tags))].sort(), [list])
   const parsedAdd = addTags.split(/[\s,]+/).map((t) => t.trim().toLowerCase()).filter(Boolean)
@@ -80,7 +89,7 @@ export function BulkEditDialog(): React.JSX.Element {
       toast.success(`Updated ${list.length} sessions`)
       close()
     } catch (e) {
-      notifyError('Bulk edit failed', e)
+      notifyError('Could not change the sessions', e)
     } finally {
       setSaving(false)
     }
@@ -89,7 +98,7 @@ export function BulkEditDialog(): React.JSX.Element {
   const row = (f: Field, label: string, control: React.ReactNode, mixed: boolean) => (
     <div className="grid grid-cols-[7.5rem_1fr] items-center gap-3">
       <label className="flex items-center gap-2 text-sm text-fg-muted">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={on.has(f)} onChange={(e) => tick(f, e.target.checked)} aria-label={`Change ${label.toLowerCase()}`} />
+        <Checkbox checked={on.has(f)} onChange={(e) => tick(f, e.target.checked)} aria-label={`Change ${label.toLowerCase()}`} />
         {label}
       </label>
       <div className={cn('flex items-center gap-2 transition-opacity duration-[var(--dur-fast)]', !on.has(f) && 'text-fg-subtle')} onFocusCapture={() => tick(f)} onPointerDownCapture={() => tick(f)}>
@@ -102,7 +111,7 @@ export function BulkEditDialog(): React.JSX.Element {
   return (
     <Dialog
       open={!!ids}
-      onOpenChange={(o) => !o && close()}
+      onOpenChange={(o) => !o && leave(close)}
       title={`Edit ${list.length} sessions`}
       description="Only the fields you tick change. Every other value stays as it is on each session."
       footer={

@@ -650,6 +650,41 @@ describe('SshTransport channel', () => {
     await until(() => /#$/.test(out()))
   })
 
+  it('a session that closes while paused still delivers what it sent, once and before close', async () => {
+    // 600 numbered KB into a paused channel, then the device logs out and drops the link.
+    const sent = Array.from({ length: 600 }, (_, i) => `${String(i).padStart(5, '0')} ${'x'.repeat(1016)}\r\n`).join('')
+    const server = new ssh2.Server({ hostKeys: [generateEd25519().private] }, (c) => {
+      c.on('error', () => {})
+      c.on('authentication', (a) => a.accept())
+      c.on('ready', () => c.on('session', (accept) => {
+        const s = accept()
+        s.on('pty', (ok) => ok?.())
+        s.on('shell', (ok) => {
+          const ch = ok()
+          ch.write('ready')
+          ch.once('data', () => {
+            ch.write(sent)
+            setTimeout(() => { ch.exit(0); ch.end(); setTimeout(() => c.end(), 50) }, 200)
+          })
+        })
+      }))
+    })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const { t, out, closes } = transport((server.address() as { port: number }).port, { auth: { type: 'password', password: 'admin' } })
+    await t.connect()
+    await until(() => out() === 'ready')
+    let atClose = 0
+    t.on('close', () => (atClose = out().length))
+    t.pause()
+    t.write('go')
+    await until(() => closes.length > 0, 5000, 'close')
+    await new Promise((r) => setTimeout(r, 100))
+    expect(out() === 'ready' + sent).toBe(true)
+    expect(atClose).toBe(out().length)
+    expect(closes).toEqual([SSH_LOGOUT_REASON])
+    server.close()
+  })
+
   it('pause() stops data until resume()', async () => {
     const s = await sim()
     const { t, out } = transport(s.port, { auth: { type: 'password', password: 'admin' } })

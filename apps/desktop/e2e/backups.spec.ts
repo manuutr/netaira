@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { treeRow, expect, showSessions, stubDialogs, test, sessionMenuItem } from './fixtures'
+import { MOD, treeRow, expect, showSessions, stubDialogs, test, sessionMenuItem } from './fixtures'
 
 test('config backups: back up, change, back up again, diff in Monaco, export redacted', async ({ hop }) => {
   const { page } = hop
@@ -29,7 +29,8 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await row.click({ button: 'right' })
   await (await sessionMenuItem(page, 'Back up config')).click()
-  await expect(page.getByText('Backed up core-sw1').last()).toBeVisible()
+  // The first backup's message can still be up: count the versions.
+  await expect.poll(() => page.evaluate(async () => (await window.netaira.backups.list()).length)).toBe(2)
 
   // History with the diff viewer.
   await row.click({ button: 'right' })
@@ -156,4 +157,20 @@ test('F20: a backup from a connected tab never prints the running config into it
   await page.locator('.xterm:visible').first().click()
   await page.keyboard.type('show clock\r')
   await expect.poll(hop.termText).toMatch(/show clock[\s\S]*core-sw1#\s*$/)
+})
+
+test('config backups: nothing to compare shows no toolbar; one version says there is no earlier one', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('>Config backups')
+  await page.keyboard.press('Enter')
+  const dlg = page.getByRole('dialog', { name: 'Config backups' })
+  const compare = dlg.getByRole('combobox', { name: 'Compare with' })
+  await expect(dlg.getByText('Nothing to compare yet.')).toBeVisible()
+  await expect(compare).toHaveCount(0)
+  await dlg.getByRole('button', { name: 'Back up now' }).click()
+  await expect(dlg.getByText('Only one version.')).toBeVisible()
+  await expect(compare).toHaveText('No earlier version')
+  await expect(dlg.getByRole('button', { name: 'Compare with live' })).toHaveCount(1)
 })

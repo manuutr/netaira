@@ -36,8 +36,13 @@ import { pasteLines } from '../../lib/paste-lines'
 import { asConfig, foreignHostname } from '../../lib/engineer-text'
 import { promptState, type AnyPlatform } from '@shared/cli'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
-import { terminals } from '../../lib/terminals'
-import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
+import { outputFeed, terminals } from '../../lib/terminals'
+import { pauseHiddenDraws } from '../../lib/xterm-paused'
+import { keepPacked, peek } from '../../lib/cold-lines'
+import { softwareGL } from '../../design/glass-gpu'
+import { contextsIn, freeContext, hiddenWithContext, notHidden } from '../../lib/gl-contexts'
+import { cancelSave, queueSave, registerFlush, type Save } from '../../lib/save-queue'
+import { SlicedSerializer } from '../../lib/serialize-slices'
 import { sessionById, syncTabState, useUi, type Tab } from '../../store'
 import { sessionSettings, useOverrides } from '../overrides/store'
 import { useThemes } from '../themes/store'
@@ -51,7 +56,7 @@ import { BlockController } from '../blocks/controller'
 import { TableView } from '../blocks/TableView'
 import { ErrorChip } from '../inline/ErrorChip'
 import { SelectionChip } from '../inline/SelectionChip'
-import { BUNDLED_FONT, TERM_MIN_CONTRAST, terminalOptions, terminalTheme } from './theme'
+import { applyOptions, BUNDLED_FONT, TERM_MIN_CONTRAST, terminalOptions, terminalTheme } from './theme'
 import { useShortcutMap } from '../../lib/actions'
 import { visibleSelection } from '../../lib/selection-lines'
 import { AnnounceQueue, AnnounceScheduler, visibleText } from '../../lib/announce'
@@ -70,6 +75,8 @@ function accentHex(): string {
 
 /** How long a hidden terminal keeps its WebGL renderer before falling back to idle DOM rendering. */
 const GL_RELEASE_MS = 5_000
+/** Local "@ai" echo waits at most this long for a device that does not echo. */
+const ECHO_WAIT_MS = 500
 /** Pasted lines the pre-flight classifies (a long paste is still shown, the rest unchecked). */
 const MAX_PREFLIGHT = 500
 
@@ -113,7 +120,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   /** Load / drop the WebGL renderer (set once xterm is open). */
   const glRef = useRef<{ acquire: () => void; release: () => void } | null>(null)
   const activeRef = useRef(active)
-  useLayoutEffect(() => { activeRef.current = active }, [active])
+  useLayoutEffect(() => {
+    activeRef.current = active
+    // Coming on screen: whatever this terminal was still owed is written first.
+    if (active) outputFeed.drain(tab.tabId)
+  }, [active, tab.tabId])
   const [findOpen, setFindOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
@@ -231,19 +242,67 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     searchRef.current = search
     search.onDidChangeResults(({ resultIndex, resultCount }) => setResults({ index: resultIndex, count: resultCount }))
 
-    term.onWriteParsed(() => (dirty = true))
+    /** Counts what moves or changes rows: a sliced save that sees it move starts over. */
+    let changes = 0
+    let parsedAt = 0
+    term.onWriteParsed(() => {
+      dirty = true
+      parsedAt = performance.now()
+      changes++
+    })
+    term.onResize(() => changes++)
+    let slicing: { at: number; text: SlicedSerializer } | null = null
     const saveScrollback = () => {
+      if (slicing) {
+        slicing = null
+        dirty = true
+      }
       if (!dirty || !useUi.getState().settings?.termRestoreScrollback || !term.element) return
       dirty = false
-      const data = serialize.serialize({ scrollback: 5000 })
+      const data = peek(() => serialize.serialize({ scrollback: 5000 }))
       return window.netaira.scrollback.save(tab.sessionId, data).catch(() => {})
     }
     // Main asks for an immediate save before the window closes or Netaira quits (review L8).
-    const offFlush = registerFlush(tab.tabId, saveScrollback)
+    const offFlush = registerFlush(tab.tabId, async () => {
+      // A hidden tab may still be owed output (lib/output-feed): it is history too.
+      if (outputFeed.waiting(tab.tabId)) {
+        outputFeed.drain(tab.tabId)
+        await new Promise<void>((r) => term.write('', r))
+      }
+      return saveScrollback()
+    })
+    // Off screen and quiet: its history is kept packed (lib/cold-lines).
+    const offPacked = keepPacked(term, () => !activeRef.current && !slicing && performance.now() - parsedAt > 1000)
+    /** The periodic save, in slices (lib/save-queue). */
+    const slicedSave: Save = {
+      now: () => void saveScrollback(),
+      slice: (ms) => {
+        if (!useUi.getState().settings?.termRestoreScrollback || !term.element || (!slicing && !dirty)) {
+          slicing = null
+          return 'done'
+        }
+        if (!slicing) {
+          dirty = false
+          slicing = { at: changes, text: new SlicedSerializer(term, 5000) }
+        }
+        if (slicing.at !== changes) {
+          slicing = null
+          dirty = true
+          return 'changed'
+        }
+        const text = slicing.text
+        const data = peek(() => text.next(ms))
+        if (data === null) return 'more'
+        slicing = null
+        void window.netaira.scrollback.save(tab.sessionId, data).catch(() => {})
+        return 'done'
+      }
+    }
     // "Clear scrollback" also clears what is saved, so old history does not come back on reconnect.
     // term.clear() fires no write, so mark the buffer changed by hand.
     clearRef.current = () => {
       term.clear()
+      changes++
       tableCols = 0
       historyCols = 0
       fitRef.current?.()
@@ -260,6 +319,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     void document.fonts.load(`13px ${BUNDLED_FONT}`).catch(() => []).then(async () => {
       if (disposed) return
       term.open(el)
+      pauseHiddenDraws(term)
       el.dataset.renderer = 'dom'
       // WebGL only while the terminal is on screen (see the [active] effect): Chromium allows 16
       // live WebGL contexts, so the 17th tab used to make the oldest one lose its context, and every
@@ -269,6 +329,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           if (webgl || disposed || glFailed) return
           // Benchmarks (e2e builds only) can force the DOM renderer to measure the fallback path.
           if (window.netaira.testMode && localStorage.getItem('netaira:bench:renderer') === 'dom') return
+          // Remote desktops, virtual machines, blocked GPU drivers.
+          if (softwareGL()) return
           try {
             const addon = new WebglAddon()
             addon.onContextLoss(() => {
@@ -282,7 +344,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             webgl = addon
             el.dataset.renderer = 'webgl'
           } catch {
-            // No WebGL (e.g. software rendering): xterm falls back to the DOM renderer.
+            // No WebGL: xterm falls back to the DOM renderer.
             glFailed = true
           }
         },
@@ -290,7 +352,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           const addon = webgl
           webgl = null
           el.dataset.renderer = 'dom'
-          addon?.dispose()
+          if (!addon) return
+          const contexts = contextsIn(el)
+          addon.dispose()
+          contexts.forEach(freeContext)
         }
       }
       removeCaret = installCaret(term, () => !!sessionSettings(tab.sessionId)?.termSmoothCaret)
@@ -381,6 +446,29 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // When the device last wrote, and when we last sent it a key (for the fresh-prompt check below).
       let lastKeyAt = 0
       let lastOutputAt = 0
+      // "@ai" is drawn here, not by the device. Drawn before the device has echoed the key sent just
+      // before it (a leading space, Ctrl+U), that echo lands on top and erasing leaves a stray character:
+      // it waits for the device's next output, or ECHO_WAIT_MS from one that stays silent.
+      let owedEcho = ''
+      let echoTimer: number | undefined
+      let silentSince = -1
+      const drawEcho = () => {
+        clearTimeout(echoTimer)
+        echoTimer = undefined
+        if (!owedEcho || disposed) return
+        const text = owedEcho
+        owedEcho = ''
+        term.write(text, () => showMention())
+      }
+      const echoLocally = (text: string) => {
+        const awaiting = lastKeyAt > lastOutputAt && silentSince !== lastKeyAt
+        owedEcho += text
+        if (!awaiting) return drawEcho()
+        echoTimer ??= window.setTimeout(() => {
+          silentSince = lastKeyAt
+          drawEcho()
+        }, ECHO_WAIT_MS)
+      }
       let ac: TermAutocomplete | null = null
       terminals.set(tab.tabId, {
         term,
@@ -393,7 +481,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           lastOutputAt = performance.now()
           ac?.output(d)
           hl.push(d)
+          drawEcho()
         },
+        visible: () => activeRef.current,
         ghost: () => ({ text: ac?.ghost ?? '', latencies: ac?.latencies ?? [], work: ac?.work ?? [], live: ac?.harvest.values ?? {} }),
         blocks: ctl,
         renderer: () => (webgl ? 'webgl' : 'dom')
@@ -463,7 +553,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           // Only trusted when the screen is current: device output after our last keystroke.
           atLineStart: () => lastOutputAt > lastKeyAt && isBarePrompt(before)
         })
-        if (o.echo) term.write(o.echo, showMention)
+        if (o.echo) echoLocally(o.echo)
         else if (mention && ai.capture === null) showMention()
         if (o.send) {
           lastKeyAt = performance.now()
@@ -590,6 +680,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           return false
         }
         if (mod && e.code === 'KeyV') {
+          // Chromium pastes on this key too: left alone, the same text went to the device twice.
+          e.preventDefault()
           void readClipboard().then((t) => paste(t))
           return false
         }
@@ -612,7 +704,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           await new Promise<void>((r) => term.write(saved.data, r))
           if (disposed) return
           const when = fmtWhen(saved.savedAt)
-          await new Promise<void>((r) => term.write(`\x1b[0m\r\n\x1b[2mrestored history from ${when}\x1b[0m\r\n`, r))
+          await new Promise<void>((r) => term.write(`\x1b[0m\r\n\x1b[90mrestored history from ${when}\x1b[0m\r\n`, r))
           if (disposed) return
           const marker = term.registerMarker(-1)
           if (marker) {
@@ -639,7 +731,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       if (disposed) return
       ctl.live = true
       dirty = false
-      periodicSave = () => queueSave(tab.tabId, saveScrollback, () => performance.now() - lastOutputAt < 1000)
+      periodicSave = () => queueSave(tab.tabId, slicedSave, () => performance.now() - lastOutputAt < 1000)
       try {
         const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
         // Closed while opening: the close went out before the open landed, so close again.
@@ -759,7 +851,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     const reapply = () => {
       const st = sessionSettings(tab.sessionId)
       if (!st) return
-      Object.assign(term.options, terminalOptions(st))
+      applyOptions(term, terminalOptions(st))
       updateLigatures()
       // Turning screen reader mode on creates xterm's live region: mute it (we announce instead).
       for (const r of el.querySelectorAll('.xterm-accessibility .live-region')) {
@@ -794,7 +886,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       clearInterval(saveTimer)
       cancelSave(tab.tabId)
       offFlush()
-      saveScrollback()
+      offPacked()
+      // Output still waiting (a hidden tab that floods) is the newest history: parse it, then save and go.
+      const owed = outputFeed.waiting(tab.tabId) > 0
+      if (owed) outputFeed.drain(tab.tabId)
+      else saveScrollback()
       clearTimeout(fitTimer)
       ro.disconnect()
       term.textarea?.removeEventListener('focus', unscroll)
@@ -807,8 +903,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       unsubOverrides()
       unsubThemes()
       terminals.delete(tab.tabId)
+      outputFeed.drop(tab.tabId)
       dropSignals(tab.tabId)
       highlighter?.flush()
+      glRef.current?.release()
       glRef.current = null
       folderReports.dispose()
       clearTimeout(folderTimer)
@@ -818,7 +916,12 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         delete byTab[tab.tabId]
         return { byTab }
       })
-      term.dispose()
+      if (!owed) return term.dispose()
+      term.write('', () => {
+        dirty = true
+        saveScrollback()
+        term.dispose()
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.tabId])
@@ -826,21 +929,31 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   // A hidden terminal gives its WebGL context back after a while (quick tab switches keep it).
   useEffect(() => {
     if (active) return void glRef.current?.acquire()
-    const t = window.setTimeout(() => glRef.current?.release(), GL_RELEASE_MS)
-    return () => clearTimeout(t)
-  }, [active])
+    const release = () => {
+      notHidden(tab.tabId)
+      glRef.current?.release()
+    }
+    hiddenWithContext(tab.tabId, release)
+    const t = window.setTimeout(release, GL_RELEASE_MS)
+    return () => {
+      notHidden(tab.tabId)
+      clearTimeout(t)
+    }
+  }, [active, tab.tabId])
 
   useEffect(() => {
     if (!active) return
     // Focus follows the pane, unless a divider was focused before the frame came: taking it back
     // would send that key (Home, an arrow) to the device instead. Only a divider: an overlay that
-    // hands focus back on close must still land here.
+    // hands focus back on close must still land here. A dialog that opened with the tab (a reconnect
+    // asking for its password) keeps it too: the password was typed into the terminal behind it.
     const before = document.activeElement
     requestAnimationFrame(() => {
       fitRef.current?.()
       const now = document.activeElement
       const movedToDivider = now !== before && now?.getAttribute('role') === 'separator'
-      if (focused && !movedToDivider) termRef.current?.focus()
+      const inDialog = !!now?.closest('[role=dialog]:not([data-state=closed]):not([data-ending-style]), [role=alertdialog]:not([data-state=closed])')
+      if (focused && !movedToDivider && !inDialog) termRef.current?.focus()
     })
   }, [active, focused])
 

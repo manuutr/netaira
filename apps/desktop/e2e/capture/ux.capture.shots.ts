@@ -34,17 +34,20 @@ test('0.7 UX surfaces', async ({ hop }) => {
 
   // First run: step 1 under the launcher, then step 3.
   await both(app, page, '70-first-run-import', async () => {
-    await expect(page.locator('[data-first-run]')).toContainText('Step 1 of 3')
+    await expect(page.locator('[data-first-run]')).toContainText('Step 2 of 3')
   })
   const steps = page.locator('[data-first-run]')
-  await steps.getByRole('button', { name: 'Skip', exact: true }).click()
   await steps.getByRole('button', { name: 'Skip', exact: true }).click()
   await both(app, page, '71-first-run-connect', async () => {
     await expect(steps).toContainText('Step 3 of 3')
   })
 
   // Connect (ends the steps), then the checklist expanded in the sidebar.
+  // Meet Aira stays in the sidebar until it is answered; the checklist takes its place.
   await hop.connect('core-sw1')
+  await showSessions(page)
+  const meet = page.getByRole('region', { name: 'Meet Aira' })
+  if (await meet.isVisible()) await meet.getByRole('button', { name: 'Done' }).click()
   await page.keyboard.press('Control+Shift+K')
   await page.keyboard.press('Escape')
   await both(app, page, '72-checklist', async () => {
@@ -101,7 +104,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
       await expect(d).toBeVisible()
     },
     async () => {
-      await page.keyboard.press('Escape')
+      await page.getByRole('dialog', { name: 'Overrides for core-sw1' }).getByRole('button', { name: 'Cancel' }).click() // Esc would ask: a value changed
     }
   )
 
@@ -181,7 +184,7 @@ test('0.7 first run with the privacy step, and a failed read', async () => {
       await expect(page.locator('[data-first-run] [data-step="privacy"]')).toBeVisible()
     })
     await page.getByTestId('privacy-continue').click()
-    await expect(page.locator('[data-first-run]')).toContainText('Step 1 of 3')
+    await expect(page.locator('[data-first-run]')).toContainText('Step 2 of 3')
     await app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('knownHosts:list')
       ipcMain.handle('knownHosts:list', () => {

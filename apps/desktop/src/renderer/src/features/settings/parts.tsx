@@ -25,9 +25,17 @@ export function Row({ k, label, hint, essential, children }: { essential?: boole
   )
 }
 
+/**
+ * A row's switch or buttons with something beside them (a badge, a second action): the group sits at
+ * the row's right edge, like a lone switch, and the main control comes last so the edges line up.
+ */
+export function RowEnd({ children }: { children: React.ReactNode }): React.JSX.Element {
+  return <div data-settings-end className="flex flex-wrap items-center justify-end gap-2">{children}</div>
+}
+
 export function Section({ id, title, children }: { id?: string; title: string; children: React.ReactNode }): React.JSX.Element {
   return (
-    <section data-settings-section={id} className="pb-3 pt-2 first:pt-0 last:pb-0">
+    <section data-settings-section={id} className="pb-3 pt-2 last:pb-0">
       {/* tabIndex -1: a deep link focuses the heading, never a control (review M7). */}
       <h3 data-settings-heading tabIndex={-1} className="mb-2 text-xs font-semibold text-fg-muted focus:outline-none">
         {title}

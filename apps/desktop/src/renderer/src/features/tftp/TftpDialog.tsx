@@ -13,6 +13,7 @@ import { toast } from '../../lib/notify'
 import { sessionById, useUi } from '../../store'
 import { useTrust } from '../trust/store'
 import { cleanError, formatBytes } from '../files/store'
+import { orSay } from '../../lib/report'
 
 interface TftpState {
   open: boolean
@@ -40,7 +41,7 @@ export function openTftp(): void {
 }
 
 export function stopTftp(): void {
-  void window.netaira.tftp.stop()
+  void orSay('Could not stop the TFTP server', window.netaira.tftp.stop())
 }
 
 export function tftpRunning(): boolean {
@@ -92,6 +93,10 @@ export function TftpStatusItem({ className }: { className: string }): React.JSX.
 
 const MINUTE_ITEMS = TFTP_MINUTES.map((m) => ({ value: String(m) as `${TftpMinutes}`, label: m === 60 ? '1 hour' : `${m} min` }))
 const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
+
+/** Each view lays out its own body and footer band: the footer's buttons need the view's state (design/Dialog.tsx has the same band). */
+const BODY = 'flex min-h-0 flex-1 flex-col gap-4 overflow-auto px-4 py-3.5'
+const FOOTER = 'flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-4 py-2.5'
 
 function StartForm(): React.JSX.Element {
   const ui = useUi.getState()
@@ -161,19 +166,20 @@ function StartForm(): React.JSX.Element {
   }
   const choose = async () => {
     const n = ++listing.current
-    const f = await window.netaira.tftp.chooseFolder()
-    if (n !== listing.current) return
+    const f = await orSay('Could not use that folder', window.netaira.tftp.chooseFolder())
+    if (!f || n !== listing.current) return
     setFolder(f)
     if (f.reading) void list()
   }
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex min-h-0 flex-col"
       onSubmit={(e) => {
         e.preventDefault()
         if (canStart) void start()
       }}
     >
+      <div className={BODY}>
       <div className="grid grid-cols-[1fr_7rem] gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="tftp-address">Address</Label>
@@ -277,8 +283,9 @@ function StartForm(): React.JSX.Element {
           )}
         </div>
       )}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={() => useTftp.setState({ open: false })}>
+      </div>
+      <div className={FOOTER}>
+        <Button type="button" variant="secondary" onClick={() => useTftp.setState({ open: false })}>
           Cancel
         </Button>
         <Button type="submit" variant="primary" disabled={!canStart}>
@@ -294,11 +301,12 @@ function RunningView({ status }: { status: Extract<TftpStatus, { state: 'running
   const left = useRemaining()
   const windows = navigator.userAgent.includes('Windows')
   const extend = async () => {
-    const r = await window.netaira.tftp.extend()
-    if (!r.ok) toast.error('Could not extend the TFTP server', { description: r.error })
+    const r = await orSay('Could not extend the TFTP server', window.netaira.tftp.extend())
+    if (r && !r.ok) toast.error('Could not extend the TFTP server', { description: r.error })
   }
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-h-0 flex-col">
+      <div className={BODY}>
       <div className="text-xs text-fg-muted">
         <div className="font-mono text-sm text-fg">
           {status.wildcard ? 'All interfaces' : status.address}:{status.port}
@@ -348,8 +356,9 @@ function RunningView({ status }: { status: Extract<TftpStatus, { state: 'running
           </p>
         </section>
       )}
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" onClick={() => useTftp.setState({ open: false })}>
+      </div>
+      <div className={FOOTER}>
+        <Button variant="secondary" onClick={() => useTftp.setState({ open: false })}>
           Close
         </Button>
         <Button onClick={() => void extend()} disabled={!status.canExtend}>
@@ -370,7 +379,7 @@ export function TftpDialog(): React.JSX.Element {
   const open = useTftp((s) => s.open)
   const status = useTftp((s) => s.status)
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && useTftp.setState({ open: false })} title="TFTP server" description={status.state === 'idle' ? 'Serve a folder to your devices for a few minutes. Only the devices you allow get an answer.' : undefined} className="w-[min(560px,94vw)]">
+    <Dialog open={open} onOpenChange={(o) => !o && useTftp.setState({ open: false })} title="TFTP server" fill bodyClassName="" description={status.state === 'idle' ? 'Serve a folder to your devices for a few minutes. Only the devices you allow get an answer.' : undefined} className="w-[min(560px,94vw)]">
       {status.state === 'idle' ? <StartForm /> : <RunningView status={status} />}
     </Dialog>
   )

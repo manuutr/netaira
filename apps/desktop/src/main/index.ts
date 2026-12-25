@@ -184,8 +184,16 @@ if (process.platform === 'linux' && /microsoft/i.test(release())) {
 if (process.env['NETAIRA_HIDDEN'] === '1' && !app.isPackaged) {
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   app.commandLine.appendSwitch('disable-renderer-backgrounding')
-  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 }
+
+// After a key, Chromium holds back timers and messages until the next frame, so a page's own response
+// paints first. In a terminal the echo *is* one of those messages: it waited up to a frame, then for
+// another one to be drawn (key → echo on screen 26 ms; 9 ms without it, docs/PERFORMANCE.md). One
+// switch for every disabled feature: a second --disable-features would replace the first.
+app.commandLine.appendSwitch(
+  'disable-features',
+  [app.commandLine.getSwitchValue('disable-features'), 'DeferRendererTasksAfterInput', ...(process.env['NETAIRA_HIDDEN'] === '1' && !app.isPackaged ? ['CalculateNativeWinOcclusion'] : [])].filter(Boolean).join(',')
+)
 
 /** Multi-device runs, stopped when the window that started them reloads or closes. */
 let multi: MultiService | undefined
@@ -196,8 +204,23 @@ let fleet: FleetService | undefined
 let snippets: SnippetService | undefined
 /** Waits for scrollback writes (set once the store exists): window close and quit flush first (L8). */
 let scrollbackIdle: (() => Promise<void>) | null = null
-/** A quit is under way (before-quit ran its flush). */
+/** A quit is under way: it was confirmed, and before-quit ran its flush. */
 let quitting = false
+
+/** "Close 3 open sessions?" before a window closes or Netaira quits. True: go ahead. */
+function confirmClose(n: number, win?: BrowserWindow): boolean {
+  // e2e (dev builds only) skips the prompt; a packaged build always asks.
+  if (n === 0 || (process.env['NETAIRA_E2E'] && !app.isPackaged)) return true
+  const ask: Electron.MessageBoxSyncOptions = {
+    type: 'question',
+    buttons: ['Close sessions and quit', 'Cancel'],
+    defaultId: 1,
+    cancelId: 1,
+    message: `Close ${n} open session${n === 1 ? '' : 's'}?`,
+    detail: win ? 'Every device connection in this window will end.' : 'Every device connection will end.'
+  }
+  return (win ? dialog.showMessageBoxSync(win, ask) : dialog.showMessageBoxSync(ask)) === 0
+}
 
 function createWindow(host?: SessionHostClient): void {
   // Honoured in packaged builds too (window placement only, nothing else): the startup benchmark
@@ -262,23 +285,12 @@ function createWindow(host?: SessionHostClient): void {
   // Closing the window ends every session in it: ask first.
   let flushed = false
   win.on('close', (e) => {
-    if (flushed) return
-    const n = host?.openCount(win.webContents) ?? 0
-    // e2e (dev builds only) skips the prompt; a packaged build always asks.
-    if (n > 0 && !(process.env['NETAIRA_E2E'] && !app.isPackaged)) {
-      const r = dialog.showMessageBoxSync(win, {
-        type: 'question',
-        buttons: ['Close sessions and quit', 'Cancel'],
-        defaultId: 1,
-        cancelId: 1,
-        message: `Close ${n} open session${n === 1 ? '' : 's'}?`,
-        detail: 'Every device connection in this window will end.'
-      })
-      if (r !== 0) return void e.preventDefault()
-    }
+    // A quit asked before it shut anything down (before-quit): asking here, after, Cancel left a dead window.
+    if (flushed || quitting) return
+    if (!confirmClose(host?.openCount(win.webContents) ?? 0, win)) return void e.preventDefault()
     // Review L8: every tab saves its scrollback before the window goes, then the window closes
     // (a quit flushes every window itself in before-quit).
-    if (!scrollbackIdle || quitting) return
+    if (!scrollbackIdle) return
     e.preventDefault()
     flushed = true
     void flushAll([win.webContents], scrollbackIdle).finally(() => {
@@ -950,8 +962,10 @@ if (primary) void app.whenReady().then(async () => {
     // Review L8: first save every window's scrollback (the vault and the store must still be up),
     // then quit for real.
     if (!quitting) {
-      quitting = true
       e.preventDefault()
+      const open = BrowserWindow.getAllWindows().reduce((n, w) => n + term.openCount(w.webContents), 0)
+      if (!confirmClose(open)) return
+      quitting = true
       void flushAll(BrowserWindow.getAllWindows().map((w) => w.webContents), () => scrollback.idle()).finally(() => app.quit())
       return
     }

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
+import { orSay } from '../../lib/report'
 
 /**
  * The app's one polite live region for terminal output (screen reader mode). Mounted with the
@@ -63,7 +64,7 @@ export function useScreenReaderOffer(): void {
         id: 'a11y-offer',
         description: 'Turn on screen reader mode? Terminal output is read out as it arrives, and Mod+Alt+B opens the output as plain text.',
         duration: Infinity,
-        action: { label: 'Turn on', onClick: () => void setScreenReaderMode(true) },
+        action: { label: 'Turn on', onClick: () => void orSay('Could not turn on screen reader mode', setScreenReaderMode(true)) },
         cancel: {
           label: 'Not now',
           onClick: () => void window.netaira.settings.update({ a11yOfferAnswered: true }).then((n) => useUi.getState().setSettings(n))

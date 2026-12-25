@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { useLocks } from '../trust/store'
 import { Tooltip } from '../../design'
 import { glassEscape } from '../../design/glass-escape'
@@ -16,7 +16,8 @@ import { activatePersona, duplicatePersona, openPersonaGallery, usePersonaDialog
  * to switch persona, edit the active one or make a new one. The panel's
  * accessible name stays "Assistant".
  */
-export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: AiraState; readOnly?: boolean }): React.JSX.Element {
+// Memoised: the panel re-renders with every repaint of a streaming answer.
+export const PersonaMenu = memo(function PersonaMenu({ state = 'idle', readOnly = false }: { state?: AiraState; readOnly?: boolean }): React.JSX.Element {
   const { all, active } = usePersonas()
   const builtinOnly = !!useLocks().builtinPersonasOnly
   const dialog = usePersonaDialog.getState()
@@ -71,4 +72,4 @@ export function PersonaMenu({ state = 'idle', readOnly = false }: { state?: Aira
       </GlassMenuContent>
     </GlassMenu>
   )
-}
+})

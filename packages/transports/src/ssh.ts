@@ -189,6 +189,8 @@ export function mapSshError(e: SshError, where: string, authStarted = false): Tr
     text = `${msg.replace(/^Handshake failed: /, '')} (the device may need legacy algorithms)`
   } else if (e.level === 'handshake' || e.level === 'protocol') {
     c = 'protocol'
+    // The other side hung up before any SSH: a wrong port, or a device turning this address or one more login away.
+    if (/lost before handshake/i.test(msg)) text = 'closed before SSH started (wrong port, an access list, or no free vty line?)'
   } else if (code === 'ECONNRESET' || code === 'EPIPE') {
     c = authStarted ? 'auth' : 'other'
     text = authStarted ? 'connection reset during authentication' : 'connection reset'
@@ -462,11 +464,14 @@ export class SshTransport extends EventEmitter implements Transport {
 
   private finish(reason?: string): void {
     if (this.closeEmitted) return
+    const wasUser = this.userEnded
+    this.state = 'closed' // first: another link event during the drain must not close it twice
     // A session that closes before the deferred data start still delivers what it sent.
     this.startData(true)
+    // So does one that closes while paused: the client reports the close without waiting for the
+    // channel to be read, and what it holds (up to its window, about 2 MB) would be gone.
+    if (this.paused && !this.userEnded) this.drainChannel()
     this.closeEmitted = true
-    const wasUser = this.userEnded
-    this.state = 'closed'
     if (!wasUser) this.teardown()
     // A user-initiated end() closes silently (no reason => no auto-reconnect). After the shell
     // exited on the device, whichever link event fires first, the session was logged out.
@@ -493,18 +498,24 @@ export class SshTransport extends EventEmitter implements Transport {
       this.emit('data', Buffer.from(this.banner.replace(/\r?\n/g, '\r\n')))
       this.banner = ''
     }
-    if (drain) {
-      for (const src of [stream, stream.stderr]) {
-        let chunk: Buffer | null
-        while ((chunk = src.read() as Buffer | null) !== null) this.emit('data', chunk)
-      }
-    }
+    if (drain) this.drainChannel()
     if (this.paused) {
       stream.pause()
       stream.stderr.pause()
     }
     stream.on('data', (d: Buffer) => this.emit('data', d))
     stream.stderr.on('data', (d: Buffer) => this.emit('data', d))
+  }
+
+  /** Emit what the channel has buffered. Its own 'data' listeners go first, or read() would deliver each chunk twice. */
+  private drainChannel(): void {
+    const stream = this.stream
+    if (!stream) return
+    for (const src of [stream, stream.stderr]) {
+      src.removeAllListeners('data')
+      let chunk: Buffer | null
+      while ((chunk = src.read() as Buffer | null) !== null) this.emit('data', chunk)
+    }
   }
 
   private tunnel(via: Hop, to: Hop): Promise<Duplex> {

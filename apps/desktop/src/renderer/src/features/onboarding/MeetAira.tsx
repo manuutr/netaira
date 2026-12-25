@@ -10,15 +10,16 @@ import { useOnboarding } from './store'
 /** Aira in one line: who she is and the one rule that matters. */
 export const AIRA_INTRO = 'Aira reads your sessions with you and proposes changes. Nothing runs without your OK.'
 
-/** Step 3's content: her avatar, one line, Ask Aira or Done. */
+/** Step 3's content: her avatar, one line, Ask Aira or Done. In a narrow sidebar the line wraps around her and the buttons go below. */
 export function AiraIntro({ onDone, size = 48 }: { onDone: () => void; size?: number }): React.JSX.Element {
   return (
-    <div data-meet-aira className="flex items-start gap-3">
+    <div data-meet-aira className="@container/intro">
+      <div className="flow-root @min-[220px]/intro:flex @min-[220px]/intro:items-start @min-[220px]/intro:gap-3">
       {/* Idle: she blinks and waits. Decorative here; the line beside her names her. */}
-      <Aira state="idle" size={size} />
-      <div className="min-w-0 flex-1 space-y-2">
+      <div data-intro-face className="float-left mr-2 shrink-0 @min-[220px]/intro:mr-0"><Aira state="idle" size={size} /></div>
+      <div className="space-y-2 @min-[220px]/intro:min-w-0 @min-[220px]/intro:flex-1">
         <p className="text-xs leading-relaxed text-fg-muted">{AIRA_INTRO}</p>
-        <div className="flex items-center gap-2">
+        <div className="clear-both flex flex-wrap items-center gap-2 @min-[220px]/intro:clear-none">
           <Button
             size="sm"
             variant="primary"
@@ -34,6 +35,7 @@ export function AiraIntro({ onDone, size = 48 }: { onDone: () => void; size?: nu
             Done
           </Button>
         </div>
+      </div>
       </div>
     </div>
   )
@@ -58,7 +60,8 @@ export function MeetAiraCard(): React.JSX.Element | null {
     <section
       aria-label="Meet Aira"
       data-meet-aira-card
-      className="relative m-2 mb-0 shrink-0 animate-evidence-in overflow-hidden rounded-xl bg-[image:var(--ai-gradient-linear)] p-1"
+      // In a short window (or zoomed in) her picture gives its lines back to the session list.
+      className="relative m-2 mb-0 shrink-0 animate-evidence-in overflow-hidden rounded-xl bg-[image:var(--ai-gradient-linear)] p-1 [@media(max-height:640px)]:[&_[data-intro-face]]:hidden"
     >
       <GlassCard tint={0.8} blur={8} className="rounded-lg p-2.5">
         <div className="mb-2 flex items-center gap-2">

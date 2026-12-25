@@ -286,6 +286,9 @@ export function startSim(opts: SimOptions): Promise<RunningSim> {
       ctx.reject(methods)
     })
     client.on('ready', () => {
+      // Like OpenSSH's sshd for a terminal: no Nagle. With it, keys under 40 ms apart had their echo
+      // held for the client's delayed ACK, a delay of the simulator's own (bench: key → echo).
+      ;(client as unknown as { setNoDelay(on: boolean): void }).setNoDelay(true) // missing from @types/ssh2 for a server connection
       clearTimeout(grace)
       log(`${device.hostname}: client authenticated`)
       let sessions = 0

@@ -15,6 +15,8 @@
  * the glass specs still cover the WebGL paths on GPU-less CI runners.
  */
 
+import { GlassBudget, timeGlassFrames } from './glass-budget'
+
 /** Software renderers, and the paravirtual GPU of a macOS virtual machine (as slow for this; real Macs name their GPU). */
 const SOFTWARE = /SwiftShader|llvmpipe|softpipe|Software Rasterizer|Microsoft Basic Render|Apple Paravirtual/i
 
@@ -37,20 +39,32 @@ function rendererName(): string | null {
   }
 }
 
-/** Whether software glass was allowed for a test (e2e builds only). */
-function softwareAllowed(): boolean {
+let name: string | null | undefined
+
+/**
+ * True when WebGL2 runs on the CPU (or not at all). Terminals then draw with xterm's DOM renderer: one
+ * blink of the cursor is a 100 ms frame of software WebGL, every 600 ms.
+ */
+export function softwareGL(): boolean {
+  if (name === undefined) name = rendererName()
+  return name === null || SOFTWARE.test(name)
+}
+
+/** A test's or benchmark's choice (e2e builds only): glass on software WebGL, or none at all. */
+function testChoice(): string | null {
   try {
-    return !!window.netaira?.testMode && localStorage.getItem('netaira:glass') === 'software'
+    return window.netaira?.testMode ? localStorage.getItem('netaira:glass') : null
   } catch {
-    return false
+    return null
   }
 }
 
 /** True when WebGL2 runs on a hardware GPU (or a test allowed software glass): the kit may draw. */
 export function glassGPU(): boolean {
   if (gpu !== null) return gpu
-  const name = rendererName()
-  gpu = name !== null && (!SOFTWARE.test(name) || softwareAllowed())
+  const choice = testChoice()
+  // Software glass is still WebGL2: where there is none, there is no glass either.
+  gpu = choice !== 'off' && (!softwareGL() || (choice === 'software' && name !== null))
   return gpu
 }
 
@@ -58,9 +72,38 @@ export function glassGPU(): boolean {
 export const isKitContext = (type: string, options: unknown): boolean =>
   type === 'webgl2' && typeof options === 'object' && options !== null && (options as { premultipliedAlpha?: unknown }).premultipliedAlpha === true
 
+/** The kit's live contexts: stepping down takes them back. */
+const kit = new Set<WebGL2RenderingContext>()
+let stepped = false
+
+/**
+ * Glass is more than this machine can carry (glass-budget.ts): until Netaira starts again the kit gets
+ * no WebGL2, as on a software GPU, and loses what it has. It goes on with its own CSS look, and
+ * design/glass.ts with our own controls.
+ */
+export function stepDownGlass(): void {
+  if (stepped) return
+  stepped = true
+  gpu = false
+  for (const gl of kit) gl.getExtension('WEBGL_lose_context')?.loseContext()
+  kit.clear()
+  console.info('Liquid Glass is off until the next start: drawing it took too long on this computer')
+  window.dispatchEvent(new Event('netaira:glass'))
+}
+
+// Software glass is a test's own choice: slow, and wanted.
+const budget = new GlassBudget()
+const watch = original ? timeGlassFrames((ms) => void (!stepped && testChoice() !== 'software' && budget.spent(ms) && stepDownGlass())) : undefined
+
 if (original) {
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: unknown) {
-    if (isKitContext(type, options) && !glassGPU()) return null
-    return original.call(this, type, options as never)
+    if (!isKitContext(type, options)) return original.call(this, type, options as never)
+    if (!glassGPU()) return null
+    const gl = original.call(this, type, options as never) as WebGL2RenderingContext | null
+    if (gl && !kit.has(gl)) {
+      kit.add(gl)
+      watch?.(gl)
+    }
+    return gl
   } as typeof HTMLCanvasElement.prototype.getContext
 }

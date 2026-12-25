@@ -3,6 +3,8 @@ import { FORTI_API_DEFAULT_PORT, type FortiApiCert, type FortiApiInfo } from '@s
 import { Button, Input, Label } from '../../design'
 import { GlassBadge } from '../../components/liquid-glass'
 import { notifyError } from '../../lib/connect'
+import { askConfirm } from '../../lib/confirm'
+import { useInnerDraft } from '../../lib/unsaved'
 
 /**
  * FortiOS API access for one saved FortiGate session: Aira may then ask it read-only questions
@@ -84,13 +86,14 @@ export function FortiApiSection({ sessionId, vendor = 'fortios' }: { sessionId: 
       setCert(null)
       setToken('')
     } catch (e) {
-      notifyError('API access not saved', e)
+      notifyError('Could not save API access', e)
     } finally {
       setBusy(null)
     }
   }
 
   const remove = async () => {
+    if (!(await askConfirm(`Remove API access to this ${t.device}?`, 'Its token and trusted certificate are deleted. The session stays.', 'Remove', { keepFocus: true }))) return
     try {
       await api.forget(sessionId)
       setInfo(null)
@@ -101,6 +104,8 @@ export function FortiApiSection({ sessionId, vendor = 'fortios' }: { sessionId: 
       notifyError('Could not remove API access', e)
     }
   }
+
+  useInnerDraft(editing && !!token.trim(), 'API access')
 
   if (info === undefined) return <div className="col-span-6" />
 

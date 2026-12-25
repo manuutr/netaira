@@ -1,3 +1,4 @@
+import { Checkbox } from './Checkbox'
 import { OctagonAlert, ShieldAlert } from 'lucide-react'
 import { sameHost } from '@shared/cli'
 import { Badge } from './Badge'
@@ -108,7 +109,7 @@ export function TypedHostname({
 export function ConfirmCheck({ checked, onChange, children, label = 'Confirm the configuration change' }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode; label?: string }): React.JSX.Element {
   return (
     <label className="flex items-center gap-2.5 rounded-md border border-warn/30 bg-warn-soft px-3 py-2 text-xs text-fg">
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="size-3.5 shrink-0 accent-[var(--color-warn)]" aria-label={label} />
+      <Checkbox checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
       <span>{children}</span>
     </label>
   )

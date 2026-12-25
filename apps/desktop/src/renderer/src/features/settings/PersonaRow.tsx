@@ -38,7 +38,9 @@ export function PersonaRow(): React.JSX.Element {
                     if (await askConfirm(`Delete ${p.name}?`, 'This persona is removed from this machine.', 'Delete')) void deletePersona(p.id)
                   }}>Delete</Button>
                 )}
-                {edited && <Button size="sm" variant="ghost" aria-label={`Reset ${p.name}`} onClick={() => void resetPersona(p.id)}>Reset</Button>}
+                {edited && <Button size="sm" variant="ghost" aria-label={`Reset ${p.name}`} onClick={async () => {
+                  if (await askConfirm(`Reset ${p.name}?`, 'Your changes to this persona are deleted.', 'Reset', { keepFocus: true })) void resetPersona(p.id)
+                }}>Reset</Button>}
               </span>
             </li>
           )

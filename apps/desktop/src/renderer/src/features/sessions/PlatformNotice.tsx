@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { Loader2, ShieldOff } from 'lucide-react'
 import type { Tab } from '../../store'
 import { openSetPlatform, useTabPlatform } from './PlatformDetect'
@@ -6,7 +7,8 @@ import { openSetPlatform, useTabPlatform } from './PlatformDetect'
  * One line above the AI composer (and the terminal's status bar) while a device is unidentified:
  * the guard default-denies every AI command on it, so say so and offer the fix.
  */
-export function PlatformNotice({ tab }: { tab: Pick<Tab, 'tabId' | 'sessionId' | 'state'> }): React.JSX.Element | null {
+// Memoised: the panel re-renders with every repaint of a streaming answer.
+export const PlatformNotice = memo(function PlatformNotice({ tab }: { tab: Pick<Tab, 'tabId' | 'sessionId' | 'state'> }): React.JSX.Element | null {
   const p = useTabPlatform(tab)
   if (p?.state === 'detecting')
     return (
@@ -24,4 +26,4 @@ export function PlatformNotice({ tab }: { tab: Pick<Tab, 'tabId' | 'sessionId' |
       </button>
     </div>
   )
-}
+})

@@ -1,0 +1,289 @@
+{
+  "date": "2026-12-25T04:40:15.921Z",
+  "label": "after-mem",
+  "git": {
+    "sha": "0291c792",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "cores": 32,
+    "memGb": 31,
+    "load1End": 1.43
+  },
+  "context": {
+    "memory.processes": {
+      "main": 239.234375,
+      "renderer": 737.98046875,
+      "host": 152.5703125,
+      "gpu": 106.984375,
+      "other": 81.2421875,
+      "total": 1318.01171875
+    },
+    "memory.grid": {
+      "cols": 147,
+      "lines": 10006
+    },
+    "memory.renderers": {
+      "dom": 20
+    }
+  },
+  "metrics": {
+    "memory.idle.total_mb": {
+      "value": 715.5,
+      "median": 716.94140625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "runs": [
+        717.19140625,
+        716.94140625,
+        715.5
+      ],
+      "load1": 1.7
+    },
+    "memory.idle.main_mb": {
+      "value": 231.14453125,
+      "median": 231.15625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "runs": [
+        231.15625,
+        231.8984375,
+        231.14453125
+      ],
+      "load1": 1.7
+    },
+    "memory.idle.renderer_mb": {
+      "value": 186.7109375,
+      "median": 187.34765625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "runs": [
+        187.57421875,
+        186.7109375,
+        187.34765625
+      ],
+      "load1": 1.7
+    },
+    "memory.idle.session_host_mb": {
+      "value": 116.51953125,
+      "median": 116.62109375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "runs": [
+        116.51953125,
+        116.6328125,
+        116.62109375
+      ],
+      "load1": 1.7
+    },
+    "memory.idle.gpu_mb": {
+      "value": 99.14453125,
+      "median": 100.26953125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "no tabs",
+      "info": true,
+      "runs": [
+        100.26953125,
+        100.34375,
+        99.14453125
+      ],
+      "load1": 1.7
+    },
+    "memory.tabs.main_mb": {
+      "value": 239.234375,
+      "median": 239.234375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "runs": [
+        239.234375,
+        239.98046875,
+        239.234375
+      ],
+      "load1": 1.83
+    },
+    "memory.tabs.renderer_mb": {
+      "value": 737.98046875,
+      "median": 758.07421875,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "runs": [
+        758.07421875,
+        775.41015625,
+        737.98046875
+      ],
+      "load1": 1.83
+    },
+    "memory.tabs.renderer_js_heap_mb": {
+      "value": 195.65253829956055,
+      "median": 253.49928855895996,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "runs": [
+        260.197642326355,
+        195.65253829956055,
+        253.49928855895996
+      ],
+      "load1": 1.83
+    },
+    "memory.tabs.session_host_mb": {
+      "value": 141.8125,
+      "median": 142.71484375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "runs": [
+        141.8125,
+        142.71484375,
+        152.5703125
+      ],
+      "load1": 1.83
+    },
+    "memory.tabs.gpu_mb": {
+      "value": 106.984375,
+      "median": 108.96484375,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "info": true,
+      "runs": [
+        108.96484375,
+        109.6328125,
+        106.984375
+      ],
+      "load1": 1.83
+    },
+    "memory.tabs.total_mb": {
+      "value": 1318.01171875,
+      "median": 1329.7578125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "runs": [
+        1329.7578125,
+        1349.09375,
+        1318.01171875
+      ],
+      "load1": 1.83
+    },
+    "memory.tabs.per_tab_mb": {
+      "value": 30.1255859375,
+      "median": 30.6283203125,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines",
+      "runs": [
+        30.6283203125,
+        31.6076171875,
+        30.1255859375
+      ],
+      "load1": 1.83
+    },
+    "memory.tabs_gc.total_mb": {
+      "value": 954.390625,
+      "median": 960.3046875,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines, after a full GC",
+      "runs": [
+        960.3046875,
+        954.390625,
+        966.54296875
+      ],
+      "load1": 1.77
+    },
+    "memory.tabs_gc.renderer_mb": {
+      "value": 385.44921875,
+      "median": 388.765625,
+      "unit": "MB",
+      "better": "lower",
+      "note": "20 tabs × 10000 lines, after a full GC",
+      "runs": [
+        391.859375,
+        385.44921875,
+        388.765625
+      ],
+      "load1": 1.77
+    },
+    "memory.save_all.main_loop_max_ms": {
+      "value": 12.017663,
+      "median": 13.869055,
+      "unit": "ms",
+      "better": "lower",
+      "note": "main event-loop delay while the saves land",
+      "runs": [
+        12.017663,
+        13.869055,
+        14.499839
+      ],
+      "load1": 1.77
+    },
+    "memory.save_all.landed_ms": {
+      "value": 1760.2999999523163,
+      "median": 1810.2000000476837,
+      "unit": "ms",
+      "better": "lower",
+      "note": "until every save landed",
+      "info": true,
+      "runs": [
+        1810.2000000476837,
+        1760.2999999523163,
+        1815.2000000476837
+      ],
+      "load1": 1.77
+    },
+    "memory.save_all.long_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "20 tabs saved at once",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.77
+    },
+    "memory.save_all.frame_max_ms": {
+      "value": 16.80000000000291,
+      "median": 16.80000000000291,
+      "unit": "ms",
+      "better": "lower",
+      "note": "20 tabs saved at once",
+      "runs": [
+        16.80000000000291,
+        16.80000000000291,
+        16.80000000000291
+      ],
+      "load1": 1.77
+    },
+    "memory.save_all.longest_task_ms": {
+      "value": 0,
+      "median": 0,
+      "unit": "ms",
+      "better": "lower",
+      "note": "the longest single task",
+      "runs": [
+        0,
+        0,
+        0
+      ],
+      "load1": 1.77
+    }
+  }
+}

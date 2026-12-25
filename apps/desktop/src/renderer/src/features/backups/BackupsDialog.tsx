@@ -2,6 +2,7 @@ import { ArrowDown, ArrowRight, ArrowUp, CalendarClock, ChevronDown, Columns2, D
 import { DropdownMenu as DM } from 'radix-ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
+import { askConfirm } from '../../lib/confirm'
 import type { BackupRetention, BackupSchedule, BackupText, BackupVersion } from '@shared/backups'
 import { nextSlot } from '@shared/backup-schedule'
 import { stanzaStyle, stripNoise } from '@shared/config-text'
@@ -12,6 +13,7 @@ import { summarizeChanges, type ChangeSummary, type LineChange } from './changes
 import { DiffView, type DiffHandle } from './DiffView'
 import { backupNow, useBackups } from './store'
 import { GlassActionButton } from '../../components/liquid-glass'
+import { byName } from '../../lib/natural'
 
 const LIVE = '__live__'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -97,7 +99,7 @@ function HistoryView(): React.JSX.Element {
   // A context-menu item opens this dialog on pointer-up; the click that follows must not pick a row.
   const openedAt = useRef(performance.now())
 
-  const sorted = useMemo(() => [...sessions].sort((a, b) => a.name.localeCompare(b.name)), [sessions])
+  const sorted = useMemo(() => [...sessions].sort(byName), [sessions])
   const sid = sessionId ?? sorted[0]?.id ?? null
   const session = sessions.find((s) => s.id === sid)
   const connected = tabs.some((t) => t.sessionId === sid && t.state === 'connected')
@@ -178,7 +180,7 @@ function HistoryView(): React.JSX.Element {
       const r = await window.netaira.backups.exportVersion(selected, includeSecrets)
       if (r.file) toast.success('Exported', { description: r.file })
     } catch (e) {
-      toast.error('Export failed', { description: errText(e) })
+      toast.error('Could not export the backup', { description: errText(e) })
     }
   }
 
@@ -308,6 +310,8 @@ function HistoryView(): React.JSX.Element {
 
       {/* Diff */}
       <div className="@container/diff relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-line">
+        {/* Nothing to compare, show or export before the first backup: the message below says so. */}
+        {versions.length > 0 && <>
         {/* Row 1: what is compared */}
         <div className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1.5 gap-y-1 border-b border-line bg-surface px-2 py-1.5">
           <span className="whitespace-nowrap pl-1 text-xs text-fg-subtle">Compare with</span>
@@ -322,7 +326,8 @@ function HistoryView(): React.JSX.Element {
           {/* Narrow: the side labels under the toolbar already say which side is which. */}
           <ArrowRight aria-hidden className="size-3.5 shrink-0 text-fg-subtle @max-[719px]/diff:hidden" />
           <span className="whitespace-nowrap text-xs text-fg-subtle @max-[719px]/diff:hidden">{baseId === LIVE ? 'the selected version against the live config' : 'the selected version'}</span>
-          {baseId !== LIVE && (
+          {/* With one version, the message below offers it. */}
+          {versions.length > 1 && baseId !== LIVE && (
             <Button size="sm" variant="ghost" disabled={!connected || busy !== null} onClick={() => void compareLive()}>
               <Radio /> {busy === 'live' ? 'Reading…' : 'Compare with live'}
             </Button>
@@ -386,6 +391,7 @@ function HistoryView(): React.JSX.Element {
             </span>
           </Button>
         </div>
+        </>}
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
             {both && (
@@ -497,6 +503,16 @@ function SchedulesView(): React.JSX.Element {
       toast.error('Could not save the schedule', { description: errText(e) })
     }
   }
+  const removeSchedule = async (s: BackupSchedule) => {
+    const name = targets.find((t) => t.value === `${s.kind}:${s.target}`)?.label ?? 'its target'
+    if (!(await askConfirm(`Delete the schedule for ${name}?`, 'Its automatic backups stop. Backups already taken stay.', 'Delete', { keepFocus: true }))) return
+    try {
+      await window.netaira.backups.removeSchedule(s.id)
+      await load()
+    } catch (e) {
+      toast.error('Could not delete the schedule', { description: errText(e) })
+    }
+  }
   const add = () => {
     const first = targets[0]
     if (!first) return void toast.info('Create a folder or tag a session first', { description: 'Schedules back up every session in a folder (with its subfolders) or with a tag.' })
@@ -581,7 +597,7 @@ function SchedulesView(): React.JSX.Element {
                 <Toggle inline label="Enabled" checked={s.enabled} onChange={(v) => void save({ ...s, enabled: v })} />
                 <span className="flex-1" />
                 <Tooltip label="Delete schedule">
-                  <Button size="icon-sm" variant="ghost" aria-label="Delete schedule" onClick={() => void window.netaira.backups.removeSchedule(s.id).then(load)}>
+                  <Button size="icon-sm" variant="ghost" aria-label="Delete schedule" onClick={() => void removeSchedule(s)}>
                     <Trash2 />
                   </Button>
                 </Tooltip>

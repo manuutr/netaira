@@ -69,6 +69,7 @@ test('set up FortiOS API access: compare the certificate, check the token, never
     expect(html).not.toContain(TOKEN)
 
     await api.getByRole('button', { name: 'Remove' }).click()
+    await page.getByRole('alertdialog', { name: /Remove API access/ }).or(page.getByRole('dialog', { name: /Remove API access/ })).getByRole('button', { name: 'Remove' }).click()
     await expect(api.getByRole('button', { name: 'Set up…' })).toBeVisible()
   } finally {
     server.close()

@@ -290,7 +290,7 @@ export function MasterPasswordForm({ open, onDone, title, intro, change }: { ope
               Session only
             </Button>
           ) : (
-            <Button variant="ghost" onClick={() => done()}>
+            <Button variant="secondary" onClick={() => done()}>
               Cancel
             </Button>
           )}

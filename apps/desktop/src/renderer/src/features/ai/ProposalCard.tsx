@@ -128,7 +128,7 @@ const copiedOf = (e: ProposalEntry, section: 'commands' | 'rollback' | 'verify',
 
 function CopiedFlag({ from }: { from: string }): React.JSX.Element {
   return (
-    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbour name) for Aira to relay: check it is what you want.`}>
+    <Tooltip label={`This line contains text that appeared in the output of "${from}". A device can plant text (a description, a banner, a neighbor name) for Aira to relay: check it is what you want.`}>
       <span
         data-testid="copied-flag"
         className="shrink-0"
@@ -170,14 +170,14 @@ function ChangeRecordActions({ e, tabId }: { e: ProposalEntry; tabId: string }):
       await writeClipboard(markdown())
       toast.success('Change record copied')
     } catch (x) {
-      notifyError('Not copied', x)
+      notifyError('Could not copy the change record', x)
     }
   }
   const save = async () => {
     try {
       if (await window.netaira.app.saveChangeRecord(changeRecordFileName(record.device, Date.now()), markdown())) toast.success('Change record saved')
     } catch (x) {
-      notifyError('Not saved', x)
+      notifyError('Could not save the change record', x)
     }
   }
   return (
@@ -389,10 +389,10 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Approve or Reject unmounts the button that had focus: keep focus on the card (not the page),
-  // so the keyboard stays here for Confirm / Roll back.
+  // so the keyboard stays here for Confirm / Roll back, and past them once the change is decided.
   useEffect(() => {
     if (!pending && document.activeElement === document.body) card.current?.focus({ preventScroll: true })
-  }, [pending])
+  }, [pending, e.change?.phase])
   // P2-16: the device this card would change is not connected: nothing can be applied, so Approve
   // waits, and says why. (An outside tool call sends nothing to the device.)
   const offline = useUi((s) => s.tabs.find((t) => t.tabId === tabId)?.state !== 'connected') && !e.outside

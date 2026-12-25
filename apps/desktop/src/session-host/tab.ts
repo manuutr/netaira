@@ -17,9 +17,14 @@ import { elapsed } from '@shared/time'
 const TAIL_CHARS = 16 * 1024
 const FIRST_OUTPUT_CHARS = 4096
 const BACKOFF = [2, 4, 8, 15, 30, 30, 30, 60, 60, 60]
-/** Flow control: pause the device when the renderer is this far behind, resume below LOW. */
-const HIGH = 512 * 1024
-const LOW = 128 * 1024
+/**
+ * Flow control: pause the device when the renderer is this far behind, resume below LOW. The window
+ * is acknowledged about once a frame, so it is also the speed limit of a flood: 512 KB held every one
+ * at 30 MB/s. More than this gains nothing, and typing beside a flood does not feel it: hidden tabs
+ * have their own limit (renderer lib/output-feed).
+ */
+const HIGH = 1024 * 1024
+const LOW = 512 * 1024
 /** Output queued while no renderer port is attached (before attach, or while a window reloads). */
 const MAX_QUEUE = 2 * 1024 * 1024
 /** Largest single output message to the renderer. */
@@ -43,7 +48,8 @@ export function foldSummary(r: { status: string; output: string } | undefined): 
   return `Running config captured for backup (${n} ${n === 1 ? 'line' : 'lines'})`
 }
 
-const DIM = (s: string) => `\r\n\x1b[2m[netaira] ${s}\x1b[0m\r\n`
+// Bright black, not SGR 2: xterm asks only half the minimum contrast of dim text, 3:1 on our themes.
+const NOTE = (s: string) => `\r\n\x1b[90m[netaira] ${s}\x1b[0m\r\n`
 
 /** Port-like object (Electron's MessagePortMain in the host, a fake in tests). */
 export interface TabPort {
@@ -220,8 +226,8 @@ export class HostTab implements ExecTarget {
    * user keeps typing where they were.
    */
   private above(text: string): string {
-    if (!this.line) return DIM(text)
-    return `\r\x1b[2K\x1b[2m[netaira] ${text}\x1b[0m\r\n${this.line}`
+    if (!this.line) return NOTE(text)
+    return `\r\x1b[2K\x1b[90m[netaira] ${text}\x1b[0m\r\n${this.line}`
   }
 
   /**
@@ -231,7 +237,7 @@ export class HostTab implements ExecTarget {
    */
   private notice2(text: string): void {
     if (this.outageAt !== null && /^(?:[^:]{1,80}: )?(?:authenticated with |via )/i.test(text)) this.logger?.note(text)
-    else this.output(DIM(text))
+    else this.output(NOTE(text))
   }
 
   /** The device output after its last line break (a prompt, a half-typed command), capped. */
@@ -346,10 +352,11 @@ export class HostTab implements ExecTarget {
   private updateFlow(): void {
     // A transfer's bytes don't go to the window: a slow renderer must not stall the device.
     if (this.modem) return
-    if (!this.paused && this.unacked > HIGH) {
+    const behind = this.unacked + this.batch.length
+    if (!this.paused && this.port && behind > HIGH) {
       this.paused = true
       this.transport?.pause()
-    } else if (this.paused && this.unacked < LOW) {
+    } else if (this.paused && behind < LOW) {
       this.paused = false
       this.transport?.resume()
     }
@@ -362,7 +369,7 @@ export class HostTab implements ExecTarget {
     // Nothing connects until Enter: a password read from 1Password for this open is not kept.
     this.forgetTransient()
     this.authFresh = false
-    this.output(DIM(`${reason}. Press Enter to reconnect.`))
+    this.output(NOTE(`${reason}. Press Enter to reconnect.`))
     this.setState('down', reason)
   }
 
@@ -376,7 +383,7 @@ export class HostTab implements ExecTarget {
       const why = await this.hooks.refreshAuth(this.spec)
       if (this.disposed) return this.forgetTransient()
       if (why) {
-        this.output(DIM(`Cannot connect: ${why}`))
+        this.output(NOTE(`Cannot connect: ${why}`))
         this.setState('down', why)
         throw new Error(why)
       }
@@ -389,12 +396,12 @@ export class HostTab implements ExecTarget {
         this.logger = new SessionLogger(this.spec.settings.log, { session: s.name, host: s.host, port: s.port, user: this.spec.auth.username }, undefined, (e) => {
           this.logger = null
           this.logFailed = true
-          this.output(DIM(`Logging stopped: ${e.message}`))
+          this.output(NOTE(`Logging stopped: ${e.message}`))
         })
       } catch (e) {
         // A bad log folder must not block the session: connect without logging and say why.
         this.logFailed = true
-        this.output(DIM(`Logging is off for this tab: ${e instanceof Error ? e.message : String(e)}`))
+        this.output(NOTE(`Logging is off for this tab: ${e instanceof Error ? e.message : String(e)}`))
       }
     }
     let t: Transport
@@ -403,7 +410,7 @@ export class HostTab implements ExecTarget {
     } catch (e) {
       this.forgetTransient()
       const msg = e instanceof Error ? e.message : String(e)
-      this.output(DIM(`Cannot connect: ${msg}`))
+      this.output(NOTE(`Cannot connect: ${msg}`))
       this.setState('down', msg)
       throw e
     }
@@ -444,7 +451,7 @@ export class HostTab implements ExecTarget {
       const retrying = !permanent && this.retry > 0
       // While reconnecting, a failed attempt is a log line, not a terminal line: the strip counts down.
       if (retrying && this.outageAt !== null) this.logger?.note(`reconnect attempt ${this.retry} failed: ${msg}`)
-      else this.output(DIM(`Connection failed: ${msg}`))
+      else this.output(NOTE(`Connection failed: ${msg}`))
       if (retrying) return this.scheduleReconnect(msg)
       this.outageAt = null
       this.setState('down', msg)
@@ -464,7 +471,7 @@ export class HostTab implements ExecTarget {
     this.vitals.steps.push(protocol === 'ssh' ? 'Authenticated as ' + this.spec.auth.username : protocol === 'serial' ? 'Port open' : 'Connected')
     if (this.outageAt !== null) {
       // One summary for the whole outage (G7).
-      this.output(DIM(`Reconnected after ${elapsed(Date.now() - this.outageAt, { whole: true })}`))
+      this.output(NOTE(`Reconnected after ${elapsed(Date.now() - this.outageAt, { whole: true })}`))
       this.outageAt = null
     }
     this.setState('connected')
@@ -500,7 +507,7 @@ export class HostTab implements ExecTarget {
       const { text, deliberate } = closeKind(reason, Date.now() - this.lastUserInput)
       if (text && !deliberate && this.spec.settings.autoReconnect) this.scheduleReconnect(text, true)
       else {
-        this.output(DIM(`Session closed${text ? `: ${text}` : ''}. Press Enter to reconnect.`))
+        this.output(NOTE(`Session closed${text ? `: ${text}` : ''}. Press Enter to reconnect.`))
         this.setState('down', text || 'closed', !!text && !deliberate)
       }
     })
@@ -511,7 +518,7 @@ export class HostTab implements ExecTarget {
     if (this.disposed) return
     if (this.retry >= BACKOFF.length) {
       const since = this.outageAt ?? Date.now()
-      this.output(DIM(`Could not reconnect after ${BACKOFF.length} attempts. Press Enter to try again.`))
+      this.output(NOTE(`Could not reconnect after ${BACKOFF.length} attempts. Press Enter to try again.`))
       this.outageAt = null
       // The pane shows one panel for this (Reconnect, Edit session, Close), from `gaveUp`.
       this.vitals.gaveUp = { attempts: BACKOFF.length, since }
@@ -525,7 +532,7 @@ export class HostTab implements ExecTarget {
     if (first) {
       this.outageAt ??= Date.now()
       this.logger?.note(`connection lost: ${reason}`)
-      this.output(DIM('Connection lost. Reconnecting…'))
+      this.output(NOTE('Connection lost. Reconnecting…'))
     }
     this.vitals.retryWait = wait * 1000
     this.vitals.retryAt = Date.now() + wait * 1000
@@ -598,6 +605,9 @@ export class HostTab implements ExecTarget {
     // Folded (a backup on this tab): the executor's tap has it; the terminal and the log do not.
     if (folded) return
     this.batch += text
+    // Checked here, not only at the flush: a channel resumed with megabytes buffered hands them all
+    // over in one go, and by the end of an 8 ms batch the window had 5 MB to parse instead of HIGH.
+    this.updateFlow()
     // Coalesce bursts into ~8 ms batches to keep message overhead low. After a quiet spell (an echo,
     // a prompt) the batch goes on the next turn of the event loop instead: waiting 8 ms there only
     // adds latency to every keystroke (bench: key → echo).
@@ -651,7 +661,7 @@ export class HostTab implements ExecTarget {
   /**
    * Run a backup capture on this tab with its output folded (review F20): the running config, with
    * its community strings and keys, never reaches the terminal, its scrollback or the session log.
-   * The prompt the user saw stays on screen; afterwards the command, one dim summary line and the
+   * The prompt the user saw stays on screen; afterwards the command, one grey summary line and the
    * prompt again are written in its place. A capture that stops early (timeout, cap, cancel) stays
    * folded until the prompt is back, so the rest of the config never streams in either; the
    * connection dropping, or FOLD_MAX_MS without a prompt, ends it.
@@ -694,7 +704,7 @@ export class HostTab implements ExecTarget {
     // the device's line. Its caller writes one line for the whole batch (`note`).
     if (f.kind === 'read') return
     const summary = f.summary ?? 'Running config not captured for backup (the connection closed)'
-    this.output(`${f.command}\r\n\x1b[2m[netaira] ${summary}\x1b[0m\r\n${this.atPrompt() ? this.line : ''}`)
+    this.output(`${f.command}\r\n\x1b[90m[netaira] ${summary}\x1b[0m\r\n${this.atPrompt() ? this.line : ''}`)
   }
 
   addTap(fn: (t: string) => void): () => void {
@@ -837,7 +847,7 @@ export class HostTab implements ExecTarget {
         this.retry = 0
         t.end()
         this.outageAt = null
-        this.output(DIM('Connection attempt cancelled. Press Enter to reconnect.'))
+        this.output(NOTE('Connection attempt cancelled. Press Enter to reconnect.'))
         this.setState('down', 'cancelled')
       }
       return
@@ -847,7 +857,7 @@ export class HostTab implements ExecTarget {
         clearTimeout(this.retryTimer)
         this.retryTimer = null
         this.outageAt = null
-        this.output(DIM('Reconnect cancelled. Press Enter to reconnect.'))
+        this.output(NOTE('Reconnect cancelled. Press Enter to reconnect.'))
         this.setState('down', 'reconnect cancelled')
       } else if ((this.state === 'down' || this.state === 'idle') && /[\r\n]/.test(data)) {
         this.retry = 0
@@ -902,7 +912,7 @@ export class HostTab implements ExecTarget {
       t.resume()
     }
     const what = spec.direction === 'upload' ? `${modem.label} upload${spec.name ? ` of ${spec.name}` : ''}` : `${modem.label} receive`
-    this.output(DIM(`${what} started. Keys are not sent while it runs; Ctrl-C aborts.`))
+    this.output(NOTE(`${what} started. Keys are not sent while it runs; Ctrl-C aborts.`))
     this.logger?.note(`${what} started`)
     let result: ModemResult | undefined
     let error: unknown
@@ -923,7 +933,7 @@ export class HostTab implements ExecTarget {
       ? `${what} finished: ${result.bytes} bytes in ${result.blocks} blocks${result.retries ? `, ${result.retries} retries` : ''}`
       : `${what} stopped: ${error instanceof Error ? error.message : String(error)}`
     this.logger?.note(end)
-    this.output(DIM(end))
+    this.output(NOTE(end))
     if (rest.length && this.transport === t) this.deviceText(Buffer.from(rest))
     if (!result) throw error
     return result

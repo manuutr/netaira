@@ -5,7 +5,8 @@
  * - Dedupe: the same message (kind + title + description) reuses one toast id, so a repeat
  *   refreshes the toast already on screen instead of stacking a copy (the queue updates by id).
  * - Cap: at most MAX_VISIBLE toasts are on screen (the GlassToaster in main.tsx); older ones queue.
- * - Errors stay until dismissed only when they carry an action; everything else times out.
+ * - Time to read it (`readingTime`): 4 s for a few words, longer for more, 8 s at least for an error or
+ *   anything with a button. An error with a button stays until dismissed.
  *
  * What does not get a toast: things the UI already shows where the user is looking (a dialog that
  * closes on Save, a row that changes, a status dot, a tab glyph). Use the surface, not a toast.
@@ -25,7 +26,7 @@ type Title = string | ReactNode
 export interface ToastOptions {
   id?: string
   description?: ReactNode
-  /** ms; Infinity keeps it until dismissed. Default 4 s (a loading toast: until dismissed). */
+  /** ms; Infinity keeps it until dismissed. Default: `readingTime` (a loading toast: until dismissed). */
   duration?: number
   action?: { label: ReactNode; onClick: () => unknown }
   cancel?: { label: ReactNode; onClick?: () => unknown }
@@ -45,11 +46,22 @@ export function toastId(kind: Kind, title: unknown, description?: unknown): stri
   return `hop:${kind}:${t}\u0000${text(description)}`
 }
 
+/**
+ * How long a message stays, ms: about 15 characters a second after a moment to notice it, 4 to 15 s.
+ * The clock stops while the pointer or the keyboard is on it (the kit's own rule).
+ */
+export function readingTime(kind: Kind, title: unknown, description?: unknown, action = false): number {
+  if (kind === 'loading' || (kind === 'error' && action)) return Infinity
+  const least = kind === 'error' || action ? 8000 : 4000
+  return Math.min(15_000, Math.max(least, 2000 + (text(title).length + text(description).length) * 65))
+}
+
 const show =
   (kind: Kind) =>
   (title: Title, opts: ToastOptions = {}): string => {
     // A loading toast stays until it is updated or dismissed (the queue's own default for it).
-    const { id = toastId(kind, title, opts.description), duration = kind === 'loading' ? Infinity : 4000, action, cancel, onAutoClose, onDismiss, description } = opts
+    const { id = toastId(kind, title, opts.description), action, cancel, onAutoClose, onDismiss, description } = opts
+    const duration = opts.duration ?? readingTime(kind, title, description, !!action)
     return queue({
       ...(id ? { id } : {}),
       type: kind,

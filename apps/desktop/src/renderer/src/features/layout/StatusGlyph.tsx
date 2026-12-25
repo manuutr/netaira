@@ -1,4 +1,4 @@
-import { Bell, CircleSlash, CircleX, Hand, Loader2, MessageSquareDot, MessageSquareMore, RefreshCw, ShieldOff } from 'lucide-react'
+import { Bell, CircleSlash, CircleX, Hand, KeyRound, Loader2, MessageSquareDot, MessageSquareMore, RefreshCw, ShieldOff } from 'lucide-react'
 import { SessionSignal } from '../terminal/ConnectionStrip'
 import { cn, Tooltip } from '../../design'
 import { findPane, panes, topGlyph, type Glyph, type GlyphInput } from '../../lib/layout'
@@ -13,6 +13,7 @@ import type { AiraActivity } from '../ai/aira-state'
 
 export const GLYPH_LABEL: Record<Glyph, string> = {
   approval: 'Aira needs your approval',
+  signin: 'Waiting for your password',
   auth: 'Authentication failed',
   down: 'Disconnected',
   reconnecting: 'Reconnecting…',
@@ -40,6 +41,8 @@ export function StatusGlyph({ glyph, className, tooltip = true }: { glyph: Glyph
             <Hand className="icon-micro size-2.5" />
           </span>
         )
+      case 'signin':
+        return <KeyRound className="size-3.5 text-warn" />
       case 'auth':
         return <CircleX className="size-3.5 text-danger" />
       case 'down':
@@ -120,7 +123,7 @@ export function useWorkspaceSummary(ws: Workspace): { title: string; glyph: Glyp
  * failing, and the device in configuration mode (ENGINEER-NATIVE P1-2: safety state is the loudest;
  * Aira's halo still runs along the row while she works).
  */
-const OUTRANKS_AIRA: readonly Glyph[] = ['auth', 'down', 'reconnecting', 'config']
+const OUTRANKS_AIRA: readonly Glyph[] = ['signin', 'auth', 'down', 'reconnecting', 'config']
 
 /** Aira's mark wins the row's status slot while she acts on it, unless a safety or connection state holds it. */
 export const airaMarkWins = (activity: AiraActivity | null, glyph: Glyph | undefined): activity is AiraActivity => !!activity && !(glyph && OUTRANKS_AIRA.includes(glyph))

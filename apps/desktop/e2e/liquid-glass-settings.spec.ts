@@ -73,3 +73,21 @@ test('high contrast keeps our own switch, slider and segmented control', async (
   await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
   await expect(dlg.getByRole('spinbutton', { name: 'Font size' })).toBeVisible()
 })
+
+test('with glass on, every settings switch sits at the right edge of its row', async ({ hop }) => {
+  const { page } = hop
+  await allowSoftwareGlass(page)
+  const dlg = await openSettings(page)
+  await dlg.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  const switches = dlg.locator('[data-settings-control] [data-glass-toggle]')
+  await expect(switches.first()).toBeVisible()
+  // Alone in the row (Autocomplete) and beside a button (Restore history): one shared right edge.
+  // Blink stays with the cursor choices beside it; a rule set's switch leads its line in the list.
+  const gaps = await switches.evaluateAll((els) =>
+    els
+      .map((el) => ({ name: el.querySelector('[role="switch"]')?.getAttribute('aria-label') ?? el.textContent ?? '', gap: Math.round(el.closest('[data-settings-control]')!.getBoundingClientRect().right - el.getBoundingClientRect().right) }))
+      .filter((x) => !/^(Blink|Use )/i.test(x.name))
+  )
+  expect(gaps.map((x) => x.name)).toEqual(expect.arrayContaining(['Restore history', 'Autocomplete']))
+  expect(gaps.filter((x) => Math.abs(x.gap) > 2)).toEqual([])
+})

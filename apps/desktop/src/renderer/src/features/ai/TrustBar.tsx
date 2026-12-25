@@ -1,6 +1,6 @@
 import { ACCOUNTS, CLOUD, isAccount, modelFor, providerName } from '@shared/providers'
 import { ArrowUpFromLine, Cloud, HardDrive, Server } from 'lucide-react'
-import { useEffect } from 'react'
+import { memo, useEffect } from 'react'
 import { isLoopbackEndpoint, parseEndpoint } from '@shared/ollama'
 import { ANTHROPIC_MODELS, type Settings } from '@shared/types'
 import { Badge, Button, cn, StatusDot, Tooltip } from '../../design'
@@ -59,7 +59,8 @@ export function BudgetMeter({ usage }: { usage: RunUsage }): React.JSX.Element {
  * One quiet row under the assistant header: where prompts go (provider indicator), whether the
  * model answers (health), suggest mode, the run's budget, and the "what left this machine" log.
  */
-export function TrustBar({ settings, usage, suggest }: { settings: Settings; usage?: RunUsage; suggest?: boolean }): React.JSX.Element {
+// Memoised: the panel re-renders with every repaint of a streaming answer.
+export const TrustBar = memo(function TrustBar({ settings, usage, suggest }: { settings: Settings; usage?: RunUsage; suggest?: boolean }): React.JSX.Element {
   const { health, checking, checkHealth } = useTrust()
   const dest = destinationOf(settings)
   const key = `${settings.aiProvider}|${modelFor(settings.aiProvider, settings)}|${settings.ollamaEndpoint}|${settings.ollamaModel}`
@@ -110,7 +111,7 @@ export function TrustBar({ settings, usage, suggest }: { settings: Settings; usa
       </Tooltip>
     </div>
   )
-}
+})
 
 /** The problem in words, in its tone: warn for something you can fix, danger only for unreachable. */
 function ProblemText({ problem }: { problem: ProviderStatus }): React.JSX.Element {

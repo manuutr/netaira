@@ -59,3 +59,41 @@ test('session host crash: tabs reconnect on their own', async ({ hop }) => {
   await hop.page.keyboard.type('show version\r')
   await expect.poll(hop.termText).toMatch(/Cisco IOS[\s\S]*core-sw1#\s*$/)
 })
+
+test('closing a hidden tab that still has output waiting saves that output with its history', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.type('terminal length 0\r')
+  await expect.poll(hop.termText).toMatch(/length 0[\s\S]*core-sw1#\s*$/)
+  await page.keyboard.type('show tech-support\r')
+  await hop.connect('dist-eos1')
+  // Close it in the same turn its queue is seen to be long, noting what reaches the terminal from then on.
+  const seen = await page.evaluate(async () => {
+    type Term = { write: (d: string, cb?: () => void) => void }
+    const w = window as unknown as { __netairaTest: { tabs: () => string[]; raw: (id: string) => Term; feedWaiting: (id: string) => number }; __after: string }
+    const t = w.__netairaTest
+    const id = t.tabs()[0]!
+    for (let i = 0; t.feedWaiting(id) < 200_000; i++) {
+      if (i > 2000) throw new Error('the hidden tab never fell behind')
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    const term = t.raw(id)
+    const write = term.write.bind(term)
+    w.__after = ''
+    term.write = (d, cb) => { w.__after += d; write(d, cb) }
+    const waiting = t.feedWaiting(id)
+    document.querySelector<HTMLElement>('[data-tab-close]')!.click()
+    return waiting
+  })
+  const plain = (s: string) => s.replace(/\x1b\[[\d;?]*[a-zA-Z]/g, '')
+  await expect(page.getByRole('tab')).toHaveCount(1)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __after: string }).__after.length)).toBeGreaterThanOrEqual(seen)
+  const last = plain(await page.evaluate(() => (window as unknown as { __after: string }).__after)).split(/\r?\n/).slice(-6, -1).join('\n').trim()
+  expect(last.length).toBeGreaterThan(10)
+  await expect
+    .poll(async () => plain(await page.evaluate(async () => {
+      const s = (await window.netaira.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!
+      return (await window.netaira.scrollback.load(s.id))?.data ?? ''
+    })).replace(/\r/g, '').slice(-2000).includes(last))
+    .toBe(true)
+})

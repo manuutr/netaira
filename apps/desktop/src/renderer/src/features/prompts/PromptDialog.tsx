@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import type { PromptAnswer, PromptRequest } from '@shared/types'
 import { Button, cn, Dialog, Input, Label } from '@/design'
 import { useUi } from '../../store'
+import { QUIET_MS, typingIn, waitsForTab } from './waiting'
 
 /** How long a sign-in answer holds the dialog when nothing else releases it (a backstop only). */
 const HOLD_MS = 8000
@@ -14,6 +15,9 @@ const HOLD_MS = 8000
  * A sign-in answer holds the dialog ("Signing in…") until the device decides: a rejected password
  * or the next hop's question swaps in place, and the dialog closes once the tab connects or goes
  * down. It used to close on Enter and open again a moment later for a wrong password, a blink.
+ *
+ * It never takes the keyboard from work on another device (waiting.ts): a reconnect in the background
+ * waits, with a key on its row, until its tab is focused.
  */
 export function PromptDialog(): React.JSX.Element | null {
   const [queue, setQueue] = useState<PromptRequest[]>([])
@@ -40,9 +44,35 @@ export function PromptDialog(): React.JSX.Element | null {
     const timer = setTimeout(() => setHeld(null), HOLD_MS)
     return () => clearTimeout(timer)
   }, [heldTab, heldState])
-  const current = queue[0] ?? held ?? undefined
+  const tabs = useUi((s) => s.tabs)
+  const activeTabId = useUi((s) => s.activeTabId)
+  const waiting = queue.filter((r) => waitsForTab(r, tabs, activeTabId)).flatMap((r) => r.tabId ?? []).join(' ')
+  useEffect(() => useUi.getState().setSignIn(waiting ? waiting.split(' ') : []), [waiting])
+  const next = queue.find((r) => !waitsForTab(r, tabs, activeTabId))
+  // Once open, a dialog stays (also from one question to the next); only opening waits for a pause.
+  const open = useRef(false)
+  const typedAt = useRef({ terminal: -Infinity, field: -Infinity })
+  const [, recheck] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const where = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey ? typingIn(e.target) : null
+      if (where) typedAt.current[where] = performance.now()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
+  const reconnecting = !!next?.tabId && tabs.some((t) => t.tabId === next.tabId && t.state === 'reconnecting')
+  const lastTyped = reconnecting ? Math.max(typedAt.current.terminal, typedAt.current.field) : typedAt.current.terminal
+  const pause = !next || open.current ? 0 : lastTyped + QUIET_MS - performance.now()
+  useEffect(() => {
+    if (pause <= 0) return
+    const timer = setTimeout(recheck, pause)
+    return () => clearTimeout(timer)
+  })
+  const current = (pause > 0 ? undefined : next) ?? held ?? undefined
+  open.current = !!current
   if (!current) return null
-  const busy = !queue[0]
+  const busy = !next
   const reply = (v: PromptAnswer) => {
     if (busy) return setHeld(null)
     // By id: a prompt may have been answered elsewhere (onDone) or queued meanwhile.

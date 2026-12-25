@@ -67,7 +67,7 @@ function fromJson(name: string, text: string): ThemeDraft {
   const colors = {} as TermColors
   for (const k of TERM_COLOR_KEYS) {
     const v = term[k]
-    if (typeof v !== 'string' || !HEX.test(v)) throw new Error(`The theme file has no valid "${k}" colour`)
+    if (typeof v !== 'string' || !HEX.test(v)) throw new Error(`The theme file has no valid "${k}" color`)
     colors[k] = v.toLowerCase()
   }
   const label = typeof raw['label'] === 'string' && raw['label'].trim() ? raw['label'].trim().slice(0, 60) : name
@@ -90,11 +90,11 @@ const decode = (s: string): string =>
   s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (_, e: string) => {
     if (e[0] === '#') {
       const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
-      if (!Number.isFinite(n) || n > 0x10ffff) throw new Error('The colour file has a bad character reference')
+      if (!Number.isFinite(n) || n > 0x10ffff) throw new Error('The color file has a bad character reference')
       return String.fromCodePoint(n)
     }
     const v = ENTITIES[e]
-    if (v === undefined) throw new Error('The colour file uses an entity Netaira does not read')
+    if (v === undefined) throw new Error('The color file uses an entity Netaira does not read')
     return v
   })
 
@@ -104,7 +104,7 @@ const decode = (s: string): string =>
  * refused, and only the five predefined entities and character references are decoded.
  */
 export function parsePlist(text: string): PlistValue {
-  if (/<!ENTITY/i.test(text) || /<!DOCTYPE[^>]*\[/i.test(text)) throw new Error('The colour file declares entities; it is refused')
+  if (/<!ENTITY/i.test(text) || /<!DOCTYPE[^>]*\[/i.test(text)) throw new Error('The color file declares entities; it is refused')
   const body = text
     .replace(/<\?xml[^>]*\?>/g, '')
     .replace(/<!--[\s\S]*?-->/g, '')
@@ -121,14 +121,14 @@ export function parsePlist(text: string): PlistValue {
     let out = ''
     while (isText(tokens[i])) out += tokens[i++]![4]
     const close = tokens[i++]
-    if (!close || close[1] !== '/' || close[2] !== tag) throw new Error(`The colour file is malformed (<${tag}> not closed)`)
+    if (!close || close[1] !== '/' || close[2] !== tag) throw new Error(`The color file is malformed (<${tag}> not closed)`)
     return decode(out)
   }
   const value = (depth: number): PlistValue => {
-    if (depth > 16) throw new Error('The colour file is nested too deeply')
+    if (depth > 16) throw new Error('The color file is nested too deeply')
     skipWs()
     const t = tokens[i++]
-    if (!t || isText(t) || t[1] === '/') throw new Error('The colour file is malformed')
+    if (!t || isText(t) || t[1] === '/') throw new Error('The color file is malformed')
     const tag = t[2]!
     const selfClosing = t[3] === '/'
     switch (tag) {
@@ -144,7 +144,7 @@ export function parsePlist(text: string): PlistValue {
       case 'real':
       case 'integer': {
         const n = Number(textUntil(tag).trim())
-        if (!Number.isFinite(n)) throw new Error('The colour file has a number Netaira cannot read')
+        if (!Number.isFinite(n)) throw new Error('The color file has a number Netaira cannot read')
         return n
       }
       case 'array': {
@@ -153,7 +153,7 @@ export function parsePlist(text: string): PlistValue {
         for (;;) {
           skipWs()
           const n = tokens[i]
-          if (!n) throw new Error('The colour file is malformed (<array> not closed)')
+          if (!n) throw new Error('The color file is malformed (<array> not closed)')
           if (n[1] === '/' && n[2] === 'array') return (i++, out)
           out.push(value(depth + 1))
         }
@@ -164,23 +164,23 @@ export function parsePlist(text: string): PlistValue {
         for (;;) {
           skipWs()
           const n = tokens[i]
-          if (!n) throw new Error('The colour file is malformed (<dict> not closed)')
+          if (!n) throw new Error('The color file is malformed (<dict> not closed)')
           if (n[1] === '/' && n[2] === 'dict') return (i++, out)
-          if (n[2] !== 'key') throw new Error('The colour file is malformed (a dict entry without a key)')
+          if (n[2] !== 'key') throw new Error('The color file is malformed (a dict entry without a key)')
           const k = value(depth + 1) as string
           out[k] = value(depth + 1)
         }
       }
       case 'plist': {
-        if (selfClosing) throw new Error('The colour file is empty')
+        if (selfClosing) throw new Error('The color file is empty')
         const v = value(depth + 1)
         skipWs()
         const close = tokens[i++]
-        if (!close || close[1] !== '/' || close[2] !== 'plist') throw new Error('The colour file is malformed (<plist> not closed)')
+        if (!close || close[1] !== '/' || close[2] !== 'plist') throw new Error('The color file is malformed (<plist> not closed)')
         return v
       }
       default:
-        throw new Error(`The colour file has an unknown element <${tag}>`)
+        throw new Error(`The color file has an unknown element <${tag}>`)
     }
   }
   return value(0)
@@ -202,7 +202,7 @@ const component = (v: PlistValue | undefined): number | null => (typeof v === 'n
 /** An iTerm2 `.itermcolors` file: Red/Green/Blue Component reals 0–1 (sRGB and Calibrated read alike). */
 export function fromItermColors(name: string, text: string): ThemeDraft {
   const root = parsePlist(text)
-  if (!root || typeof root !== 'object' || Array.isArray(root)) throw new Error('That is not an iTerm2 colour file')
+  if (!root || typeof root !== 'object' || Array.isArray(root)) throw new Error('That is not an iTerm2 color file')
   const dict = root as Record<string, PlistValue>
   const found: Partial<TermColors> = {}
   for (const [key, k] of ITERM_KEYS) {
@@ -212,7 +212,7 @@ export function fromItermColors(name: string, text: string): ThemeDraft {
     if (rgb.some((x) => x === null)) continue
     found[k] = '#' + rgb.map((x) => Math.round(x! * 255).toString(16).padStart(2, '0')).join('')
   }
-  if (!Object.keys(found).length) throw new Error('That iTerm2 file has no colours Netaira can read')
+  if (!Object.keys(found).length) throw new Error('That iTerm2 file has no colors Netaira can read')
   return draftFromPalette(name, found)
 }
 
@@ -261,14 +261,14 @@ const royalKeys = new Map<string, keyof TermColors>([
 function fromRoyal(name: string, text: string): ThemeDraft {
   let root
   try { root = JSON.parse(text) } catch { throw new Error('Invalid Royal TS terminal palette') }
-  if (root?.terminal !== true || !Array.isArray(root.colors)) throw new Error('Choose a Royal TS terminal colour scheme')
+  if (root?.terminal !== true || !Array.isArray(root.colors)) throw new Error('Choose a Royal TS terminal color scheme')
   const found: Partial<TermColors> = {}
   for (const item of root.colors) {
     const key = typeof item?.terminalMapping === 'string' && royalKeys.get(item.terminalMapping.toLowerCase())
     const color = typeof item?.color === 'string' ? item.color.replace(/^##/, '#') : ''
     if (key && HEX.test(color)) found[key] = color.toLowerCase()
   }
-  if (!Object.keys(found).length) throw new Error('No terminal colours found in the Royal TS palette')
+  if (!Object.keys(found).length) throw new Error('No terminal colors found in the Royal TS palette')
   return draftFromPalette(typeof root.paletteName === 'string' && root.paletteName.trim() ? root.paletteName : name, found)
 }
 

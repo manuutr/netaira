@@ -112,7 +112,7 @@ export function EgressDialog(): React.JSX.Element {
       const r = await window.netaira.egress.exportTo(q.trim() ? rows.map((x) => x.id) : [])
       if (r.file) toast.success(`Exported ${r.rows} request${r.rows === 1 ? '' : 's'}`, { description: r.file })
     } catch (e) {
-      toast.error('Export failed', { description: errText(e) })
+      toast.error('Could not export the requests', { description: errText(e) })
     }
   }
 
@@ -146,7 +146,7 @@ export function EgressDialog(): React.JSX.Element {
           <Button variant="secondary" disabled={!rows.length || load.state !== 'ready'} onClick={() => void exportRows()}>
             <Download /> Export{searching ? ' matches' : ''}
           </Button>
-          <Button variant="ghost" onClick={close}>
+          <Button variant="secondary" onClick={close}>
             Close
           </Button>
         </>
@@ -214,7 +214,7 @@ export function EgressDialog(): React.JSX.Element {
               : !current
                 ? load.state === 'loading'
                   ? ''
-                  : 'Pick a request.'
+                  : rows.length ? 'Pick a request.' : ''
                 : !current.hasPayload
                   ? 'The payload was not stored (the vault was locked when it was sent). The metadata above is what is known.'
                   : (detail?.payload ?? 'Decrypting…')}

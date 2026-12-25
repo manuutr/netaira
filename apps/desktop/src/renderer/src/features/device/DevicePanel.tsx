@@ -1,10 +1,11 @@
+import { terminals } from '../../lib/terminals'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
 import { Check, ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
 import { hostPath, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
 import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
-import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
+import { Checkbox, Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
 import { scrubTerminalText } from '../../lib/command-evidence'
@@ -16,6 +17,13 @@ import { NeighborDiagram } from './NeighborDiagram'
 import { fmtDelta, fmtValue, sparkPoints, trends, type TrendRow } from './trends'
 import { clearWatch, closeDevice, setNeighborDraw, compareNow, discardBefore, findHost, followHost, listenWatches, loadNeighbors, loadPlan, saveNotes, setFollow, startWatch, stopRead, stopWatch, takeBefore, toggleCheck, useDevice, type DeviceView, type WatchState } from './store'
 import { ago, elapsed, fmtTime } from '../../lib/time'
+import { askConfirm } from '../../lib/confirm'
+
+/** Discard goes away with the snapshot: the keyboard moves to the button in its place. */
+const focusTake = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-take-before]')?.focus())
+
+/** Why losing a before snapshot asks first. */
+const LOST_BEFORE = 'After a change, the device cannot be read as it was before it.'
 
 const VIEWS = [
   { value: 'neighbors', label: 'Neighbors', icon: <Network /> },
@@ -100,7 +108,9 @@ export function DevicePanel(): React.JSX.Element {
     if (!s.plans[tabId] && !s.errors[tabId]) void loadPlan(tabId)
   }, [tabId, connected, view])
   return (
-    <aside role="region" aria-label="Device" data-device-panel className="flex h-full min-w-0 flex-col bg-surface">
+    // Escape goes back to the terminal, as from Aira's box (a list or menu open in here takes it first).
+    <aside role="region" aria-label="Device" data-device-panel className="flex h-full min-w-0 flex-col bg-surface"
+      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) tabId && terminals.get(tabId)?.focus() }}>
       <PanelHeader title={session ? <span>Device · <span className="font-mono text-fg">{session.name}</span></span> : 'Device'}>
         <Tooltip label="Close the device panel">
           <Button variant="ghost" size="icon-sm" aria-label="Close the device panel" onClick={closeDevice}><X /></Button>
@@ -280,14 +290,11 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
           const note = b ? (b.truncated ? 'too large' : b.counts ? 'route counts' : b.status === 'ok' ? `${b.rows ?? '—'} rows` : b.status) : ''
           const hint = b?.truncated ? 'Larger than Netaira keeps (64 KB): it cannot be compared. Discard and leave it out.' : b?.counts ? `The routing table is larger than Netaira keeps (64 KB), so route counts per protocol are compared instead (${b.command}).` : b?.reason
           return (
-            <li key={c.id} className="flex min-w-0 items-baseline gap-2 text-xs">
+            <li key={c.id} className="flex min-h-6 min-w-0 items-center gap-2 text-xs">
               {before ? (
-                <span className="w-28 shrink-0 text-fg">{c.label}</span>
+                <span className="w-32 shrink-0 text-fg">{c.label}</span>
               ) : (
-                <label className="flex w-28 shrink-0 items-center gap-1.5 text-fg">
-                  <input type="checkbox" className="accent-[var(--c-accent)]" checked={!skip.includes(c.id)} disabled={busy} onChange={(e) => toggleCheck(c.id, e.target.checked)} />
-                  {c.label}
-                </label>
+                <Checkbox className="w-32 shrink-0 text-xs" checked={!skip.includes(c.id)} disabled={busy} onChange={(e) => toggleCheck(c.id, e.target.checked)} label={c.label} />
               )}
               <span className="min-w-0 flex-1 truncate font-mono text-fg-subtle" title={c.command}>{c.command}</span>
               {b && <span className={cn('shrink-0', b.status === 'ok' && !b.truncated ? 'text-fg-subtle' : 'text-warn')} title={hint}>{note}</span>}
@@ -300,12 +307,12 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
         {before ? (
           <>
             <Button variant="primary" size="sm" disabled={busy} onClick={() => void compareNow(tabId)}>Compare now</Button>
-            <Button size="sm" disabled={busy} onClick={() => void takeBefore(tabId)}>Retake before</Button>
-            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void discardBefore(tabId)}>Discard</Button>
+            <Button size="sm" disabled={busy} onClick={() => void askConfirm('Replace the before snapshot?', LOST_BEFORE, 'Replace', { keepFocus: true }).then((yes) => { if (yes) void takeBefore(tabId) })}>Retake before</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void askConfirm('Discard the before snapshot?', LOST_BEFORE, 'Discard', { keepFocus: true }).then((yes) => { if (yes) void discardBefore(tabId).then(focusTake) })}>Discard</Button>
           </>
         ) : (
           <Tooltip label="Read-only commands on this tab. Kept in memory until Netaira quits.">
-            <Button variant="primary" size="sm" disabled={busy || plan.checks.every((c) => skip.includes(c.id))} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
+            <Button data-take-before variant="primary" size="sm" disabled={busy || plan.checks.every((c) => skip.includes(c.id))} onClick={() => void takeBefore(tabId)}>Take before snapshot</Button>
           </Tooltip>
         )}
       </div>
@@ -426,10 +433,7 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
           {INTERVALS.map((s) => <option key={s} value={s}>{every(s)}</option>)}
         </Select>
       </label>
-      <label className="flex items-center gap-2 text-xs text-fg-muted">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={untilChange} onChange={(e) => setUntilChange(e.target.checked)} />
-        Stop when the output changes
-      </label>
+      <Checkbox className="w-fit text-xs" checked={untilChange} onChange={(e) => setUntilChange(e.target.checked)} label="Stop when the output changes" />
       <div className="flex flex-wrap gap-2">
         {/* Review F02: a disabled start says why; enabled, the tooltip says where it runs. */}
         {canStart ? (
@@ -673,10 +677,9 @@ function FindHost({ tabId, session }: { tabId: string; session: string }) {
           <Button type="submit" variant="primary" size="sm" disabled={!can} disabledReason={busy ? 'Wait for the current read to finish' : 'Enter an IP or MAC address'}>Find</Button>
         </div>
         <Tooltip label="Read each saved switch on the way without asking, inside this session's folder and tags">
-          <label className="flex w-fit items-center gap-2 text-xs text-fg-muted">
-            <input type="checkbox" className="accent-[var(--c-accent)]" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
-            Follow saved switches
-          </label>
+          <div className="w-fit">
+            <Checkbox className="text-xs" checked={follow} onChange={(e) => setFollow(e.target.checked)} label="Follow saved switches" />
+          </div>
         </Tooltip>
       </form>
       <Status tabId={tabId} />

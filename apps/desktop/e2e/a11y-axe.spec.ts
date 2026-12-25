@@ -263,7 +263,8 @@ test('axe: settings search, getting started checklist, per-host overrides', asyn
   await expect(folder).toBeVisible()
   await folder.locator('[data-override="termFontSize"]').getByRole('switch', { name: 'Override font size' }).click()
   await axeCheck(page, 'overrides: folder')
-  await closeDialog(page)
+  await folder.getByRole('button', { name: 'Cancel' }).click() // Esc would ask: a value changed
+  await expect(folder).toHaveCount(0)
   await treeRow(page, 'core-sw1').first().click({ button: 'right' })
   await (await sessionMenuItem(page, 'Overrides…')).click()
   await expect(page.getByRole('dialog', { name: 'Overrides for core-sw1' })).toBeVisible()

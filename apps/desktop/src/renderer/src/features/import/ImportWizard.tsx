@@ -12,7 +12,7 @@ const SOURCES: { id: SessionImportSource; name: string; hint: string; icon: Reac
   { id: 'mobaxterm', name: 'MobaXterm', hint: '.mxtsessions export', icon: <AppWindow /> },
   { id: 'putty', name: 'PuTTY', hint: 'Registry export (.reg)', icon: <SquareTerminal /> },
   { id: 'ssh-config', name: 'OpenSSH', hint: 'ssh_config', icon: <FileCode2 /> },
-  { id: 'csv', name: 'CSV', hint: 'Spreadsheet or inventory export', icon: <Sheet /> },
+  { id: 'csv', name: 'CSV', hint: 'Spreadsheet or inventory', icon: <Sheet /> },
   { id: 'netbox', name: 'NetBox / Nautobot', hint: 'Devices from the API', icon: <Network /> }
 ]
 
@@ -151,7 +151,7 @@ function SourceStep(): React.JSX.Element {
             {s.icon}
             <span className="min-w-0">
               <span className="block truncate text-sm">{s.name}</span>
-              <span className="block truncate text-2xs text-fg-subtle">{s.hint}</span>
+              <span className="block truncate text-2xs text-fg-subtle" title={s.hint}>{s.hint}</span>
             </span>
           </button>
         ))}

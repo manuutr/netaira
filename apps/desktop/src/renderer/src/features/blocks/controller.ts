@@ -174,7 +174,7 @@ export class BlockController {
   /** `inPlace`: the button that asked shows its own check, so no toast says it again. */
   async copyOutput(b: Block, opts: { inPlace?: boolean } = {}): Promise<void> {
     await writeClipboard(this.output(b))
-    if (!opts.inPlace) toast('Output copied', { description: b.command })
+    if (!opts.inPlace) toast.success('Output copied', { description: b.command })
   }
 
   /**
@@ -191,7 +191,7 @@ export class BlockController {
 
   async copyCommand(b: Block): Promise<void> {
     await writeClipboard(b.command)
-    toast('Command copied', { description: b.command })
+    toast.success('Command copied', { description: b.command })
   }
 
   async copyForTicket(b: Block): Promise<void> {
@@ -206,7 +206,7 @@ export class BlockController {
         command: b.command,
         output: this.output(b)
       }])
-      toast('Command report copied')
+      toast.success('Command report copied')
     } catch (e) {
       notifyError('Could not copy the command report', e)
     }
@@ -226,7 +226,7 @@ export class BlockController {
       } else if (r.status !== 'ok') toast.error('Re-run did not complete', { description: r.error ?? r.status })
       else this.term.focus()
     } catch (e) {
-      notifyError('Could not re-run', e)
+      notifyError('Could not run the command again', e)
     }
   }
 

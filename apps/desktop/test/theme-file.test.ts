@@ -38,7 +38,7 @@ describe('iTerm2 .itermcolors import', () => {
 
   it('refuses malformed files with a message, and files without colours', () => {
     expect(() => parseThemeFile('a.itermcolors', '<plist><dict><key>Background Color</key><dict>')).toThrow(/malformed/)
-    expect(() => parseThemeFile('a.itermcolors', '<plist><dict><key>x</key><string>y</string></dict></plist>')).toThrow(/no colours/)
+    expect(() => parseThemeFile('a.itermcolors', '<plist><dict><key>x</key><string>y</string></dict></plist>')).toThrow(/no colors/)
     expect(() => parseThemeFile('a.itermcolors', '<plist><foo/></plist>')).toThrow(/unknown element/)
     expect(() => parseThemeFile('a.itermcolors', '<plist><array><real>1e999x</real></array></plist>')).toThrow()
     // Out-of-range components are skipped, not wrapped.

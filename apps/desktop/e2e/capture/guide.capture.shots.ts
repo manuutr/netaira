@@ -382,6 +382,7 @@ test('guide: settings, keyboard, themes, overrides, import', async ({ hop }) => 
     const d = page.getByRole('dialog', { name: 'Overrides for core-sw1' })
     await d.locator('[data-override="termCursorStyle"]').getByRole('switch').click()
     await shot(page, 'overrides-dialog')
+    await page.getByRole('dialog', { name: 'Overrides for core-sw1' }).getByRole('button', { name: 'Cancel' }).click() // Esc would ask: a value changed
   })
   await step(page, 'import-review', async () => {
     // The review names the file; show it as ~/.ssh/config under a throwaway home, not this checkout.
@@ -438,7 +439,7 @@ test('guide: button bar and multi-device runs', async ({ hop }) => {
     await dlg.getByRole('button', { name: /^Preview/ }).click()
     await expect(dlg.getByTestId('multi-counts')).toBeVisible()
     await dlg.getByRole('button', { name: /^Run on/ }).click()
-    await expect(dlg.getByTestId('multi-progress')).toHaveText(/^(\d+) of \1 done$/, { timeout: 30_000 })
+    await expect(dlg.getByTestId('multi-progress')).toHaveText(/^(\d+) of (\1 done|\d+ answered)$/, { timeout: 30_000 })
     await dlg.getByRole('listbox', { name: 'Devices' }).getByRole('option', { name: /dist-eos1/ }).click()
     await dlg.getByRole('tab', { name: 'Compare' }).click()
     await page.waitForTimeout(300)

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FileKey2 } from 'lucide-react'
 import type { CredentialInfo, CredentialInput, CredentialKind, KeyImportInfo } from '@shared/types'
 import { isOpReference } from '@shared/onepassword'
-import { Badge, Button, Dialog, Input, Label, PasswordInput, Segmented, Select } from '../../design'
+import { Checkbox, Badge, Button, Dialog, Input, Label, PasswordInput, Segmented, Select } from '../../design'
+import { useUnsaved } from '../../lib/unsaved'
 import { useUi } from '../../store'
 import { errorText } from '../settings/parts'
 
@@ -46,6 +47,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
   /** Password profiles: saved here, or read from 1Password on connect. */
   const [source, setSource] = useState<'vault' | '1password'>('vault')
   const [reference, setReference] = useState('')
+  const savedRef = useRef('')
   const [test, setTest] = useState<{ state: 'idle' | 'busy' } | { state: 'ok' } | { state: 'error'; message: string }>({ state: 'idle' })
 
   useEffect(() => {
@@ -60,13 +62,18 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
     setError(null)
     setSource(editing?.kind === 'password' && editing.from1Password ? '1password' : 'vault')
     setReference('')
+    savedRef.current = ''
     setTest({ state: 'idle' })
     if (!editing?.from1Password) return
     // The reference is not a secret; main reads it from the vault (unlocked) for editing.
     let live = true
     window.netaira.credentials
       .reference(editing.id)
-      .then((r) => live && setReference(r ?? ''))
+      .then((r) => {
+        if (!live) return
+        setReference(r ?? '')
+        savedRef.current = r ?? ''
+      })
       .catch((e) => live && setError(errorText(e)))
     return () => {
       live = false
@@ -132,15 +139,18 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
   const valid = name.trim().length > 0 && !needsKey && (kind !== 'password' || source !== '1password' || refValid)
   const locked = vault?.locked && (kind === 'password' || kind === 'key')
 
+  const dirty = open && (name !== (editing?.name ?? '') || username !== (editing?.username ?? '') || !!secret || !!passphrase || !!picked || reference !== savedRef.current)
+  const leave = useUnsaved(dirty, editing ? editing.name : 'the new profile', busy)
+
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => !o && onClose()}
+      onOpenChange={(o) => !o && leave(() => onClose())}
       title={editing ? `Edit ${editing.name}` : 'New credential profile'}
       className="w-[min(560px,94vw)]"
       footer={
         <>
-          <Button variant="ghost" onClick={() => onClose()}>
+          <Button variant="secondary" onClick={() => onClose()}>
             Cancel
           </Button>
           <Button variant="primary" disabled={!valid || busy || !!locked} onClick={() => void save()}>
@@ -177,7 +187,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
 
         {kind === 'password' && (
           <div className="col-span-2 flex items-center justify-between gap-3">
-            <span className="text-xs text-fg-muted">Password</span>
+            <span className="text-xs text-fg-muted">Source</span>
             <Segmented
               label="Password source"
               size="sm"
@@ -251,10 +261,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
               {KIND_HINT.password}
             </p>
             {sameKind && editing?.hasSecret && !editing.from1Password && !secret && (
-              <label className="mt-1.5 flex items-center gap-2 text-xs text-fg-muted">
-                <input type="checkbox" className="accent-[var(--c-accent)]" checked={clear} onChange={(e) => setClear(e.target.checked)} />
-                Forget the saved password (ask on connect)
-              </label>
+              <Checkbox className="mt-1.5 text-xs" checked={clear} onChange={(e) => setClear(e.target.checked)} label="Forget the saved password (ask on connect)" />
             )}
           </div>
         )}
@@ -291,10 +298,7 @@ export function CredentialDialog({ open, editing, onClose }: { open: boolean; ed
                   placeholder={sameKind && editing?.hasPassphrase && !picked ? 'Saved. Type to replace it.' : 'Empty: ask on connect'}
                 />
                 {sameKind && editing?.hasPassphrase && !picked && !passphrase && (
-                  <label className="mt-1.5 flex items-center gap-2 text-xs text-fg-muted">
-                    <input type="checkbox" className="accent-[var(--c-accent)]" checked={clear} onChange={(e) => setClear(e.target.checked)} />
-                    Forget the saved passphrase (ask on connect)
-                  </label>
+                  <Checkbox className="mt-1.5 text-xs" checked={clear} onChange={(e) => setClear(e.target.checked)} label="Forget the saved passphrase (ask on connect)" />
                 )}
               </Field>
             )}

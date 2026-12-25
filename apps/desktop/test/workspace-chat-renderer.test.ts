@@ -8,16 +8,25 @@ const ask = vi.fn(async () => reply)
 const run = vi.fn(async () => ({ runId: 'run' }))
 const close = vi.fn(async () => {})
 const cancel = vi.fn(async () => {})
+const reset = vi.fn(async () => {})
 let progress: (e: ChatProgress) => void = () => {}
 const onProgress = (cb: typeof progress) => { progress = cb; return () => {} }
 vi.stubGlobal('window', {
-  netaira: { agent: { run, onEvent: () => () => {} }, workspaceChat: { ask, cancel, onProgress }, term: { close } },
+  netaira: { agent: { run, onEvent: () => () => {} }, workspaceChat: { ask, cancel, reset, onProgress }, term: { close } },
   addEventListener: () => {}
+})
+
+/** The last toast's Undo. */
+let undo: () => void = () => {}
+vi.mock('../src/renderer/src/lib/notify', async (real) => {
+  const actual = await real<typeof import('../src/renderer/src/lib/notify')>()
+  const toast = Object.assign((_: string, o?: { action?: { onClick: () => void } }) => { if (o?.action) undo = o.action.onClick }, actual.toast, { dismiss: () => {} })
+  return { ...actual, toast }
 })
 
 const { useUi, activeTab } = await import('../src/renderer/src/store')
 const { useAi, wireAgentEvents } = await import('../src/renderer/src/features/ai/store')
-const { askWorkspace, stopWorkspaceQuestion, openRecommendedDevice, confirmHandoff, useWorkspaceChat } = await import('../src/renderer/src/features/ai/workspace-chat')
+const { askWorkspace, stopWorkspaceQuestion, openRecommendedDevice, cancelHandoff, confirmHandoff, resetWorkspaceChat, useWorkspaceChat } = await import('../src/renderer/src/features/ai/workspace-chat')
 wireAgentEvents()
 
 const saved = { id: 'core', name: 'Core', host: '10.0.0.1', protocol: 'ssh', port: 22, username: 'operator', platform: 'ios' } as Session
@@ -59,6 +68,44 @@ describe('workspace chat and device handoffs', () => {
     useUi.setState({ settings: settings(true) })
     expect(ask).not.toHaveBeenCalled()
     expect(useWorkspaceChat.getState().pendingId).toBeNull()
+  })
+
+  it('Undo of a clear keeps an older conversation out of the next question', async () => {
+    await newTurn()
+    resetWorkspaceChat()
+    // A second conversation that never reached main: queued for a model, then stopped.
+    useUi.setState({ settings: settings(false) })
+    askWorkspace('Queued only')
+    await stopWorkspaceQuestion()
+    resetWorkspaceChat()
+    undo()
+    expect(useWorkspaceChat.getState().turns.map((t) => t.question)).toEqual(['Queued only'])
+    expect(reset).not.toHaveBeenCalled()
+    useUi.setState({ settings: settings(true) })
+    await newTurn()
+    expect(reset).toHaveBeenCalledOnce()
+    expect(reset.mock.invocationCallOrder[0]).toBeLessThan(ask.mock.invocationCallOrder.at(-1)!)
+  })
+
+  it('a device check that ends during a clear is right after Undo', async () => {
+    const id = await newTurn()
+    openRecommendedDevice(id, device)
+    const tab = currentTab()
+    resetWorkspaceChat()
+    cancelHandoff(id, 'core', tab.tabId)
+    undo()
+    expect(useWorkspaceChat.getState().turns[0]!.handoffs.core?.status).toBe('failed')
+  })
+
+  it('a device that connected during a clear gets its check on Undo', async () => {
+    const id = await newTurn()
+    openRecommendedDevice(id, device)
+    const tab = currentTab()
+    expect(useWorkspaceChat.getState().turns[0]!.handoffs.core?.status).toBe('waiting')
+    resetWorkspaceChat()
+    useUi.setState((s) => ({ tabs: s.tabs.map((t) => (t.tabId === tab.tabId ? { ...t, state: 'connected' as const } : t)) }))
+    undo()
+    expect(useWorkspaceChat.getState().turns[0]!.handoffs.core?.status).toBe('sent')
   })
 
   it('waits for connection and platform, follows the chosen tab and sends only once', async () => {

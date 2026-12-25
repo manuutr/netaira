@@ -1,5 +1,6 @@
 import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS } from '@netaira/guard'
 import type { Folder, Session } from '@shared/types'
+import { byName, natural } from '../../lib/natural'
 
 /**
  * Pure helpers behind the session tree: the flat list of visible rows (which drives rendering,
@@ -98,7 +99,7 @@ export function highlight(text: string, words: string[]): Segment[] {
 export function allTags(sessions: Session[]): { tag: string; count: number }[] {
   const n = new Map<string, number>()
   for (const s of sessions) for (const t of s.tags) n.set(t, (n.get(t) ?? 0) + 1)
-  return [...n].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+  return [...n].map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || natural(a.tag, b.tag))
 }
 
 // ------------------------------------------------------------------ rows
@@ -114,8 +115,6 @@ export interface RowsInput {
   /** Sessions with an open connection: Open connections lists them, so Recent does not (G14). */
   open?: ReadonlySet<string>
 }
-
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true })
 
 /**
  * The rows the tree shows, top to bottom. Without a filter: Favorites, Recent, then folders and
@@ -305,6 +304,35 @@ export function planMove(folders: Folder[], sessions: Session[], dragged: Entity
       return s && !coveredBy(s.folderId) && (s.folderId ?? null) !== target
     })
   return sessionIds.length || folderIds.length ? { sessionIds, folderIds } : null
+}
+
+/** The moves that put everything in `plan` back where it is now, one per folder it comes from (for Undo). */
+export function movesBack(folders: Folder[], sessions: Session[], plan: MovePlan): { folderId: string | null; items: MovePlan }[] {
+  const out = new Map<string | null, MovePlan>()
+  const from = (folderId: string | null) => {
+    if (!out.has(folderId)) out.set(folderId, { sessionIds: [], folderIds: [] })
+    return out.get(folderId)!
+  }
+  for (const s of sessions) if (plan.sessionIds.includes(s.id)) from(s.folderId ?? null).sessionIds.push(s.id)
+  for (const f of folders) if (plan.folderIds.includes(f.id)) from(f.parentId ?? null).folderIds.push(f.id)
+  return [...out].map(([folderId, items]) => ({ folderId, items }))
+}
+
+/**
+ * The saved order with `ids` back where `before` had them, and everything else as it is now (Undo after
+ * something else was reordered too). `folderOf` says who their neighbours are: only a folder's own order shows.
+ */
+export function orderPutBack(now: readonly string[], before: readonly string[], ids: readonly string[], folderOf: (id: string) => string | null | undefined): string[] {
+  const moved = new Set(ids)
+  const out = now.filter((id) => !moved.has(id))
+  for (const id of before.filter((x) => moved.has(x))) {
+    const near = before.filter((x) => folderOf(x) === folderOf(id))
+    const i = near.indexOf(id)
+    const prev = near.slice(0, i).findLast((x) => out.includes(x))
+    const next = near.slice(i + 1).find((x) => out.includes(x))
+    out.splice(prev !== undefined ? out.indexOf(prev) + 1 : next !== undefined ? out.indexOf(next) : out.length, 0, id)
+  }
+  return out
 }
 
 // ------------------------------------------------------------------ colors

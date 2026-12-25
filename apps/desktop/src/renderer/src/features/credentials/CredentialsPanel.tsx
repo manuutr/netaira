@@ -65,7 +65,7 @@ export function CredentialsPanel(): React.JSX.Element {
                   <span className="truncate font-medium">{c.name}</span>
                   <span className="truncate font-mono text-xs text-fg-subtle">{c.username || '(no username)'}</span>
                 </div>
-                <div className="truncate font-mono text-2xs text-fg-subtle">{detail(c)}</div>
+                <div className="truncate text-2xs text-fg-subtle">{detail(c)}</div>
               </div>
               <Badge>{c.usedBy ? `${c.usedBy} session${c.usedBy === 1 ? '' : 's'}` : 'unused'}</Badge>
               <Button

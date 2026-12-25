@@ -157,3 +157,13 @@ export function terminalOptions(s: Partial<Settings> | null | undefined): ITermi
     theme
   }
 }
+
+/**
+ * Bring a terminal to `next`, touching only what differs: xterm takes a new theme object, equal or not,
+ * as a change and measures its glyphs again, and saving any session re-applies every open terminal.
+ */
+export function applyOptions(term: { options: ITerminalOptions }, next: ITerminalOptions): void {
+  for (const k of Object.keys(next) as (keyof ITerminalOptions)[]) {
+    if (JSON.stringify(term.options[k]) !== JSON.stringify(next[k])) Object.assign(term.options, { [k]: next[k] })
+  }
+}

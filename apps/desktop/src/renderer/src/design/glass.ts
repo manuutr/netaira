@@ -24,10 +24,14 @@ export function glassOn(): boolean {
 
 const subscribe = (cb: () => void): (() => void) => {
   window.addEventListener('netaira:theme', cb)
-  return () => window.removeEventListener('netaira:theme', cb)
+  window.addEventListener('netaira:glass', cb)
+  return () => {
+    window.removeEventListener('netaira:theme', cb)
+    window.removeEventListener('netaira:glass', cb)
+  }
 }
 
-/** `glassOn()`, re-read when the theme changes. */
+/** `glassOn()`, re-read when the theme changes or glass steps down (glass-gpu.ts). */
 export function useGlass(): boolean {
   return useSyncExternalStore(subscribe, glassOn, () => false)
 }
@@ -63,4 +67,25 @@ export function glassControlsOn(): boolean {
 /** `glassControlsOn()`, re-read when the theme changes. */
 export function useGlassControls(): boolean {
   return useSyncExternalStore(subscribe, glassControlsOn, () => false)
+}
+
+/**
+ * The kit's switches and sliders draw with a renderer of their own, built with the first one shown:
+ * a WebGL context and its shaders, 80 ms in which the first Settings froze. Build it ahead, once the
+ * app has started and nobody is typing or clicking.
+ */
+export function warmGlassControls(): void {
+  let touched = performance.now()
+  const touch = (): void => void (touched = performance.now())
+  const inputs = ['keydown', 'pointerdown', 'wheel'] as const
+  for (const e of inputs) window.addEventListener(e, touch, { capture: true, passive: true })
+  const look = (): void => {
+    if (performance.now() - touched < 2000) return void setTimeout(look, 1000)
+    requestIdleCallback(() => {
+      for (const e of inputs) window.removeEventListener(e, touch, { capture: true })
+      if (!glassControlsOn()) return
+      void import('../components/liquid-glass/controls/glass/runtime').then(({ getGlassRuntime }) => requestIdleCallback(() => void getGlassRuntime()))
+    })
+  }
+  setTimeout(look, 3000)
 }

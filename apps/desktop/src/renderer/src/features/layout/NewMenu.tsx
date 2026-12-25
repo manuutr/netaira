@@ -2,7 +2,7 @@ import { ArrowDown, ArrowUp, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import { NEW_MENU_DEFAULT, type NewMenuItem, type NewMenuPrefs } from '@shared/ux'
-import { Button, Dialog, Kbd, MenuShortcut, Tooltip, cn } from '../../design'
+import { Checkbox, Button, Dialog, Kbd, MenuShortcut, Tooltip, cn } from '../../design'
 import { GlassButtonGroup, GlassButtonGroupItem } from '../../components/liquid-glass'
 import { GlassDropdownMenu, GlassDropdownMenuContent, GlassDropdownMenuItem, GlassDropdownMenuSeparator, GlassDropdownMenuTrigger } from '../../components/liquid-glass/glass-dropdown-menu'
 import { kbdLabel } from '../../design/Kbd'
@@ -173,7 +173,7 @@ function CustomizeNewMenu(): React.JSX.Element {
               }}
             >
               <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                <input type="checkbox" checked={on} onChange={(e) => toggle(id, e.target.checked)} className="size-3.5 accent-[var(--color-accent)]" />
+                <Checkbox checked={on} onChange={(e) => toggle(id, e.target.checked)} />
                 <span className={cn('truncate', on ? 'text-fg' : 'text-fg-subtle')}>{NEW_MENU_LABELS[id].replace(/…$/, '')}</span>
               </label>
               {keys && <Kbd keys={keys} />}

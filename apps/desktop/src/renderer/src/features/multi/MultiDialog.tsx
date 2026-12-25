@@ -7,6 +7,7 @@ import type { MultiPreviewRow, TargetSpec } from '@shared/productivity'
 import { compareOutputs, stripEcho } from '@shared/output-diff'
 import { Badge, Button, cn, ConfirmCheck, DataTable, Dialog, EmptyState, Input, Kbd, Segmented, SelectMenu, Toggle, useRovingList, Tooltip, PlatformChip, uiNum, CheckMark } from '../../design'
 import { sentence } from '../../lib/sentence'
+import { errorText } from '../../lib/errors'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { copyTicketReport } from '../../lib/command-evidence'
@@ -16,6 +17,8 @@ import { useUi } from '../../store'
 import { mergeTables } from './tables'
 import { attachRun, isFinal, subscribeMulti, useMulti, type TargetResult } from './store'
 import { parserSource } from '@netaira/parsers/match'
+import { natural } from '../../lib/natural'
+import { orSay } from '../../lib/report'
 
 type Kind = keyof Required<TargetSpec>
 
@@ -84,7 +87,7 @@ export function TargetPicker({ picked, onPick }: { picked: Required<TargetSpec>;
   const [q, setQ] = useState('')
   const f = q.trim().toLowerCase()
   const hit = (...t: string[]) => !f || t.some((x) => x.toLowerCase().includes(f))
-  const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort((a, b) => a.localeCompare(b))
+  const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort(natural)
   const items: PickItem[] = [
     ...tabs.filter((t) => hit(t.title)).map((t): PickItem => ({ kind: 'tabs', id: t.tabId, icon: <TerminalSquare />, label: t.title, hint: t.state === 'connected' ? undefined : t.state })),
     ...folders.filter((x) => hit(x.name)).map((x): PickItem => ({ kind: 'folders', id: x.id, icon: <FolderIcon />, label: x.name })),
@@ -143,15 +146,25 @@ export function TargetPicker({ picked, onPick }: { picked: Required<TargetSpec>;
   )
 }
 
-function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
+function Compose(): React.JSX.Element {
   const { mode, command, perPlatform, concurrency, picked, resolved, info } = useMulti()
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => input.current?.focus(), [mode])
-  // Resolve the picked groups to devices (in main) whenever the picks change.
+  const [refused, setRefused] = useState('')
+  // Resolve the picked groups to devices (in main) whenever the picks change. A refusal (too many devices)
+  // stays on screen until the picks change, and the devices of the last picks go.
   useEffect(() => {
     let live = true
+    setRefused('')
     if (!total(picked)) return void useMulti.setState({ resolved: [] })
-    window.netaira.multi.resolve(picked).then((r) => live && useMulti.setState({ resolved: r }), (e) => notifyError('Could not list the devices', e))
+    window.netaira.multi.resolve(picked).then(
+      (r) => live && useMulti.setState({ resolved: r }),
+      (e) => {
+        if (!live) return
+        useMulti.setState({ resolved: [] })
+        setRefused(errorText(e))
+      }
+    )
     return () => void (live = false)
   }, [picked])
   const excluded = resolved.filter((t) => t.excluded)
@@ -170,14 +183,6 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
             maxLength={4000}
             placeholder={mode === 'run' ? 'show interfaces status' : 'ntp server 10.0.0.1\nlogging host 10.0.0.5'}
             onChange={(e) => useMulti.setState({ command: e.target.value })}
-            onKeyDown={(e) => {
-              // The same chord the Preview button shows.
-              if (isShortcut(e.nativeEvent, 'Mod+Enter')) {
-                e.preventDefault()
-                e.stopPropagation()
-                onPreview()
-              }
-            }}
             className="mt-1 w-full resize-y rounded-md border border-line-input bg-term px-2.5 py-2 font-mono text-xs leading-[1.55] text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
           />
           <span className="mt-1 block text-2xs text-fg-subtle">
@@ -210,9 +215,10 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
         </div>
         <div className="min-h-0 flex-1 overflow-auto">
           <div className="sticky top-0 flex h-7 items-center justify-between gap-3 border-b border-line bg-overlay px-2.5 text-2xs text-fg-subtle">
-            <span className="shrink-0" data-testid="multi-count">{resolved.length ? `${resolved.length - excluded.length} device${resolved.length - excluded.length === 1 ? '' : 's'}` : 'No devices picked'}</span>
+            <span className="shrink-0" data-testid="multi-count">{resolved.length ? `${resolved.length - excluded.length} device${resolved.length - excluded.length === 1 ? '' : 's'}` : refused ? '' : 'No devices picked'}</span>
             <span className="min-w-0 truncate" title="Open tabs are reused; others connect in the background with their stored credentials">Open tabs are reused; others connect in the background with their stored credentials</span>
           </div>
+          {refused && <p role="alert" className="px-2.5 py-2 text-xs text-warn-ink">{sentence(refused)}</p>}
           {resolved.map((t) => (
             <div key={t.key} className="flex h-7 items-center gap-2 px-2.5 text-xs">
               <span className={cn('min-w-0 flex-1 truncate', t.excluded ? 'text-fg-subtle line-through' : 'text-fg')}>{t.name}</span>
@@ -423,7 +429,8 @@ function Results(): React.JSX.Element {
         <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-line px-2.5 text-2xs text-fg-subtle">
           <span className="font-medium text-fg-muted">Devices</span>
           <span className="shrink-0 tabular-nums" data-testid="multi-progress">
-            {done} of {rows.length} done
+            {/* Over, and not all of them answered: "3 of 3 done" hid the one that failed. */}
+            {done === rows.length && okRows.length < done ? `${okRows.length} of ${rows.length} answered` : `${done} of ${rows.length} done`}
           </span>
         </div>
         <div {...list.listProps} aria-label="Devices" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-1">
@@ -598,7 +605,7 @@ export function MultiDialog(): React.JSX.Element {
       const p = await window.netaira.multi.preview({ mode, targets: picked, command, ...(mode === 'run' ? { perPlatform } : {}) })
       useMulti.setState({ preview: p, step: 'preview' })
     } catch (e) {
-      notifyError('Could not preview', e)
+      notifyError('Could not preview the run', e)
     } finally {
       setBusy(false)
     }
@@ -613,14 +620,14 @@ export function MultiDialog(): React.JSX.Element {
       attachRun(runId)
     } catch (e) {
       useMulti.setState({ running: false, step: 'preview' })
-      notifyError('Could not start', e)
+      notifyError('Could not start the run', e)
     } finally {
       setBusy(false)
     }
   }
   const stop = () => {
     const id = useMulti.getState().runId
-    if (id) void window.netaira.multi.cancel(id)
+    if (id) void orSay('Could not stop the run', window.netaira.multi.cancel(id))
   }
   const copyReport = async () => {
     if (!preview) return
@@ -640,12 +647,29 @@ export function MultiDialog(): React.JSX.Element {
           output: result?.output
         }
       }))
-      toast('Run report copied')
+      toast.success('Run report copied')
     } catch (e) {
       notifyError('Could not copy the run report', e)
     }
   }
   const willRun = preview ? preview.counts.read + preview.counts.config : 0
+  // The preview takes the place of what had the focus. When all it sends is read-only, the next key is
+  // on Run; configuration never gets that: its tick and button are walked to.
+  const runButton = useRef<HTMLButtonElement>(null)
+  // The last command comes back selected, so that typing replaces it: a new one was added to its end.
+  // Only on opening; coming Back from the preview is for editing it.
+  useEffect(() => {
+    if (!open) return
+    const id = requestAnimationFrame(() => {
+      const box = document.activeElement
+      if (box instanceof HTMLTextAreaElement && box.closest('[data-testid=multi-dialog]')) box.select()
+    })
+    return () => cancelAnimationFrame(id)
+  }, [open])
+  const readsOnly = step === 'preview' && !busy && !!preview?.counts.read && !preview.counts.config && !preview.needsConfirm
+  useEffect(() => {
+    if (readsOnly) runButton.current?.focus()
+  }, [readsOnly])
   const previewWhy = busy ? undefined : !runnable ? 'Pick at least one device' : !command.trim() ? (mode === 'run' ? 'Type a show command' : 'Type the lines to send') : undefined
   const startWhy = busy || !preview ? undefined : !willRun ? 'No device can run this' : preview.needsConfirm && !confirm ? 'Tick the confirmation to send' : undefined
   const title = mode === 'run' ? 'Run on many devices' : 'Send to many devices'
@@ -690,7 +714,9 @@ export function MultiDialog(): React.JSX.Element {
             </Button>
             <Button variant="secondary" onClick={close}>Cancel</Button>
             {/* Configuration on many devices: the tick (ConfirmCheck) is the gate; the button keeps the approve style. Disruptive never goes to many. */}
-            <Button variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} disabledReason={startWhy ?? ''} onClick={() => void start()}>
+            <Button ref={runButton} variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} disabledReason={startWhy ?? ''} onClick={() => void start()}
+              // The key that asked for the preview, still held, must not start the run.
+              onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault() }}>
               <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
             </Button>
           </>
@@ -714,8 +740,15 @@ export function MultiDialog(): React.JSX.Element {
       }
     >
       {step === 'results' && <ViewerGrip dialog />}
-      <div className={cn('flex min-h-0 flex-col', step === 'results' ? 'flex-1' : 'h-[min(540px,calc(65vh-2rem))]')} data-testid="multi-dialog" data-step={step}>
-        {step === 'compose' && <Compose onPreview={() => void doPreview()} />}
+      <div className={cn('flex min-h-0 flex-col', step === 'results' ? 'flex-1' : 'h-[min(540px,calc(65vh-2rem))]')} data-testid="multi-dialog" data-step={step}
+        onKeyDown={(e) => {
+          // The chord the Preview button shows, from anywhere in the step: also right after picking devices.
+          if (step !== 'compose' || !isShortcut(e.nativeEvent, 'Mod+Enter')) return
+          e.preventDefault()
+          e.stopPropagation()
+          if (!busy && command.trim() && runnable) void doPreview()
+        }}>
+        {step === 'compose' && <Compose />}
         {step === 'preview' && preview && <PreviewTable confirm={confirm} setConfirm={setConfirm} />}
         {step === 'results' && <Results />}
       </div>

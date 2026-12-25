@@ -3,9 +3,10 @@ import type { Settings } from '@shared/types'
 
 /** F2: a question asked before any provider is connected is kept and sent once one is. */
 
+const cancel = vi.fn(async () => {})
 const run = vi.fn(async () => ({ runId: 'run-1' }))
 vi.stubGlobal('window', {
-  netaira: { agent: { run, onEvent: () => () => {}, reset: async () => {}, cancel: async () => {}, decide: async () => {} }, workspaceChat: { onProgress: () => () => {} } },
+  netaira: { agent: { run, onEvent: () => () => {}, reset: async () => {}, cancel, decide: async () => {} }, workspaceChat: { onProgress: () => () => {} } },
   addEventListener: () => {},
   removeEventListener: () => {}
 })
@@ -47,5 +48,15 @@ describe('AI question queue', () => {
     useUi.setState({ settings: settings(true) })
     await useAi.getState().ask('t2', 'show me errors', 'sel')
     expect(run).toHaveBeenCalledWith({ tabId: 't2', prompt: 'show me errors', selection: 'sel' })
+  })
+
+  it('a Stop that failed is not remembered as one: the run goes on', async () => {
+    useUi.setState({ settings: settings(true) })
+    await useAi.getState().ask('t3', 'show me errors')
+    cancel.mockRejectedValueOnce(new Error('no answer'))
+    useAi.getState().cancel('t3')
+    expect(useAi.getState().byTab['t3']!.stopAsked).toBe(true)
+    await vi.waitFor(() => expect(useAi.getState().byTab['t3']!.stopAsked).toBeUndefined())
+    expect(useAi.getState().byTab['t3']!.runId).toBe('run-1')
   })
 })

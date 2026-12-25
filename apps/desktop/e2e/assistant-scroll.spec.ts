@@ -73,6 +73,8 @@ test('a streaming answer is formatted as it arrives, and Jump to latest brings a
   // From the keyboard: the pill is reachable, and the keyboard goes on to the question.
   hop.llm.ollama.script.push({ text: ANSWER(3), tokenMs: 30 })
   await composer.fill('once more')
+  // The last words show just before the run ends, and Enter waits for that.
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
   await composer.press('Enter')
   await expect(page.locator('[data-entry="assistant"]').last()).toContainText('Answer 3')
   await scrollUp(log)

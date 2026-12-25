@@ -3,7 +3,7 @@ import { Check, CircleAlert, Cloud, HardDrive, Loader2, Server, TriangleAlert } 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { INSECURE_ENDPOINT_WARNING, isInsecureEndpoint, isLoopbackEndpoint, normalizeEndpoint, ollamaHostLabel } from '@shared/ollama'
 import { ANTHROPIC_MODELS, type AiTestResult, type OllamaModel, type OllamaModelsResult, type Settings } from '@shared/types'
-import { cn, type SelectOption } from '../../design'
+import { Checkbox, cn, type SelectOption } from '../../design'
 
 /** Shared by the panel's connect card and Settings → Assistant. */
 
@@ -121,10 +121,7 @@ export function EndpointNotice({ endpoint, acked, onAck, className }: { endpoint
         </span>
       </p>
       {insecure && (
-        <label className="flex items-center gap-1.5 text-fg-muted">
-          <input type="checkbox" className="accent-[var(--c-accent)]" checked={acked} onChange={(ev) => onAck(ev.target.checked)} />
-          I understand: send device output to {e} without encryption
-        </label>
+        <Checkbox className="text-2xs" checked={acked} onChange={(ev) => onAck(ev.target.checked)} label={<>I understand: send device output to {e} without encryption</>} />
       )}
     </div>
   )
@@ -150,4 +147,18 @@ export function providerLabel(s: Settings): { icon: React.JSX.Element; text: str
   const model = modelFor(s.aiProvider, s)
   const m = s.aiProvider === 'anthropic' ? ANTHROPIC_MODELS.find((x) => x.id === model) : undefined
   return { icon: <Cloud className="size-3" />, text: (m?.label ?? model).replace(/^Claude /, ''), title: `${cloud.label} ${m?.label ?? model} (cloud)` }
+}
+
+/**
+ * "Connect a model" was pressed: that button leaves, and the form takes the keyboard it had. The form
+ * may be on screen already, or still on its way. Never taken from somewhere else (the terminal).
+ */
+export function focusModelSetup(frames = 60): void {
+  requestAnimationFrame(() => {
+    const now = document.activeElement
+    if (now?.closest('form[aria-label="Connect a model"]')) return
+    if (!now || now === document.body)
+      [...document.querySelectorAll<HTMLElement>('form[aria-label="Connect a model"] [role=radio][aria-checked=true]')].find((r) => r.checkVisibility())?.focus()
+    if (frames > 0) focusModelSetup(frames - 1)
+  })
 }

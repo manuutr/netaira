@@ -49,7 +49,7 @@ test('highlight rules: validate, preview, paint the terminal over the built-in c
   await pattern.fill('Ethernet1/0/\\d')
   await expect(err).toHaveCount(0)
   await editor.getByLabel('Rule 1 background').selectOption('yellow')
-  await editor.getByLabel('Rule 1 colour').selectOption('black')
+  await editor.getByLabel('Rule 1 color').selectOption('black')
   const preview = dlg.locator('[data-rule-preview]')
   await dlg.getByLabel('Preview text').fill('GigabitEthernet1/0/1 is up')
   await expect(preview.locator('span', { hasText: /^Ethernet1\/0\/1$/ })).toHaveCSS('background-color', /rgb/)

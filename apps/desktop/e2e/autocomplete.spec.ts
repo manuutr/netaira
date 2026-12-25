@@ -89,6 +89,8 @@ test('no ghost where it must not be: config mode follows the prompt; off in Sett
   await echoed(hop.termText, /(core-sw1#\s*\n){20}/)
   await page.keyboard.type('sh')
   await expect.poll(ghostText(page)).toBe('ow')
+  // xterm drops a scroll made in the same frame as new output (1.9.8 did too): let the echo be drawn.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))))
   await page.evaluate(() => (window as unknown as { __netairaTest: { scroll: (n: number) => void } }).__netairaTest.scroll(-3))
   // xterm scrolls over several frames when smooth scrolling is on.
   await expect(page.getByRole('button', { name: /^Jump to bottom/ })).toBeVisible()

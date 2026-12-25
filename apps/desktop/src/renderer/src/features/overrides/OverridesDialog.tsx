@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { resolveOverrides, type HostOverrides, type OverrideKey } from '@shared/ux'
 import type { Settings } from '@shared/types'
 import { Button, cn, Dialog, Input, Segmented, Select } from '../../design'
 import { notifyError } from '../../lib/connect'
+import { useUnsaved } from '../../lib/unsaved'
 import { openSettings } from '../../lib/settings-nav'
 import { useUi } from '../../store'
 import { Toggle } from '../settings/parts'
@@ -67,15 +68,22 @@ export function OverridesDialog(): React.JSX.Element | null {
   const custom = useThemes((s) => s.list)
   const ruleSets = allSets(useHighlightRules((s) => s.list))
   const [draft, setDraft] = useState<HostOverrides>({})
+  /** What it opened with; key order does not count (a value taken off and put back). */
+  const opened = useRef('')
+  const plain = (o: HostOverrides) => JSON.stringify(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)))
 
   const session = target?.scope === 'session' ? sessions.find((s) => s.id === target.id) : undefined
   const folder = target?.scope === 'folder' ? folders.find((f) => f.id === target.id) : undefined
   useEffect(() => {
     if (!target) return
-    setDraft({ ...(target.scope === 'session' ? store.sessions[target.id] : store.folders[target.id]) })
+    const own = { ...(target.scope === 'session' ? store.sessions[target.id] : store.folders[target.id]) }
+    opened.current = plain(own)
+    setDraft(own)
     // Load once per open; later store changes are this dialog's own saves.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target])
+
+  const leave = useUnsaved(!!target && plain(draft) !== opened.current, `the overrides for ${session?.name ?? folder?.name ?? ''}`)
 
   if (!target || !settings || (!session && !folder)) return null
   const close = () => useOverridesDialog.setState({ target: null })
@@ -167,7 +175,7 @@ export function OverridesDialog(): React.JSX.Element | null {
   return (
     <Dialog
       open
-      onOpenChange={(o) => !o && close()}
+      onOpenChange={(o) => !o && leave(close)}
       title={`Overrides for ${name}`}
       description={folder ? 'Set here, a value applies to every session in this folder and its subfolders, unless one sets its own.' : 'Set here, a value applies to this session only.'}
       className="w-[min(600px,94vw)]"
@@ -188,14 +196,14 @@ export function OverridesDialog(): React.JSX.Element | null {
       <div data-overrides={target.scope} className="-mx-1">
         {(['Terminal', 'Connection', 'Paste'] as const).map((g) => (
           <section key={g} className="pb-2">
-            <h3 className="grid grid-cols-[136px_40px_minmax(0,1fr)] gap-x-3 px-1 pb-1 pt-1 text-xs font-medium text-fg-muted">
+            <h3 className="grid grid-cols-[136px_52px_minmax(0,1fr)] gap-x-3 px-1 pb-1 pt-1 text-xs font-medium text-fg-muted">
               <span>{g}</span>
               {g === 'Terminal' && <span className="whitespace-nowrap text-2xs font-normal text-fg-subtle">Set here</span>}
             </h3>
             {defs
               .filter((d) => d.group === g)
               .map((d) => (
-                <div key={d.key} data-override={d.key} className="grid min-h-8 grid-cols-[136px_40px_minmax(0,1fr)] items-center gap-x-3 rounded px-1 py-0.5 hover:bg-hover">
+                <div key={d.key} data-override={d.key} className="grid min-h-8 grid-cols-[136px_52px_minmax(0,1fr)] items-center gap-x-3 rounded px-1 py-0.5 hover:bg-hover">
                   <span className={cn('truncate text-sm', on(d.key) ? 'text-fg' : 'text-fg-muted')}>{d.label}</span>
                   <Toggle label={`Override ${d.label.toLowerCase()}`} checked={on(d.key)} onChange={(v) => toggle(d.key, v)} />
                   <div className="flex min-w-0 items-center gap-2">
@@ -213,7 +221,7 @@ export function OverridesDialog(): React.JSX.Element | null {
         ))}
         <p className="px-1 pt-1 text-2xs text-fg-subtle">
           Terminal settings apply to open tabs at once, paste settings from the next paste, connection settings on the next connect. Global values:{' '}
-          <button type="button" className="text-accent hover:underline" onClick={() => (close(), openSettings('terminal'))}>
+          <button type="button" className="text-accent hover:underline" onClick={() => leave(() => (close(), openSettings('terminal')))}>
             Settings
           </button>
           .

@@ -75,7 +75,7 @@ describe('highlightLine', () => {
   it("a host notice in the same chunk as device output does not turn colouring off (round 3)", () => {
     const out: string[] = []
     const h = new StreamHighlighter((x) => out.push(x), () => true)
-    const notice = '\r\x1b[2K\x1b[2m[netaira] Paste stopped at line 2 (show bogus): % Invalid input detected at \'^\' marker. 2 of 4 lines sent.\x1b[0m\r\n'
+    const notice = '\r\x1b[2K\x1b[90m[netaira] Paste stopped at line 2 (show bogus): % Invalid input detected at \'^\' marker. 2 of 4 lines sent.\x1b[0m\r\n'
     h.push("core-sw1#show bogus\r\n             ^\r\n% Invalid input detected at '^' marker.\r\n" + notice + 'core-sw1#')
     const all = out.join('')
     expect(all).toMatch(/\x1b\[31m% Invalid input/)

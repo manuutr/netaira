@@ -5,7 +5,8 @@ import { askConfirm } from '../../lib/confirm'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
-import { Row } from './parts'
+import { RowEnd, Row } from './parts'
+import { orSay } from '../../lib/report'
 
 /** The local MCP server's state, kept fresh from main's pushes (status bar and this section). */
 export function useMcpStatus(): McpStatus | null {
@@ -66,8 +67,7 @@ export function AgentAccessSection(): React.JSX.Element {
   return (
     <>
       <Row k="mcpServer" label="Agent access" hint="Outside agents (Claude Code, Codex and other MCP clients) use your open sessions through Netaira: reads pass the guard, changes become cards you approve, and everything is in the audit log.">
-        <div className="flex items-center gap-2">
-          <Toggle label="Agent access" checked={st.enabled && !blocked} disabled={blocked} onChange={(v) => void turn(v)} />
+        <RowEnd>
           {blocked ? (
             <span className="text-xs text-fg-muted">{st.blocked}</span>
           ) : st.listening ? (
@@ -75,7 +75,8 @@ export function AgentAccessSection(): React.JSX.Element {
           ) : st.enabled && !st.hasToken ? (
             <span className="text-xs text-fg-muted">Make a token to start.</span>
           ) : null}
-        </div>
+          <Toggle label="Agent access" checked={st.enabled && !blocked} disabled={blocked} onChange={(v) => void turn(v)} />
+        </RowEnd>
         {st.error && <p className="mt-1 text-xs text-danger">{st.error}</p>}
       </Row>
       {st.enabled && !blocked && (
@@ -89,7 +90,7 @@ export function AgentAccessSection(): React.JSX.Element {
                 Copy MCP JSON
               </Button>
               {st.hasToken && (
-                <Button size="sm" variant="ghost" onClick={() => void window.netaira.mcp.revoke().then(() => toast('Token revoked; connected agents are cut off'))}>
+                <Button size="sm" variant="ghost" onClick={() => void orSay('Could not revoke the token', window.netaira.mcp.revoke().then(() => toast('Token revoked; connected agents are cut off')))}>
                   Revoke token
                 </Button>
               )}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ACCOUNTS, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import { Button } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
+import { orSay } from '../../lib/report'
 
 /**
  * The verification page as text with a Copy button: opening a browser can fail (WSL without a
@@ -72,9 +73,9 @@ export function AccountSignIn({ provider, onUse }: { provider: AccountProvider; 
     <div className="flex flex-wrap items-center gap-2">
       {(state.phase === 'idle' || state.phase === 'error') && <>
         <Button variant="primary" disabled={pending} onClick={() => void act('start')}>Sign in with {client.label}</Button>
-        <Button variant="ghost" onClick={() => void window.netaira.links.open(client.install)}>Install {client.client}</Button>
+        <Button variant="ghost" onClick={() => void orSay('Could not open the link', window.netaira.links.open(client.install))}>Install {client.client}</Button>
       </>}
-      {state.phase === 'authorize' && <Button variant="primary" onClick={() => void window.netaira.links.open(state.verificationUrl)}>Open verification page</Button>}
+      {state.phase === 'authorize' && <Button variant="primary" onClick={() => void orSay('Could not open the link', window.netaira.links.open(state.verificationUrl))}>Open verification page</Button>}
       {(state.phase === 'starting' || state.phase === 'authorize') && <Button disabled={pending} onClick={() => void act('cancel')}>Cancel sign-in</Button>}
       {state.phase === 'connected' && <>
         {onUse && <Button variant="primary" onClick={onUse}>Use {client.label}</Button>}

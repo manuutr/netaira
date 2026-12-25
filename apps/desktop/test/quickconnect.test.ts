@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endpoint, parseQuickConnect, quickMatches, quickSessionInput, type QuickTarget } from '../src/renderer/src/lib/quickconnect'
+import { endpoint, hostParts, parseQuickConnect, quickMatches, quickSessionInput, type QuickTarget } from '../src/renderer/src/lib/quickconnect'
 
 const ok = (s: string): QuickTarget => {
   const r = parseQuickConnect(s)
@@ -146,4 +146,22 @@ it('formats IPv6 and serial sessions consistently across connection pickers', ()
 it('limits saved suggestions after excluding temporary connections', () => {
   const rows = Array.from({ length: 6 }, (_, i) => ({ name: 'lab-' + i, host: 'localhost', port: 22, username: '', ephemeral: i === 0 }))
   expect(quickMatches('lab', rows, []).sessions).toEqual(rows.slice(1, 5))
+})
+
+describe('hostParts: an address typed whole into a Host field', () => {
+  it('leaves a plain host alone, IPv6 too', () => {
+    for (const h of ['', '10.0.0.1', 'core-sw1.lab', ' core-sw1 ', '2001:db8::1']) expect(hostParts(h)).toBeNull()
+  })
+  it('splits the user, port and protocol from the host, and says only what was typed', () => {
+    expect(hostParts('admin@10.0.0.1:2222')).toEqual({ ok: true, protocol: 'ssh', host: '10.0.0.1', username: 'admin', port: 2222 })
+    expect(hostParts('admin@core-sw1')).toEqual({ ok: true, protocol: 'ssh', host: 'core-sw1', username: 'admin' })
+    expect(hostParts('10.0.0.1:22')).toEqual({ ok: true, protocol: 'ssh', host: '10.0.0.1', port: 22 })
+    expect(hostParts('telnet://10.0.0.1')).toEqual({ ok: true, protocol: 'telnet', host: '10.0.0.1', port: 23 })
+    expect(hostParts('[2001:db8::1]:2222')).toEqual({ ok: true, protocol: 'ssh', host: '2001:db8::1', port: 2222 })
+  })
+  it('says why an address is wrong instead of saving it', () => {
+    expect(hostParts('admin@10.0.0.300')).toMatchObject({ ok: false })
+    expect(hostParts('10.0.0.1:99999')).toMatchObject({ ok: false })
+    expect(hostParts('10.0.0.1/24')).toMatchObject({ ok: false })
+  })
 })

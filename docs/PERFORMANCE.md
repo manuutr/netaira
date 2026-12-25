@@ -44,6 +44,7 @@ main, fill rates) are shown but never flagged.
 | throughput | One tab runs `bench flood`: plain 50 MB, ANSI-heavy 20 MB (256-colour, truecolour, bold/underline/inverse) and 20 MB of debug lines, each 3 times, on WebGL (`NETAIRA_GPU=1`) and DOM. Bytes/s counted in the page; a rAF recorder gives frame p50/p95/p99 and dropped frames; `longtask` and `long-animation-frame` observers give the long tasks. |
 | scroll | Scrollback 110k, filled with `bench lines 100000`, then 400 frames of fling (60 lines per frame) and 400 random jumps. With `BENCH_SCROLL_TABS=10` the harness verifies ten live sessions, toggles the assistant and palette four times, and reports the first cycle separately. The WebGL first-cycle target is a 17 ms p95 frame interval. The benchmark also records the terminal’s graphics adapter and Chromium rasterization mode. |
 | memory | Idle, then 20 tabs × `bench lines 10000 ansi`. RSS per process from `app.getAppMetrics()` (main, renderer, session host, GPU) plus the JS heap. Then the periodic scrollback save is fired on every tab, and the bench records the long tasks, worst frame, longest single task and main's event-loop delay. |
+| incident | 20 tabs × 10k lines, one flooding out of sight, Aira streaming: 3 variants (glass, no glass, DOM), at full speed and with a 4× slower CPU. Key → echo, frames while the palette, Aira, Settings and a new tab open, memory, and glass time per frame. |
 | latency | Capture-phase keydown → the echo parsed by xterm → the next frame painted, 40 keys. Split into recv (echo at the renderer) and parsed. Idle, and while another tab floods. |
 | hot paths | Min of 15 runs: redaction of a 1 MB config, `cleanTerminalText` on 1 MB (ANSI and plain), TextFSM on simulator outputs (warm, cold first parse as info, a 4000-row table), guard classify µs per command (IOS and EOS). |
 | selfcheck | The recorder sees a forced long task and rAF runs at ~16.7 ms (catches a throttled window). |
@@ -106,6 +107,101 @@ marker check and avoiding string cleanup for ordinary secret values brought that
 the same machine. Both versions produced identical output and counted 7,467 replacements. The
 benchmark takes the fastest of 15 warmed measurements in each run. [Hot-path benchmark](../bench/specs/hotpaths.bench.ts).
 
+## Incident
+
+The case that matters: 20 tabs with 10,000 lines each, one of them flooding out of sight, Aira
+answering, glass on, and someone typing (`bench/specs/incident.bench.ts`). Before is 1.9.8, after is
+the incident-speed work (unreleased). Median of three runs each, in one night, on native Windows 11:
+i9-14900K, RTX 4090 (ANGLE, Direct3D 11), about 196 Hz. That machine is the one of record here. Under WSLg
+frames stay at 50 to 67 ms whatever the app does, so the surface targets cannot be judged there.
+
+| Metric (Windows) | Target | Before | After |
+| --- | --- | ---: | ---: |
+| Key → echo p95, another tab flooding: WebGL with glass | ≤ 50 ms | 73.7 ms | **18.8 ms** |
+| WebGL without glass / DOM | ≤ 50 ms | 68.4 / 59.9 ms | **19.5 / 19.3 ms** |
+| Opening the palette, Aira, Settings, a new tab: worst frame p95, glass | ≤ 20 ms | 50.0 ms | **16.7 ms** |
+| the same without glass / DOM | ≤ 20 ms | 33.3 / 33.3 ms | **16.7 / 16.7 ms** |
+| Memory, 20 tabs × 10k lines (memory bench) | ≤ 1500 MB | 1588 MB | **1193 MB** |
+| Memory at the start of the incident: glass / no glass / DOM | ≤ 1500 MB | 1594 / 1485 / 1561 MB | **1273 / 1194 / 1368 MB** |
+| Worst frame during a scrollback save | ≤ 50 ms | 40.9 ms | **7.3 ms** |
+| Output of the flooding tab nobody is looking at, while typing (glass) | | 26.1 MB/s | 5.1 MB/s |
+
+Linux: `bench:compare`'s own figures, the best run where a bench repeats (before: three runs of the
+latency and memory benches; after: one run of latency, three of memory).
+
+| Metric (Linux, WSL2) | Target | Before | After |
+| --- | --- | ---: | ---: |
+| Key → echo p95, another tab flooding: WebGL / DOM | ≤ 50 ms | 63.3 / 54.0 ms | **14.7 / 14.7 ms** |
+| Memory, 20 tabs × 10k lines | ≤ 1500 MB | 1980 MB | **1318 MB** |
+| Worst frame during a scrollback save | ≤ 50 ms | 83.4 ms | **16.8 ms** |
+| Longest pause of the main process during those saves (medians 8.5 and 13.9 ms) | | 7.9 ms | 12.0 ms |
+| Flood on screen, WebGL: plain / ANSI / debug | within 15 % | 38.6 / 37.4 / 45.7 MB/s | 42.3 / 40.6 / 46.5 MB/s |
+| DOM: plain / ANSI / debug | within 15 % | 38.5 / 30.0 / 43.8 MB/s | 41.2 / 27.2 / 44.5 MB/s |
+| Startup, packaged: first / returning launch → palette | within 15 % | 727 / 736 ms | 670 / 685 ms |
+| Scroll, fling and jump p95 | within 15 % | 16.8 ms | 16.8 ms |
+
+Frames of an opening surface are counted as a 60 Hz screen shows them (`at60Hz`, bench/lib.ts), so
+16.7 ms means that no refresh was missed.
+
+What it costs:
+
+- **A hidden flood is slower**: 5 MB/s instead of 26 to 40. Hidden terminals share 18 % of the thread's
+  time. Nothing is dropped, the device is paused instead, and a tab gets everything it is owed as soon as it is shown.
+- **The main process pauses 4 to 6 ms longer** while 20 saves land, on Linux only. No frame shows it.
+
+### What changed
+
+| Fix | Before | After |
+| --- | ---: | ---: |
+| The window handed to the renderer is checked inside a batch, not after it (`session-host/tab.ts`). A resumed channel handed over megabytes at once. | backlog 5.2 MB; key p95 68 ms (WebGL), 57 ms (DOM) | 0.5 MB (1 MB since, see below); 43 and 32 ms |
+| Hidden terminals share a small part of the thread (`lib/output-feed.ts`). | key p95 43 / 32 ms | 18 / 20 ms |
+| Aira's streamed words are applied in batches (`features/ai/event-batch.ts`). | key p95 57 ms | 35 ms |
+| A hidden terminal draws no selection and measures no glyphs (`lib/xterm-paused.ts`). Windows, 4× slower CPU, glass. | key p50 170 ms | 57 ms |
+| Opening a tab no longer re-themes the others (`features/terminal/theme.ts`). | 193 ms busy | about 100 ms |
+| Hidden history is kept packed (`lib/cold-lines.ts`), and hidden tabs give their GPU context back at once (`lib/gl-contexts.ts`). | 2210 MB | about 1320 MB |
+| Saves are serialized in slices over idle time (`lib/serialize-slices.ts`, from the MIT-licensed xterm addon). | frame 83 ms | 16.8 ms |
+
+Tried and reverted:
+
+- **Packing in spaced slices**, to break up 13 to 34 ms stretches of packing. Packing fell behind 20
+  tabs (1391 → 1628 MB with glass) and no surface opened faster.
+- **A 512 KB window.** It is acknowledged about once a frame, so it held every flood on screen at 30 MB/s, 17 to
+  37 % under 1.9.8. It is 1 MB now; 2 MB gained nothing more.
+
+A 30-minute soak (10 tabs, 103 faults) ended with every tab recovered after each one. The renderer's memory
+slope was 22 MB/h (limit 40), level at about 350 MB in the last three fifths. Ten minutes are too short to judge it: that run
+read 85 MB/h from the dips alone.
+
+### Glass
+
+Glass is timed on every frame it draws. Same Windows machine, medians of three runs:
+
+| CPU | Glass per frame p50 / p95 | Frames over 8 ms | Key p95, glass / no glass | Glass afterwards |
+| --- | ---: | ---: | ---: | --- |
+| full speed | 2.2 / 3.5 ms | 0.5 % | 18.8 / 19.5 ms | stays on |
+| 2× slower | 5.1 / 7.8 ms | 3.8 % | 24.1 / 23.7 ms | stays on |
+| 4× slower | 12.6 / 14.7 ms | 94 % | 47.4 / 42.4 ms ¹ | turned itself off |
+
+¹ This one moves from run to run, on both sides of 50 ms. Three builds in one night gave 48.8 (a single
+run), 55.7 and 47.4 ms (medians of three) with glass, and 42.2, 45.0 and 42.4 ms without it.
+
+At 2× slower, opening Aira takes 33 ms p95 and a new tab 67 ms, the same with and without glass.
+
+When 15 of the last 60 glass frames take over 8 ms, glass turns off by itself for the rest of the
+session and surfaces keep their plain look (`design/glass-budget.ts`). At 4× slower, 1.9.8 took 580 ms for a key.
+
+At 4× slower the surfaces still miss 20 ms: 33 to 117 ms p95 with glass and 33 to 167 ms without
+(183 to 433 ms before). Glass is not what holds them back there.
+
+### Compared with the old baseline
+
+`bench/baseline.json` is from 0.7. 1.9.8 was already behind it before this work: startup by 45 to 69 %
+and floods by 21 to 30 %. This work was judged against 1.9.8 (`2026-12-24-before-raw`,
+`2026-12-25-before`), and the baseline is left as it is, so `bench:compare` keeps showing that gap.
+
+Results: `2026-12-25-win-before3`, `-win-before-mem`, `-win-after`, `-win-after-mem`, `-win-half` (Windows) and
+`2026-12-25-after`, `-after-mem` (Linux).
+
 ## Fixes (Phase 8)
 
 | Fix | Before | After |
@@ -129,15 +225,8 @@ Looked at and left alone, because they measured fine:
 
 ## Targets missed
 
-- **Latency while another tab floods** (p95 56.6 ms WebGL, 79.5 ms DOM, target 50). The flooding
-  tab's parsing shares the renderer thread. The p50 (45 ms) is now under target. Next step: cap how
-  much xterm parses per frame for background tabs.
-- **Memory, 20 tabs × 10k lines** (1778 MB, target 1500). The renderer holds about 50 MB per tab
-  for xterm buffers with ANSI attributes. Next step: a lower default scrollback for background
-  tabs, or trimming hidden buffers.
-- **Worst frame during a scrollback save** (117 ms, target 50). One save is one synchronous
-  `SerializeAddon.serialize` of 5000 lines, about 60–120 ms. Next step: serialize in row ranges
-  across idle periods, or only the rows added since the last save.
+The three missed in 0.7 (typing beside a flood, memory with 20 tabs, the worst frame during a save) are met since
+the incident work above. Open: surfaces opening on a CPU four times slower.
 
 ## Noise
 

@@ -1,4 +1,4 @@
-import { MOD, expect, launchNetaira, showSessions, termTextOf, test } from './fixtures'
+import { MOD, expect, launchNetaira, showSessions, sizeWindow, termTextOf, test } from './fixtures'
 import { rmSync } from 'node:fs'
 
 const prompt = /core-sw1#\s*$/
@@ -108,9 +108,9 @@ test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip set
     // One place to add a host: the launcher's Connection actions. The step points there instead
     // of repeating them (1.9.1).
     await expect(steps.getByRole('button', { name: /Add host|Import/ })).toHaveCount(0)
-    await expect(steps).toContainText('Try the lab, or add a host')
+    await expect(steps).toContainText('Try the lab, or add a session')
     // An option in the plain launcher, a button in the glass one (design/glass-gpu.ts).
-    await page.locator('[data-launcher]').getByText('New host…', { exact: true }).click()
+    await page.locator('[data-launcher]').getByText('New session…', { exact: true }).click()
     const dlg = page.getByRole('dialog', { name: 'New session' })
     await dlg.getByPlaceholder('core-sw1').fill('edge-lab')
     await dlg.getByPlaceholder('10.0.0.1 or hostname').fill('192.0.2.10')
@@ -173,7 +173,7 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     await dlg.getByLabel('Show command').fill('show version')
     await dlg.getByRole('button', { name: /^Preview/ }).click()
     await dlg.getByRole('button', { name: /^Run on/ }).click()
-    await expect(dlg.getByTestId('multi-progress')).toHaveText('5 of 5 done', { timeout: 30_000 })
+    await expect(dlg.getByTestId('multi-progress')).toHaveText('4 of 5 answered', { timeout: 30_000 })
     await page.keyboard.press('Escape')
     await expect(list).toContainText('3 of 4')
 
@@ -237,5 +237,20 @@ test('first run: Ask Aira in step 3 opens her panel with the composer ready, and
   } finally {
     await app.close()
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Meet Aira in the narrowest sidebar: both buttons are whole', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 900, 600)
+  await hop.connect('core-sw1')
+  await showSessions(page)
+  const card = page.locator('[data-meet-aira-card]')
+  await expect(card).toBeVisible()
+  await page.waitForTimeout(400)
+  const right = (await card.boundingBox())!
+  for (const name of ['Ask Aira', 'Done']) {
+    const b = (await card.getByRole('button', { name, exact: true }).boundingBox())!
+    expect(b.x + b.width).toBeLessThanOrEqual(right.x + right.width - 4)
   }
 })

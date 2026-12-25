@@ -8,6 +8,7 @@ import { toast } from '../../lib/notify'
 import { SESSION_COLORS, type Session, type SessionColor } from '@shared/types'
 import { Button, cn, CountBadge, EmptyState, Loading, Input, PanelHeader, Tooltip } from '../../design'
 import { useListMotion } from '../../design/useListMotion'
+import { rowSlots, useRowWindow } from '../../lib/row-window'
 import { FocusFrame } from '../../design/FocusFrame'
 import { SessionStatusWithUnsaved } from '../layout/StatusGlyph'
 import { openImport } from '../import/store'
@@ -24,6 +25,8 @@ import { useUi } from '../../store'
 import { COLOR_CLASS } from './colors'
 import {
   allTags,
+  movesBack,
+  orderPutBack,
   highlight,
   dropFolder,
   entityOrder,
@@ -50,6 +53,7 @@ import { Checklist } from '../onboarding/Checklist'
 import { askTags } from './TagsDialog'
 import { openOverrides } from '../overrides/OverridesDialog'
 import { ago, fmtWhen } from '../../lib/time'
+import { orSay } from '../../lib/report'
 
 
 /**
@@ -129,6 +133,66 @@ export function TagChip({ tag, active, words, onClick }: { tag: string; active?:
   )
 }
 
+const tagAction = 'h-5 cursor-default rounded-[3px] px-1 text-2xs text-fg-subtle hover:text-fg'
+
+/** The tags in use: two whole rows, and past that a button that says how many there are. Tags in the filter come first. */
+function TagFilter({ tags, on, onToggle, onClear }: { tags: string[]; on: (tag: string) => boolean; onToggle: (tag: string) => void; onClear?: () => void }): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  const [all, setAll] = useState(false)
+  const [more, setMore] = useState(false)
+  const key = tags.join('\n')
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    // Two rows of 20 px chips and the gap between them.
+    const check = () => setMore(el.scrollHeight > 46)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [key])
+  // Only while collapsed: expanded, a chip must not jump away from the pointer that pressed it.
+  const shown = more && !all ? [...tags.filter(on), ...tags.filter((t) => !on(t))] : tags
+  // Collapsed, tabbing scrolls the box to a chip it hides. A pressed chip moves, so follow it; once focus leaves, back to the top.
+  const order = shown.join('\n')
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || all) return
+    el.scrollTop = 0
+    const chip = el.querySelector(':focus-visible')
+    if (chip) el.scrollTop = Math.max(0, chip.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)
+  }, [order, all])
+  return (
+    <div role="group" aria-label="Filter by tag" data-tag-filter className="shrink-0 px-2 pt-2">
+      <div ref={box} onBlur={(e) => { if (!all && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.scrollTop = 0 }} className={cn('flex flex-wrap gap-1', all ? 'max-h-40 overflow-y-auto' : 'max-h-11 overflow-hidden')}>
+        {shown.map((tag) => (
+          <TagChip key={tag} tag={tag} active={on(tag)} onClick={() => onToggle(tag)} />
+        ))}
+      </div>
+      {(more || onClear) && (
+        <div className="flex gap-1 pt-1">
+          {more && (
+            <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={cn(tagAction, '-ml-1')}>
+              {all ? 'Show fewer' : `Show all ${tags.length} tags`}
+            </button>
+          )}
+          {onClear && (
+            <button type="button" onClick={onClear} className={cn(tagAction, !more && '-ml-1')}>
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Every row takes 28 px: h-7, or a section's h-6 and its 4 px margin. */
+const ROW_HEIGHT = 28
+/** A drag this close (px) to the list's top or bottom scrolls it, by this many px a frame at the very edge. */
+const EDGE = 32
+const EDGE_SPEED = 14
+
 interface DropView {
   /** Row the indicator is drawn on; null = the empty area (top level). */
   key: string | null
@@ -169,6 +233,10 @@ export function SessionTree(): React.JSX.Element {
     const live = new Set(all.map((s) => s.id))
     const placed = new Set(siblings)
     const next = [...orderRef.current.filter((id) => !placed.has(id) && live.has(id)), ...siblings]
+    saveOrder(next)
+  }
+  const saveOrder = (next: string[]) => {
+    orderRef.current = next
     setSessionOrder(next)
     try { localStorage.setItem('hopline.sessionOrder', JSON.stringify(next)) } catch { /* Order still applies in this window. */ }
   }
@@ -199,7 +267,14 @@ export function SessionTree(): React.JSX.Element {
   const openIds = useMemo(() => new Set(openKey ? openKey.split(' ') : []), [openKey])
   const rows = useMemo(() => visibleRows({ folders, sessions, collapsed, query: q, tags: tagFilter, sessionOrder, open: openIds }), [folders, sessions, collapsed, q, tagFilter, sessionOrder, openIds])
   const rowKeys = useMemo(() => rows.map((r) => r.key).join('|'), [rows])
-  useListMotion(treeRef, 'data-row-key', rowKeys)
+  // A large inventory draws only the rows near the view, plus the ones something points at.
+  const range = useRowWindow(areaRef, rows.length, ROW_HEIGHT)
+  const slots = useMemo(() => {
+    if (!range) return null
+    const kept = new Set([focusKey, renaming, menuRow])
+    return rowSlots(rows.length, range, [0, ...rows.flatMap((r, i) => (kept.has(r.key) || (activeId && r.section === 'tree' && r.session?.id === activeId) ? [i] : []))])
+  }, [rows, range, focusKey, renaming, menuRow, activeId])
+  useListMotion(treeRef, 'data-row-key', rowKeys, range ? range.join('-') : undefined)
   useLayoutEffect(() => {
     orderRef.current = sessionOrder
     renamingRef.current = renaming
@@ -246,6 +321,19 @@ export function SessionTree(): React.JSX.Element {
       if (!renamingRef.current) find()?.focus()
     })
   }
+  // A session just added (SessionDialog): its row, selected and focused, so Enter connects.
+  useEffect(() => {
+    const onShow = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail
+      const key = `tree:s:${id}`
+      if (!treeRef.current || !rowsRef.current.some((r) => r.key === key)) return
+      e.preventDefault()
+      setSelected([sKey(id)])
+      focusRow(key)
+    }
+    window.addEventListener('netaira:show-session', onShow)
+    return () => window.removeEventListener('netaira:show-session', onShow)
+  }, [])
   const tabbable = rows.some((r) => r.key === focusKey) ? focusKey : (rows[0]?.key ?? null)
 
   const reload = () => useUi.getState().load()
@@ -267,8 +355,7 @@ export function SessionTree(): React.JSX.Element {
   const newFolder = async (parentId: string | null) => {
     const name = await askText('New folder')
     if (!name?.trim()) return
-    await window.netaira.sessions.saveFolder({ name: name.trim(), parentId })
-    await reload()
+    await orSay('Could not add the folder', window.netaira.sessions.saveFolder({ name: name.trim(), parentId }).then(reload))
   }
 
   /** More than a handful at once (Enter on a big selection) is asked first. */
@@ -298,7 +385,7 @@ export function SessionTree(): React.JSX.Element {
         setFocusKey(`tree:s:${c.id}`)
       }
     } catch (e) {
-      notifyError('Duplicate failed', e)
+      notifyError('Could not duplicate the session', e)
     }
   }
 
@@ -336,7 +423,7 @@ export function SessionTree(): React.JSX.Element {
       await reload()
       setSelected([])
     } catch (e) {
-      notifyError('Delete failed', e)
+      notifyError('Could not delete', e)
     }
   }
 
@@ -348,7 +435,7 @@ export function SessionTree(): React.JSX.Element {
       await reload()
       if (done) toast(done)
     } catch (e) {
-      notifyError('Update failed', e)
+      notifyError('Could not change the sessions', e)
     }
   }
 
@@ -374,7 +461,7 @@ export function SessionTree(): React.JSX.Element {
       } else if (r.kind === 'folder') await window.netaira.sessions.saveFolder({ id: r.folder!.id, name, parentId: r.folder!.parentId })
       await reload()
     } catch (e) {
-      notifyError('Rename failed', e)
+      notifyError('Could not rename', e)
     }
   }
 
@@ -499,17 +586,40 @@ export function SessionTree(): React.JSX.Element {
       const reorder = row?.kind === 'session' && row.section === 'tree' && !d.items.includes(row.entity!) && d.items.every(isSessionKey)
       return { row, zone, folderId, plan, name, reorder }
     }
+    // Held near the top or bottom edge, the list scrolls (faster closer to the edge), so a folder out of view can be reached.
+    let at = { x: 0, y: 0 }
+    let frame = 0
+    const edgeScroll = () => {
+      frame = 0
+      const el = areaRef.current
+      if (!drag.current?.started || !el) return
+      const box = el.getBoundingClientRect()
+      if (at.x < box.left || at.x > box.right) return
+      const up = Math.min(1, (box.top + EDGE - at.y) / EDGE)
+      const down = Math.min(1, (at.y - (box.bottom - EDGE)) / EDGE)
+      const by = up > 0 ? -Math.ceil(up * EDGE_SPEED) : down > 0 ? Math.ceil(down * EDGE_SPEED) : 0
+      if (!by) return
+      const before = el.scrollTop
+      el.scrollTop += by
+      if (el.scrollTop === before) return
+      show(drag.current)
+      frame = requestAnimationFrame(edgeScroll)
+    }
+    const show = (d: NonNullable<typeof drag.current>) => {
+      const r = evaluate(d, at.x, at.y)
+      if (!r) return setDrop(null)
+      const valid = r.reorder || (!!r.plan && !('error' in r.plan))
+      setDrop({ key: r.row?.key ?? null, zone: r.zone, valid, label: r.reorder ? `Place ${r.zone} ${r.row!.label}` : valid ? `Move to ${r.name}` : r.plan && 'error' in r.plan ? r.plan.error : '' })
+    }
     const move = (e: PointerEvent) => {
       const d = drag.current
       if (!d) return
       if (!d.started && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < DRAG_THRESHOLD) return
       d.started = true
-      const r = evaluate(d, e.clientX, e.clientY)
-      const first = d.items.length === 1 ? (d.row.label ?? '') : `${d.items.length} items`
-      setGhost({ x: e.clientX, y: e.clientY, n: d.items.length, label: first })
-      if (!r) return setDrop(null)
-      const valid = r.reorder || (!!r.plan && !('error' in r.plan))
-      setDrop({ key: r.row?.key ?? null, zone: r.zone, valid, label: r.reorder ? `Place ${r.zone} ${r.row!.label}` : valid ? `Move to ${r.name}` : r.plan && 'error' in r.plan ? r.plan.error : '' })
+      at = { x: e.clientX, y: e.clientY }
+      setGhost({ x: at.x, y: at.y, n: d.items.length, label: d.items.length === 1 ? (d.row.label ?? '') : `${d.items.length} items` })
+      show(d)
+      if (!frame) frame = requestAnimationFrame(edgeScroll)
     }
     const up = (e: PointerEvent) => {
       const d = drag.current
@@ -526,15 +636,31 @@ export function SessionTree(): React.JSX.Element {
       if ('error' in r.plan) return void toast.error(r.plan.error)
       const plan = r.plan
       const n = plan.sessionIds.length + plan.folderIds.length
+      const back = movesBack(useUi.getState().folders, useUi.getState().sessions, plan)
+      const orderBefore = orderRef.current
+      let orderAfter = orderBefore
+      const undo = async () => {
+        try {
+          for (const b of back) await window.netaira.sessions.moveMany(b.items, b.folderId)
+          await reload()
+          // Something else was reordered since: that stays, and only what this drag moved goes back.
+          const folderOf = new Map(useUi.getState().sessions.map((s) => [s.id, s.folderId ?? null]))
+          if (r.reorder) saveOrder(orderRef.current === orderAfter ? orderBefore : orderPutBack(orderRef.current, orderBefore, d.items.map(idOf), (id) => folderOf.get(id)))
+        } catch (err) {
+          await reload()
+          notifyError('Could not undo the move', err)
+        }
+      }
       window.netaira.sessions
         .moveMany(plan, r.folderId ?? null)
         .then(async () => {
           await reload()
           reorder()
+          orderAfter = orderRef.current
           if (r.folderId) setCollapsed((c) => new Set([...c].filter((x) => x !== r.folderId)))
-          toast(`Moved ${n === 1 ? (d.items.length === 1 ? d.row.label : '1 item') : `${n} items`} to ${r.name}`)
+          toast(`Moved ${n === 1 ? (d.items.length === 1 ? d.row.label : '1 item') : `${n} items`} to ${r.name}`, { duration: 8000, action: { label: 'Undo', onClick: () => void undo() } })
         })
-        .catch((err) => notifyError('Move failed', err))
+        .catch((err) => notifyError('Could not move', err))
     }
     const cancel = () => {
       drag.current = null
@@ -547,6 +673,7 @@ export function SessionTree(): React.JSX.Element {
     window.addEventListener('blur', cancel)
     window.addEventListener('keydown', key)
     return () => {
+      cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('blur', cancel)
@@ -1056,16 +1183,7 @@ export function SessionTree(): React.JSX.Element {
         />
       </div>
       {tagList.length > 0 && (
-        <div role="group" aria-label="Filter by tag" data-tag-filter className="flex max-h-16 shrink-0 flex-wrap gap-1 overflow-auto px-2 pt-2">
-          {tagList.map(({ tag }) => (
-            <TagChip key={tag} tag={tag} active={tagFilter.has(tag) || searchTags.has(tag)} onClick={() => toggleTag(tag)} />
-          ))}
-          {tagFilter.size > 0 && (
-            <button type="button" onClick={() => setTagFilter(new Set())} className="h-5 cursor-default rounded-[3px] px-1 text-2xs text-fg-subtle hover:text-fg">
-              Clear
-            </button>
-          )}
-        </div>
+        <TagFilter tags={tagList.map((t) => t.tag)} on={(t) => tagFilter.has(t) || searchTags.has(t)} onToggle={toggleTag} onClear={tagFilter.size > 0 ? () => setTagFilter(new Set()) : undefined} />
       )}
       {filtering && sessions.length > 0 && (
         <div aria-live="polite" className="shrink-0 px-3 pt-1.5 text-2xs text-fg-subtle">
@@ -1093,7 +1211,7 @@ export function SessionTree(): React.JSX.Element {
           <EmptyState title={q ? `No session matches “${q}”.` : 'No session has these tags.'} hint="Quick connect" shortcut="session.quickConnect" action={<Button size="sm" onClick={() => { setQ(''); setTagFilter(new Set()) }}>Clear filters</Button>} />
         ) : (
           <div id="session-tree" ref={treeRef} role="tree" aria-label="Sessions" aria-multiselectable onKeyDown={onKeyDown} className="relative flex flex-col">
-            {rows.map(renderRow)}
+            {slots ? slots.map((s) => ('row' in s ? renderRow(rows[s.row]!) : <div key={`gap:${s.at}`} aria-hidden className="shrink-0" style={{ height: s.gap * ROW_HEIGHT }} />)) : rows.map(renderRow)}
             {activeId && rows.some((r) => r.section === 'tree' && r.session?.id === activeId) && <FocusFrame selector="[data-active-session]" identity={activeId + rowKeys} rail />}
           </div>
         )}

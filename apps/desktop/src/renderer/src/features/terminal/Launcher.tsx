@@ -1,6 +1,7 @@
 import { Command } from 'cmdk'
 import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { useListTop } from '../../lib/use-list-top'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
@@ -45,6 +46,7 @@ export function Launcher({
   const folders = useUi((s) => s.folders)
   const clearedAt = useRecent((s) => s.clearedAt)
   const [q, setQ] = useState('')
+  const list = useListTop(q)
   const input = useRef<HTMLInputElement>(null)
   // The empty workspace (no tab open): the glass field. An empty split keeps the compact list, and so
   // does the high-contrast theme (glass bends what is behind it, the opposite of what it is for).
@@ -69,7 +71,7 @@ export function Launcher({
   const listed = q.trim() ? sessions : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
   // Drawn like the terminal it stands in for: top-left, on the terminal's own background, no card.
   return (
-    <div className="@container/launcher flex h-full w-full overflow-auto bg-term" data-launcher="">
+    <div className="@container/launcher flex h-full w-full overflow-y-auto overflow-x-hidden bg-term" data-launcher="">
       <div className={cn('mx-auto w-full max-w-[680px]', compact ? 'px-3 pt-3' : privacyFirst ? 'px-6 py-6' : 'px-6 pt-[clamp(24px,7vh,60px)] pb-4')}>
         {privacyFirst && <FirstRun lead />}
         {!compact && (
@@ -153,9 +155,9 @@ export function Launcher({
               </Button>
             )}
           </div>
-          <Command.List className="-mx-1 mt-1 max-h-[min(360px,50vh)] overflow-auto py-1">
+          <Command.List ref={list} className="-mx-1 mt-1 max-h-[min(360px,50vh)] overflow-auto py-1">
             <Command.Empty className="px-2 py-2 text-sm text-fg-subtle">
-              {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a host" shortcut="session.new" />}
+              {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a session" shortcut="session.new" />}
             </Command.Empty>
             {listed.length > 0 && (
               <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
@@ -272,7 +274,7 @@ function SessionLine({ s, path, address }: { s: Session; path: string; address: 
 }
 
 const connectionActions = {
-  new: { icon: Plus, label: 'New host…', hint: 'Save a device', action: 'session.new' },
+  new: { icon: Plus, label: 'New session…', hint: 'Save a device', action: 'session.new' },
   quick: { icon: Zap, label: 'Quick connect…', hint: 'Connect without saving', action: 'session.quickConnect' },
   import: { icon: Import, label: 'Import sessions…', hint: 'Files or NetBox', action: 'session.import' }
 }

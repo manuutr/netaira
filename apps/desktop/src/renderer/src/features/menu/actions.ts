@@ -45,7 +45,7 @@ export const zoomOutKeys = (mac = isMac): string[] => [mac ? 'Mod+-' : 'Mod+Alt+
 /** ⌘G / ⇧⌘G on macOS. Elsewhere Enter and Shift+Enter in the find bar (F3 stays the device's). */
 export const findNextKeys = (mac = isMac): string[] => (mac ? ['Mod+G'] : [])
 export const findPrevKeys = (mac = isMac): string[] => (mac ? ['Mod+Shift+G'] : [])
-const main = (id: MainCommand) => () => void window.netaira.app.command(id)
+const main = (id: MainCommand) => () => window.netaira.app.command(id)
 const activeHandle = () => {
   const id = ui().activeTabId
   return id ? terminals.get(id) : undefined
@@ -138,7 +138,7 @@ export const MENU_ACTIONS: Action[] = [
     keywords: 'update upgrade version',
     run: () => {
       openSettings('updates')
-      void window.netaira.updates.check().then((update) => usePrivacy.setState({ update }))
+      return window.netaira.updates.check().then((update) => usePrivacy.setState({ update }))
     }
   },
   { id: 'app.quit', title: 'Quit Netaira', category: 'App', keywords: 'quit exit close', run: main('app.quit') },

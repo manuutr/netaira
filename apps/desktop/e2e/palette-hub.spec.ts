@@ -1,7 +1,7 @@
 import { expect, MOD, test, waitForWorkspace } from './fixtures'
 
 /**
- * The palette as the hub (Track C): with nothing typed, Suggested, Open connections, then Devices;
+ * The palette as the hub (Track C): with nothing typed, Suggested, Open connections, then Sessions;
  * an open device is listed once and picking it focuses its tab (G1); typing ranks devices and
  * commands together; a question offers "Ask Aira", which only drafts it in the Ask Aira bar.
  */
@@ -26,10 +26,10 @@ test('palette: open devices listed once and focused, one ranked list, Ask Aira d
   const headings = list.locator('[cmdk-group-heading]')
   await expect(headings.nth(0)).toHaveText('Suggested')
   await expect(headings.nth(1)).toHaveText('Open connections')
-  await expect(headings.nth(2)).toHaveText('Devices')
+  await expect(headings.nth(2)).toHaveText('Sessions')
   // core-sw1 is open: it is under Open connections only.
-  await expect(list.locator('[cmdk-group]', { hasText: 'Devices' }).getByRole('option', { name: /^core-sw1 \d/ })).toHaveCount(0)
-  await expect(list.locator('[cmdk-group]', { hasText: 'Devices' }).getByRole('option', { name: /dist-eos1/ })).toHaveCount(1)
+  await expect(list.locator('[cmdk-group]', { hasText: 'Sessions' }).getByRole('option', { name: /^core-sw1 \d/ })).toHaveCount(0)
+  await expect(list.locator('[cmdk-group]', { hasText: 'Sessions' }).getByRole('option', { name: /dist-eos1/ })).toHaveCount(1)
 
   // Typing: one ranked list. The open device appears once and Enter focuses its tab.
   await input.fill('core-sw1')

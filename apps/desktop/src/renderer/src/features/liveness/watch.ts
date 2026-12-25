@@ -1,7 +1,7 @@
 import type { IMarker } from '@xterm/xterm'
 import { canShow, claim, release } from '../../lib/hints'
 import { copyCounters, diffCounters, newCounters, shouldCatchUp, type OutputCounters } from '../../lib/catchup'
-import type { TermHandle } from '../../lib/terminals'
+import { outputFeed, type TermHandle } from '../../lib/terminals'
 import { useUi } from '../../store'
 import { outputCounters } from '../terminal/liveness'
 import { clearCatchUp, dropLive, FINISH_DOT_MS, patchLive, useLive, type LiveTab } from './store'
@@ -56,6 +56,8 @@ export function watchLiveness(tabId: string, h: TermHandle, visible: () => boole
     const a = away
     away = null
     if (!a) return
+    // Output is counted as it is handed to the terminal: what a hidden one is still owed counts too.
+    outputFeed.drain(tabId)
     const diff = diffCounters(outputCounters.get(tabId) ?? newCounters(), a.snap)
     if (shouldCatchUp(Date.now() - a.since, diff) && canShow(tabId, 'catch-up') && claim(tabId, 'catch-up')) {
       patchLive(tabId, { catchUp: { since: a.since, diff, marker: a.marker } })

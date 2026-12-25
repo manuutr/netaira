@@ -104,14 +104,37 @@ describe('HostTab', () => {
   it('pauses the device above the high watermark and resumes after acks', async () => {
     const { t, port } = await open()
     const chunk = 'x'.repeat(200 * 1024)
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       t.emit('data', Buffer.from(chunk))
       await tick()
     }
     expect(t.paused).toBe(true)
     port.fromRenderer({ t: 'a', n: 200 * 1024 })
-    expect(t.paused).toBe(true) // 400K still unacked, above the low watermark
-    port.fromRenderer({ t: 'a', n: 350 * 1024 })
+    expect(t.paused).toBe(true) // 1000K still unacked, above the low watermark
+    port.fromRenderer({ t: 'a', n: 500 * 1024 })
+    expect(t.paused).toBe(false)
+  })
+
+  it('pauses within the batch, not after it: a resumed channel hands over megabytes at once', async () => {
+    const { t } = await open()
+    const chunk = Buffer.from('x'.repeat(64 * 1024))
+    let taken = 0
+    while (!t.paused && taken < 100) {
+      t.emit('data', chunk) // all in one turn of the event loop, before any flush
+      taken++
+    }
+    expect(taken).toBe(17) // 1024K is the high watermark
+  })
+
+  it('a window that reloads resumes a device the old one had paused', async () => {
+    const { t, tab } = await open()
+    for (let i = 0; i < 6; i++) {
+      t.emit('data', Buffer.from('x'.repeat(200 * 1024)))
+      await tick()
+    }
+    expect(t.paused).toBe(true)
+    // The old window's acknowledgements will never come.
+    tab.attach(new FakePort())
     expect(t.paused).toBe(false)
   })
 
@@ -359,7 +382,7 @@ describe('verdict tokens', () => {
     // The device just sent that line: wait until it is quiet.
     expect(port.text()).toBe('Last login: today\r\nleaf1#')
     await tick(600)
-    expect(port.text()).toBe('Last login: today\r\nleaf1#\r\x1b[2K\x1b[2m[netaira] forward L 127.0.0.1:1 → h:2: listening\x1b[0m\r\nleaf1#')
+    expect(port.text()).toBe('Last login: today\r\nleaf1#\r\x1b[2K\x1b[90m[netaira] forward L 127.0.0.1:1 → h:2: listening\x1b[0m\r\nleaf1#')
   })
 
   it('never splits a line the device is still sending', async () => {
@@ -369,7 +392,7 @@ describe('verdict tokens', () => {
     await tick(100)
     t.emit('data', Buffer.from('...\r\n[OK]\r\nleaf1#'))
     await tick(600)
-    expect(port.text()).toBe('Building configuration...\r\n[OK]\r\nleaf1#\r\x1b[2K\x1b[2m[netaira] forward D 127.0.0.1:1080 (SOCKS5): listening\x1b[0m\r\nleaf1#')
+    expect(port.text()).toBe('Building configuration...\r\n[OK]\r\nleaf1#\r\x1b[2K\x1b[90m[netaira] forward D 127.0.0.1:1080 (SOCKS5): listening\x1b[0m\r\nleaf1#')
   })
 
   it('writes a notice on its own lines when the cursor is at a line start, and holds it while the agent types', async () => {
@@ -378,7 +401,7 @@ describe('verdict tokens', () => {
     const notice = (tab as unknown as { notice: (s: string) => void }).notice.bind(tab)
     notice('one')
     await tick()
-    expect(port.text()).toBe('banner\r\n\r\n\x1b[2m[netaira] one\x1b[0m\r\n')
+    expect(port.text()).toBe('banner\r\n\r\n\x1b[90m[netaira] one\x1b[0m\r\n')
     tab.lock = { owner: 'agent' } as unknown as HostTab['lock']
     notice('two')
     await tick(250)

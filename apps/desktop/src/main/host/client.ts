@@ -61,6 +61,8 @@ interface OpenTab {
   /** The window that shows the tab; null for a background connection (multi-device runs). */
   wc: WebContents | null
   generation: number
+  /** Failed or ended, and not trying again: nothing is left to close. */
+  down?: boolean
 }
 
 /** Background connections: how long connecting and reaching an idle prompt may take. */
@@ -184,6 +186,7 @@ export class SessionHostClient implements TabControl {
       case 'state': {
         const tab = this.tabs.get(m.info.tabId)
         // Recent sessions: stamped in main, the moment a tab reaches the device. Quick connects are not stored.
+        if (tab) tab.down = m.info.state === 'down'
         if (tab?.wc && m.info.state === 'connected' && !tab.session.ephemeral) this.repo.touchConnected(tab.session.id)
         if (tab?.wc && !tab.wc.isDestroyed()) tab.wc.send('term:state', m.info)
         if (tab?.wc && m.info.dropped) this.onDropped?.({ tabId: tab.tabId, session: tab.session }, m.info)
@@ -518,10 +521,10 @@ export class SessionHostClient implements TabControl {
     for (const t of [...this.tabs.values()]) if (t.wc === wc) this.close(t.tabId)
   }
 
-  /** Open tabs in a window, for the close-window confirmation. */
+  /** Sessions a window would end by closing (connected, connecting or reconnecting), for the confirmation. */
   openCount(wc: WebContents): number {
     let n = 0
-    for (const t of this.tabs.values()) if (t.wc === wc) n++
+    for (const t of this.tabs.values()) if (t.wc === wc && !t.down) n++
     return n
   }
 

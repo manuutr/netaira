@@ -124,7 +124,7 @@ export const BUILTIN_ACTIONS: Action[] = [
   },
   {
     id: 'session.switcher',
-    title: 'Go to session or host…',
+    title: 'Go to session…',
     category: 'Sessions',
     icon: Search,
     keywords: 'switch',
@@ -401,7 +401,7 @@ export const BUILTIN_ACTIONS: Action[] = [
     icon: Moon,
     run: () => {
       const t = toggleTheme()
-      void window.netaira.settings.update({ theme: t }).then((next) => ui().setSettings(next))
+      return window.netaira.settings.update({ theme: t }).then((next) => ui().setSettings(next))
     }
   },
   { id: 'app.settings', title: 'Settings…', category: 'App', icon: Settings2, keywords: 'preferences api key', keys: ['Mod+,'], run: () => openSettings() },

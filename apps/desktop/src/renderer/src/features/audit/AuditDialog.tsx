@@ -140,7 +140,7 @@ export function AuditDialog(): React.JSX.Element {
         void list.reload()
       }
     } catch (e) {
-      toast.error('Export failed', { description: errorText(e) })
+      toast.error('Could not export the audit log', { description: errorText(e) })
     } finally {
       setExporting(false)
     }
@@ -196,7 +196,7 @@ export function AuditDialog(): React.JSX.Element {
           >
             <Copy /> Copy CSV
           </Button>
-          <Button variant="ghost" onClick={() => useUi.getState().set({ auditOpen: false })}>
+          <Button variant="secondary" onClick={() => useUi.getState().set({ auditOpen: false })}>
             Close
           </Button>
         </>

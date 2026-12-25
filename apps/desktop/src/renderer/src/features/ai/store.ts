@@ -5,11 +5,13 @@ import type { DocumentSource } from '@shared/documents'
 import { useUi } from '../../store'
 import { useTrust } from '../trust/store'
 import { markChecklist } from '../../lib/checklist'
+import { batchStream } from './event-batch'
 import { selectDeviceChat, wireWorkspaceChat } from './workspace-chat'
 import { explainDisplay } from './status'
 import { foldedSteps } from './fold'
 import { wireImage, type DraftImage } from './images'
 import { toast } from '../../lib/notify'
+import { errorText } from '../../lib/errors'
 
 export type Entry =
   /** `display`: what the thread shows when it differs from the prompt sent (an explain intent). */
@@ -88,10 +90,12 @@ interface Thread {
    * from the provider: the "No response from …" notice reads it. `model`: what answers.
    */
   run?: { at: number; from: number; wait?: { provider: string; last: number }; model?: RunModel; persona?: PersonaStamp }
-  /** Stop was asked before main returned the run id: cancel as soon as it does. */
+  /** Stop was asked: when main has not returned the run id yet, cancel as soon as it does. */
   stopAsked?: boolean
   /** The last run that answered without an error: "Answered in 6.2s · 3 steps · gpt-6.2-sol · medium" after `entryId`. */
   lastRun?: { ms: number; steps: number; entryId: string; model?: RunModel }
+  /** A new value each time a run ends without an error or a stop, whether or not it wrote an answer (a plan, a clicked suggestion): a queued question goes on it. */
+  endedWell?: string
 }
 
 /**
@@ -229,10 +233,14 @@ export const useAi = create<AiState>((set, get) => {
 
   /** A Stop pressed while the run id was still pending (Esc right after sending). */
   const settleStop = (tabId: string, runId: string) => {
-    if (!get().byTab[tabId]?.stopAsked) return
-    patch(tabId, (t) => ({ ...t, stopAsked: false }))
-    void window.netaira.agent.cancel(runId)
+    if (get().byTab[tabId]?.stopAsked) stop(tabId, runId)
   }
+  /** A Stop that did not reach main is not one: the run goes on, and its end counts as an answer again. */
+  const stop = (tabId: string, runId: string) =>
+    void window.netaira.agent.cancel(runId).catch((e: unknown) => {
+      patch(tabId, (t) => (t.runId === runId ? { ...t, stopAsked: undefined } : t))
+      toast.error('Could not stop the run', { description: errorText(e) })
+    })
   const started = (t: Thread): Thread['run'] => ({ at: Date.now(), from: t.entries.length, persona: personaStamp() })
 
   return {
@@ -271,8 +279,10 @@ export const useAi = create<AiState>((set, get) => {
 
     cancel: (tabId) => {
       const runId = get().byTab[tabId]?.runId
-      if (runId === 'pending') patch(tabId, (t) => ({ ...t, stopAsked: true }))
-      else if (runId) void window.netaira.agent.cancel(runId)
+      if (!runId) return
+      // Remembered to the end of the run too: a stopped run did not answer (no summary, no queued question).
+      patch(tabId, (t) => ({ ...t, stopAsked: true }))
+      if (runId !== 'pending') stop(tabId, runId)
     },
 
     reset: (tabId) => {
@@ -463,18 +473,18 @@ export const useAi = create<AiState>((set, get) => {
             if (e.reason === 'decided') return t
             return { ...t, entries: expire(entries, e.reason, e.proposalId) }
           case 'done': {
-            // Only a run that answered gets the quiet summary (an error or a cancel ends with an error).
+            // Only a run that answered gets the quiet summary (an error or a stop does not).
             const from = t.run?.from ?? entries.length
             // An answer is assistant text; a clicked suggestion or a rejected card alone is not one.
             // Steps count as the thread shows them: not the lines folded into an approved card.
             const answered = entries.slice(from).some((x) => x.kind === 'assistant' && x.text.trim())
             const folded = foldedSteps(entries)
             const lastRun =
-              !e.error && t.run && answered
+              !e.error && !t.stopAsked && t.run && answered
                 ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step' && !folded.has(x.id)).length, entryId: entries.at(-1)!.id, ...(t.run.model ? { model: t.run.model } : {}) }
                 : undefined
             if (e.error) entries.push({ kind: 'error', id: uid(), text: e.error })
-            return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest, lastRun: e.error ? undefined : lastRun }
+            return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest, lastRun: e.error ? undefined : lastRun, endedWell: e.error || t.stopAsked ? undefined : uid() }
           }
           case 'usage':
             return { ...t, usage: { used: e.used, budget: e.budget, inputTokens: e.inputTokens, outputTokens: e.outputTokens, costUsd: e.costUsd, closing: e.closing } }
@@ -496,7 +506,7 @@ export function wireAgentEvents(): void {
   if (wired) return
   wired = true
   wireWorkspaceChat()
-  window.netaira.agent.onEvent((e) => useAi.getState().apply(e))
+  window.netaira.agent.onEvent(batchStream((e) => useAi.getState().apply(e)))
   // A provider just got connected (panel card or Settings): send the questions that waited for it.
   useUi.subscribe((s, prev) => {
     if (s.settings?.aiConfigured && !prev.settings?.aiConfigured) useAi.getState().flushWaiting()

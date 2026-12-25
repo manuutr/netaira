@@ -3,7 +3,8 @@
  * Merge bench/results/.raw/*.jsonl into bench/results/<date>[-label].json and a markdown summary
  * next to it. A metric recorded several times (BENCH_REPEAT, startup runs) is reduced to its best
  * run (lowest, or highest for higher-is-better): on a shared machine interference only ever makes a
- * run slower, so the best run is the stable estimate. Every run is kept in `runs`.
+ * run slower, so the best run is the stable estimate. Every run is kept in `runs`. The incident bench
+ * reports the median of its runs instead: its numbers are what an engineer feels, not a best case.
  *
  *   node bench/report.mjs [--label name]
  */
@@ -34,7 +35,7 @@ for (const m of lines('metrics.jsonl')) {
 }
 const metrics = {}
 for (const [id, e] of byId) {
-  const best = e.better === 'higher' ? Math.max(...e.samples) : Math.min(...e.samples)
+  const best = id.startsWith('incident.') ? median(e.samples) : e.better === 'higher' ? Math.max(...e.samples) : Math.min(...e.samples)
   metrics[id] = { value: best, ...(e.samples.length > 2 ? { median: median(e.samples) } : {}), unit: e.unit, better: e.better, ...(e.note ? { note: e.note } : {}), ...(e.info ? { info: true } : {}), ...(e.samples.length > 1 ? { runs: e.samples } : {}), load1: Math.max(...e.loads) }
 }
 const context = {}

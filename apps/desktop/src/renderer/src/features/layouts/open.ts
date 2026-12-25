@@ -96,7 +96,7 @@ export async function openSavedLayout(layout: SavedLayout): Promise<void> {
     toast(`Skipped ${nameList(plan.missing)}`, { description: `${one ? 'This session was' : 'These sessions were'} deleted after the layout ${layout.name} was saved.` })
   }
   if (!plan.tabs.length) {
-    toast(`Cannot open layout ${layout.name}`, { description: 'None of its sessions exist any more.' })
+    toast(`Could not open layout ${layout.name}`, { description: 'None of its sessions exist any more.' })
     return
   }
   if (useLayouts.getState().lastId !== layout.id) void useLayouts.getState().write((cur) => (cur.items.some((l) => l.id === layout.id) ? { ...cur, lastId: layout.id } : null))

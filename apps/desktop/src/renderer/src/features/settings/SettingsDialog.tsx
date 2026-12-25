@@ -7,6 +7,7 @@ import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
 import { TrustRows } from './TrustRows'
 import { toast } from '../../lib/notify'
+import { useInnerDrafts, useUnsaved } from '../../lib/unsaved'
 import type { Settings } from '@shared/types'
 import { SETTINGS_SECTIONS, SETTINGS_TABS, searchSettings, tabOfSection, type SettingDef, type SettingsTab } from '@shared/settings-registry'
 import { Badge, Button, cn, Dialog, Input, Kbd, Segmented, Select } from '../../design'
@@ -26,7 +27,7 @@ import { OutsideToolsSection } from './OutsideToolsSection'
 import { DocumentsSection } from './DocumentsSection'
 import { DataPanel } from './DataPanel'
 import { KeyboardPanel } from './KeyboardPanel'
-import { Row, Section, Toggle } from './parts'
+import { Row, RowEnd, Section, Toggle } from './parts'
 import { logFileName, unknownTokens } from '@shared/log-template'
 
 /** The log file name a pattern gives for an example session, now. */
@@ -40,6 +41,7 @@ import { GettingStartedRow } from '../onboarding/Checklist'
 import { startTour, useTour } from '../onboarding/tour'
 import { resetPanelSizes } from '../../lib/panel-sizes'
 import { ThemeChoice } from './ThemeChoice'
+import { orSay } from '../../lib/report'
 
 export type { SettingsTab }
 /** Kept for older imports: Settings opens through lib/settings-nav. */
@@ -128,6 +130,9 @@ export function SettingsDialog(): React.JSX.Element {
   /** A row to land on once its tab has rendered. */
   const [pending, setPending] = useState<{ selector: string; n: number; focus?: 'control' | 'heading' } | null>(null)
   const body = useRef<HTMLDivElement>(null)
+  // A form inside a page (a controller, an outside tool server) goes with its page: every way off it asks.
+  const inner = useInnerDrafts()
+  const leave = useUnsaved(!!inner, inner ?? '')
   const search = useRef<HTMLInputElement>(null)
   const nav = useSettingsNav((s) => s.target)
   const overrides = useKeymap((s) => s.overrides)
@@ -145,10 +150,16 @@ export function SettingsDialog(): React.JSX.Element {
   // openSettings(target): go to the tab, then land on the row (or the section) once it is drawn.
   useEffect(() => {
     if (!nav) return
-    setQ('')
-    setTab(nav.tab)
-    const focus = nav.via === 'link' ? 'heading' : 'control'
-    setPending(nav.key ? { selector: `[data-setting-key="${nav.key}"]`, n: nav.n, focus } : nav.section ? { selector: `[data-settings-section="${nav.section}"]`, n: nav.n, focus } : null)
+    const go = () => {
+      setQ('')
+      setTab(nav.tab)
+      const focus = nav.via === 'link' ? 'heading' : 'control'
+      setPending(nav.key ? { selector: `[data-setting-key="${nav.key}"]`, n: nav.n, focus } : nav.section ? { selector: `[data-settings-section="${nav.section}"]`, n: nav.n, focus } : null)
+    }
+    // On the same page its forms stay: nothing to ask about.
+    if (nav.tab === tab) go()
+    else leave(go)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav])
   useEffect(() => {
     if (!pending || !settingsOpen) return
@@ -202,6 +213,15 @@ export function SettingsDialog(): React.JSX.Element {
     })
   }
 
+  const deleteHistory = async () => {
+    try {
+      await window.netaira.scrollback.clear()
+      toast.success('Saved terminal history deleted')
+    } catch (e) {
+      notifyError('Could not delete the saved history', e)
+    }
+  }
+
   /** What a commit leads to: Undo for a loosened safeguard, the offer to delete saved history. */
   const after = (before: Settings | null, next: Settings, patch: Partial<Settings>) => {
     if (!before) return
@@ -212,11 +232,7 @@ export function SettingsDialog(): React.JSX.Element {
     }
     // History saved so far stays on disk unless deleted: offer that when restoring is turned off.
     if (before.termRestoreScrollback && !next.termRestoreScrollback) {
-      void askConfirm('Delete saved terminal history?', 'History is no longer restored. What is already saved stays on disk, encrypted.', 'Delete history', { keepFocus: true }).then(async (yes) => {
-        if (!yes) return
-        await window.netaira.scrollback.clear()
-        toast.success('Saved terminal history deleted')
-      })
+      void askConfirm('Delete saved terminal history?', 'History is no longer restored. What is already saved stays on disk, encrypted.', 'Delete history', { keepFocus: true }).then((yes) => { if (yes) void deleteHistory() })
     }
   }
 
@@ -254,8 +270,11 @@ export function SettingsDialog(): React.JSX.Element {
   }
   /** Change page or search: whatever was being typed is committed first. */
   const go = (next: SettingsTab) => {
-    flush()
-    setTab(next)
+    if (next === tab) return
+    leave(() => {
+      flush()
+      setTab(next)
+    })
   }
 
   const pick = (h: Hit | undefined) => {
@@ -283,7 +302,8 @@ export function SettingsDialog(): React.JSX.Element {
 
   const removeKey = async () => {
     if (!isKeyProvider(form.aiProvider)) return
-    const next = await window.netaira.settings.setApiKey(null, form.aiProvider)
+    const next = await orSay('Could not remove the API key', window.netaira.settings.setApiKey(null, form.aiProvider))
+    if (!next) return
     useUi.getState().setSettings(next)
     setKey('')
   }
@@ -293,7 +313,7 @@ export function SettingsDialog(): React.JSX.Element {
   return (
     <Dialog
       open={settingsOpen && !touring}
-      onOpenChange={(o) => !o && close()}
+      onOpenChange={(o) => !o && leave(close)}
       title="Settings"
       fill
       offset="tall"
@@ -316,7 +336,7 @@ export function SettingsDialog(): React.JSX.Element {
       footer={
         <>
           <span className="mr-auto self-center text-2xs text-fg-subtle" data-testid="app-version">Netaira {__APP_VERSION__}</span>
-          <Button variant="primary" onClick={close}>Done</Button>
+          <Button variant="primary" onClick={() => leave(close)}>Done</Button>
         </>
       }
     >
@@ -327,7 +347,10 @@ export function SettingsDialog(): React.JSX.Element {
             <input
               ref={search}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value
+                leave(() => setQ(next))
+              }}
               placeholder="Search settings"
               aria-label="Search settings"
               // A combobox over the results: Up/Down move the active option, and a screen reader
@@ -438,14 +461,14 @@ export function SettingsDialog(): React.JSX.Element {
           data-settings-page={tab}
           data-setting-tips={tips ? 'shown' : 'hidden'}
           aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]}
-          className={cn('min-w-0 flex-1 overflow-auto px-6 py-4', settled.current && 'animate-workspace-in')}
+          className={cn('min-w-0 flex-1 overflow-auto px-6 py-4 [scrollbar-gutter:stable]', settled.current && 'animate-workspace-in')}
           // A typed field commits when it loses focus, or on Enter (not in a multi-line field).
           onBlur={(e) => draftField(e.target) && flush()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement && draftField(e.target)) flush()
           }}
         >
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex min-h-6 items-center justify-between gap-3">
             <h2 tabIndex={-1} data-settings-heading className="text-title">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
             {tab !== 'credentials' && tab !== 'keyboard' && <Button size="sm" variant="ghost" aria-pressed={tips} onClick={() => setTips(!tips)}><CircleHelp aria-hidden />{tips ? 'Hide tips' : 'Show tips'}</Button>}
           </div>
@@ -485,23 +508,23 @@ export function SettingsDialog(): React.JSX.Element {
               </Section>
               <Section title="Permissions and limits">
                 <Row k="aiReadOnly" essential label="Read-only mode" hint="Restricts automated commands and blocks file uploads. You can still type in the terminal.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="Read-only mode" checked={form.aiReadOnly} disabled={locks.readOnly} onChange={(v) => up('aiReadOnly', v)} />
+                  <RowEnd>
                     <Badge tone={form.aiReadOnly ? 'accent' : 'warn'}>{form.aiReadOnly ? 'read-only' : 'changes allowed'}</Badge>
                     {locks.readOnly && <Managed what="Read-only mode" />}
-                  </div>
+                    <Toggle label="Read-only mode" checked={form.aiReadOnly} disabled={locks.readOnly} onChange={(v) => up('aiReadOnly', v)} />
+                  </RowEnd>
                 </Row>
                 <Row k="iosxeRevertTimer" label="IOS-XE revert timer" hint="Changes on IOS-XE arm the device's revert timer: if you don't confirm in time, the device puts the archived configuration back by itself. Built from Cisco's documentation and not yet checked on a device; off uses the archive alone.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="IOS-XE revert timer" checked={form.iosxeRevertTimer} onChange={(v) => up('iosxeRevertTimer', v)} />
+                  <RowEnd>
                     <Badge tone="neutral">preview</Badge>
-                  </div>
+                    <Toggle label="IOS-XE revert timer" checked={form.iosxeRevertTimer} onChange={(v) => up('iosxeRevertTimer', v)} />
+                  </RowEnd>
                 </Row>
                 <Row k="aiLocalOnly" label="Keep the assistant on this machine" hint="Only Ollama on this machine. Cloud providers, accounts and remote servers are refused.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="Keep the assistant on this machine" checked={form.aiLocalOnly} disabled={locks.assistantLocalOnly} onChange={(v) => up('aiLocalOnly', v)} />
+                  <RowEnd>
                     {locks.assistantLocalOnly && <Managed what="Keep the assistant on this machine" />}
-                  </div>
+                    <Toggle label="Keep the assistant on this machine" checked={form.aiLocalOnly} disabled={locks.assistantLocalOnly} onChange={(v) => up('aiLocalOnly', v)} />
+                  </RowEnd>
                 </Row>
                 <TrustRows form={form} up={up} />
                 <Row k="commandTimeoutMs" label="Command timeout" hint="Per assistant command. Ctrl-C is sent after it.">
@@ -598,14 +621,14 @@ export function SettingsDialog(): React.JSX.Element {
               </Section>
               <Section title="History and input">
                 <Row k="termRestoreScrollback" label="Restore history" hint="The last 5,000 lines per session, encrypted on disk. Needs the keychain or a master password.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />
-                    <Button size="sm" variant="ghost" onClick={() => void window.netaira.scrollback.clear().then(() => toast.success('Saved terminal history deleted'))}>
+                  <RowEnd>
+                    <Button size="sm" variant="ghost" onClick={() => void askConfirm('Delete saved terminal history?', 'The saved lines of every session are deleted. Open terminals keep what they show.', 'Delete history', { keepFocus: true }).then((yes) => { if (yes) void deleteHistory() })}>
                       Delete saved history
                     </Button>
-                  </div>
+                    <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />
+                  </RowEnd>
                 </Row>
-                <Row k="termScrollback" label="Scrollback" hint="Per tab. About 1 MB of memory per 10,000 lines.">
+                <Row k="termScrollback" label="Scrollback" hint="Per tab. 10,000 lines of 200 columns take about 24 MB on screen, less in hidden tabs.">
                   <div className="flex items-center gap-2">
                     <Input type="number" min={500} max={200000} step={1000} value={form.termScrollback} onChange={(e) => up('termScrollback', Math.min(200_000, Math.max(500, Math.round(Number(e.target.value)))))} className="w-28" aria-label="Scrollback lines" />
                     <span className="text-xs text-fg-subtle">lines</span>

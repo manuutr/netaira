@@ -8,6 +8,8 @@ import {
   highlight,
   matchesSession,
   parentRow,
+  movesBack,
+  orderPutBack,
   planMove,
   rangeSelect,
   sKey,
@@ -203,6 +205,27 @@ describe('drag and drop', () => {
     expect(planMove(folders, sessions, [fKey('dc1'), fKey('core'), sKey('core-sw2'), sKey('loose')], 'lab')).toEqual({ sessionIds: ['loose'], folderIds: ['dc1'] })
     expect(planMove(folders, sessions, [sKey('sim-eos')], 'lab')).toBeNull()
     expect(planMove(folders, sessions, [fKey('core')], null)).toEqual({ sessionIds: [], folderIds: ['core'] })
+  })
+
+  it('undo puts everything back in the folder it came from', () => {
+    const plan = { sessionIds: ['core-sw1', 'loose'], folderIds: ['core'] }
+    const home = (id: string) => sessions.find((s) => s.id === id)!.folderId ?? null
+    const back = movesBack(folders, sessions, plan)
+    const where = (kind: 'sessionIds' | 'folderIds', id: string) => back.filter((b) => b.items[kind].includes(id)).map((b) => b.folderId)
+    expect(where('sessionIds', 'core-sw1')).toEqual([home('core-sw1')])
+    expect(where('sessionIds', 'loose')).toEqual([home('loose')])
+    expect(where('folderIds', 'core')).toEqual(['dc1'])
+    expect(new Set(back.map((b) => b.folderId)).size).toBe(back.length)
+  })
+
+  it('undo of a drag keeps what was reordered after it', () => {
+    const folderOf = (id: string) => id[0]
+    // a2 went to folder b, then b1 and b2 swapped; a2 goes back between a1 and a3 and the swap stays.
+    expect(orderPutBack(['a1', 'a3', 'b2', 'a2', 'b1'], ['a1', 'a2', 'a3', 'b1', 'b2'], ['a2'], folderOf)).toEqual(['a1', 'a2', 'a3', 'b2', 'b1'])
+    // First in its folder, and two at once.
+    expect(orderPutBack(['a3', 'b1', 'a1', 'a2'], ['b1', 'a1', 'a2', 'a3'], ['a1', 'a2'], folderOf)).toEqual(['a1', 'a2', 'a3', 'b1'])
+    // It had no saved place: it has none again (sorted by name).
+    expect(orderPutBack(['b1', 'a1'], [], ['a1'], folderOf)).toEqual(['b1'])
   })
 
   it('refuses a folder into itself or its subtree', () => {

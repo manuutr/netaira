@@ -8,6 +8,7 @@ import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { inTerminal, isShortcut, modalOpen } from './keys'
 import { physicalId, withoutReserved } from './keymap'
+import { orSay } from './report'
 
 export type ActionCategory = 'Sessions' | 'Tabs and panes' | 'View' | 'Terminal' | 'Assistant' | 'Automation' | 'App'
 export const CATEGORY_ORDER: ActionCategory[] = ['Sessions', 'Tabs and panes', 'Terminal', 'Automation', 'Assistant', 'View', 'App']
@@ -43,7 +44,8 @@ export interface Action {
    */
   menu?: MenuMeta
   /** `arg`: the session or tab a menu entry was built for (Open recent, the Window menu's tab list). */
-  run: (e?: KeyboardEvent, arg?: string) => void
+  /** May be async: a failure it does not handle itself is said by `runNow`. */
+  run: (e?: KeyboardEvent, arg?: string) => unknown
 }
 
 export interface MenuMeta {
@@ -121,21 +123,31 @@ export const useKeymap = create<KeymapState>((set, get) => ({
   load: async () => {
     const km = await window.netaira?.keymap?.get().catch(() => ({}))
     // Main already drops reserved combos; again here, so nothing that arrives can bind them (L10).
-    set({ overrides: withoutReserved(km ?? {}), loaded: true })
+    stored = withoutReserved(km ?? {})
+    set({ overrides: stored, loaded: true })
   },
   setKeys: async (id, keys) => {
     const next = { ...get().overrides }
     const a = registry.get(id)
     if (keys === undefined || (a && same(keys, a.keys ?? []))) delete next[id]
     else next[id] = keys
-    set({ overrides: next })
-    await window.netaira.keymap.set(next)
+    await saveKeys(next)
   },
   reset: async () => {
-    set({ overrides: {} })
-    await window.netaira.keymap.set({})
+    await saveKeys({})
   }
 }))
+
+/** What main has: a save that failed goes back to it, not to another change still on its way. */
+let stored: Keymap = {}
+
+/** Shown at once; not saved, the keys go back to what is stored (the change would be gone at the next start). */
+async function saveKeys(next: Keymap): Promise<void> {
+  useKeymap.setState({ overrides: next })
+  const saved = await orSay('Could not save the shortcut', window.netaira.keymap.set(next).then(() => true))
+  if (saved) stored = next
+  else if (useKeymap.getState().overrides === next) useKeymap.setState({ overrides: stored })
+}
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => physicalId(x) === physicalId(b[i]!))
 
@@ -211,8 +223,14 @@ export function dispatchKey(e: KeyboardEvent): boolean {
   if (!available(a)) return false
   e.preventDefault()
   e.stopPropagation()
-  a.run(e)
+  runNow(a, e)
   return true
+}
+
+/** Run an action, by key, menu or palette alike: one that fails without saying so is said here. */
+export function runNow(a: Action, e?: KeyboardEvent, arg?: string): void {
+  const r = a.run(e, arg)
+  if (r instanceof Promise) void orSay(`Could not run “${titleOf(a).replace(/…$/, '')}”`, r)
 }
 
 /**
@@ -228,7 +246,7 @@ export function runAction(id: string, arg?: string): boolean {
   if (!a) return false
   if (modalOpen() && !a.whileModal?.()) return false
   if (!available(a)) return false
-  a.run(undefined, arg)
+  runNow(a, undefined, arg)
   return true
 }
 

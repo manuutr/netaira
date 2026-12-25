@@ -125,7 +125,9 @@ describe('M3: Electron fuses', () => {
     const src = readFileSync(join(root, 'src/main/index.ts'), 'utf8')
     expect(src).toMatch(/const devUrl = app\.isPackaged \? undefined : process\.env\['ELECTRON_RENDERER_URL'\]/)
     expect(src).not.toMatch(/if \(process\.env\['ELECTRON_RENDERER_URL'\]\)/)
-    expect(src).toContain("if (n > 0 && !(process.env['NETAIRA_E2E'] && !app.isPackaged)) {")
+    // The only ways past "Close N open sessions?" without asking: nothing open, or e2e in a dev build.
+    expect(src).toContain("if (n === 0 || (process.env['NETAIRA_E2E'] && !app.isPackaged)) return true")
+    expect(src.match(/confirmClose\(/g)).toHaveLength(3) // its definition, a window closing, a quit
   })
 })
 

@@ -36,7 +36,7 @@ Tabs show the same states as small glyphs: a speech bubble with dots while the a
 
 **Desktop notifications** (Settings › Workspace › Notifications) cover approvals waiting and unexpected disconnects, both on by default, and **Long runs finished**, off by default: an assistant run of 30 seconds or more, or a fleet run. They appear only while no Netaira window has focus. Each names the session and a count or a duration, never device output or the answer. A click brings forward the window that owns the tab and goes to it; it never approves anything.
 
-`Mod+P` lists the rows that need you first, then open sessions, saved layouts, the Workspace chat, the current fleet run, an open packet capture and saved hosts.
+`Mod+P` lists the rows that need you first, then open sessions, saved layouts, the Workspace chat, the current fleet run, an open packet capture and saved sessions.
 
 ## Session overview
 

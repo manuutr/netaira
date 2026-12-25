@@ -73,7 +73,7 @@ export async function resyncNetBox(): Promise<void> {
     await showPlan(plan)
   } catch (e) {
     toast.dismiss(t)
-    notifyError('Re-sync failed', e)
+    notifyError('Could not re-sync', e)
   } finally {
     useImport.setState({ resyncing: false })
   }

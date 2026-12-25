@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { CONTROLLER_LABEL, MERAKI_REGION_LABEL, type ControllerCert, type ControllerInfo, type ControllerKind, type MerakiChoice, type MerakiRegion } from '@shared/controllers'
 import { Button, Input, Label, SelectMenu } from '../../design'
 import { notifyError } from '../../lib/connect'
+import { useInnerDraft } from '../../lib/unsaved'
+import { askConfirm } from '../../lib/confirm'
 import { useUi } from '../../store'
 import type { CredentialInfo } from '@shared/types'
 import { Row } from './parts'
@@ -23,6 +25,7 @@ export function ControllersSection(): React.JSX.Element {
   useEffect(() => void reload(), [])
 
   const remove = async (c: ControllerInfo) => {
+    if (!(await askConfirm(`Remove ${c.name}?`, 'Aira stops asking it. Its settings are deleted; the credential profile stays.', 'Remove', { keepFocus: true }))) return
     try {
       await window.netaira.controllers.remove(c.id)
       await reload()
@@ -142,11 +145,13 @@ function AddController({ onDone }: { onDone: (saved: boolean) => void }): React.
       } else await window.netaira.controllers.save({ kind, name: name.trim(), host: host.trim(), port: 443, credentialId, pin: cert!.pin })
       onDone(true)
     } catch (e) {
-      notifyError('Controller not saved', e)
+      notifyError('Could not save the controller', e)
     } finally {
       setBusy(null)
     }
   }
+
+  useInnerDraft(!!(name.trim() || host.trim()), 'the new controller')
 
   const missing = meraki
     ? !name.trim() ? 'Name the controller' : !credentialId ? 'Choose the API key profile' : !orgId ? 'Choose the organization' : !networkId ? 'Choose the network' : ''
