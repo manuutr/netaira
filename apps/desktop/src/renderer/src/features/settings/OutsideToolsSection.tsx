@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import type { OutsideServerInfo, OutsideToolListing, OutsideTransport } from '@shared/mcp-client'
 import { Badge, Button, cn, dataText, Disclosure, Input, Label, PasswordInput, Segmented, Toggle } from '../../design'
 import { notifyError } from '../../lib/connect'
+import { useInnerDraft, useUnsaved } from '../../lib/unsaved'
 import { askConfirm } from '../../lib/confirm'
 import { Row } from './parts'
 
@@ -14,6 +15,11 @@ import { Row } from './parts'
 export function OutsideToolsSection(): React.JSX.Element {
   const [list, setList] = useState<OutsideServerInfo[] | null>(null)
   const [editing, setEditing] = useState<OutsideServerInfo | 'new' | null>(null)
+  const [dirty, setDirty] = useState(false)
+  const what = editing && editing !== 'new' ? editing.name : 'the new server'
+  useInnerDraft(dirty, what)
+  // Opening another server's form replaces this one.
+  const leave = useUnsaved(dirty, what)
   const reload = () => window.netaira.mcpClient.list().then(setList, () => setList([]))
   useEffect(() => void reload(), [])
 
@@ -22,15 +28,15 @@ export function OutsideToolsSection(): React.JSX.Element {
       <div className="space-y-2">
         {list?.map((s) =>
           editing !== 'new' && editing?.id === s.id ? (
-            <ServerForm key={s.id} server={s} onDone={(saved) => (setEditing(null), saved && void reload())} />
+            <ServerForm key={s.id} server={s} onDirty={setDirty} onDone={(saved) => (setEditing(null), saved && void reload())} />
           ) : (
-            <ServerCard key={s.id} s={s} onChange={reload} onEdit={() => setEditing(s)} />
+            <ServerCard key={s.id} s={s} onChange={reload} onEdit={() => leave(() => setEditing(s))} />
           )
         )}
         {editing === 'new' ? (
-          <ServerForm onDone={(saved) => (setEditing(null), saved && void reload())} />
+          <ServerForm onDirty={setDirty} onDone={(saved) => (setEditing(null), saved && void reload())} />
         ) : (
-          <Button size="sm" variant="secondary" onClick={() => setEditing('new')}>
+          <Button size="sm" variant="secondary" onClick={() => leave(() => setEditing('new'))}>
             Add server…
           </Button>
         )}
@@ -153,7 +159,7 @@ function ServerCard({ s, onChange, onEdit }: { s: OutsideServerInfo; onChange: (
 
 type EnvRow = { key: string; value: string; saved: boolean }
 
-function ServerForm({ server, onDone }: { server?: OutsideServerInfo; onDone: (saved: boolean) => void }): React.JSX.Element {
+function ServerForm({ server, onDirty, onDone }: { server?: OutsideServerInfo; onDirty: (dirty: boolean) => void; onDone: (saved: boolean) => void }): React.JSX.Element {
   const [transport, setTransport] = useState<OutsideTransport>(server?.transport ?? 'http')
   const [name, setName] = useState(server?.name ?? '')
   const [url, setUrl] = useState(server?.url ?? '')
@@ -162,6 +168,13 @@ function ServerForm({ server, onDone }: { server?: OutsideServerInfo; onDone: (s
   const [args, setArgs] = useState((server?.args ?? []).join('\n'))
   const [env, setEnv] = useState<EnvRow[]>(() => (server?.envKeys ?? []).map((key) => ({ key, value: '', saved: true })))
   const [busy, setBusy] = useState(false)
+  const typed = JSON.stringify([name, url, token, command, args, env])
+  const [opened] = useState(typed)
+  const dirty = typed !== opened && !busy
+  useLayoutEffect(() => {
+    onDirty(dirty)
+    return () => onDirty(false)
+  }, [dirty, onDirty])
 
   const save = async () => {
     setBusy(true)

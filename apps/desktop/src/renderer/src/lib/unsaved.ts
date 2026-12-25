@@ -1,4 +1,5 @@
-import { useRef } from 'react'
+import { useId, useLayoutEffect, useRef } from 'react'
+import { create } from 'zustand'
 import { askConfirm } from './confirm'
 
 /**
@@ -22,3 +23,20 @@ export function useUnsaved(dirty: boolean, what: string): (then: () => void) => 
     })
   }
 }
+
+/** Typed text in forms drawn inside a dialog's page (Settings › Controllers), by form, for the dialog to ask about. */
+const useDrafts = create<{ by: Record<string, string> }>(() => ({ by: {} }))
+
+/** A form inside a page says it has typed text; `what` as in useUnsaved. It is forgotten as the form goes. */
+export function useInnerDraft(dirty: boolean, what: string): void {
+  const id = useId()
+  // Layout effects: the dialog knows in the same step as the keystroke, so an Esc right behind it asks.
+  useLayoutEffect(() => {
+    if (!dirty) return
+    useDrafts.setState((s) => ({ by: { ...s.by, [id]: what } }))
+    return () => useDrafts.setState(({ by: { [id]: _, ...by } }) => ({ by }))
+  }, [id, dirty, what])
+}
+
+/** What the forms inside this dialog would lose, or null: "the new controller and Lab tools". */
+export const useInnerDrafts = (): string | null => useDrafts((s) => Object.values(s.by).join(' and ') || null)

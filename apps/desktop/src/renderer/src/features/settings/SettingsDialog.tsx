@@ -7,6 +7,7 @@ import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
 import { TrustRows } from './TrustRows'
 import { toast } from '../../lib/notify'
+import { useInnerDrafts, useUnsaved } from '../../lib/unsaved'
 import type { Settings } from '@shared/types'
 import { SETTINGS_SECTIONS, SETTINGS_TABS, searchSettings, tabOfSection, type SettingDef, type SettingsTab } from '@shared/settings-registry'
 import { Badge, Button, cn, Dialog, Input, Kbd, Segmented, Select } from '../../design'
@@ -128,6 +129,9 @@ export function SettingsDialog(): React.JSX.Element {
   /** A row to land on once its tab has rendered. */
   const [pending, setPending] = useState<{ selector: string; n: number; focus?: 'control' | 'heading' } | null>(null)
   const body = useRef<HTMLDivElement>(null)
+  // A form inside a page (a controller, an outside tool server) goes with its page: every way off it asks.
+  const inner = useInnerDrafts()
+  const leave = useUnsaved(!!inner, inner ?? '')
   const search = useRef<HTMLInputElement>(null)
   const nav = useSettingsNav((s) => s.target)
   const overrides = useKeymap((s) => s.overrides)
@@ -145,10 +149,13 @@ export function SettingsDialog(): React.JSX.Element {
   // openSettings(target): go to the tab, then land on the row (or the section) once it is drawn.
   useEffect(() => {
     if (!nav) return
-    setQ('')
-    setTab(nav.tab)
-    const focus = nav.via === 'link' ? 'heading' : 'control'
-    setPending(nav.key ? { selector: `[data-setting-key="${nav.key}"]`, n: nav.n, focus } : nav.section ? { selector: `[data-settings-section="${nav.section}"]`, n: nav.n, focus } : null)
+    leave(() => {
+      setQ('')
+      setTab(nav.tab)
+      const focus = nav.via === 'link' ? 'heading' : 'control'
+      setPending(nav.key ? { selector: `[data-setting-key="${nav.key}"]`, n: nav.n, focus } : nav.section ? { selector: `[data-settings-section="${nav.section}"]`, n: nav.n, focus } : null)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav])
   useEffect(() => {
     if (!pending || !settingsOpen) return
@@ -259,8 +266,11 @@ export function SettingsDialog(): React.JSX.Element {
   }
   /** Change page or search: whatever was being typed is committed first. */
   const go = (next: SettingsTab) => {
-    flush()
-    setTab(next)
+    if (next === tab) return
+    leave(() => {
+      flush()
+      setTab(next)
+    })
   }
 
   const pick = (h: Hit | undefined) => {
@@ -298,7 +308,7 @@ export function SettingsDialog(): React.JSX.Element {
   return (
     <Dialog
       open={settingsOpen && !touring}
-      onOpenChange={(o) => !o && close()}
+      onOpenChange={(o) => !o && leave(close)}
       title="Settings"
       fill
       offset="tall"
@@ -321,7 +331,7 @@ export function SettingsDialog(): React.JSX.Element {
       footer={
         <>
           <span className="mr-auto self-center text-2xs text-fg-subtle" data-testid="app-version">Netaira {__APP_VERSION__}</span>
-          <Button variant="primary" onClick={close}>Done</Button>
+          <Button variant="primary" onClick={() => leave(close)}>Done</Button>
         </>
       }
     >
@@ -332,7 +342,10 @@ export function SettingsDialog(): React.JSX.Element {
             <input
               ref={search}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => {
+                const next = e.target.value
+                leave(() => setQ(next))
+              }}
               placeholder="Search settings"
               aria-label="Search settings"
               // A combobox over the results: Up/Down move the active option, and a screen reader

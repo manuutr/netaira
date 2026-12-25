@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { CONTROLLER_LABEL, MERAKI_REGION_LABEL, type ControllerCert, type ControllerInfo, type ControllerKind, type MerakiChoice, type MerakiRegion } from '@shared/controllers'
 import { Button, Input, Label, SelectMenu } from '../../design'
 import { notifyError } from '../../lib/connect'
+import { useInnerDraft } from '../../lib/unsaved'
 import { askConfirm } from '../../lib/confirm'
 import { useUi } from '../../store'
 import type { CredentialInfo } from '@shared/types'
@@ -149,6 +150,8 @@ function AddController({ onDone }: { onDone: (saved: boolean) => void }): React.
       setBusy(null)
     }
   }
+
+  useInnerDraft(!!(name.trim() || host.trim()), 'the new controller')
 
   const missing = meraki
     ? !name.trim() ? 'Name the controller' : !credentialId ? 'Choose the API key profile' : !orgId ? 'Choose the organization' : !networkId ? 'Choose the network' : ''

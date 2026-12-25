@@ -1,6 +1,6 @@
 import { environmentOf, type SessionEnvironment } from '@shared/environment'
 import { useFieldLabel } from '../../design/useFieldLabel'
-import { useUnsaved } from '../../lib/unsaved'
+import { useInnerDrafts, useUnsaved } from '../../lib/unsaved'
 import { useEffect, useRef, useState } from 'react'
 import { Folder, RefreshCw } from 'lucide-react'
 import { SERIAL_DEFAULTS, SESSION_COLORS, type SerialPortInfo, type SerialSettings, type SessionInput } from '@shared/types'
@@ -117,7 +117,8 @@ export function SessionDialog(): React.JSX.Element {
       options: p === 'serial' ? { ...f.options, serial: { ...SERIAL_DEFAULTS, ...f.options.serial } } : f.options
     }))
   const close = () => useUi.getState().set({ editing: { open: false } })
-  const leave = useUnsaved(editing.open && !saving && JSON.stringify([form, newCred, tagText]) !== opened.current, form.id ? form.name : 'the new session')
+  const inner = useInnerDrafts()
+  const leave = useUnsaved(!!inner || (editing.open && !saving && JSON.stringify([form, newCred, tagText]) !== opened.current), form.id ? form.name : 'the new session')
   const [fwdStrict, setFwdStrict] = useState(false)
 
   const save = async () => {
