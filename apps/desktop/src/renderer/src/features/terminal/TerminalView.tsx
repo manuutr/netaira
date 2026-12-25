@@ -37,7 +37,7 @@ import { asConfig, foreignHostname } from '../../lib/engineer-text'
 import { promptState, type AnyPlatform } from '@shared/cli'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
 import { outputFeed, terminals } from '../../lib/terminals'
-import { pauseSelectionDraws } from '../../lib/xterm-paused'
+import { pauseHiddenDraws } from '../../lib/xterm-paused'
 import { keepPacked, peek } from '../../lib/cold-lines'
 import { softwareGL } from '../../design/glass-gpu'
 import { contextsIn, freeContext, hiddenWithContext, notHidden } from '../../lib/gl-contexts'
@@ -56,7 +56,7 @@ import { BlockController } from '../blocks/controller'
 import { TableView } from '../blocks/TableView'
 import { ErrorChip } from '../inline/ErrorChip'
 import { SelectionChip } from '../inline/SelectionChip'
-import { BUNDLED_FONT, TERM_MIN_CONTRAST, terminalOptions, terminalTheme } from './theme'
+import { applyOptions, BUNDLED_FONT, TERM_MIN_CONTRAST, terminalOptions, terminalTheme } from './theme'
 import { useShortcutMap } from '../../lib/actions'
 import { visibleSelection } from '../../lib/selection-lines'
 import { AnnounceQueue, AnnounceScheduler, visibleText } from '../../lib/announce'
@@ -317,7 +317,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     void document.fonts.load(`13px ${BUNDLED_FONT}`).catch(() => []).then(async () => {
       if (disposed) return
       term.open(el)
-      pauseSelectionDraws(term)
+      pauseHiddenDraws(term)
       el.dataset.renderer = 'dom'
       // WebGL only while the terminal is on screen (see the [active] effect): Chromium allows 16
       // live WebGL contexts, so the 17th tab used to make the oldest one lose its context, and every
@@ -823,7 +823,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     const reapply = () => {
       const st = sessionSettings(tab.sessionId)
       if (!st) return
-      Object.assign(term.options, terminalOptions(st))
+      applyOptions(term, terminalOptions(st))
       updateLigatures()
       // Turning screen reader mode on creates xterm's live region: mute it (we announce instead).
       for (const r of el.querySelectorAll('.xterm-accessibility .live-region')) {

@@ -218,17 +218,21 @@ export function frameStats(raw: { frames: number[]; long: number[]; loaf?: numbe
 }
 
 /**
- * Frame times as a 60 Hz screen would show them: shorter frames are added up to one refresh. On a
- * 240 Hz screen a p95 over raw frames hides a hitch among hundreds of 4 ms frames.
+ * The same frames on a 60 Hz screen: each refresh shows the newest frame that is ready, and one with
+ * nothing new repeats the last. On a 240 Hz screen a p95 over raw frames hides a hitch among hundreds
+ * of 4 ms frames.
  */
 export function at60Hz(frames: number[]): number[] {
+  const tick = 1000 / 60
   const out: number[] = []
-  let sum = 0
+  let ready = 0
+  let shown = 0
   for (const dt of frames) {
-    sum += dt
-    if (sum < 1000 / 60 - 1) continue
-    out.push(sum)
-    sum = 0
+    ready += dt
+    // The refresh this frame makes; a frame a hair late (timer rounding) still makes its own.
+    const at = Math.ceil((ready - 1) / tick)
+    if (at > shown) out.push((at - shown) * tick)
+    shown = Math.max(shown, at)
   }
   return out
 }
