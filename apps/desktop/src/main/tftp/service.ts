@@ -140,6 +140,8 @@ async function real(p: string): Promise<string> {
   return fs.realpath(resolve(p)).catch(() => resolve(p))
 }
 
+const MISSING = 'The folder does not exist.'
+
 /**
  * § 6.1: the folder refusals, re-run on every start. Every comparison is on real paths (an ancestor
  * that is a link can't disguise home or Netaira's data), and home and the data folder are also
@@ -148,7 +150,7 @@ async function real(p: string): Promise<string> {
 export async function checkFolder(path: string, o: { home: string; userData: string; platform: NodeJS.Platform }): Promise<{ spec: FolderSpec } | { refusal: string }> {
   if (!isAbsolute(path)) return { refusal: 'The folder must be an absolute path.' }
   const st = await fs.lstat(resolve(path), { bigint: true }).catch(() => null)
-  if (!st) return { refusal: 'The folder does not exist.' }
+  if (!st) return { refusal: MISSING }
   if (st.isSymbolicLink()) return { refusal: 'The folder is a link. Choose the folder it points to.' }
   if (!st.isDirectory()) return { refusal: 'That is not a folder.' }
   if (st.ino === 0n) return { refusal: "This kind of drive can't be served (no file identity)." }
@@ -257,7 +259,7 @@ export class TftpService<W = unknown> {
   async folder(list = true): Promise<TftpFolderView> {
     const path = this.folderPath ?? this.defaultFolder()
     const checked = await checkFolder(path, this.d)
-    if ('refusal' in checked) return { path, files: [], skipped: 0, refusal: this.folderPath ? checked.refusal : 'Choose a folder to serve.' }
+    if ('refusal' in checked) return { path, files: [], skipped: 0, refusal: this.folderPath ? checked.refusal : checked.refusal === MISSING ? 'This folder does not exist yet. Create it, or choose another.' : checked.refusal }
     if (!list) return { path: checked.spec.path, files: [], skipped: 0, refusal: null, reading: true }
     try {
       const l = await listFolder(checked.spec.path, { platform: this.d.platform })

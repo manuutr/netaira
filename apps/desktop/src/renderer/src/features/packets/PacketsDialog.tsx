@@ -14,8 +14,8 @@ export function PacketsDialog() {
   const close = () => usePackets.setState({ open: false })
   if (!open) return null
   const trace = acquire ? null : view
-  return <Dialog open onOpenChange={(v) => { if (!v) close() }} title="Packet capture" offset="tall" className="w-[min(68rem,95vw)]" bodyClassName="max-h-[73vh] space-y-4 px-4 py-3"
-    footer={<>
+  return <Dialog open onOpenChange={(v) => { if (!v) close() }} title="Packet capture" offset="tall" className="w-[min(68rem,95vw)]" bodyClassName="max-h-[73vh] space-y-4 px-4 py-3.5"
+    footer={(busy || view) && <>
       <div role="status" className="mr-auto self-center text-xs text-fg-muted">{busy ? stage : trace ? 'Decoded locally' : ''}</div>
       {busy && canFinish && <Button variant="primary" onClick={() => void window.netaira.packets.finish()}>Stop and analyze</Button>}
       {busy && <Button onClick={() => void window.netaira.packets.cancel()}>Cancel operation</Button>}
@@ -36,7 +36,7 @@ function CaptureAssistant({ trace }: { trace: PacketView | null }) {
   const configured = useUi((s) => s.settings?.aiConfigured)
   const proposed = /^```(wireshark)\s*\r?\n([^\r\n`]{1,512})\r?\n```\s*$/im.exec(answer)
   return <section className="space-y-2 border-t border-line pt-3" aria-label="Capture assistant">
-    <label htmlFor="packet-question" className="text-sm font-medium">{trace ? 'Ask about these frames' : 'Plan a capture with Aira'}</label>
+    <label htmlFor="packet-question" className="block text-xs font-medium text-fg-muted">{trace ? 'Ask about these frames' : 'Plan a capture with Aira'}</label>
     <form className="flex flex-wrap gap-2" onSubmit={(e) => {
       e.preventDefault()
       if (!configured || busy) return

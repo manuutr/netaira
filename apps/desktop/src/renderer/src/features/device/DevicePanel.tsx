@@ -5,7 +5,7 @@ import { Roll } from '../../design/Roll'
 import { Check, ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
 import { hostPath, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
 import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
-import { Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
+import { Checkbox, Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { focusOrOpen, notifyError } from '../../lib/connect'
 import { scrubTerminalText } from '../../lib/command-evidence'
@@ -285,12 +285,9 @@ function ChangeCheck({ tabId, session }: { tabId: string; session: string }) {
           return (
             <li key={c.id} className="flex min-w-0 items-baseline gap-2 text-xs">
               {before ? (
-                <span className="w-28 shrink-0 text-fg">{c.label}</span>
+                <span className="w-32 shrink-0 text-fg">{c.label}</span>
               ) : (
-                <label className="flex w-28 shrink-0 items-center gap-1.5 text-fg">
-                  <input type="checkbox" className="accent-[var(--c-accent)]" checked={!skip.includes(c.id)} disabled={busy} onChange={(e) => toggleCheck(c.id, e.target.checked)} />
-                  {c.label}
-                </label>
+                <Checkbox className="w-32 shrink-0 text-xs" checked={!skip.includes(c.id)} disabled={busy} onChange={(e) => toggleCheck(c.id, e.target.checked)} label={c.label} />
               )}
               <span className="min-w-0 flex-1 truncate font-mono text-fg-subtle" title={c.command}>{c.command}</span>
               {b && <span className={cn('shrink-0', b.status === 'ok' && !b.truncated ? 'text-fg-subtle' : 'text-warn')} title={hint}>{note}</span>}
@@ -429,10 +426,7 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
           {INTERVALS.map((s) => <option key={s} value={s}>{every(s)}</option>)}
         </Select>
       </label>
-      <label className="flex items-center gap-2 text-xs text-fg-muted">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={untilChange} onChange={(e) => setUntilChange(e.target.checked)} />
-        Stop when the output changes
-      </label>
+      <Checkbox className="w-fit text-xs" checked={untilChange} onChange={(e) => setUntilChange(e.target.checked)} label="Stop when the output changes" />
       <div className="flex flex-wrap gap-2">
         {/* Review F02: a disabled start says why; enabled, the tooltip says where it runs. */}
         {canStart ? (
@@ -676,10 +670,9 @@ function FindHost({ tabId, session }: { tabId: string; session: string }) {
           <Button type="submit" variant="primary" size="sm" disabled={!can} disabledReason={busy ? 'Wait for the current read to finish' : 'Enter an IP or MAC address'}>Find</Button>
         </div>
         <Tooltip label="Read each saved switch on the way without asking, inside this session's folder and tags">
-          <label className="flex w-fit items-center gap-2 text-xs text-fg-muted">
-            <input type="checkbox" className="accent-[var(--c-accent)]" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
-            Follow saved switches
-          </label>
+          <div className="w-fit">
+            <Checkbox className="text-xs" checked={follow} onChange={(e) => setFollow(e.target.checked)} label="Follow saved switches" />
+          </div>
         </Tooltip>
       </form>
       <Status tabId={tabId} />

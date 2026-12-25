@@ -2,7 +2,7 @@ import type { Settings } from '@shared/types'
 import { Button, Input } from '../../design'
 import { Managed } from '../trust/Managed'
 import { policyPath, useLocks, useTrust } from '../trust/store'
-import { Row, Toggle } from './parts'
+import { RowEnd, Row, Toggle } from './parts'
 
 /**
  * Settings › Assistant, Trust UX rows: the per-run token budget and the "what left this
@@ -30,13 +30,13 @@ export function TrustRows({ form, up }: { form: Settings; up: <K extends keyof S
         </div>
       </Row>
       <Row k="egressLog" label="Log what leaves" hint="Every request exactly as sent (redacted), encrypted on this machine. The oldest go past 64 MB.">
-        <div className="flex items-center gap-2">
-          <Toggle label="Log what leaves this machine" checked={form.egressLog} disabled={locks.egressLogRequired} onChange={(v) => up('egressLog', v)} />
+        <RowEnd>
           {locks.egressLogRequired && <Managed what="The log" />}
-          <Button size="sm" variant="ghost" className="ml-auto" onClick={() => useTrust.getState().openEgress(true)}>
+          <Button size="sm" variant="ghost" onClick={() => useTrust.getState().openEgress(true)}>
             View log…
           </Button>
-        </div>
+          <Toggle label="Log what leaves this machine" checked={form.egressLog} disabled={locks.egressLogRequired} onChange={(v) => up('egressLog', v)} />
+        </RowEnd>
       </Row>
       {policy.state === 'active' && (
         <Row label="Team policy" hint="Settings marked Managed by policy are set by your administrator.">

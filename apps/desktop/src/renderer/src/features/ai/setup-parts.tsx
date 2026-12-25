@@ -3,7 +3,7 @@ import { Check, CircleAlert, Cloud, HardDrive, Loader2, Server, TriangleAlert } 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { INSECURE_ENDPOINT_WARNING, isInsecureEndpoint, isLoopbackEndpoint, normalizeEndpoint, ollamaHostLabel } from '@shared/ollama'
 import { ANTHROPIC_MODELS, type AiTestResult, type OllamaModel, type OllamaModelsResult, type Settings } from '@shared/types'
-import { cn, type SelectOption } from '../../design'
+import { Checkbox, cn, type SelectOption } from '../../design'
 
 /** Shared by the panel's connect card and Settings → Assistant. */
 
@@ -121,10 +121,7 @@ export function EndpointNotice({ endpoint, acked, onAck, className }: { endpoint
         </span>
       </p>
       {insecure && (
-        <label className="flex items-center gap-1.5 text-fg-muted">
-          <input type="checkbox" className="accent-[var(--c-accent)]" checked={acked} onChange={(ev) => onAck(ev.target.checked)} />
-          I understand: send device output to {e} without encryption
-        </label>
+        <Checkbox className="text-2xs" checked={acked} onChange={(ev) => onAck(ev.target.checked)} label={<>I understand: send device output to {e} without encryption</>} />
       )}
     </div>
   )

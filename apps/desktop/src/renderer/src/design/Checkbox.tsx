@@ -76,7 +76,7 @@ const FlatCheckbox = forwardRef<HTMLInputElement, CheckboxProps>(function FlatCh
     if (input.current) input.current.indeterminate = indeterminate
   }, [indeterminate])
   const box = (
-    <span className="relative mt-0.5 flex size-3.5 shrink-0 items-center justify-center self-start">
+    <span className={cn('relative flex size-3.5 shrink-0 items-center justify-center self-start', label ? 'mt-0.5' : '')}>
       <input
         ref={input}
         type="checkbox"

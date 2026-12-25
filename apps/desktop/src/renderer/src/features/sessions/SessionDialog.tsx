@@ -345,7 +345,7 @@ export function SessionDialog(): React.JSX.Element {
                 aria-label="Baud rate"
                 value={String(serial.baudRate)}
                 onValueChange={(v) => upSerial('baudRate', Number(v))}
-                options={BAUDS.map((b) => ({ value: String(b), label: b.toLocaleString('en-US').replace(/,/g, '\u2009') }))}
+                options={BAUDS.map((b) => ({ value: String(b), label: String(b) }))}
                 className="tabular-nums"
               />
             </Field>

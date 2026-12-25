@@ -307,7 +307,7 @@ export function CommandPalette(): React.JSX.Element | null {
                     </Command.Group>
                   )}
                   {show.sessions && devices.length > 0 && (
-                    <Command.Group heading="Devices" className={group}>
+                    <Command.Group heading="Sessions" className={group}>
                       {sessionRows(devices)}
                     </Command.Group>
                   )}

@@ -256,9 +256,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
       </Section>
       <Section title="Your themes">
         <Row k="themeImport" label="Import and export" hint="Preview a Netaira, iTerm2, MobaXterm (.ini) or Royal TS (.rtcp or .termcolors) palette.">
-          <div>
-            <Button onClick={() => void importFile()}>Import…</Button>
-          </div>
+          <Button onClick={() => void importFile()}>Import…</Button>
         </Row>
         {draft && (
           <Row label={`Import: ${draft.theme.label}`}>
@@ -282,7 +280,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
           </Row>
         )}
         {themes.length === 0 ? (
-          <p className="py-1 text-xs text-fg-subtle">No saved themes yet.</p>
+          <p className="text-xs text-fg-subtle">No saved themes yet.</p>
         ) : (
           <div className="divide-y divide-line" role="list" aria-label="Your themes">
             {themes.map((t) => (
@@ -308,7 +306,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
             ))}
           </div>
         )}
-        <details className="group/generator mt-1">
+        <details className="group/generator">
           <summary className="flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 rounded-sm text-sm text-fg hover:text-accent">
             <ChevronRight aria-hidden className="size-3.5 transition-transform duration-[var(--dur-fast)] group-open/generator:rotate-90 motion-reduce:transition-none" />
             Create a theme

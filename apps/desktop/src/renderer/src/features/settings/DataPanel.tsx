@@ -9,7 +9,7 @@ import { askConfirm } from '../../lib/confirm'
 import { fmtWhen } from '../../lib/time'
 import { openBackups } from '../backups/store'
 import { openImport, refreshNetBoxSource, resyncNetBox, useImport } from '../import/store'
-import { errorText, Row, Section, Toggle } from './parts'
+import { RowEnd, errorText, Row, Section, Toggle } from './parts'
 
 const when = (t: number | null) => (t ? fmtWhen(t) : 'never')
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
@@ -180,21 +180,21 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
   if (!sync.enabled)
     return (
       <>
-        <p className="py-2 text-xs text-fg-subtle">
+        <p className="text-xs text-fg-subtle">
           Pick a folder that another tool syncs (Dropbox, OneDrive, a Git checkout). Netaira writes an encrypted export there after every change and offers to import a newer one
           written by another machine. There is no Netaira cloud.
         </p>
         <Row k="folderSync" label="Folder">
-          <div className="flex items-center gap-2">
-            <Button onClick={() => void window.netaira.sync.pickDir().then((d) => d && setDir(d))}>
-              <FolderSync /> Choose folder…
-            </Button>
+          <RowEnd>
             {dir && (
-              <span className="min-w-0 truncate font-mono text-xs text-fg-muted" title={dir.dir}>
+              <span className="min-w-0 flex-1 truncate font-mono text-xs text-fg-muted" title={dir.dir}>
                 {dir.dir}
               </span>
             )}
-          </div>
+            <Button onClick={() => void window.netaira.sync.pickDir().then((d) => d && setDir(d))}>
+              <FolderSync /> Choose folder…
+            </Button>
+          </RowEnd>
         </Row>
         {dir && (
           <>
@@ -232,14 +232,14 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
         </Row>
       )}
       <Row label="">
-        <div className="flex gap-2">
-          <Button onClick={() => void window.netaira.sync.syncNow().catch((e) => notifyError('Sync failed', e))}>
-            <RefreshCw /> {sync.incoming ? 'Overwrite with this machine' : 'Write now'}
-          </Button>
+        <RowEnd>
           <Button variant="ghost" onClick={() => void window.netaira.sync.disable()}>
             Turn off
           </Button>
-        </div>
+          <Button onClick={() => void window.netaira.sync.syncNow().catch((e) => notifyError('Sync failed', e))}>
+            <RefreshCw /> {sync.incoming ? 'Overwrite with this machine' : 'Write now'}
+          </Button>
+        </RowEnd>
       </Row>
     </>
   )

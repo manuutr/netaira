@@ -124,7 +124,7 @@ export function SnippetEditor(): React.JSX.Element {
               <Trash2 /> Delete
             </Button>
           )}
-          <Button variant="ghost" onClick={close}>Close</Button>
+          <Button variant="secondary" onClick={close}>Close</Button>
           <Button variant="primary" disabled={!valid || busy} onClick={() => void save()}>
             {selected ? 'Save' : 'Add snippet'}
           </Button>

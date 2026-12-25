@@ -12,7 +12,7 @@ import { doubleTapEnabled, setDoubleTap, subscribeSummonPrefs } from '../summon/
 import { insecureAcked, isInsecureEndpoint, normalizeEndpoint } from '@shared/ollama'
 import { EFFORT_HINT, EffortField, ModelField, useModelList, type ModelPatch } from '../ai/ModelPicker'
 import { ConnectStatus, EndpointNotice, ollamaOptions, runCheck, TOOL_NOTE, useOllamaModels, type TestState } from '../ai/setup-parts'
-import { Row } from './parts'
+import { RowEnd, Row } from './parts'
 import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
 
@@ -190,12 +190,12 @@ export function AssistantSection({
       )}
 
       {!isAccount(form.aiProvider) && <Row k="aiConnection" label="Connection" hint="One minimal request with the values above.">
-        <div className="flex min-h-7 items-center gap-3">
+        <RowEnd>
+          <ConnectStatus state={test} className="min-w-0 flex-1" />
           <Button onClick={() => void runTest()} disabled={test.kind === 'testing' || (ollama ? !form.ollamaModel || (insecure && !acked) : !model.trim() || (!keyState?.saved && !apiKey.trim()))}>
             Test connection
           </Button>
-          <ConnectStatus state={test} className="min-w-0" />
-        </div>
+        </RowEnd>
       </Row>}
 
       <InlineHintsRow />

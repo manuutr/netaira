@@ -3,7 +3,7 @@ import { SESSION_PLATFORM_LABELS, SESSION_PLATFORMS } from '@netaira/guard'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../../lib/notify'
 import { SESSION_COLORS, type SessionColor, type SessionPlatform, type SessionPatch } from '@shared/types'
-import { Button, cn, Dialog, Input, Label, Select } from '../../design'
+import { Checkbox, Button, cn, Dialog, Input, Label, Select } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
 import { COLOR_CLASS } from './colors'
@@ -89,7 +89,7 @@ export function BulkEditDialog(): React.JSX.Element {
   const row = (f: Field, label: string, control: React.ReactNode, mixed: boolean) => (
     <div className="grid grid-cols-[7.5rem_1fr] items-center gap-3">
       <label className="flex items-center gap-2 text-sm text-fg-muted">
-        <input type="checkbox" className="accent-[var(--c-accent)]" checked={on.has(f)} onChange={(e) => tick(f, e.target.checked)} aria-label={`Change ${label.toLowerCase()}`} />
+        <Checkbox checked={on.has(f)} onChange={(e) => tick(f, e.target.checked)} aria-label={`Change ${label.toLowerCase()}`} />
         {label}
       </label>
       <div className={cn('flex items-center gap-2 transition-opacity duration-[var(--dur-fast)]', !on.has(f) && 'text-fg-subtle')} onFocusCapture={() => tick(f)} onPointerDownCapture={() => tick(f)}>

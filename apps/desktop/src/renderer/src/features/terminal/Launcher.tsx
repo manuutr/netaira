@@ -272,7 +272,7 @@ function SessionLine({ s, path, address }: { s: Session; path: string; address: 
 }
 
 const connectionActions = {
-  new: { icon: Plus, label: 'New host…', hint: 'Save a device', action: 'session.new' },
+  new: { icon: Plus, label: 'New session…', hint: 'Save a device', action: 'session.new' },
   quick: { icon: Zap, label: 'Quick connect…', hint: 'Connect without saving', action: 'session.quickConnect' },
   import: { icon: Import, label: 'Import sessions…', hint: 'Files or NetBox', action: 'session.import' }
 }

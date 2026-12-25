@@ -8,7 +8,7 @@ import { useUi } from '../../store'
 import { usePrivacy } from '../privacy/store'
 import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
-import { Row, Section, Toggle } from './parts'
+import { RowEnd, Row, Section, Toggle } from './parts'
 import { fmtWhen } from '../../lib/time'
 import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '../../components/liquid-glass/glass-accordion'
 
@@ -76,7 +76,7 @@ const FACTS = [
 function PrivacyFacts(): React.JSX.Element {
   return (
     // Always shown, unlike tips: closed, they are three questions; the answers open on demand.
-    <div data-privacy-facts className="max-w-xl pb-4">
+    <div data-privacy-facts className="pb-4">
       <GlassAccordion variant="tiles">
         {FACTS.map((f) => (
           <GlassAccordionItem key={f.value} value={f.value}>
@@ -170,10 +170,10 @@ export function PrivacyPanel(): React.JSX.Element {
       <PrivacyFacts />
       <Section title="Updates" id="updates">
         <Row k="updateAutoCheck" essential label="Automatic checks" hint="Every six hours. GitHub sees your IP address and which version you download.">
-          <div className="flex items-center gap-2">
-            <Toggle label="Automatic checks" checked={settings.updateAutoCheck} disabled={locks.updatesDisabled} onChange={(v) => void save({ updateAutoCheck: v })} />
+          <RowEnd>
             {locks.updatesDisabled && <Managed what="Update checks" />}
-          </div>
+            <Toggle label="Automatic checks" checked={settings.updateAutoCheck} disabled={locks.updatesDisabled} onChange={(v) => void save({ updateAutoCheck: v })} />
+          </RowEnd>
         </Row>
         <Row k="updateChannel" label="Channel" hint="Beta gets new versions first, and every stable one too.">
           <div className="flex items-center gap-2">
@@ -189,9 +189,9 @@ export function PrivacyPanel(): React.JSX.Element {
             {locks.updateChannel && <Managed what="The update channel" />}
           </div>
         </Row>
-        <Row label="Status">
-          <div className="flex flex-wrap items-center gap-2">
-            <span data-testid="update-status" className="text-xs text-fg-muted">
+        <Row label="Status" hint={ready ? 'Restart works only with no session open.' : fetched?.action === 'install' ? 'Install works only with no session open.' : offer ? 'Downloads the update from GitHub and checks its checksum. You choose when to install.' : undefined}>
+          <RowEnd>
+            <span data-testid="update-status" className="mr-auto text-xs text-fg-muted">
               {update ? updateLine(update) : '…'}
             </span>
             {(offer || retry) && (
@@ -209,29 +209,24 @@ export function PrivacyPanel(): React.JSX.Element {
                 Release notes
               </Button>
             )}
-          </div>
-        </Row>
-        <Row label="" hint={ready ? 'Restart works only with no session open.' : fetched?.action === 'install' ? 'Install works only with no session open.' : offer ? 'Downloads the update from GitHub and checks its checksum. You choose when to install.' : undefined}>
-          <div className="flex items-center gap-2">
             <Button size="sm" disabled={locks.updatesDisabled || busy === 'check' || update?.state.kind === 'checking' || update?.state.kind === 'downloading'} onClick={() => void checkNow()}>
               Check now
             </Button>
             {ready && (
-              <Button size="sm" variant="ghost" disabled={busy === 'restart'} onClick={() => void restart()}>
+              <Button size="sm" disabled={busy === 'restart'} onClick={() => void restart()}>
                 Restart and install
               </Button>
             )}
-            <span className="text-2xs text-fg-subtle">Netaira {update?.current ?? __APP_VERSION__}</span>
-          </div>
+          </RowEnd>
         </Row>
       </Section>
       <Section title="Crash reports" id="crash">
         <Row k="crashReports" essential label="Send crash reports" hint="Sends scrubbed error reports. Device output, commands and identifying fields are removed.">
-          <div className="flex items-center gap-2">
-            <Toggle label="Send crash reports" checked={settings.crashReports} disabled={locks.crashReportsDisabled} onChange={(v) => void save({ crashReports: v })} />
+          <RowEnd>
             {locks.crashReportsDisabled && <Managed what="Crash reports" />}
             {settings.crashReports && !crash?.target && <span className="text-2xs text-warn">No server set: nothing is sent.</span>}
-          </div>
+            <Toggle label="Send crash reports" checked={settings.crashReports} disabled={locks.crashReportsDisabled} onChange={(v) => void save({ crashReports: v })} />
+          </RowEnd>
         </Row>
         <Row k="crashReportDsn" label="Server" hint={locks.crashReportDsn ? 'Set by the team policy.' : crash?.dsnSource === 'built-in' ? `Built into this release: ${crash.target}. A DSN here replaces it (self-hosted Sentry or GlitchTip).` : 'A Sentry or GlitchTip DSN: https://<key>@<host>/<project>.'}>
           {locks.crashReportDsn ? (
@@ -254,11 +249,11 @@ export function PrivacyPanel(): React.JSX.Element {
           )}
         </Row>
         <Row label="Test" hint="Sends a made-up error through the same scrubbing. Nothing crashes.">
-          <div className="flex">
+          <RowEnd>
             <Button size="sm" disabled={!crash?.enabled || busy === 'test'} onClick={() => void testCrash()}>
               Send a test crash
             </Button>
-          </div>
+          </RowEnd>
         </Row>
         <Row
           essential={!!crash?.dumps.length}

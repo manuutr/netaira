@@ -196,7 +196,7 @@ export function AuditDialog(): React.JSX.Element {
           >
             <Copy /> Copy CSV
           </Button>
-          <Button variant="ghost" onClick={() => useUi.getState().set({ auditOpen: false })}>
+          <Button variant="secondary" onClick={() => useUi.getState().set({ auditOpen: false })}>
             Close
           </Button>
         </>

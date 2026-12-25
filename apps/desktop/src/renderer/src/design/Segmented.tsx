@@ -47,7 +47,7 @@ export function Segmented<V extends string>({
       ref={ref}
       role="radiogroup"
       aria-label={label}
-      className={cn('relative isolate inline-flex shrink-0 items-center rounded-md border border-line-strong bg-surface p-0.5', size === 'sm' ? 'h-6' : 'h-7', className)}
+      className={cn('relative isolate inline-flex w-fit shrink-0 items-center rounded-md border border-line-strong bg-surface p-0.5', size === 'sm' ? 'h-6' : 'h-7', className)}
       onKeyDown={(e) => {
         const k = e.key
         if (k === 'ArrowRight' || k === 'ArrowDown') move(1)

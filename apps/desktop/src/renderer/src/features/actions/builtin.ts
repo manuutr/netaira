@@ -124,7 +124,7 @@ export const BUILTIN_ACTIONS: Action[] = [
   },
   {
     id: 'session.switcher',
-    title: 'Go to session or host…',
+    title: 'Go to session…',
     category: 'Sessions',
     icon: Search,
     keywords: 'switch',

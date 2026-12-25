@@ -15,7 +15,7 @@ This table is generated from the app's action lists by `npm run docs:reference`;
 
 | Action | Windows and Linux | macOS | Rebindable | Action id |
 | --- | --- | --- | --- | --- |
-| Go to session or host… | `Ctrl+Shift+P` | `⌘P` | Yes | `session.switcher` |
+| Go to session… | `Ctrl+Shift+P` | `⌘P` | Yes | `session.switcher` |
 | New session… | `Ctrl+Shift+N` | `⌘N` | Yes | `session.new` |
 | Quick connect… | `Ctrl+Shift+O` | `⌘O` | Yes | `session.quickConnect` |
 | Files (SFTP/SCP): open or close the panel | `Ctrl+Shift+J` | `⌘J` | Yes | `files.toggle` |

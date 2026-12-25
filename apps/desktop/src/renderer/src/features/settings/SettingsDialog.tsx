@@ -26,7 +26,7 @@ import { OutsideToolsSection } from './OutsideToolsSection'
 import { DocumentsSection } from './DocumentsSection'
 import { DataPanel } from './DataPanel'
 import { KeyboardPanel } from './KeyboardPanel'
-import { Row, Section, Toggle } from './parts'
+import { Row, RowEnd, Section, Toggle } from './parts'
 import { logFileName, unknownTokens } from '@shared/log-template'
 
 /** The log file name a pattern gives for an example session, now. */
@@ -438,14 +438,14 @@ export function SettingsDialog(): React.JSX.Element {
           data-settings-page={tab}
           data-setting-tips={tips ? 'shown' : 'hidden'}
           aria-label={SETTINGS_TABS.find(([id]) => id === tab)?.[1]}
-          className={cn('min-w-0 flex-1 overflow-auto px-6 py-4', settled.current && 'animate-workspace-in')}
+          className={cn('min-w-0 flex-1 overflow-auto px-6 py-4 [scrollbar-gutter:stable]', settled.current && 'animate-workspace-in')}
           // A typed field commits when it loses focus, or on Enter (not in a multi-line field).
           onBlur={(e) => draftField(e.target) && flush()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.target instanceof HTMLInputElement && draftField(e.target)) flush()
           }}
         >
-          <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="mb-3 flex min-h-6 items-center justify-between gap-3">
             <h2 tabIndex={-1} data-settings-heading className="text-title">{SETTINGS_TABS.find(([id]) => id === tab)?.[1]}</h2>
             {tab !== 'credentials' && tab !== 'keyboard' && <Button size="sm" variant="ghost" aria-pressed={tips} onClick={() => setTips(!tips)}><CircleHelp aria-hidden />{tips ? 'Hide tips' : 'Show tips'}</Button>}
           </div>
@@ -485,23 +485,23 @@ export function SettingsDialog(): React.JSX.Element {
               </Section>
               <Section title="Permissions and limits">
                 <Row k="aiReadOnly" essential label="Read-only mode" hint="Restricts automated commands and blocks file uploads. You can still type in the terminal.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="Read-only mode" checked={form.aiReadOnly} disabled={locks.readOnly} onChange={(v) => up('aiReadOnly', v)} />
+                  <RowEnd>
                     <Badge tone={form.aiReadOnly ? 'accent' : 'warn'}>{form.aiReadOnly ? 'read-only' : 'changes allowed'}</Badge>
                     {locks.readOnly && <Managed what="Read-only mode" />}
-                  </div>
+                    <Toggle label="Read-only mode" checked={form.aiReadOnly} disabled={locks.readOnly} onChange={(v) => up('aiReadOnly', v)} />
+                  </RowEnd>
                 </Row>
                 <Row k="iosxeRevertTimer" label="IOS-XE revert timer" hint="Changes on IOS-XE arm the device's revert timer: if you don't confirm in time, the device puts the archived configuration back by itself. Built from Cisco's documentation and not yet checked on a device; off uses the archive alone.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="IOS-XE revert timer" checked={form.iosxeRevertTimer} onChange={(v) => up('iosxeRevertTimer', v)} />
+                  <RowEnd>
                     <Badge tone="neutral">preview</Badge>
-                  </div>
+                    <Toggle label="IOS-XE revert timer" checked={form.iosxeRevertTimer} onChange={(v) => up('iosxeRevertTimer', v)} />
+                  </RowEnd>
                 </Row>
                 <Row k="aiLocalOnly" label="Keep the assistant on this machine" hint="Only Ollama on this machine. Cloud providers, accounts and remote servers are refused.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="Keep the assistant on this machine" checked={form.aiLocalOnly} disabled={locks.assistantLocalOnly} onChange={(v) => up('aiLocalOnly', v)} />
+                  <RowEnd>
                     {locks.assistantLocalOnly && <Managed what="Keep the assistant on this machine" />}
-                  </div>
+                    <Toggle label="Keep the assistant on this machine" checked={form.aiLocalOnly} disabled={locks.assistantLocalOnly} onChange={(v) => up('aiLocalOnly', v)} />
+                  </RowEnd>
                 </Row>
                 <TrustRows form={form} up={up} />
                 <Row k="commandTimeoutMs" label="Command timeout" hint="Per assistant command. Ctrl-C is sent after it.">
@@ -598,12 +598,12 @@ export function SettingsDialog(): React.JSX.Element {
               </Section>
               <Section title="History and input">
                 <Row k="termRestoreScrollback" label="Restore history" hint="The last 5,000 lines per session, encrypted on disk. Needs the keychain or a master password.">
-                  <div className="flex items-center gap-2">
-                    <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />
+                  <RowEnd>
                     <Button size="sm" variant="ghost" onClick={() => void window.netaira.scrollback.clear().then(() => toast.success('Saved terminal history deleted'))}>
                       Delete saved history
                     </Button>
-                  </div>
+                    <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />
+                  </RowEnd>
                 </Row>
                 <Row k="termScrollback" label="Scrollback" hint="Per tab. 10,000 lines of 200 columns take about 24 MB on screen, less in hidden tabs.">
                   <div className="flex items-center gap-2">

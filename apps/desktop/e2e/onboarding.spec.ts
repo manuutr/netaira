@@ -110,7 +110,7 @@ test('first run: adding a host offers it first; Skip reaches Meet Aira; Skip set
     await expect(steps.getByRole('button', { name: /Add host|Import/ })).toHaveCount(0)
     await expect(steps).toContainText('Try the lab, or add a host')
     // An option in the plain launcher, a button in the glass one (design/glass-gpu.ts).
-    await page.locator('[data-launcher]').getByText('New host…', { exact: true }).click()
+    await page.locator('[data-launcher]').getByText('New session…', { exact: true }).click()
     const dlg = page.getByRole('dialog', { name: 'New session' })
     await dlg.getByPlaceholder('core-sw1').fill('edge-lab')
     await dlg.getByPlaceholder('10.0.0.1 or hostname').fill('192.0.2.10')

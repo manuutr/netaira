@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Dialog, Input } from '../../design'
+import { Checkbox, Button, Dialog, Input } from '../../design'
 import { errorText } from '../../lib/errors'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
@@ -43,7 +43,7 @@ export function ReplacePasswordsDialog({ close }: { close(): void }): React.JSX.
         </div>
         <div className="max-h-40 overflow-y-auto rounded border border-line">
           {profiles.map((p) => <label key={p.id} className="flex min-h-8 items-center gap-2 px-2 text-sm hover:bg-hover">
-            <input className="accent-[var(--c-accent)]" type="checkbox" checked={selected.has(p.id)} onChange={(e) => {
+            <Checkbox checked={selected.has(p.id)} onChange={(e) => {
               const next = new Set(selected)
               if (e.target.checked) next.add(p.id)
               else next.delete(p.id)

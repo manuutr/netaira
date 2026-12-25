@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { ConflictChoice } from '@shared/files'
-import { Button, Dialog } from '../../design'
+import { Checkbox, Button, Dialog } from '../../design'
 import { fmtWhen } from '../../lib/time'
 import { answerConflict, formatBytes, useFiles } from './store'
 
@@ -70,10 +70,7 @@ export function ConflictHost(): React.JSX.Element {
         </p>
       )}
       {conflicts.length > 1 && (
-        <label className="mt-3 flex items-center gap-2 text-sm text-fg-muted">
-          <input type="checkbox" className="accent-[var(--c-accent)]" checked={all} onChange={(e) => setAll(e.target.checked)} />
-          Do the same for the other {conflicts.length - 1}
-        </label>
+        <Checkbox className="mt-3" checked={all} onChange={(e) => setAll(e.target.checked)} label={`Do the same for the other ${conflicts.length - 1}`} />
       )}
     </Dialog>
   )

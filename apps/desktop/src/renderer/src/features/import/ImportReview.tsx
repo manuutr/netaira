@@ -2,7 +2,7 @@ import { SESSION_PLATFORM_LABELS as PLATFORM_LABELS, SESSION_PLATFORMS as PLATFO
 import { ArrowRight, ChevronRight, CornerDownRight, FolderPlus, LoaderCircle, TriangleAlert } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CsvColumnField, SessionPlatform as Platform, SessionImportGoneRow, SessionImportPlan, SessionImportRow, SessionImportStatus } from '@shared/types'
-import { Button, cn, EmptyState, Label, Select, Tooltip } from '../../design'
+import { Checkbox, Button, cn, EmptyState, Label, Select, Tooltip } from '../../design'
 import { folderPath } from '../../lib/connect'
 import { useUi } from '../../store'
 import { errorText, Toggle } from '../settings/parts'
@@ -134,20 +134,15 @@ export function useReview(plan: SessionImportPlan | null) {
 export type Review = ReturnType<typeof useReview>
 
 function Check({ checked, indeterminate, onChange, label, disabled }: { checked: boolean; indeterminate?: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = !!indeterminate
-  }, [indeterminate])
   return (
-    <input
-      ref={ref}
-      type="checkbox"
+    <Checkbox
+      indeterminate={!!indeterminate}
       aria-label={label}
       disabled={disabled}
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
       onClick={(e) => e.stopPropagation()}
-      className="size-3.5 shrink-0 accent-[var(--c-accent)]"
+      className="shrink-0"
     />
   )
 }

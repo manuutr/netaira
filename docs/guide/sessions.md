@@ -39,7 +39,7 @@ Use ↑ and ↓ to browse saved sessions, recent endpoints and examples. Enter o
 
 A broken address such as `admin@10.1.1.` is refused before connecting, and saved sessions and recent endpoints that start with what you type are listed below. The platform starts as Auto-detect. **Save as session** in the tab menu keeps it.
 
-**Go to session or host…** (`Mod+P`) is the switcher: type part of a name or host to jump to an open tab or connect to a saved session.
+**Go to session…** (`Mod+P`) is the switcher: type part of a name or host to jump to an open tab or connect to a saved session.
 
 The **+** in the title bar starts something new: a session, quick connect, a serial console, a fleet investigation, a packet capture, a saved layout or the workspace chat, each with its shortcut. **Customize this menu…** at its end reorders and hides items; a hidden item stays in the command palette. The order is kept on this machine.
 

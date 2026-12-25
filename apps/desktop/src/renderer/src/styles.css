@@ -666,13 +666,18 @@
   border-top: 1px solid var(--c-line);
   border-radius: 0;
 }
-[data-settings-page="general"] [data-settings-control] {
-  align-items: flex-end;
-}
-[data-settings-page="general"] [data-settings-control] > [role="radiogroup"],
-[data-setting-tips] [data-settings-control] > [role="switch"]:only-child,
-[data-setting-tips] [data-settings-control] > button:only-child {
+/* One edge for what a row does: switches and action buttons sit at the right (RowEnd groups them with
+   a badge or a second button), fields and choices start at the left. The glass switch is a span. */
+[data-setting-tips] [data-settings-control] > :is([role="switch"], [data-glass-toggle], button):only-child {
   align-self: flex-end;
+}
+/* What is not a row (a paragraph, a list, a disclosure) keeps the rows' inset and divider. */
+[data-setting-tips] [data-settings-fields]:has(> [data-settings-row]) > :not([data-settings-row]) {
+  padding: 8px 12px;
+}
+[data-setting-tips] [data-settings-fields]:has(> [data-settings-row]) > * + :not([data-settings-row]),
+[data-setting-tips] [data-settings-fields] > :not([data-settings-row]) + [data-settings-row] {
+  border-top: 1px solid var(--c-line);
 }
 
 /* The connection strip's session tab (design C): an accent underline under the focused pane's
@@ -784,3 +789,6 @@
   padding-right: 10px;
   font-size: var(--text-sm);
 }
+
+/* The kit's focus ring is its own blue; ours is one colour everywhere. */
+[data-reel] input { --tw-ring-color: var(--c-ring); }
