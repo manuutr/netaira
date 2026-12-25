@@ -168,6 +168,10 @@ Tried and reverted:
 - **A 512 KB window.** It is acknowledged about once a frame, so it held every flood on screen at 30 MB/s, 17 to
   37 % under 1.9.8. It is 1 MB now; 2 MB gained nothing more.
 
+A 30-minute soak (10 tabs, 103 faults) ended with every tab recovered after each one. The renderer's memory
+slope was 22 MB/h (limit 40), level at about 350 MB in the last three fifths. Ten minutes are too short to judge it: that run
+read 85 MB/h from the dips alone.
+
 ### Glass
 
 Glass is timed on every frame it draws. Same Windows machine, medians of three runs:
