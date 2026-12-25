@@ -126,12 +126,15 @@ frames stay at 50 to 67 ms whatever the app does, so the surface targets cannot 
 | Worst frame during a scrollback save | ≤ 50 ms | 40.9 ms | **7.3 ms** |
 | Output of the flooding tab nobody is looking at, while typing (glass) | | 26.1 MB/s | 5.1 MB/s |
 
+Linux: `bench:compare`'s own figures, the best run where a bench repeats (before: three runs of the
+latency and memory benches; after: one run of latency, three of memory).
+
 | Metric (Linux, WSL2) | Target | Before | After |
 | --- | --- | ---: | ---: |
 | Key → echo p95, another tab flooding: WebGL / DOM | ≤ 50 ms | 63.3 / 54.0 ms | **14.7 / 14.7 ms** |
 | Memory, 20 tabs × 10k lines | ≤ 1500 MB | 1980 MB | **1318 MB** |
 | Worst frame during a scrollback save | ≤ 50 ms | 83.4 ms | **16.8 ms** |
-| Longest pause of the main process during those saves | | 7.9 ms | 12.0 ms |
+| Longest pause of the main process during those saves (medians 8.5 and 13.9 ms) | | 7.9 ms | 12.0 ms |
 | Flood on screen, WebGL: plain / ANSI / debug | within 15 % | 38.6 / 37.4 / 45.7 MB/s | 42.3 / 40.6 / 46.5 MB/s |
 | DOM: plain / ANSI / debug | within 15 % | 38.5 / 30.0 / 43.8 MB/s | 41.2 / 27.2 / 44.5 MB/s |
 | Startup, packaged: first / returning launch → palette | within 15 % | 727 / 736 ms | 670 / 685 ms |
@@ -150,7 +153,7 @@ What it costs:
 
 | Fix | Before | After |
 | --- | ---: | ---: |
-| The window handed to the renderer is checked inside a batch, not after it (`session-host/tab.ts`). A resumed channel handed over megabytes at once. | backlog 5.2 MB; key p95 68 ms (WebGL), 57 ms (DOM) | 0.5 MB; 43 and 32 ms |
+| The window handed to the renderer is checked inside a batch, not after it (`session-host/tab.ts`). A resumed channel handed over megabytes at once. | backlog 5.2 MB; key p95 68 ms (WebGL), 57 ms (DOM) | 0.5 MB (1 MB since, see below); 43 and 32 ms |
 | Hidden terminals share a small part of the thread (`lib/output-feed.ts`). | key p95 43 / 32 ms | 18 / 20 ms |
 | Aira's streamed words are applied in batches (`features/ai/event-batch.ts`). | key p95 57 ms | 35 ms |
 | A hidden terminal draws no selection and measures no glyphs (`lib/xterm-paused.ts`). Windows, 4× slower CPU, glass. | key p50 170 ms | 57 ms |
@@ -167,12 +170,18 @@ Tried and reverted:
 
 ### Glass
 
-Glass is timed on every frame it draws. Same Windows machine, three runs:
+Glass is timed on every frame it draws. Same Windows machine, medians of three runs:
 
 | CPU | Glass per frame p50 / p95 | Frames over 8 ms | Key p95, glass / no glass | Glass afterwards |
 | --- | ---: | ---: | ---: | --- |
 | full speed | 2.2 / 3.5 ms | 0.5 % | 18.8 / 19.5 ms | stays on |
-| 4× slower | 12.6 / 14.7 ms | 94 % | 47.4 / 42.4 ms | turned itself off |
+| 2× slower | 5.1 / 7.8 ms | 3.8 % | 24.1 / 23.7 ms | stays on |
+| 4× slower | 12.6 / 14.7 ms | 94 % | 47.4 / 42.4 ms ¹ | turned itself off |
+
+¹ This one moves from run to run, on both sides of 50 ms. Three builds in one night gave 48.8 (a single
+run), 55.7 and 47.4 ms (medians of three) with glass, and 42.2, 45.0 and 42.4 ms without it.
+
+At 2× slower, opening Aira takes 33 ms p95 and a new tab 67 ms, the same with and without glass.
 
 When 15 of the last 60 glass frames take over 8 ms, glass turns off by itself for the rest of the
 session and surfaces keep their plain look (`design/glass-budget.ts`). At 4× slower, 1.9.8 took 580 ms for a key.
@@ -186,7 +195,7 @@ At 4× slower the surfaces still miss 20 ms: 33 to 117 ms p95 with glass and 33 
 and floods by 21 to 30 %. This work was judged against 1.9.8 (`2026-12-24-before-raw`,
 `2026-12-25-before`), and the baseline is left as it is, so `bench:compare` keeps showing that gap.
 
-Results: `2026-12-25-win-before3`, `-win-before-mem`, `-win-after`, `-win-after-mem` (Windows) and
+Results: `2026-12-25-win-before3`, `-win-before-mem`, `-win-after`, `-win-after-mem`, `-win-half` (Windows) and
 `2026-12-25-after`, `-after-mem` (Linux).
 
 ## Fixes (Phase 8)
