@@ -6,6 +6,7 @@ import { recentEndpoints } from '../../lib/quick-history'
 import { focusOrOpen, quickConnect } from '../../lib/connect'
 import { endpoint, parseQuickConnect, quickMatches, type QuickTarget } from '../../lib/quickconnect'
 import { useUi } from '../../store'
+import { reconnectTab } from '../terminal/ConnectionStrip'
 
 const PROTO_LABEL: Record<QuickTarget['protocol'], string> = { ssh: 'SSH', telnet: 'Telnet', raw: 'Raw TCP', serial: 'Serial' }
 
@@ -14,6 +15,13 @@ export function describeTarget(t: QuickTarget): string {
   const s = t.serial
   const extra = s ? `${s.dataBits}${s.parity[0]!.toUpperCase()}${s.stopBits}${s.flow !== 'none' ? ' ' + s.flow : ''}` : PLATFORM_LABELS[t.platform]
   return [PROTO_LABEL[t.protocol], t.label, extra].join(' · ')
+}
+
+/** Why it failed, without the address (it is in the box above): "Connection refused". */
+export function failReason(detail: string | undefined, label: string): string {
+  const d = (detail ?? '').trim()
+  const why = d.startsWith(label + ':') ? d.slice(label.length + 1).trim() : d
+  return why ? why[0]!.toUpperCase() + why.slice(1) : 'Connection failed'
 }
 
 const EXAMPLES = [
@@ -27,11 +35,16 @@ const EXAMPLES = [
 export function QuickConnect(): React.JSX.Element {
   const open = useUi((s) => s.quickOpen)
   const [pending, setPending] = useState<string | null>(null)
-  const state = useUi((s) => pending ? s.tabs.find((tab) => tab.sessionId === pending)?.state : undefined)
+  const tab = useUi((s) => pending ? s.tabs.find((t) => t.sessionId === pending) : undefined)
+  const state = tab?.state
+  // A failed try leaves the address ready to edit; Enter tries the same one again, in the same tab.
+  const failed = state === 'down' ? tab : undefined
+  const busy = !!pending && !failed
   const [text, setText] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const history = useRef<HTMLDivElement>(null)
   const fillTarget = (endpoint: string, select?: string) => {
+    setPending(null)
     setText(endpoint)
     input.current?.focus()
     if (select) {
@@ -70,7 +83,8 @@ export function QuickConnect(): React.JSX.Element {
   const close = () => useUi.getState().set({ quickOpen: false })
   const go = async () => {
     if (!parsed?.ok) return setSettled(text)
-    if (pending) return
+    if (busy) return
+    if (failed) return reconnectTab(failed)
     setPending('opening')
     const session = await quickConnect(parsed.target)
     setPending(session?.id ?? null)
@@ -94,7 +108,7 @@ export function QuickConnect(): React.JSX.Element {
                 autoFocus
                 ref={input}
                 aria-invalid={!!error}
-                aria-describedby={error ? 'quick-error' : undefined}
+                aria-describedby={error ? 'quick-error' : failed ? 'quick-failed' : undefined}
                 aria-controls={browse ? 'quick-endpoints' : undefined}
                 onKeyDown={(e) => {
                   if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && browse) {
@@ -106,12 +120,15 @@ export function QuickConnect(): React.JSX.Element {
                 spellCheck={false}
                 aria-label="Quick connect"
                 value={text}
-                readOnly={!!pending}
-                onChange={(e) => setText(e.target.value)}
+                readOnly={busy}
+                onChange={(e) => {
+                  setText(e.target.value)
+                  if (failed) setPending(null)
+                }}
                 placeholder="Enter user@host:port or find a saved session"
                 className={cn(commandInput, 'font-mono placeholder:font-sans')}
               />
-              {text && !pending && (
+              {text && !busy && (
                 <button type="button" aria-label="Clear address" onClick={() => fillTarget('')} className="grid size-7 shrink-0 place-items-center rounded-md text-fg-muted hover:bg-hover hover:text-fg">
                   <X className="size-4" />
                 </button>
@@ -120,12 +137,18 @@ export function QuickConnect(): React.JSX.Element {
           </form>
           <div id="quick-connect-hint" className="min-h-0 overflow-y-auto px-3 py-3 text-sm">
             <div aria-live="polite">
+              {failed && parsed?.ok && (
+                <p id="quick-failed" className="mb-1 flex min-h-7 items-center gap-2.5 px-2 text-danger">
+                  <TriangleAlert className="size-3.5 shrink-0" />
+                  {failReason(failed.detail, parsed.target.label)}
+                </p>
+              )}
               {parsed?.ok ? (
-                <button type="button" disabled={!!pending} onClick={() => void go()} className="flex h-7 w-full cursor-default items-center gap-2.5 rounded-md bg-active px-2 text-left text-fg">
+                <button type="button" disabled={busy} onClick={() => void go()} className="flex h-7 w-full cursor-default items-center gap-2.5 rounded-md bg-active px-2 text-left text-fg">
                   <span className="flex-1 truncate">
-                    {state === 'connected' ? 'Connected: ' : state === 'down' ? 'Connection failed: ' : pending ? 'Connecting: ' : 'Connect: '}<span className="font-mono text-xs text-fg-muted">{describeTarget(parsed.target)}</span>
+                    {state === 'connected' ? 'Connected: ' : failed ? 'Try again: ' : pending ? 'Connecting: ' : 'Connect: '}<span className="font-mono text-xs text-fg-muted">{describeTarget(parsed.target)}</span>
                   </span>
-                  {state === 'connected' ? <Check className="size-3.5 animate-evidence-in text-ok" /> : pending && state !== 'down' ? <Loader2 className="size-3.5 animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
+                  {state === 'connected' ? <Check className="size-3.5 animate-evidence-in text-ok" /> : busy ? <Loader2 className="size-3.5 animate-spin text-warn" /> : <CornerDownLeft className="size-3.5 text-fg-subtle" />}
                 </button>
               ) : error ? (
                 <p id="quick-error" className="flex min-h-7 items-center gap-2.5 break-all px-2 text-danger">
@@ -136,8 +159,6 @@ export function QuickConnect(): React.JSX.Element {
                 <p className="flex min-h-7 items-center px-2 text-xs text-fg-muted">Enter a hostname, IP address or serial path.</p>
               ) : null}
             </div>
-            {state === 'down' && <button type="button" className="mt-1 flex h-7 items-center rounded-md px-2 text-accent hover:bg-hover" onClick={() => { setPending(null); input.current?.focus() }}>Edit address</button>}
-            {state === 'down' && <button className="mt-1 flex h-7 items-center rounded-md px-2 text-accent transition-colors duration-[var(--dur-fast)] hover:bg-hover active:bg-active" onClick={close}>Show connection details</button>}
             {browse && <div id="quick-endpoints" ref={history} onKeyDown={(e) => {
               if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
               const button = (e.target as HTMLElement).closest('button')
@@ -175,7 +196,7 @@ export function QuickConnect(): React.JSX.Element {
           </div>
           <CommandFooter hints={[
             ...(browse ? [['↑ ↓', 'browse'] as [string, string]] : []),
-            ...(!pending && parsed?.ok ? [['Enter', 'connect'] as [string, string]] : []),
+            ...(!busy && parsed?.ok ? [['Enter', failed ? 'try again' : 'connect'] as [string, string]] : []),
             ['Esc', 'close']
           ]} />
     </CommandSurface>

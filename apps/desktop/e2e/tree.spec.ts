@@ -376,7 +376,7 @@ test('session dialog selects are themed menus: keyboard picks a platform, Esc cl
   await expect(platform).toHaveText(/Arista EOS/)
   await dlg.getByRole('combobox', { name: 'Protocol' }).click()
   await page.getByRole('option', { name: 'Serial console' }).click()
-  await expect(dlg.getByRole('combobox', { name: 'Baud rate' })).toHaveText(/9.600/)
+  await expect(dlg.getByRole('combobox', { name: 'Baud rate' })).toHaveText(/9600/)
   await dlg.getByRole('combobox', { name: 'Protocol' }).click()
   await page.getByRole('option', { name: 'SSH' }).click()
   // Switching to or from serial clears the host on purpose (a COM port is not a hostname).
