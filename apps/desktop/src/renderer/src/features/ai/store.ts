@@ -5,6 +5,7 @@ import type { DocumentSource } from '@shared/documents'
 import { useUi } from '../../store'
 import { useTrust } from '../trust/store'
 import { markChecklist } from '../../lib/checklist'
+import { batchStream } from './event-batch'
 import { selectDeviceChat, wireWorkspaceChat } from './workspace-chat'
 import { explainDisplay } from './status'
 import { foldedSteps } from './fold'
@@ -496,7 +497,7 @@ export function wireAgentEvents(): void {
   if (wired) return
   wired = true
   wireWorkspaceChat()
-  window.netaira.agent.onEvent((e) => useAi.getState().apply(e))
+  window.netaira.agent.onEvent(batchStream((e) => useAi.getState().apply(e)))
   // A provider just got connected (panel card or Settings): send the questions that waited for it.
   useUi.subscribe((s, prev) => {
     if (s.settings?.aiConfigured && !prev.settings?.aiConfigured) useAi.getState().flushWaiting()
