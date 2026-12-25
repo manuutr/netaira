@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { panelSize, savePanelSize, sidePanel } from '../../lib/panel-sizes'
+import { fitSidePanels, panelSize, sidePanel, sidePanelKeyMoved, sidePanelsMoved } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
@@ -22,13 +22,10 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
     for (const t of prev.tabs) if (!cur.tabs.some((x) => x.tabId === t.tabId)) forgetTab(t.tabId)
   }), [])
   useEffect(() => {
-    // An automatic squeeze for this window, not a new preference: the saved width comes back after
-    // the resize reports have landed, so a wider window opens the panel at your size again.
+    // An automatic squeeze for this window, not a new preference: only a moved divider is saved.
     shrinkToMin.device = () => {
       if (!ref.current || ref.current.isCollapsed()) return
-      const keep = panelSize('device', 360, 264, 640)
       ref.current.resize(264)
-      setTimeout(() => savePanelSize('device', keep, 264), 400)
     }
     keepWidth.device = () => {
       // Opened without room for its minimum (the other panel and the sessions took it), the panel
@@ -52,13 +49,14 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
       if (p.getSize().inPixels < 264 || want !== 360) p.resize(want)
     }
     if (!open && !p.isCollapsed()) p.collapse()
+    fitSidePanels(open)
   }, [open])
   return (
-    <Group orientation="horizontal" className="h-full" groupRef={group}>
+    <Group orientation="horizontal" className="h-full" groupRef={group} onLayoutChanged={(_, by) => sidePanelsMoved(by.isUserInteraction)}>
       <Panel id="terminal-column" minSize={160} style={{ overflow: 'hidden' }}>
         <div data-terminal-column="" className="h-full">{children}</div>
       </Panel>
-      <Divider label="Resize device panel" group={group} before="terminal-column" after="device" horizontal collapsible={ref} panel={ref} panelSide="after" className={open ? handle : 'pointer-events-none w-0'} disabled={!open} />
+      <Divider label="Resize device panel" group={group} before="terminal-column" after="device" horizontal collapsible={ref} panel={ref} onKeyMoved={() => sidePanelKeyMoved('device')} panelSide="after" className={open ? handle : 'pointer-events-none w-0'} disabled={!open} />
       <Panel
         groupResizeBehavior="preserve-pixel-size"
         id="device"
@@ -70,7 +68,6 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
         collapsedSize={0}
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
-          savePanelSize('device', size.inPixels, 264)
           const isOpen = size.inPixels > 0
           if (isOpen !== useDevice.getState().open) useDevice.setState({ open: isOpen })
         }}

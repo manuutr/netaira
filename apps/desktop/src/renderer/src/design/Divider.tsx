@@ -67,6 +67,7 @@ export function Divider({
   collapsible,
   onKeyboardResize,
   onCollapsedChange,
+  onKeyMoved,
   panel,
   panelSide = 'before',
   className,
@@ -90,6 +91,8 @@ export function Divider({
   onKeyboardResize?: (layout: Layout) => void
   /** A key collapsed or expanded `collapsible`: called at once, before the library reports the resize. */
   onCollapsedChange?: () => void
+  /** A key moved `panel` (the library reports it as not user-made). */
+  onKeyMoved?: () => void
   className?: string
   disabled?: boolean
   id?: string
@@ -123,6 +126,7 @@ export function Divider({
       else {
         if (p.isCollapsed()) p.expand()
         p.resize(Math.max(1, px))
+        onKeyMoved?.()
       }
       if (p.isCollapsed() !== was) onCollapsedChange?.()
       return
