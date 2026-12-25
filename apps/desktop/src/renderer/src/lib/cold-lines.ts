@@ -212,8 +212,13 @@ export function packHistory(term: Terminal, ms: number): boolean {
 
 const LOOK_MS = 2000
 const SLICE_MS = 3
-/** Between two slices: idle periods follow one another, and slices back to back held a frame for 30 ms. */
+/**
+ * Between two slices while someone is using the app: slices back to back held a frame for 30 ms.
+ * With no key or click for a while they follow one another: spaced, packing fell behind the output
+ * of 20 tabs and left about 200 MB unpacked.
+ */
 const GAP_MS = 12
+const IN_USE_MS = 1000
 /** After a key or a click its answer comes first: what it opens is drawn over the next frames. */
 const HANDS_OFF_MS = 400
 let touched = -Infinity
@@ -234,7 +239,10 @@ function look(): void {
   const rest = touched + HANDS_OFF_MS - performance.now()
   if (rest > 0) return void (timer = setTimeout(() => idle(look), rest))
   for (const [term, may] of terms) {
-    if (may() && packHistory(term, SLICE_MS)) return void (timer = setTimeout(() => idle(look), GAP_MS))
+    if (may() && packHistory(term, SLICE_MS)) {
+      if (performance.now() - touched > IN_USE_MS) return idle(look)
+      return void (timer = setTimeout(() => idle(look), GAP_MS))
+    }
   }
   if (terms.size) timer = setTimeout(() => idle(look), LOOK_MS)
 }
