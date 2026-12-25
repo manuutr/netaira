@@ -29,7 +29,7 @@ import { useUi } from '../../store'
 import { cn } from '../../design'
 import { useToastObstacle } from '../../lib/toast-avoid'
 import { Divider } from '../../design/Divider'
-import { fitSidePanels, openSidePanel, panelSize, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel, watchSidePanels } from '../../lib/panel-sizes'
+import { closeSidePanel, fitSidePanels, openSidePanel, panelSize, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel, watchSidePanels } from '../../lib/panel-sizes'
 import { installBuiltinActions } from '../actions/builtin'
 import { ShortcutSheet } from '../actions/ShortcutSheet'
 import { ButtonBar } from '../snippets/ButtonBar'
@@ -112,27 +112,29 @@ export function AppShell(): React.JSX.Element {
   useLayoutEffect(() => {
     if (sidebarOpen === shownSidebar) return
     // A divider already collapsed or expanded the panel: nothing left to animate.
-    if (left.current && left.current.isCollapsed() === !sidebarOpen) return showSidebar(sidebarOpen)
+    if (left.current && left.current.isCollapsed() === !sidebarOpen) {
+      if (!sidebarOpen) closeSidePanel('sidebar')
+      return showSidebar(sidebarOpen)
+    }
     viewTransition('panels', () => {
       const open = useUi.getState().sidebarOpen
       showSidebar(open)
-      const p = left.current
-      if (open) return openSidePanel('sidebar')
-      if (p && !p.isCollapsed()) p.collapse()
-      fitSidePanels()
+      if (open) openSidePanel('sidebar')
+      else closeSidePanel('sidebar')
     })
   }, [sidebarOpen, shownSidebar])
   useLayoutEffect(() => {
     if (aiOpen === shownAi) return
     // A divider already collapsed or expanded the panel: nothing left to animate.
-    if (right.current && right.current.isCollapsed() === !aiOpen) return showAi(aiOpen)
+    if (right.current && right.current.isCollapsed() === !aiOpen) {
+      if (!aiOpen) closeSidePanel('ai')
+      return showAi(aiOpen)
+    }
     viewTransition('panels', () => {
       const open = useUi.getState().aiOpen
       showAi(open)
-      const p = right.current
-      if (open) return openSidePanel('ai')
-      if (p && !p.isCollapsed()) p.collapse()
-      fitSidePanels()
+      if (open) openSidePanel('ai')
+      else closeSidePanel('ai')
     })
   }, [aiOpen, shownAi])
   // Closed with the keyboard inside (Mod+I from Aira's box, Mod+B from the search): the next command

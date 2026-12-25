@@ -223,3 +223,59 @@ test('the device panel dragged closed and open again in one go keeps where it wa
   await nudge(app, page, 1710)
   await near(page, 'device', now)
 })
+
+test('a panel asked for while a divider is held opens when it is let go, or not if asked away again', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1700, { sidebar: false, ai: true })
+  const b = (await page.getByRole('separator', { name: DIVIDER.ai }).boundingBox())!
+  for (const presses of [1, 2]) {
+    await page.mouse.move(b.x + b.width / 2, 500)
+    await page.mouse.down()
+    for (let i = 0; i < presses; i++) { await page.keyboard.press(`${MOD}+B`); await page.waitForTimeout(400) }
+    await page.mouse.up()
+    await near(page, 'sidebar', presses === 1 ? 260 : 0)
+    await toggle(page, 'Toggle session sidebar', false)
+    await near(page, 'sidebar', 0)
+  }
+})
+
+test('the window loses focus while the sidebar is dragged shut: the shortcut still opens it', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1700, {})
+  const b = (await page.getByRole('separator', { name: DIVIDER.sidebar }).boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, 500)
+  await page.mouse.down()
+  await page.mouse.move(10, 500, { steps: 8 })
+  await near(page, 'sidebar', 0)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await page.waitForTimeout(300)
+  await page.keyboard.press(`${MOD}+B`)
+  await near(page, 'sidebar', 260)
+  await page.mouse.up()
+})
+
+test('a panel squeezed for a split takes its width back when the split closes', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 900, {})
+  await split(page)
+  await page.getByRole('button', { name: 'Show the device panel' }).first().click()
+  await near(page, 'device', 264)
+  await page.waitForTimeout(1200)
+  await near(page, 'device', 264)
+  await page.locator('.xterm:visible').last().click()
+  await page.keyboard.press(`${MOD}+W`)
+  await expect(page.locator('.xterm:visible')).toHaveCount(1)
+  await near(page, 'device', 360)
+})
+
+test('after a reset, Enter opens Aira at the default beside the device panel', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1900, { ai: true }, { sidebar: 260, ai: 600, device: 360 })
+  await near(page, 'ai', 600)
+  await toggle(page, 'Toggle Aira', false)
+  await page.getByRole('button', { name: 'Show the device panel' }).first().click()
+  await near(page, 'device', 360)
+  await page.evaluate(() => { localStorage.removeItem('hopline.panelSizes'); window.dispatchEvent(new Event('netaira:panel-sizes-reset')) })
+  await page.getByRole('separator', { name: DIVIDER.ai }).press('Enter')
+  await near(page, 'ai', 380)
+})

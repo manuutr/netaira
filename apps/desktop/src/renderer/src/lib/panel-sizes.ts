@@ -38,7 +38,7 @@ export function fitWidths(total: number, panels: readonly { want: number; min: n
 }
 
 type Side = 'sidebar' | 'ai' | 'device'
-interface SidePanel { current: { isCollapsed(): boolean; getSize(): { inPixels: number }; resize(px: number): void } | null }
+interface SidePanel { current: { collapse(): void; isCollapsed(): boolean; getSize(): { inPixels: number }; resize(px: number): void } | null }
 interface Entry { ref: SidePanel; fallback: number; min: number; max: number; squeezedAt?: number | undefined }
 const sides = new Map<Side, Entry>()
 let box: HTMLElement | null = null
@@ -47,6 +47,8 @@ let held: { id: Side; px: number; box: number } | null = null
 /** Dragged closed in the drag still going on: open again, it is moved wherever it is let go. */
 let draggedShut: Side | null = null
 let pressing = false
+/** Asked to open while a divider was held: opened when it is let go. */
+const waiting = new Set<Side>()
 
 /** A panel beside the terminals. Its `Divider` carries the same `side`. */
 export function sidePanel(id: Side, ref: SidePanel, fallback: number, min: number, max: number): () => void {
@@ -85,14 +87,38 @@ function fit(open: [Side, Entry][]): void {
  */
 export function openSidePanel(id: Side): void {
   const s = sides.get(id)
-  if (!s?.ref.current || held || draggedShut === id) return
+  if (!s?.ref.current) return
+  if (held || draggedShut === id) return isOpen(id) ? undefined : void waiting.add(id)
   if (!isOpen(id)) s.squeezedAt = undefined
   // Before the window has been measured (first paint): as chosen, fitted right after.
   if (!box?.clientWidth) return isOpen(id) ? undefined : s.ref.current.resize(wanted(id, s))
   const both = id === 'ai' ? isOpen('device') : id === 'device' && isOpen('ai')
   if (!both) return fit([...sides].filter(([other]) => other !== id && isOpen(other)).concat([[id, s]]))
   const room = box.clientWidth - EDGES - (isOpen('sidebar') ? sides.get('sidebar')!.min : 0) - MAIN_MIN
-  if (!isOpen(id)) s.ref.current.resize(id === 'ai' ? Math.max(s.min, Math.min(wanted(id, s), room)) : wanted(id, s))
+  const px = id === 'ai' ? Math.max(s.min, Math.min(wanted(id, s), room)) : wanted(id, s)
+  if (!isOpen(id) || Math.abs(width(id) - px) > 1) s.ref.current.resize(px)
+}
+
+/** Closes a side panel; the others take back the width they gave up for it. */
+export function closeSidePanel(id: Side): void {
+  waiting.delete(id)
+  const p = sides.get(id)?.ref.current
+  if (p && !p.isCollapsed()) p.collapse()
+  fitSidePanels()
+}
+
+function openWaiting(): void {
+  if (held) return
+  for (const id of waiting) {
+    waiting.delete(id)
+    if (!isOpen(id)) openSidePanel(id)
+  }
+}
+
+/** The split a panel was squeezed for is gone: back to its chosen width. */
+export function releaseSqueeze(): void {
+  for (const s of sides.values()) s.squeezedAt = undefined
+  fitSidePanels()
 }
 
 /** make-room.ts: this panel down to its minimum, for the panes of a split. */
@@ -110,7 +136,11 @@ const settled = (f: () => void) => requestAnimationFrame(f)
 export function sidePanelKeyed(id: Side, toggled: boolean): void {
   const before = width(id)
   settled(() => {
-    if (toggled) return isOpen(id) ? openSidePanel(id) : fitSidePanels()
+    if (toggled) {
+      const s = sides.get(id)
+      if (s) s.squeezedAt = undefined
+      return isOpen(id) ? openSidePanel(id) : fitSidePanels()
+    }
     if (Math.abs(width(id) - before) > 1) save(id)
   })
 }
@@ -160,19 +190,20 @@ export function watchSidePanels(el: HTMLElement): () => void {
       if (!px && pressing) draggedShut = was.id
       if (px && Math.abs(px - was.px) > 1 && el.clientWidth === was.box) save(was.id)
       else if (!px || el.clientWidth !== was.box) fitSidePanels()
+      openWaiting()
     })
   })
-  const press = (e: PointerEvent) => {
+  // `blur`: a window that loses focus in a drag never hears the button come up.
+  const press = (e: Event) => {
+    if (e.type === 'blur' && e.target !== window) return // an element's, heard on its way down
     pressing = e.type === 'pointerdown'
     draggedShut = null
+    if (!pressing) settled(openWaiting)
   }
-  const presses = ['pointerdown', 'pointerup', 'pointercancel'] as const
+  const presses = ['pointerdown', 'pointerup', 'pointercancel', 'blur'] as const
   for (const t of presses) window.addEventListener(t, press, true)
   hold.observe(el, { subtree: true, attributes: true, attributeFilter: ['data-separator'] })
-  const off = onPanelSizesReset(() => {
-    for (const p of sides.values()) p.squeezedAt = undefined
-    fitSidePanels()
-  })
+  const off = onPanelSizesReset(releaseSqueeze)
   return () => { box = held = null; watch.disconnect(); hold.disconnect(); cancelAnimationFrame(frame); for (const t of presses) window.removeEventListener(t, press, true); off() }
 }
 

@@ -1,5 +1,7 @@
 import { create } from 'zustand'
-import { useUi } from '../../store'
+import { activeWorkspace, useUi } from '../../store'
+import { panes } from '../../lib/layout'
+import { releaseSqueeze } from '../../lib/panel-sizes'
 import { useDevice } from '../device/store'
 
 /** Narrower than this, a terminal pane stops being readable (about 38 columns). */
@@ -117,6 +119,11 @@ export function installMakeRoom(measure: () => number | undefined, column: () =>
   }
   const offUi = useUi.subscribe((cur, prev) => {
     if (cur.aiOpen && !prev.aiOpen) check('ai')
+    if (cur.workspaces !== prev.workspaces) {
+      const now = activeWorkspace(cur)
+      const was = prev.workspaces.find((w) => w.id === now?.id)
+      if (now && was && panes(now.root).length === 1 && panes(was.root).length > 1) releaseSqueeze()
+    }
     // The sessions are back (the chip, the toggle, a key): the chip has said its piece.
     if (cur.sidebarOpen && !prev.sidebarOpen) {
       hideMakeRoomNotice()

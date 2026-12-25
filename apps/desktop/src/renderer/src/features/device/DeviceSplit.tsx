@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { fitSidePanels, openSidePanel, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel } from '../../lib/panel-sizes'
+import { closeSidePanel, fitSidePanels, openSidePanel, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
@@ -33,11 +33,8 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
     return () => { shrinkToMin.device = undefined; keepWidth.device = undefined }
   }, [])
   useEffect(() => {
-    const p = ref.current
-    if (!p) return
-    if (open) return openSidePanel('device')
-    if (!p.isCollapsed()) p.collapse()
-    fitSidePanels()
+    if (open) openSidePanel('device')
+    else closeSidePanel('device')
   }, [open])
   return (
     <Group orientation="horizontal" className="h-full" groupRef={group}>
