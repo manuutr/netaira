@@ -199,7 +199,7 @@ test(`soak: ${MINUTES} min, ${TABS} tabs`, async () => {
           await l.page.getByRole('tab').first().click()
           await l.page.keyboard.press('Control+Shift+W')
           // A quiet session closes at once; one in the middle of something asks first.
-          const ask = l.page.getByRole('dialog').getByRole('button', { name: /^Close( tab)?$/ }).last()
+          const ask = l.page.getByRole('dialog').getByRole('button', { name: 'Close anyway' })
           if (await ask.waitFor({ timeout: 1000 }).then(() => true, () => false)) await ask.click()
           await expect.poll(async () => (await tabIds(l.page)).length).toBe(before - 1)
           const live = await tabIds(l.page)
