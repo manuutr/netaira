@@ -654,6 +654,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           return false
         }
         if (mod && e.code === 'KeyV') {
+          // Chromium pastes on this key too: left alone, the same text went to the device twice.
+          e.preventDefault()
           void readClipboard().then((t) => paste(t))
           return false
         }
