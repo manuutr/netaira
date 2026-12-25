@@ -128,7 +128,8 @@ export function Dialog({
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Overlay className="fixed inset-0 z-[var(--z-scrim)] hop-fade bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
+        {/* On the dialogs' own level: opened over another dialog, it dims that one too (later in the page wins). */}
+        <D.Overlay className="fixed inset-0 z-[var(--z-dialog)] hop-fade bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
         <D.Content
           ref={contentRef}
           onOpenAutoFocus={autoFocus}

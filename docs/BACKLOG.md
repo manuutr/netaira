@@ -218,6 +218,9 @@
   - **P2, fixed.** The session, credential and persona forms lost everything typed on one Esc or a stray click. They now ask "Discard changes to …?" with Keep editing as the default (`lib/unsaved.ts`, shared with the snippet editor). The change plan already keeps its draft per tab.
   - **P3, fixed.** Bulk edit and overrides ask too, and only when a value changed. So do the controller and outside tool forms in Settings, which also went when you changed section, searched, followed a link or pressed Done; and a typed API token in the session form (`useInnerDraft`).
   - **P2, fixed.** Removing FortiOS or PAN-OS API access deleted its token and trusted certificate on one click; it asks (missed by the deletes round).
+- **Stacked dialogs (2026-12-25, unreleased).** Found in Windows pictures of the new questions.
+  - **P2, fixed.** A question or dialog opened over another dialog did not dim it: same colour, no gap, so the two read as one. The dimming is on the dialogs' own level now.
+  - Checked on Windows (production build, own data): the discard questions, Remove, Delete history, Esc, Enter and focus.
 - **Deletes round (2026-12-25, unreleased).** Rule: a delete you would have to rebuild asks first, or offers Undo. One click stays for what is easily done again (a document from the search list, a crash dump, a tag chip).
   - **P2, fixed.** These deleted on one click: saved terminal history (beside its switch), a controller, an outside tool server, a backup schedule, and a persona's edits (Reset). They ask now, and a failure shows a message.
   - **P2, fixed.** Discarding or retaking a "before" snapshot, for one device or several, asks: after the change it cannot be taken again. Crash dumps, one or all, stay one click: they expire after seven days and only matter to whoever sends them.
