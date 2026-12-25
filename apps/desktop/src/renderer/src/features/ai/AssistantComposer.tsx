@@ -16,6 +16,7 @@ import { useAi } from './store'
 import { useDrafts } from './drafts'
 import { AttachImageButton, ImageChips, ImageStatus, pasteImages, useDraftImages } from './ImageAttachments'
 import { setComposerListening } from './useAiraState'
+import { SendNextNote, useSendNext } from './useSendNext'
 
 // Memoised: the panel re-renders with every repaint of a streaming answer.
 export const AssistantComposer = memo(function AssistantComposer({ tabId, sessionName, running }: { tabId: string; sessionName: string; running: boolean }): React.JSX.Element {
@@ -101,10 +102,13 @@ export const AssistantComposer = memo(function AssistantComposer({ tabId, sessio
       setDraft('')
       return
     }
-    if (running || blind) return
+    if (blind) return
+    if (running) return next.queue()
     void useAi.getState().ask(tabId, q, attachment?.selection, undefined, images.length ? { images } : undefined)
     useDrafts.getState().clear(tabId)
   }
+
+  const next = useSendNext({ running, draft, mark: () => useAi.getState().byTab[tabId]?.lastRun, send })
 
   return (
     <>
@@ -166,6 +170,11 @@ export const AssistantComposer = memo(function AssistantComposer({ tabId, sessio
               e.preventDefault()
               send()
             }
+            if (e.key === 'Escape' && next.queued) {
+              e.preventDefault()
+              next.unqueue()
+              return
+            }
             // While a run is on, Esc bubbles to the panel, which stops it; otherwise it goes back to the terminal.
             if (e.key === 'Escape' && !running) terminals.get(tabId)?.focus()
           }}
@@ -196,6 +205,7 @@ export const AssistantComposer = memo(function AssistantComposer({ tabId, sessio
       {(attachment || images.length > 0) && hasMentions(draft) && (
         <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Remove the {attachment ? 'attachment' : 'images'} to ask across devices.</p>
       )}
+      <SendNextNote queued={next.queued} />
       <ImageStatus draftKey={tabId} />
       {needsCommand && <p role="status" className="mt-1 px-1.5 text-xs text-fg-muted">Run a command in this terminal first, then attach its output.</p>}
     </>

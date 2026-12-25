@@ -7,6 +7,7 @@ import { AI_INSET, composerAction, composerField, composerInput, questionBubble 
 import { folderPath } from '../../lib/connect'
 import { useUi, type Tab } from '../../store'
 import { AiSetup } from './AiSetup'
+import { SendNextNote, useSendNext } from './useSendNext'
 import { focusModelSetup } from './setup-parts'
 import { ChatLiveProgress } from './ChatLiveProgress'
 import { useStickToBottom } from './useStickToBottom'
@@ -96,6 +97,11 @@ export function WorkspaceChat() {
       useWorkspaceChat.setState({ focusRequest: false })
     }
   }, [focusRequest, aiOpen, setup])
+  const next = useSendNext({ running: !!pendingId, draft, mark: () => useWorkspaceChat.getState().turns.findLast((t) => t.reply)?.id, send: () => askWorkspace(draft) })
+  const submit = () => {
+    if (pendingId && !waitingForModel && draft.trim() && !blind) next.queue()
+    else askWorkspace(draft)
+  }
   const startWith = (q: string) => {
     useWorkspaceChat.setState({ draft: q })
     input.current?.focus()
@@ -180,13 +186,14 @@ export function WorkspaceChat() {
         }}>{waitingForModel ? 'Cancel question' : 'Back to chat'}</Button>
       </> : <>
         <ImageChips draftKey={WORKSPACE_DRAFT} focus={focusInput} />
-        <form className={composerField} onSubmit={(e) => { e.preventDefault(); askWorkspace(draft) }}>
+        <form className={composerField} onSubmit={(e) => { e.preventDefault(); submit() }}>
           <textarea ref={input} rows={1} aria-label="Workspace question" placeholder="Ask about your network…" maxLength={WORKSPACE_QUESTION_MAX} value={draft}
             className={composerInput}
             onChange={(e) => useWorkspaceChat.setState({ draft: e.target.value })}
             onPaste={(e) => pasteImages(e, WORKSPACE_DRAFT)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); askWorkspace(draft) }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit() }
+              if (e.key === 'Escape' && next.queued) { e.preventDefault(); next.unqueue(); return }
               if (e.key === 'Escape' && pendingId && !waitingForModel) { e.preventDefault(); void stopWorkspaceQuestion() }
             }} />
           <div className="@container/attach flex min-w-0 items-center gap-1">
@@ -197,6 +204,7 @@ export function WorkspaceChat() {
               <Button type="submit" variant="primary" size="icon-sm" aria-label="Send" className={composerAction} disabled={!draft.trim() || resetting || !!blind}><ArrowUp /></Button>}
           </div>
         </form>
+        <SendNextNote queued={next.queued} />
         <ImageStatus draftKey={WORKSPACE_DRAFT} />
       </>}
     </div>

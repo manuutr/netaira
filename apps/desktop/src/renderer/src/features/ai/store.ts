@@ -89,7 +89,7 @@ interface Thread {
    * from the provider: the "No response from …" notice reads it. `model`: what answers.
    */
   run?: { at: number; from: number; wait?: { provider: string; last: number }; model?: RunModel; persona?: PersonaStamp }
-  /** Stop was asked before main returned the run id: cancel as soon as it does. */
+  /** Stop was asked: when main has not returned the run id yet, cancel as soon as it does. */
   stopAsked?: boolean
   /** The last run that answered without an error: "Answered in 6.2s · 3 steps · gpt-6.2-sol · medium" after `entryId`. */
   lastRun?: { ms: number; steps: number; entryId: string; model?: RunModel }
@@ -231,7 +231,6 @@ export const useAi = create<AiState>((set, get) => {
   /** A Stop pressed while the run id was still pending (Esc right after sending). */
   const settleStop = (tabId: string, runId: string) => {
     if (!get().byTab[tabId]?.stopAsked) return
-    patch(tabId, (t) => ({ ...t, stopAsked: false }))
     void window.netaira.agent.cancel(runId)
   }
   const started = (t: Thread): Thread['run'] => ({ at: Date.now(), from: t.entries.length, persona: personaStamp() })
@@ -272,8 +271,10 @@ export const useAi = create<AiState>((set, get) => {
 
     cancel: (tabId) => {
       const runId = get().byTab[tabId]?.runId
-      if (runId === 'pending') patch(tabId, (t) => ({ ...t, stopAsked: true }))
-      else if (runId) void window.netaira.agent.cancel(runId)
+      if (!runId) return
+      // Remembered to the end of the run too: a stopped run did not answer (no summary, no queued question).
+      patch(tabId, (t) => ({ ...t, stopAsked: true }))
+      if (runId !== 'pending') void window.netaira.agent.cancel(runId)
     },
 
     reset: (tabId) => {
@@ -464,14 +465,14 @@ export const useAi = create<AiState>((set, get) => {
             if (e.reason === 'decided') return t
             return { ...t, entries: expire(entries, e.reason, e.proposalId) }
           case 'done': {
-            // Only a run that answered gets the quiet summary (an error or a cancel ends with an error).
+            // Only a run that answered gets the quiet summary (an error or a stop does not).
             const from = t.run?.from ?? entries.length
             // An answer is assistant text; a clicked suggestion or a rejected card alone is not one.
             // Steps count as the thread shows them: not the lines folded into an approved card.
             const answered = entries.slice(from).some((x) => x.kind === 'assistant' && x.text.trim())
             const folded = foldedSteps(entries)
             const lastRun =
-              !e.error && t.run && answered
+              !e.error && !t.stopAsked && t.run && answered
                 ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step' && !folded.has(x.id)).length, entryId: entries.at(-1)!.id, ...(t.run.model ? { model: t.run.model } : {}) }
                 : undefined
             if (e.error) entries.push({ kind: 'error', id: uid(), text: e.error })
