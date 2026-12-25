@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { fitSidePanels, panelSize, sidePanel, sidePanelKeyMoved, sidePanelsMoved } from '../../lib/panel-sizes'
+import { fitSidePanels, panelSize, resetSidePanel, sidePanel, sidePanelKeyed } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
@@ -27,16 +27,11 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
       if (!ref.current || ref.current.isCollapsed()) return
       ref.current.resize(264)
     }
-    keepWidth.device = () => {
+    keepWidth.device = () => () => {
       // Opened without room for its minimum (the other panel and the sessions took it), the panel
       // stayed collapsed while the store says open: once the room is back, it opens at its width.
-      const px = ref.current && !ref.current.isCollapsed() ? ref.current.getSize().inPixels : panelSize('device', 360, 264, 640)
-      return () => {
-        const p = ref.current
-        if (!p || !useDevice.getState().open) return
-        if (p.isCollapsed()) p.expand()
-        if (Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
-      }
+      if (ref.current?.isCollapsed() && useDevice.getState().open) ref.current.expand()
+      fitSidePanels()
     }
     return () => { shrinkToMin.device = undefined; keepWidth.device = undefined }
   }, [])
@@ -49,14 +44,14 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
       if (p.getSize().inPixels < 264 || want !== 360) p.resize(want)
     }
     if (!open && !p.isCollapsed()) p.collapse()
-    fitSidePanels(open)
+    fitSidePanels(open ? 'device' : undefined)
   }, [open])
   return (
-    <Group orientation="horizontal" className="h-full" groupRef={group} onLayoutChanged={(_, by) => sidePanelsMoved(by.isUserInteraction)}>
+    <Group orientation="horizontal" className="h-full" groupRef={group}>
       <Panel id="terminal-column" minSize={160} style={{ overflow: 'hidden' }}>
         <div data-terminal-column="" className="h-full">{children}</div>
       </Panel>
-      <Divider label="Resize device panel" group={group} before="terminal-column" after="device" horizontal collapsible={ref} panel={ref} onKeyMoved={() => sidePanelKeyMoved('device')} panelSide="after" className={open ? handle : 'pointer-events-none w-0'} disabled={!open} />
+      <Divider label="Resize device panel" group={group} before="terminal-column" after="device" horizontal collapsible={ref} panel={ref} side="device" onKeyed={(t) => sidePanelKeyed('device', t)} onReset={() => resetSidePanel('device')} panelSide="after" className={open ? handle : 'pointer-events-none w-0'} disabled={!open} />
       <Panel
         groupResizeBehavior="preserve-pixel-size"
         id="device"
