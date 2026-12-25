@@ -217,6 +217,22 @@ export function frameStats(raw: { frames: number[]; long: number[]; loaf?: numbe
   }
 }
 
+/**
+ * Frame times as a 60 Hz screen would show them: shorter frames are added up to one refresh. On a
+ * 240 Hz screen a p95 over raw frames hides a hitch among hundreds of 4 ms frames.
+ */
+export function at60Hz(frames: number[]): number[] {
+  const out: number[] = []
+  let sum = 0
+  for (const dt of frames) {
+    sum += dt
+    if (sum < 1000 / 60 - 1) continue
+    out.push(sum)
+    sum = 0
+  }
+  return out
+}
+
 export function recordFrames(prefix: string, s: FrameStats, note: string): void {
   record({ id: `${prefix}.frame_p50_ms`, value: s.p50, unit: 'ms', better: 'lower', note })
   record({ id: `${prefix}.frame_p95_ms`, value: s.p95, unit: 'ms', better: 'lower', note })

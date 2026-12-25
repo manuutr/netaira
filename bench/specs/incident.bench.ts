@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { MOD } from '../../apps/desktop/e2e/fixtures'
 import { fakeOllama } from '../../apps/desktop/test/fake-llm'
-import { context, frameStats, installRecorder, lab, percentile, processMemory, record, rendererOf, runFlood } from '../lib'
+import { at60Hz, context, frameStats, installRecorder, lab, percentile, processMemory, record, rendererOf, runFlood } from '../lib'
 import { installProbe, typeSamples, write } from '../typing'
 
 const TABS = Number(process.env['BENCH_TABS'] ?? 20)
@@ -49,6 +49,17 @@ for (const v of VARIANTS) {
       for (let i = 2; i < TABS; i++) await runFlood(page, await l.open('core-sw1'), `bench lines ${LINES} ansi`, LINES * 100)
       const tab = await l.open('dist-eos1')
       expect(await rendererOf(page, tab)).toBe(v.renderer)
+      // What drew it: a hybrid machine may pick the other GPU, and the refresh rate bounds every frame time.
+      context(`incident.${v.name}.gpu`, await page.evaluate(() => {
+        const gl = document.createElement('canvas').getContext('webgl2')
+        const ext = gl?.getExtension('WEBGL_debug_renderer_info')
+        return gl && ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : 'none'
+      }))
+      context(`incident.${v.name}.refresh_hz`, await page.evaluate(() => new Promise<number>((r) => {
+        const at: number[] = []
+        const f = (t: number) => (at.push(t) > 60 ? r(Math.round(1000 / ((at.at(-1)! - at[0]!) / (at.length - 1)))) : requestAnimationFrame(f))
+        requestAnimationFrame(f)
+      })))
       const mem = await processMemory(l.app)
       record({ id: `incident.${v.name}.total_mb`, value: mem.total, unit: 'MB', better: 'lower', note: `${TABS} tabs, no flood yet` })
       context(`incident.${v.name}.processes`, mem)
@@ -126,10 +137,11 @@ for (const v of VARIANTS) {
             }
             return out
           })
-          const f = frameStats({ frames: passes.flatMap((x) => x.frames), long: passes.flatMap((x) => x.long), loaf: passes.flatMap((x) => x.loaf) })
+          const f = frameStats({ frames: passes.flatMap((x) => at60Hz(x.frames)), long: passes.flatMap((x) => x.long), loaf: passes.flatMap((x) => x.loaf) })
           const n = `${REPS} opens, ${f.frames} frames, another tab flooding`
           record({ id: `${p}.${surface}.frame_p95_ms`, value: f.p95, unit: 'ms', better: 'lower', note: n })
           record({ id: `${p}.${surface}.frame_max_ms`, value: f.max, unit: 'ms', better: 'lower', note: n, info: true })
+          record({ id: `${p}.${surface}.frames_over_20ms`, value: passes.flatMap((x) => x.frames).filter((x) => x > 20).length / REPS, unit: 'count', better: 'lower', note: 'frames over 20 ms, per opening', info: true })
           record({ id: `${p}.${surface}.dropped_frames_pct`, value: (100 * f.dropped) / (f.frames + f.dropped), unit: '%', better: 'lower', note: n, info: true })
         }
       }
