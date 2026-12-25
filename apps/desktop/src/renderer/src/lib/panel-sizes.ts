@@ -22,8 +22,11 @@ export function panelSize(id: string, fallback: number, min: number, max: number
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback
 }
 
-/** The width the terminals keep before a side panel gives way (as make-room.ts). */
+/** The width the terminals keep before a side panel gives way (as make-room.ts), and per pane beside another. */
 const TERMINALS = 520
+const PANE = 304
+/** Dividers and card edges between the panels. */
+const EDGES = 8
 
 /** Widths for the open side panels: as chosen, or squeezed evenly towards their minimum so the terminals keep `floor`. */
 export function fitWidths(total: number, panels: readonly { want: number; min: number }[], floor = TERMINALS): number[] {
@@ -33,73 +36,100 @@ export function fitWidths(total: number, panels: readonly { want: number; min: n
   return panels.map((p) => Math.round(p.want - share * Math.max(0, p.want - p.min)))
 }
 
+type Side = 'sidebar' | 'ai' | 'device'
 interface SidePanel { current: { isCollapsed(): boolean; getSize(): { inPixels: number }; resize(px: number): void } | null }
-const sides = new Map<string, { ref: SidePanel; fallback: number; min: number; max: number; px: number }>()
+const sides = new Map<Side, { ref: SidePanel; fallback: number; min: number; max: number }>()
 let box: HTMLElement | null = null
+/** The divider held now, with its panel's width when it was taken. */
+let held: { id: Side; px: number } | null = null
 
-/** A panel beside the terminals, for `fitSidePanels` and `sidePanelsMoved`. */
-export function sidePanel(id: string, ref: SidePanel, fallback: number, min: number, max: number): () => void {
-  sides.set(id, { ref, fallback, min, max, px: 0 })
+/** A panel beside the terminals. Its `Divider` carries the same `side`. */
+export function sidePanel(id: Side, ref: SidePanel, fallback: number, min: number, max: number): () => void {
+  sides.set(id, { ref, fallback, min, max })
   return () => void sides.delete(id)
 }
 
-const isOpen = (id: string): boolean => {
-  const p = sides.get(id)?.ref.current
-  return !!p && !p.isCollapsed()
+/** Not by its width: a panel just opened still reads as 0 wide. */
+const isOpen = (id: Side): boolean => sides.get(id)?.ref.current?.isCollapsed() === false
+const width = (id: Side): number => (isOpen(id) ? sides.get(id)!.ref.current!.getSize().inPixels : 0)
+
+/** What the terminals need: readable output in one pane, or each of the panes side by side. */
+function floor(): number {
+  const lefts = [...document.querySelectorAll('[data-terminal-column] .xterm')].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => Math.round(r.left))
+  return Math.max(TERMINALS, new Set(lefts).size * PANE)
 }
 
 /**
- * Every open side panel at its chosen width, or what fits: when the window changes and when one
- * opens or closes. With both right panels just opened, make-room.ts decides first which one stays.
+ * Every open side panel at its chosen width, or what fits: when the window changes, when one opens
+ * or closes, after a reset. Not while a divider is held. `opened`: with both right panels open,
+ * make-room.ts decides first which one stays, by the room the widths you chose would leave.
  */
-export function fitSidePanels(opened = false): void {
-  if (!box?.clientWidth || (opened && isOpen('ai') && isOpen('device'))) return
+export function fitSidePanels(opened?: Side): void {
+  if (!box?.clientWidth || held) return
+  const right = opened === 'ai' || opened === 'device'
+  if (right && isOpen('ai') && isOpen('device')) return
   const open = [...sides].filter(([id]) => isOpen(id))
-  const widths = fitWidths(box.clientWidth, open.map(([id, s]) => ({ want: panelSize(id, s.fallback, s.min, s.max), min: s.min })))
-  open.forEach(([, s], i) => {
-    if (Math.abs(s.ref.current!.getSize().inPixels - widths[i]!) > 1) s.ref.current!.resize(widths[i]!)
-    s.px = widths[i]!
+  const widths = fitWidths(box.clientWidth - EDGES, open.map(([id, s]) => ({ want: panelSize(id, s.fallback, s.min, s.max), min: s.min })), right ? TERMINALS : floor())
+  open.forEach(([id, s], i) => {
+    if (Math.abs(width(id) - widths[i]!) > 1) s.ref.current!.resize(widths[i]!)
   })
 }
 
-/** Fits the side panels in `el` now and whenever its width changes. */
+/** A size set from code reads as the old one until the next frame. */
+const settled = (f: () => void) => requestAnimationFrame(f)
+
+/** A key moved this panel's divider, or closed or opened it: its new width is yours. */
+export function sidePanelKeyed(id: Side, toggled: boolean): void {
+  settled(() => {
+    if (toggled) fitSidePanels(id)
+    else save(id)
+  })
+}
+
+const save = (id: Side): void => savePanelSize(id, width(id), sides.get(id)?.min ?? 0)
+
+/** A double click on its divider: back to the default width. */
+export function resetSidePanel(id: Side): void {
+  forget(id)
+  held = null
+  fitSidePanels()
+}
+
+/**
+ * Looks after the side panels in `el`: fits them now and whenever its width changes, and saves a
+ * width when someone lets go of a divider they moved. Only that panel's: one it pushed aside keeps
+ * the width chosen for it.
+ */
 export function watchSidePanels(el: HTMLElement): () => void {
   box = el
-  let width = 0
+  let last = 0
   let frame = 0
   const watch = new ResizeObserver(() => {
-    if (el.clientWidth === width) return
-    width = el.clientWidth
+    if (el.clientWidth === last) return
+    last = el.clientWidth
     cancelAnimationFrame(frame)
     // A frame later: the panels take the new window size first, and report their old share until then.
     frame = requestAnimationFrame(() => fitSidePanels())
   })
   watch.observe(el)
-  return () => { box = null; watch.disconnect(); cancelAnimationFrame(frame) }
-}
-
-/**
- * A layout settled. Only a divider someone moved is a chosen width: what the app squeezed or
- * restored is not saved, nor is the other panel beside a moved divider.
- */
-export function sidePanelsMoved(byHand: boolean): void {
-  // A size set from code reads as the old one until the next frame.
-  if (!byHand) return void requestAnimationFrame(() => note(() => false))
-  note((id, px) => Math.abs(px - sides.get(id)!.px) > 1)
-}
-
-/** A key moved this panel's divider (the library reports it as not user-made). */
-export function sidePanelKeyMoved(moved: string): void {
-  requestAnimationFrame(() => note((id) => id === moved))
-}
-
-function note(chosen: (id: string, px: number) => boolean): void {
-  for (const [id, s] of sides) {
-    if (!isOpen(id)) continue
-    const px = s.ref.current!.getSize().inPixels
-    if (chosen(id, px)) savePanelSize(id, px, s.min)
-    s.px = px
-  }
+  // The library marks the divider held, also when it was taken a few pixels beside its line.
+  const hold = new MutationObserver(() => {
+    const id = el.querySelector<HTMLElement>('[data-side][data-separator="active"]')?.dataset['side'] as Side | undefined
+    if (id && !held) held = { id, px: width(id) }
+    if (id || !held) return
+    const was = held
+    settled(() => {
+      if (held !== was) return
+      held = null
+      const px = width(was.id)
+      if (Math.abs(px - was.px) <= 1) return
+      if (px) save(was.id)
+      else fitSidePanels()
+    })
+  })
+  hold.observe(el, { subtree: true, attributes: true, attributeFilter: ['data-separator'] })
+  const off = onPanelSizesReset(() => fitSidePanels())
+  return () => { box = held = null; watch.disconnect(); hold.disconnect(); cancelAnimationFrame(frame); off() }
 }
 
 /** Remember an open panel's size (a collapsed panel keeps the size it had). */
@@ -112,6 +142,15 @@ export function savePanelSize(id: string, px: number, min: number): void {
     localStorage.setItem(KEY, JSON.stringify(all))
   } catch {
     // Storage full or blocked: sizes are a convenience.
+  }
+}
+
+function forget(id: string): void {
+  try {
+    const { [id]: _gone, ...rest } = read()
+    localStorage.setItem(KEY, JSON.stringify(rest))
+  } catch {
+    // Storage blocked: nothing was saved either.
   }
 }
 

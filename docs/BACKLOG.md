@@ -224,6 +224,7 @@
 - **Side panels and the window (2026-12-25, unreleased).**
   - **P2.** Side panels held a share of the window: maximized on a 2560 px screen the sidebar went from 260 to 463 px and Aira from 380 to 677, and those widths were saved. Now the sessions, Aira and the device panel keep the width you chose, and a wider window goes to the terminals (`lib/panel-sizes.ts`).
   - Below 520 px of terminal they give way evenly to their minimums, as before, and come back with the room. The same when a panel opens or closes. Only a divider you move, by mouse or keys, is saved.
+  - An independent review found nine cases the first version missed (a drag with the device panel open was not saved, a reset skipped the device panel, others); `e2e/side-panels.spec.ts` holds them. A double click on a divider puts its panel back to the default width.
   - Left as they are: the files panel's height and the fleet answer column, which share their space on purpose.
 - **First CI run of #186 to #206 (2026-12-25, unreleased).** Linux passed; Windows and macOS found:
   - **P2.** Reset panel sizes skipped a closed panel, and one still opening: it came back at its old width. It now opens at its default.
