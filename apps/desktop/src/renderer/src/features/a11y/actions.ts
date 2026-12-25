@@ -89,7 +89,7 @@ export function installA11yActions(): void {
       category: 'View',
       icon: Accessibility,
       keywords: 'accessibility screen reader nvda jaws voiceover orca announce output',
-      run: () => void setScreenReaderMode(!useUi.getState().settings?.termScreenReader)
+      run: () => setScreenReaderMode(!useUi.getState().settings?.termScreenReader)
     }
   ])
 }

@@ -11,6 +11,7 @@ import { useLocks } from '../trust/store'
 import { RowEnd, Row, Section, Toggle } from './parts'
 import { fmtWhen } from '../../lib/time'
 import { GlassAccordion, GlassAccordionContent, GlassAccordionItem, GlassAccordionTrigger } from '../../components/liquid-glass/glass-accordion'
+import { orSay } from '../../lib/report'
 
 /** Updates and privacy choices apply immediately. */
 
@@ -215,7 +216,7 @@ export function PrivacyPanel(): React.JSX.Element {
               </Button>
             )}
             {(update?.state.kind === 'available' || update?.state.kind === 'fetched') && update.state.url && (
-              <Button size="sm" variant="ghost" onClick={() => (update.state.kind === 'available' || update.state.kind === 'fetched') && update.state.url && void window.netaira.links.open(update.state.url)}>
+              <Button size="sm" variant="ghost" onClick={() => (update.state.kind === 'available' || update.state.kind === 'fetched') && update.state.url && void orSay('Could not open the link', window.netaira.links.open(update.state.url))}>
                 Release notes
               </Button>
             )}

@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { FleetEvent, FleetMentionCurrent, FleetMentionError, FleetReport, FleetScopePreview, FleetScopeSpec, FleetStep, FleetUsage, LaneStatus } from '@shared/fleet'
 import type { Folder, Session, SessionPlatform } from '@shared/types'
 import { markChecklist } from '../../lib/checklist'
+import { orSay } from '../../lib/report'
 
 /**
  * Fleet run view state (F10). The renderer picks ids and asks a question; main resolves the scope,
@@ -282,7 +283,7 @@ export async function startRun(): Promise<void> {
     early = []
     useFleet.setState({ runId })
     for (const e of held) if (e.runId === runId) applyFleetEvent(e)
-    if (useFleet.getState().stopAsked) void window.netaira.fleet.cancel(runId)
+    if (useFleet.getState().stopAsked) void orSay('Could not stop the run', window.netaira.fleet.cancel(runId))
   } catch (e) {
     // A scope is used once: pick it again.
     useFleet.setState({ status: 'idle', step: 'scope', preview: null, selected: [] })
@@ -293,12 +294,12 @@ export async function startRun(): Promise<void> {
 /** Stop one device's lane; the run and the other lanes go on. */
 export function stopLane(name: string): void {
   const { runId } = useFleet.getState()
-  if (runId) void window.netaira.fleet.cancelLane(runId, name)
+  if (runId) void orSay(`Could not stop ${name}`, window.netaira.fleet.cancelLane(runId, name))
 }
 
 export function stopRun(): void {
   const { runId, status } = useFleet.getState()
-  if (runId) void window.netaira.fleet.cancel(runId)
+  if (runId) void orSay('Could not stop the run', window.netaira.fleet.cancel(runId))
   else if (status === 'starting') useFleet.setState({ stopAsked: true })
 }
 

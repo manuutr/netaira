@@ -41,6 +41,7 @@ import { GettingStartedRow } from '../onboarding/Checklist'
 import { startTour, useTour } from '../onboarding/tour'
 import { resetPanelSizes } from '../../lib/panel-sizes'
 import { ThemeChoice } from './ThemeChoice'
+import { orSay } from '../../lib/report'
 
 export type { SettingsTab }
 /** Kept for older imports: Settings opens through lib/settings-nav. */
@@ -298,7 +299,8 @@ export function SettingsDialog(): React.JSX.Element {
 
   const removeKey = async () => {
     if (!isKeyProvider(form.aiProvider)) return
-    const next = await window.netaira.settings.setApiKey(null, form.aiProvider)
+    const next = await orSay('Could not remove the API key', window.netaira.settings.setApiKey(null, form.aiProvider))
+    if (!next) return
     useUi.getState().setSettings(next)
     setKey('')
   }

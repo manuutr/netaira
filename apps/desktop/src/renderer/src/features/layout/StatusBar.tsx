@@ -31,6 +31,7 @@ import { fleetSummary } from '../fleet/summary'
 import { useEffect, useState } from 'react'
 import { useMcpStatus } from '../settings/AgentAccessSection'
 import { useShallow } from 'zustand/react/shallow'
+import { orSay } from '../../lib/report'
 
 /**
  * Every clickable status-bar item: quiet text, a hover and press fill; focus shows the global
@@ -73,7 +74,7 @@ function UpdateItem(): React.JSX.Element | null {
   if (u?.kind === 'available')
     return (
       <Tooltip label="Install it the way you installed Netaira (package manager or download)." side="top">
-        <button data-testid="update-available" className={item} onClick={() => (u.url ? void window.netaira.links.open(u.url) : openSettings('privacy'))}>
+        <button data-testid="update-available" className={item} onClick={() => (u.url ? void orSay('Could not open the link', window.netaira.links.open(u.url)) : openSettings('privacy'))}>
           <ArrowUpCircle className="size-3" /> Netaira {u.version} available
         </button>
       </Tooltip>
@@ -280,7 +281,7 @@ export function StatusBar(): React.JSX.Element {
           <button
             aria-label={vault.locked ? 'Unlock vault' : 'Lock vault'}
             className={cn(item, vault.locked && 'text-warn hover:text-warn')}
-            onClick={() => (vault.locked ? openUnlock() : void window.netaira.vault.lock())}
+            onClick={() => (vault.locked ? openUnlock() : void orSay('Could not lock the vault', window.netaira.vault.lock()))}
           >
             {/* A key, not a lock: the lock belongs to read-only, one control over. */}
             <KeyRound className="size-3" />

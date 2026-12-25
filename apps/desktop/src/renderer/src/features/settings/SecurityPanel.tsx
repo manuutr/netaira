@@ -6,6 +6,7 @@ import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
 import { MasterPasswordForm, openUnlock } from '../vault/UnlockDialog'
 import { Row, Section } from './parts'
+import { orSay } from '../../lib/report'
 
 const MODE: Record<VaultMode, { label: string; hint: string }> = {
   keychain: { label: 'OS keychain', hint: 'Unlocked with your login (DPAPI, macOS Keychain, libsecret/kwallet).' },
@@ -81,7 +82,7 @@ export function SecurityPanel(): React.JSX.Element {
             <Row k="masterPassword" label="Master password" hint="Re-wraps the data key; nothing else is re-encrypted.">
               <div className="flex gap-2">
                 <Button onClick={() => setForm('change')}>Change master password…</Button>
-                <Button variant="ghost" disabled={vault.locked} onClick={() => void window.netaira.vault.lock().then(apply)}>
+                <Button variant="ghost" disabled={vault.locked} onClick={() => void orSay('Could not lock the vault', window.netaira.vault.lock().then(apply))}>
                   <Lock /> Lock now
                 </Button>
               </div>

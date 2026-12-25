@@ -18,6 +18,7 @@ import { mergeTables } from './tables'
 import { attachRun, isFinal, subscribeMulti, useMulti, type TargetResult } from './store'
 import { parserSource } from '@netaira/parsers/match'
 import { natural } from '../../lib/natural'
+import { orSay } from '../../lib/report'
 
 type Kind = keyof Required<TargetSpec>
 
@@ -626,7 +627,7 @@ export function MultiDialog(): React.JSX.Element {
   }
   const stop = () => {
     const id = useMulti.getState().runId
-    if (id) void window.netaira.multi.cancel(id)
+    if (id) void orSay('Could not stop the run', window.netaira.multi.cancel(id))
   }
   const copyReport = async () => {
     if (!preview) return

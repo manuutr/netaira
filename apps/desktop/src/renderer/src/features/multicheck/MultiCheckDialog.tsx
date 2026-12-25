@@ -15,6 +15,7 @@ import { CheckResult, OUTCOME } from '../device/DevicePanel'
 import { toggleCheck, useDevice } from '../device/store'
 import { TargetPicker } from '../multi/MultiDialog'
 import { subscribeMultiCheck, useMultiCheck } from './store'
+import { orSay } from '../../lib/report'
 
 const time = (at: number) => fmtTime(at, true)
 const total = (p: { tabs: string[]; sessions: string[]; folders: string[]; tags: string[] }) => p.tabs.length + p.sessions.length + p.folders.length + p.tags.length
@@ -311,7 +312,7 @@ export function MultiCheckDialog(): React.JSX.Element {
               Discard
             </Button>
             {running ? (
-              <Button variant="danger" onClick={() => void window.netaira.multiCheck.cancel()}>
+              <Button variant="danger" onClick={() => void orSay('Could not stop the check', window.netaira.multiCheck.cancel())}>
                 <Square /> Stop
               </Button>
             ) : (

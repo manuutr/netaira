@@ -218,6 +218,10 @@
   - **P2, fixed.** The session, credential and persona forms lost everything typed on one Esc or a stray click. They now ask "Discard changes to …?" with Keep editing as the default (`lib/unsaved.ts`, shared with the snippet editor). The change plan already keeps its draft per tab.
   - **P3, fixed.** Bulk edit and overrides ask too, and only when a value changed. So do the controller and outside tool forms in Settings, which also went when you changed section, searched, followed a link or pressed Done; and a typed API token in the session form (`useInnerDraft`).
   - **P2, fixed.** Removing FortiOS or PAN-OS API access deleted its token and trusted certificate on one click; it asks (missed by the deletes round).
+- **Silent failures round (2026-12-25, unreleased).** Rule: what you pressed either works or says "Could not …" (`lib/report.ts`, checked by `message-style.test.ts`).
+  - **P2, fixed.** Any palette, menu or shortcut action that failed said nothing; `runNow` in `lib/actions.ts` says it for all of them.
+  - **P2, fixed.** Same for lock the vault, revoke the agent token, remove the API key, turn off folder sync, the Stop buttons (Aira, fleet, many devices, capture, TFTP), new folder, delete or move a snippet, and opening links.
+  - **P3, fixed.** A shortcut that could not be saved looked changed until the next start; it goes back. A Stop that failed no longer counts as one.
 - **Stacked dialogs (2026-12-25, unreleased).** Found in Windows pictures of the new questions.
   - **P2, fixed.** A question or dialog opened over another dialog did not dim it: same colour, no gap, so the two read as one. The dimming is on the dialogs' own level now.
   - Checked on Windows (production build, own data): the discard questions, Remove, Delete history, Esc, Enter and focus.

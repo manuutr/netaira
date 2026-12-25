@@ -11,6 +11,7 @@ import { explainDisplay } from './status'
 import { foldedSteps } from './fold'
 import { wireImage, type DraftImage } from './images'
 import { toast } from '../../lib/notify'
+import { errorText } from '../../lib/errors'
 
 export type Entry =
   /** `display`: what the thread shows when it differs from the prompt sent (an explain intent). */
@@ -232,9 +233,14 @@ export const useAi = create<AiState>((set, get) => {
 
   /** A Stop pressed while the run id was still pending (Esc right after sending). */
   const settleStop = (tabId: string, runId: string) => {
-    if (!get().byTab[tabId]?.stopAsked) return
-    void window.netaira.agent.cancel(runId)
+    if (get().byTab[tabId]?.stopAsked) stop(tabId, runId)
   }
+  /** A Stop that did not reach main is not one: the run goes on, and its end counts as an answer again. */
+  const stop = (tabId: string, runId: string) =>
+    void window.netaira.agent.cancel(runId).catch((e: unknown) => {
+      patch(tabId, (t) => (t.runId === runId ? { ...t, stopAsked: undefined } : t))
+      toast.error('Could not stop the run', { description: errorText(e) })
+    })
   const started = (t: Thread): Thread['run'] => ({ at: Date.now(), from: t.entries.length, persona: personaStamp() })
 
   return {
@@ -276,7 +282,7 @@ export const useAi = create<AiState>((set, get) => {
       if (!runId) return
       // Remembered to the end of the run too: a stopped run did not answer (no summary, no queued question).
       patch(tabId, (t) => ({ ...t, stopAsked: true }))
-      if (runId !== 'pending') void window.netaira.agent.cancel(runId)
+      if (runId !== 'pending') stop(tabId, runId)
     },
 
     reset: (tabId) => {

@@ -10,6 +10,7 @@ import { detachCapture, packetTask, showPackets, usePackets } from './store'
 import { AttachImageButton, ImageChips, ImageStatus, pasteImages, useDraftImages } from '../ai/ImageAttachments'
 import { CAPTURE_DRAFT, useDrafts } from '../ai/drafts'
 import { wireImage } from '../ai/images'
+import { orSay } from '../../lib/report'
 
 /** The capture conversation is window-scoped and also works without an open terminal. */
 export function CaptureChat() {
@@ -42,7 +43,7 @@ export function CaptureChat() {
   return <section aria-label="Capture conversation" className="flex min-h-0 flex-1 flex-col" onKeyDown={(e) => {
     if (e.key !== 'Escape' || !busy || e.defaultPrevented) return
     e.preventDefault()
-    void window.netaira.packets.cancel()
+    void orSay('Could not stop the capture', window.netaira.packets.cancel())
   }}>
     <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
       {view && <><div className="min-w-0 flex-1"><strong className="block truncate text-sm" title={view.name}>{view.name}</strong>
@@ -76,7 +77,7 @@ export function CaptureChat() {
       <div className="@container/attach flex items-center justify-between gap-2">
         {view && <AttachImageButton draftKey={CAPTURE_DRAFT} focus={focusInput} />}
         <span className="mr-auto text-xs text-fg-muted">Asking shares sampled frame metadata. Payloads stay local.</span>
-        {busy ? <Button size="sm" onClick={() => void window.netaira.packets.cancel()}>Cancel</Button> : configured
+        {busy ? <Button size="sm" onClick={() => void orSay('Could not stop the capture', window.netaira.packets.cancel())}>Cancel</Button> : configured
           ? <Button type="submit" size="sm" variant="primary" disabled={!view}>{draft.trim() ? 'Send' : 'Analyze capture'}</Button>
           : <Button size="sm" onClick={() => openSettings('assistant')}>Connect a model…</Button>}
       </div>

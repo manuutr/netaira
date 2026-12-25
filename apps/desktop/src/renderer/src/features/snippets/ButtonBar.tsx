@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Button, ContextItem, cn, menuContent, menuSurface, Tooltip } from '../../design'
 import { useUi } from '../../store'
 import { applySnippet, guardHint, sessionOfTab, snippetsFor, useSnippets, type GuardHint } from './store'
+import { orSay } from '../../lib/report'
 
 const HINT: Partial<Record<GuardHint, { dot: string; text: string }>> = {
   config: { dot: 'bg-warn', text: 'Configuration change: asks you first' },
@@ -44,7 +45,7 @@ export function ButtonBar(): React.JSX.Element | null {
     const at = target === END ? -1 : ids.indexOf(target)
     ids.splice(at < 0 ? ids.length : at, 0, drag.id)
     setDrag(null)
-    void useSnippets.getState().reorder([...ids, ...list.filter((s) => !s.onBar).map((s) => s.id)])
+    void orSay('Could not move the button', useSnippets.getState().reorder([...ids, ...list.filter((s) => !s.onBar).map((s) => s.id)]))
   }
   const over = (id: string) => (e: React.DragEvent) => {
     if (!drag) return

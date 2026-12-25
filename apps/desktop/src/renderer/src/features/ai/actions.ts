@@ -4,6 +4,7 @@ import { activeTab, sessionById, useUi } from '../../store'
 import { usePackets } from '../packets/store'
 import { useAi } from './store'
 import { resetWorkspaceChat, selectDeviceChat, showWorkspaceChat, stopWorkspaceQuestion, useWorkspaceChat } from './workspace-chat'
+import { orSay } from '../../lib/report'
 
 type Conversation = 'workspace' | 'device' | 'capture'
 
@@ -43,7 +44,7 @@ function stopTarget(): (() => void) | undefined {
   const stops: Record<Conversation, (() => void) | undefined> = {
     device: device ? () => useAi.getState().cancel(device) : undefined,
     workspace: workspaceAsking() ? () => void stopWorkspaceQuestion() : undefined,
-    capture: captureBusy() ? () => void window.netaira.packets.cancel() : undefined
+    capture: captureBusy() ? () => void orSay('Could not stop the capture', window.netaira.packets.cancel()) : undefined
   }
   const shown = shownConversation()
   return stops[shown] ?? stops.device ?? stops.workspace ?? stops.capture

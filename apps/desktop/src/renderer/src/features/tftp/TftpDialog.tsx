@@ -13,6 +13,7 @@ import { toast } from '../../lib/notify'
 import { sessionById, useUi } from '../../store'
 import { useTrust } from '../trust/store'
 import { cleanError, formatBytes } from '../files/store'
+import { orSay } from '../../lib/report'
 
 interface TftpState {
   open: boolean
@@ -40,7 +41,7 @@ export function openTftp(): void {
 }
 
 export function stopTftp(): void {
-  void window.netaira.tftp.stop()
+  void orSay('Could not stop the TFTP server', window.netaira.tftp.stop())
 }
 
 export function tftpRunning(): boolean {
@@ -165,8 +166,8 @@ function StartForm(): React.JSX.Element {
   }
   const choose = async () => {
     const n = ++listing.current
-    const f = await window.netaira.tftp.chooseFolder()
-    if (n !== listing.current) return
+    const f = await orSay('Could not use that folder', window.netaira.tftp.chooseFolder())
+    if (!f || n !== listing.current) return
     setFolder(f)
     if (f.reading) void list()
   }
@@ -300,8 +301,8 @@ function RunningView({ status }: { status: Extract<TftpStatus, { state: 'running
   const left = useRemaining()
   const windows = navigator.userAgent.includes('Windows')
   const extend = async () => {
-    const r = await window.netaira.tftp.extend()
-    if (!r.ok) toast.error('Could not extend the TFTP server', { description: r.error })
+    const r = await orSay('Could not extend the TFTP server', window.netaira.tftp.extend())
+    if (r && !r.ok) toast.error('Could not extend the TFTP server', { description: r.error })
   }
   return (
     <div className="flex min-h-0 flex-col">

@@ -53,6 +53,7 @@ import { Checklist } from '../onboarding/Checklist'
 import { askTags } from './TagsDialog'
 import { openOverrides } from '../overrides/OverridesDialog'
 import { ago, fmtWhen } from '../../lib/time'
+import { orSay } from '../../lib/report'
 
 
 /**
@@ -354,8 +355,7 @@ export function SessionTree(): React.JSX.Element {
   const newFolder = async (parentId: string | null) => {
     const name = await askText('New folder')
     if (!name?.trim()) return
-    await window.netaira.sessions.saveFolder({ name: name.trim(), parentId })
-    await reload()
+    await orSay('Could not add the folder', window.netaira.sessions.saveFolder({ name: name.trim(), parentId }).then(reload))
   }
 
   /** More than a handful at once (Enter on a big selection) is asked first. */

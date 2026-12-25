@@ -6,6 +6,7 @@ import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
 import { RowEnd, Row } from './parts'
+import { orSay } from '../../lib/report'
 
 /** The local MCP server's state, kept fresh from main's pushes (status bar and this section). */
 export function useMcpStatus(): McpStatus | null {
@@ -89,7 +90,7 @@ export function AgentAccessSection(): React.JSX.Element {
                 Copy MCP JSON
               </Button>
               {st.hasToken && (
-                <Button size="sm" variant="ghost" onClick={() => void window.netaira.mcp.revoke().then(() => toast('Token revoked; connected agents are cut off'))}>
+                <Button size="sm" variant="ghost" onClick={() => void orSay('Could not revoke the token', window.netaira.mcp.revoke().then(() => toast('Token revoked; connected agents are cut off')))}>
                   Revoke token
                 </Button>
               )}

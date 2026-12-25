@@ -9,6 +9,7 @@ import { useUi } from '../../store'
 import { sentence } from '../../lib/sentence'
 import { cleanError, formatBytes } from '../files/store'
 import { forwardErrors, ForwardFields, type ForwardDraft, type ForwardErrors } from './ForwardFields'
+import { orSay } from '../../lib/report'
 
 const NONE: ForwardStatus[] = []
 const useForwards = create<{ tabId: string | null; byTab: Record<string, ForwardStatus[]> }>(() => ({ tabId: null, byTab: {} }))
@@ -75,7 +76,7 @@ function ForwardRow({ tabId, f }: { tabId: string; f: ForwardStatus }): React.JS
       <div className="flex shrink-0 items-center gap-1">
         {f.spec.kind === 'L' && f.state === 'listening' && (
           <Tooltip label={`Open http://${browserHost(f.spec.bindHost)}:${f.boundPort ?? f.spec.bindPort} in your browser`}>
-            <Button size="sm" variant="ghost" aria-label={`Open ${describeForward(f.spec, f.boundPort)} in the browser`} onClick={() => void window.netaira.links.open(`http://${browserHost(f.spec.bindHost)}:${f.boundPort ?? f.spec.bindPort}/`)}>
+            <Button size="sm" variant="ghost" aria-label={`Open ${describeForward(f.spec, f.boundPort)} in the browser`} onClick={() => void orSay('Could not open the link', window.netaira.links.open(`http://${browserHost(f.spec.bindHost)}:${f.boundPort ?? f.spec.bindPort}/`))}>
               <ExternalLink />
               Open
             </Button>

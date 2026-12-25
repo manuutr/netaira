@@ -11,6 +11,7 @@ import { notifyError } from '../../lib/connect'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
 import { sessionOfTab, useSnippets } from './store'
+import { orSay } from '../../lib/report'
 
 const blank = (): SnippetInput => ({ name: '', body: '', mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true })
 
@@ -90,7 +91,7 @@ export function SnippetEditor(): React.JSX.Element {
   const remove = async () => {
     if (!selected) return
     if (!(await askConfirm(`Delete “${selected.name}”?`, 'The snippet and its button go away.', 'Delete'))) return
-    await useSnippets.getState().remove(selected.id)
+    if (!(await orSay('Could not delete the snippet', useSnippets.getState().remove(selected.id).then(() => true)))) return
     useSnippets.setState({ editor: { open: true, id: 'new' } })
   }
   const togglePlatform = (p: SessionPlatform) => setForm((f) => ({ ...f, platforms: f.platforms.includes(p) ? f.platforms.filter((x) => x !== p) : [...f.platforms, p] }))

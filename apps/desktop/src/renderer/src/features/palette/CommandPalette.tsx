@@ -10,7 +10,7 @@ import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy
 import { SessionStatus } from '../layout/StatusGlyph'
 import { focusOrOpen, quickConnect } from '../../lib/connect'
 import { parseQuickConnect } from '../../lib/quickconnect'
-import { allActions, inPalette, keysOf, titleOf, useActionsVersion, useKeymap, CATEGORY_ORDER } from '../../lib/actions'
+import { runNow, allActions, inPalette, keysOf, titleOf, useActionsVersion, useKeymap, CATEGORY_ORDER } from '../../lib/actions'
 import { parsePalette, PLACEHOLDER, PREFIXES, takePaletteStart } from '../../lib/palette-mode'
 import { describeTarget } from './QuickConnect'
 import { useUi } from '../../store'
@@ -183,7 +183,7 @@ export function CommandPalette(): React.JSX.Element | null {
       const Icon = a.icon ?? CircleHelp
       const t = titleOf(a)
       return (
-        <Item key={a.id} value={`${ACTION}${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => a.run())}>
+        <Item key={a.id} value={`${ACTION}${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => runNow(a))}>
           {t}
         </Item>
       )
@@ -262,7 +262,7 @@ export function CommandPalette(): React.JSX.Element | null {
                     const Icon = a.icon ?? CircleHelp
                     const t = titleOf(a)
                     return (
-                      <Item key={a.id} value={`suggest ${t} ${a.id}`} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => a.run())}>
+                      <Item key={a.id} value={`suggest ${t} ${a.id}`} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => runNow(a))}>
                         {t}
                       </Item>
                     )

@@ -8,6 +8,7 @@ import { Acquire } from './Acquire'
 import { PacketList } from './PacketList'
 import { Markdown } from '../ai/Markdown'
 import { inspect, packetTask, usePackets } from './store'
+import { orSay } from '../../lib/report'
 
 export function PacketsDialog() {
   const { open, view, acquire, busy, stage, error, canFinish } = usePackets()
@@ -17,8 +18,8 @@ export function PacketsDialog() {
   return <Dialog open onOpenChange={(v) => { if (!v) close() }} title="Packet capture" offset="tall" className="w-[min(68rem,95vw)]" bodyClassName="max-h-[73vh] space-y-4 px-4 py-3.5"
     footer={(busy || view) && <>
       <div role="status" className="mr-auto self-center text-xs text-fg-muted">{busy ? stage : trace ? 'Decoded locally' : ''}</div>
-      {busy && canFinish && <Button variant="primary" onClick={() => void window.netaira.packets.finish()}>Stop and analyze</Button>}
-      {busy && <Button onClick={() => void window.netaira.packets.cancel()}>Cancel operation</Button>}
+      {busy && canFinish && <Button variant="primary" onClick={() => void orSay('Could not stop the capture', window.netaira.packets.finish())}>Stop and analyze</Button>}
+      {busy && <Button onClick={() => void orSay('Could not stop the capture', window.netaira.packets.cancel())}>Cancel operation</Button>}
       {trace && <Button disabled={busy} onClick={() => void packetTask('Saving capture…', async () => { if (await window.netaira.packets.save(trace.id)) toast.success('Capture saved') })}>Save capture as…</Button>}
       {view && <Button disabled={busy} onClick={() => usePackets.setState({ acquire: !acquire, answer: '', error: '' })}>{acquire ? 'Back to frames' : 'New capture…'}</Button>}
     </>}>

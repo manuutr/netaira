@@ -10,6 +10,7 @@ import { fmtWhen } from '../../lib/time'
 import { openBackups } from '../backups/store'
 import { openImport, refreshNetBoxSource, resyncNetBox, useImport } from '../import/store'
 import { RowEnd, errorText, Row, Section, Toggle } from './parts'
+import { orSay } from '../../lib/report'
 
 const when = (t: number | null) => (t ? fmtWhen(t) : 'never')
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
@@ -191,7 +192,7 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
                 {dir.dir}
               </span>
             )}
-            <Button onClick={() => void window.netaira.sync.pickDir().then((d) => d && setDir(d))}>
+            <Button onClick={() => void orSay('Could not use that folder', window.netaira.sync.pickDir().then((d) => d && setDir(d)))}>
               <FolderSync /> Choose folder…
             </Button>
           </RowEnd>
@@ -233,7 +234,7 @@ function SyncSection({ sync }: { sync: SyncStatus | null }): React.JSX.Element {
       )}
       <Row label="">
         <RowEnd>
-          <Button variant="ghost" onClick={() => void window.netaira.sync.disable()}>
+          <Button variant="ghost" onClick={() => void orSay('Could not turn off folder sync', window.netaira.sync.disable())}>
             Turn off
           </Button>
           <Button onClick={() => void window.netaira.sync.syncNow().catch((e) => notifyError('Could not write the sync file', e))}>
