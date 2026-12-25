@@ -1,0 +1,263 @@
+{
+  "date": "2026-12-25T00:23:49.503Z",
+  "label": "before-nodelay",
+  "git": {
+    "sha": "403e7baf",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "cores": 32,
+    "memGb": 31,
+    "load1End": 2.38
+  },
+  "context": {},
+  "metrics": {
+    "latency.webgl.idle_p50_ms": {
+      "value": 26,
+      "median": 26.100000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "runs": [
+        26.100000023841858,
+        26,
+        26.200000047683716
+      ],
+      "load1": 2.79
+    },
+    "latency.webgl.idle_p95_ms": {
+      "value": 27.100000023841858,
+      "median": 27.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "runs": [
+        27.5,
+        27.600000023841858,
+        27.100000023841858
+      ],
+      "load1": 2.79
+    },
+    "latency.webgl.idle_max_ms": {
+      "value": 27.5,
+      "median": 27.899999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "info": true,
+      "runs": [
+        51.299999952316284,
+        27.899999976158142,
+        27.5
+      ],
+      "load1": 2.79
+    },
+    "latency.webgl.idle_recv_p50_ms": {
+      "value": 9.600000023841858,
+      "median": 9.699999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        9.699999928474426,
+        9.600000023841858,
+        9.899999976158142
+      ],
+      "load1": 2.79
+    },
+    "latency.webgl.idle_parsed_p50_ms": {
+      "value": 10,
+      "median": 10.199999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "runs": [
+        10.199999928474426,
+        10,
+        10.300000071525574
+      ],
+      "load1": 2.79
+    },
+    "latency.webgl.flood_other_tab_p50_ms": {
+      "value": 43.700000047683716,
+      "median": 45.799999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "runs": [
+        45.799999952316284,
+        45.800000071525574,
+        43.700000047683716
+      ],
+      "load1": 2.88
+    },
+    "latency.webgl.flood_other_tab_p95_ms": {
+      "value": 68.39999997615814,
+      "median": 73,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "runs": [
+        68.39999997615814,
+        76.80000007152557,
+        73
+      ],
+      "load1": 2.88
+    },
+    "latency.webgl.flood_other_tab_max_ms": {
+      "value": 75.60000002384186,
+      "median": 84.80000007152557,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "info": true,
+      "runs": [
+        75.60000002384186,
+        91.59999990463257,
+        84.80000007152557
+      ],
+      "load1": 2.88
+    },
+    "latency.webgl.flood_other_tab_recv_p50_ms": {
+      "value": 26,
+      "median": 26.90000009536743,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        26,
+        27.700000047683716,
+        26.90000009536743
+      ],
+      "load1": 2.88
+    },
+    "latency.dom.idle_p50_ms": {
+      "value": 26.100000023841858,
+      "median": 26.5,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "runs": [
+        26.100000023841858,
+        26.5,
+        26.699999928474426
+      ],
+      "load1": 2.73
+    },
+    "latency.dom.idle_p95_ms": {
+      "value": 27.40000009536743,
+      "median": 27.699999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "runs": [
+        27.800000071525574,
+        27.40000009536743,
+        27.699999928474426
+      ],
+      "load1": 2.73
+    },
+    "latency.dom.idle_max_ms": {
+      "value": 28,
+      "median": 28.199999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "info": true,
+      "runs": [
+        35.799999952316284,
+        28,
+        28.199999928474426
+      ],
+      "load1": 2.73
+    },
+    "latency.dom.idle_recv_p50_ms": {
+      "value": 10.299999952316284,
+      "median": 10.700000047683716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        10.299999952316284,
+        10.700000047683716,
+        10.799999952316284
+      ],
+      "load1": 2.73
+    },
+    "latency.dom.idle_parsed_p50_ms": {
+      "value": 10.700000047683716,
+      "median": 11.100000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "runs": [
+        10.700000047683716,
+        11.100000023841858,
+        11.100000023841858
+      ],
+      "load1": 2.73
+    },
+    "latency.dom.flood_other_tab_p50_ms": {
+      "value": 38.60000002384186,
+      "median": 43.799999952316284,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "runs": [
+        43.799999952316284,
+        38.60000002384186,
+        44.5
+      ],
+      "load1": 2.59
+    },
+    "latency.dom.flood_other_tab_p95_ms": {
+      "value": 56.700000047683716,
+      "median": 58.39999997615814,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "runs": [
+        58.39999997615814,
+        56.700000047683716,
+        60.199999928474426
+      ],
+      "load1": 2.59
+    },
+    "latency.dom.flood_other_tab_max_ms": {
+      "value": 75.5,
+      "median": 77.70000004768372,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "info": true,
+      "runs": [
+        77.70000004768372,
+        79.89999997615814,
+        75.5
+      ],
+      "load1": 2.59
+    },
+    "latency.dom.flood_other_tab_recv_p50_ms": {
+      "value": 23.799999952316284,
+      "median": 26.399999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        26.399999976158142,
+        23.799999952316284,
+        27.5
+      ],
+      "load1": 2.59
+    }
+  }
+}
