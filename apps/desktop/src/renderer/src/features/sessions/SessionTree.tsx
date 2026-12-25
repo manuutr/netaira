@@ -25,6 +25,7 @@ import { useUi } from '../../store'
 import { COLOR_CLASS } from './colors'
 import {
   allTags,
+  movesBack,
   highlight,
   dropFolder,
   entityOrder,
@@ -180,6 +181,9 @@ function TagFilter({ tags, on, onToggle, onClear }: { tags: string[]; on: (tag: 
 
 /** Every row takes 28 px: h-7, or a section's h-6 and its 4 px margin. */
 const ROW_HEIGHT = 28
+/** A drag this close (px) to the list's top or bottom scrolls it, by this many px a frame at the very edge. */
+const EDGE = 32
+const EDGE_SPEED = 14
 
 interface DropView {
   /** Row the indicator is drawn on; null = the empty area (top level). */
@@ -221,6 +225,9 @@ export function SessionTree(): React.JSX.Element {
     const live = new Set(all.map((s) => s.id))
     const placed = new Set(siblings)
     const next = [...orderRef.current.filter((id) => !placed.has(id) && live.has(id)), ...siblings]
+    saveOrder(next)
+  }
+  const saveOrder = (next: string[]) => {
     setSessionOrder(next)
     try { localStorage.setItem('hopline.sessionOrder', JSON.stringify(next)) } catch { /* Order still applies in this window. */ }
   }
@@ -571,17 +578,40 @@ export function SessionTree(): React.JSX.Element {
       const reorder = row?.kind === 'session' && row.section === 'tree' && !d.items.includes(row.entity!) && d.items.every(isSessionKey)
       return { row, zone, folderId, plan, name, reorder }
     }
+    // Held near the top or bottom edge, the list scrolls (faster closer to the edge), so a folder out of view can be reached.
+    let at = { x: 0, y: 0 }
+    let frame = 0
+    const edgeScroll = () => {
+      frame = 0
+      const el = areaRef.current
+      if (!drag.current?.started || !el) return
+      const box = el.getBoundingClientRect()
+      if (at.x < box.left || at.x > box.right) return
+      const up = Math.min(1, (box.top + EDGE - at.y) / EDGE)
+      const down = Math.min(1, (at.y - (box.bottom - EDGE)) / EDGE)
+      const by = up > 0 ? -Math.ceil(up * EDGE_SPEED) : down > 0 ? Math.ceil(down * EDGE_SPEED) : 0
+      if (!by) return
+      const before = el.scrollTop
+      el.scrollTop += by
+      if (el.scrollTop === before) return
+      show(drag.current)
+      frame = requestAnimationFrame(edgeScroll)
+    }
+    const show = (d: NonNullable<typeof drag.current>) => {
+      const r = evaluate(d, at.x, at.y)
+      if (!r) return setDrop(null)
+      const valid = r.reorder || (!!r.plan && !('error' in r.plan))
+      setDrop({ key: r.row?.key ?? null, zone: r.zone, valid, label: r.reorder ? `Place ${r.zone} ${r.row!.label}` : valid ? `Move to ${r.name}` : r.plan && 'error' in r.plan ? r.plan.error : '' })
+    }
     const move = (e: PointerEvent) => {
       const d = drag.current
       if (!d) return
       if (!d.started && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < DRAG_THRESHOLD) return
       d.started = true
-      const r = evaluate(d, e.clientX, e.clientY)
-      const first = d.items.length === 1 ? (d.row.label ?? '') : `${d.items.length} items`
-      setGhost({ x: e.clientX, y: e.clientY, n: d.items.length, label: first })
-      if (!r) return setDrop(null)
-      const valid = r.reorder || (!!r.plan && !('error' in r.plan))
-      setDrop({ key: r.row?.key ?? null, zone: r.zone, valid, label: r.reorder ? `Place ${r.zone} ${r.row!.label}` : valid ? `Move to ${r.name}` : r.plan && 'error' in r.plan ? r.plan.error : '' })
+      at = { x: e.clientX, y: e.clientY }
+      setGhost({ x: at.x, y: at.y, n: d.items.length, label: d.items.length === 1 ? (d.row.label ?? '') : `${d.items.length} items` })
+      show(d)
+      if (!frame) frame = requestAnimationFrame(edgeScroll)
     }
     const up = (e: PointerEvent) => {
       const d = drag.current
@@ -598,13 +628,25 @@ export function SessionTree(): React.JSX.Element {
       if ('error' in r.plan) return void toast.error(r.plan.error)
       const plan = r.plan
       const n = plan.sessionIds.length + plan.folderIds.length
+      const back = movesBack(useUi.getState().folders, useUi.getState().sessions, plan)
+      const orderBefore = orderRef.current
+      const undo = async () => {
+        try {
+          for (const b of back) await window.netaira.sessions.moveMany(b.items, b.folderId)
+          await reload()
+          if (r.reorder) saveOrder(orderBefore)
+        } catch (err) {
+          await reload()
+          notifyError('Could not undo the move', err)
+        }
+      }
       window.netaira.sessions
         .moveMany(plan, r.folderId ?? null)
         .then(async () => {
           await reload()
           reorder()
           if (r.folderId) setCollapsed((c) => new Set([...c].filter((x) => x !== r.folderId)))
-          toast(`Moved ${n === 1 ? (d.items.length === 1 ? d.row.label : '1 item') : `${n} items`} to ${r.name}`)
+          toast(`Moved ${n === 1 ? (d.items.length === 1 ? d.row.label : '1 item') : `${n} items`} to ${r.name}`, { duration: 8000, action: { label: 'Undo', onClick: () => void undo() } })
         })
         .catch((err) => notifyError('Could not move', err))
     }
@@ -619,6 +661,7 @@ export function SessionTree(): React.JSX.Element {
     window.addEventListener('blur', cancel)
     window.addEventListener('keydown', key)
     return () => {
+      cancelAnimationFrame(frame)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('blur', cancel)

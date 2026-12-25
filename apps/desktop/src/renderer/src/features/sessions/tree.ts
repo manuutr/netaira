@@ -306,6 +306,18 @@ export function planMove(folders: Folder[], sessions: Session[], dragged: Entity
   return sessionIds.length || folderIds.length ? { sessionIds, folderIds } : null
 }
 
+/** The moves that put everything in `plan` back where it is now, one per folder it comes from (for Undo). */
+export function movesBack(folders: Folder[], sessions: Session[], plan: MovePlan): { folderId: string | null; items: MovePlan }[] {
+  const out = new Map<string | null, MovePlan>()
+  const from = (folderId: string | null) => {
+    if (!out.has(folderId)) out.set(folderId, { sessionIds: [], folderIds: [] })
+    return out.get(folderId)!
+  }
+  for (const s of sessions) if (plan.sessionIds.includes(s.id)) from(s.folderId ?? null).sessionIds.push(s.id)
+  for (const f of folders) if (plan.folderIds.includes(f.id)) from(f.parentId ?? null).folderIds.push(f.id)
+  return [...out].map(([folderId, items]) => ({ folderId, items }))
+}
+
 // ------------------------------------------------------------------ colors
 
 /** Tag chips get a stable hue from their name: the same tag always looks the same. */

@@ -144,3 +144,38 @@ test('a large inventory: the sidebar draws the rows in view, and the keyboard re
     })).toBe(true)
   }
 })
+
+test('dragging to the edge of a long list scrolls it, and the move can be undone', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(async () => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id: _id, ...rest } = sessions.find((s) => s.name === 'dist-eos1')!
+    for (let i = 0; i < 160; i++) await window.netaira.sessions.save({ ...rest, name: `leaf-${i}` })
+    await window.netaira.sessions.saveFolder({ name: 'Zurich', parentId: null })
+  })
+  await page.reload()
+  await showSessions(page)
+  const area = page.locator('[data-tree-scroller]')
+  const where = () => page.evaluate(async () => {
+    const { sessions, folders } = await window.netaira.sessions.list()
+    const id = sessions.find((s) => s.name === 'core-sw1')!.folderId
+    return folders.find((f) => f.id === id)?.name
+  })
+  const home = await where()
+  await expect(treeRow(page, 'Zurich')).toHaveCount(0)
+  const from = (await treeRow(page, 'core-sw1').boundingBox())!
+  const box = (await area.boundingBox())!
+  await page.mouse.move(from.x + 40, from.y + 14)
+  await page.mouse.down()
+  await page.mouse.move(from.x + 50, from.y + 30, { steps: 3 })
+  // Held still near the bottom edge: the list keeps scrolling to its end.
+  await page.mouse.move(from.x + 50, box.y + box.height - 4, { steps: 4 })
+  await expect.poll(() => area.evaluate((e) => Math.round(e.scrollHeight - e.clientHeight - e.scrollTop)), { timeout: 15_000 }).toBeLessThan(2)
+  const to = (await treeRow(page, 'Zurich').boundingBox())!
+  await page.mouse.move(to.x + 50, to.y + 14, { steps: 4 })
+  await expect(page.getByText('Move to Zurich')).toBeVisible()
+  await page.mouse.up()
+  await expect.poll(where).toBe('Zurich')
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect.poll(where).toBe(home)
+})
