@@ -29,7 +29,7 @@ import { useUi } from '../../store'
 import { cn } from '../../design'
 import { useToastObstacle } from '../../lib/toast-avoid'
 import { Divider } from '../../design/Divider'
-import { fitSidePanels, panelSize, resetSidePanel, sidePanel, sidePanelKeyed, watchSidePanels } from '../../lib/panel-sizes'
+import { fitSidePanels, openSidePanel, panelSize, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel, watchSidePanels } from '../../lib/panel-sizes'
 import { installBuiltinActions } from '../actions/builtin'
 import { ShortcutSheet } from '../actions/ShortcutSheet'
 import { ButtonBar } from '../snippets/ButtonBar'
@@ -68,13 +68,6 @@ const handle = cn(
   'after:absolute after:inset-y-2 after:left-1/2 after:w-0.5 after:-translate-x-1/2 after:rounded-full after:bg-transparent after:content-[""] after:transition-colors after:duration-[var(--dur-fast)]',
   'data-[separator=hover]:after:bg-accent/50 data-[separator=hover]:after:delay-200 data-[separator=active]:after:bg-accent data-[separator=active]:after:delay-0 data-[separator=active]:after:duration-0 focus-visible:after:bg-accent'
 )
-
-/** Opens a closed panel at its saved width (its default after a reset), not at the one it closed with. */
-function openAt(p: PanelImperativeHandle | null, px: number): void {
-  if (!p?.isCollapsed()) return
-  p.expand()
-  if (Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
-}
 
 export function AppShell(): React.JSX.Element {
   const { sidebarOpen, aiOpen } = useUi()
@@ -124,9 +117,9 @@ export function AppShell(): React.JSX.Element {
       const open = useUi.getState().sidebarOpen
       showSidebar(open)
       const p = left.current
-      if (open) openAt(p, panelSize('sidebar', 260, 180, 480))
-      if (!open && p && !p.isCollapsed()) p.collapse()
-      fitSidePanels(open ? 'sidebar' : undefined)
+      if (open) return openSidePanel('sidebar')
+      if (p && !p.isCollapsed()) p.collapse()
+      fitSidePanels()
     })
   }, [sidebarOpen, shownSidebar])
   useLayoutEffect(() => {
@@ -137,9 +130,9 @@ export function AppShell(): React.JSX.Element {
       const open = useUi.getState().aiOpen
       showAi(open)
       const p = right.current
-      if (open) openAt(p, panelSize('ai', 380, 300, 720))
-      if (!open && p && !p.isCollapsed()) p.collapse()
-      fitSidePanels(open ? 'ai' : undefined)
+      if (open) return openSidePanel('ai')
+      if (p && !p.isCollapsed()) p.collapse()
+      fitSidePanels()
     })
   }, [aiOpen, shownAi])
   // Closed with the keyboard inside (Mod+I from Aira's box, Mod+B from the search): the next command
@@ -164,14 +157,11 @@ export function AppShell(): React.JSX.Element {
   // A panel opened on a narrow window: the sidebar makes room for the terminals (C11).
   useEffect(() => {
     // Like the device panel's: the saved width survives the squeeze (make-room.ts).
-    shrinkToMin.ai = () => {
-      if (!right.current || right.current.isCollapsed()) return
-      right.current.resize(300)
-    }
+    shrinkToMin.ai = () => squeezeSidePanel('ai')
     keepWidth.ai = () => () => {
       // As the device panel's (DeviceSplit): a panel that had no room to open opens once it has.
-      if (right.current?.isCollapsed() && useUi.getState().aiOpen) right.current.expand()
-      fitSidePanels()
+      if (right.current?.isCollapsed() && useUi.getState().aiOpen) openSidePanel('ai')
+      else fitSidePanels()
     }
     const off = installMakeRoom(narrowestPane)
     return () => { off(); shrinkToMin.ai = undefined; keepWidth.ai = undefined }
