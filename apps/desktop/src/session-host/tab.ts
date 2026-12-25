@@ -17,9 +17,14 @@ import { elapsed } from '@shared/time'
 const TAIL_CHARS = 16 * 1024
 const FIRST_OUTPUT_CHARS = 4096
 const BACKOFF = [2, 4, 8, 15, 30, 30, 30, 60, 60, 60]
-/** Flow control: pause the device when the renderer is this far behind, resume below LOW. */
-const HIGH = 512 * 1024
-const LOW = 128 * 1024
+/**
+ * Flow control: pause the device when the renderer is this far behind, resume below LOW. The window
+ * is acknowledged about once a frame, so it is also the speed limit of a flood: 512 KB held every one
+ * at 30 MB/s. More than this gains nothing, and typing beside a flood does not feel it: hidden tabs
+ * have their own limit (renderer lib/output-feed).
+ */
+const HIGH = 1024 * 1024
+const LOW = 512 * 1024
 /** Output queued while no renderer port is attached (before attach, or while a window reloads). */
 const MAX_QUEUE = 2 * 1024 * 1024
 /** Largest single output message to the renderer. */

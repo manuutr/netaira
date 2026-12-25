@@ -104,14 +104,14 @@ describe('HostTab', () => {
   it('pauses the device above the high watermark and resumes after acks', async () => {
     const { t, port } = await open()
     const chunk = 'x'.repeat(200 * 1024)
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       t.emit('data', Buffer.from(chunk))
       await tick()
     }
     expect(t.paused).toBe(true)
     port.fromRenderer({ t: 'a', n: 200 * 1024 })
-    expect(t.paused).toBe(true) // 400K still unacked, above the low watermark
-    port.fromRenderer({ t: 'a', n: 350 * 1024 })
+    expect(t.paused).toBe(true) // 1000K still unacked, above the low watermark
+    port.fromRenderer({ t: 'a', n: 500 * 1024 })
     expect(t.paused).toBe(false)
   })
 
@@ -123,12 +123,12 @@ describe('HostTab', () => {
       t.emit('data', chunk) // all in one turn of the event loop, before any flush
       taken++
     }
-    expect(taken).toBe(9) // 512K is the high watermark
+    expect(taken).toBe(17) // 1024K is the high watermark
   })
 
   it('a window that reloads resumes a device the old one had paused', async () => {
     const { t, tab } = await open()
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 6; i++) {
       t.emit('data', Buffer.from('x'.repeat(200 * 1024)))
       await tick()
     }
