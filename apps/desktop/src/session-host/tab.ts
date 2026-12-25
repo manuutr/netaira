@@ -346,10 +346,11 @@ export class HostTab implements ExecTarget {
   private updateFlow(): void {
     // A transfer's bytes don't go to the window: a slow renderer must not stall the device.
     if (this.modem) return
-    if (!this.paused && this.unacked > HIGH) {
+    const behind = this.unacked + this.batch.length
+    if (!this.paused && this.port && behind > HIGH) {
       this.paused = true
       this.transport?.pause()
-    } else if (this.paused && this.unacked < LOW) {
+    } else if (this.paused && behind < LOW) {
       this.paused = false
       this.transport?.resume()
     }
@@ -598,6 +599,9 @@ export class HostTab implements ExecTarget {
     // Folded (a backup on this tab): the executor's tap has it; the terminal and the log do not.
     if (folded) return
     this.batch += text
+    // Checked here, not only at the flush: a channel resumed with megabytes buffered hands them all
+    // over in one go, and by the end of an 8 ms batch the window had 5 MB to parse instead of HIGH.
+    this.updateFlow()
     // Coalesce bursts into ~8 ms batches to keep message overhead low. After a quiet spell (an echo,
     // a prompt) the batch goes on the next turn of the event loop instead: waiting 8 ms there only
     // adds latency to every keystroke (bench: key → echo).

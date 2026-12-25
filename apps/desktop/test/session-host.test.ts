@@ -115,6 +115,17 @@ describe('HostTab', () => {
     expect(t.paused).toBe(false)
   })
 
+  it('pauses within the batch, not after it: a resumed channel hands over megabytes at once', async () => {
+    const { t } = await open()
+    const chunk = Buffer.from('x'.repeat(64 * 1024))
+    let taken = 0
+    while (!t.paused && taken < 100) {
+      t.emit('data', chunk) // all in one turn of the event loop, before any flush
+      taken++
+    }
+    expect(taken).toBe(9) // 512K is the high watermark
+  })
+
   it('validates renderer messages', async () => {
     const { t, tab, port } = await open()
     port.fromRenderer({ t: 'r', cols: 5, rows: 24 })
