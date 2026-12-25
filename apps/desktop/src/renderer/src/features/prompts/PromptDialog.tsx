@@ -3,7 +3,7 @@ import { CircleAlert } from 'lucide-react'
 import type { PromptAnswer, PromptRequest } from '@shared/types'
 import { Button, cn, Dialog, Input, Label } from '@/design'
 import { useUi } from '../../store'
-import { QUIET_MS, waitsForTab } from './waiting'
+import { QUIET_MS, typingIn, waitsForTab } from './waiting'
 
 /** How long a sign-in answer holds the dialog when nothing else releases it (a backstop only). */
 const HOLD_MS = 8000
@@ -51,16 +51,19 @@ export function PromptDialog(): React.JSX.Element | null {
   const next = queue.find((r) => !waitsForTab(r, tabs, activeTabId))
   // Once open, a dialog stays (also from one question to the next); only opening waits for a pause.
   const open = useRef(false)
-  const typedAt = useRef(-Infinity)
+  const typedAt = useRef({ terminal: -Infinity, field: -Infinity })
   const [, recheck] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && (e.target as Element | null)?.classList?.contains('xterm-helper-textarea')) typedAt.current = performance.now()
+      const where = e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey ? typingIn(e.target) : null
+      if (where) typedAt.current[where] = performance.now()
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
   }, [])
-  const pause = !next || open.current ? 0 : typedAt.current + QUIET_MS - performance.now()
+  const reconnecting = !!next?.tabId && tabs.some((t) => t.tabId === next.tabId && t.state === 'reconnecting')
+  const lastTyped = reconnecting ? Math.max(typedAt.current.terminal, typedAt.current.field) : typedAt.current.terminal
+  const pause = !next || open.current ? 0 : lastTyped + QUIET_MS - performance.now()
   useEffect(() => {
     if (pause <= 0) return
     const timer = setTimeout(recheck, pause)

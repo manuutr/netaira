@@ -861,7 +861,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       cancelSave(tab.tabId)
       offFlush()
       offPacked()
-      saveScrollback()
+      // Output still waiting (a hidden tab that floods) is the newest history: parse it, then save and go.
+      const owed = outputFeed.waiting(tab.tabId) > 0
+      if (owed) outputFeed.drain(tab.tabId)
+      else saveScrollback()
       clearTimeout(fitTimer)
       ro.disconnect()
       term.textarea?.removeEventListener('focus', unscroll)
@@ -887,7 +890,12 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         delete byTab[tab.tabId]
         return { byTab }
       })
-      term.dispose()
+      if (!owed) return term.dispose()
+      term.write('', () => {
+        dirty = true
+        saveScrollback()
+        term.dispose()
+      })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab.tabId])

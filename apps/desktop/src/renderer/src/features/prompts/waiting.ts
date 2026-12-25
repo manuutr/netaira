@@ -1,8 +1,15 @@
 import type { PromptRequest } from '@shared/types'
 import type { Tab } from '../../store'
 
-/** A question opens this long after the last character typed in a terminal, never in the middle of a command. */
+/** A question opens this long after the last character typed in a terminal, never in the middle of a command. A reconnect's question, which nobody just asked for, waits for other fields too. */
 export const QUIET_MS = 600
+
+/** Where typed characters go somewhere: a terminal, or a field that is not one. */
+export function typingIn(target: EventTarget | null): 'terminal' | 'field' | null {
+  const el = target as HTMLElement | null
+  if (el?.classList?.contains('xterm-helper-textarea')) return 'terminal'
+  return el?.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el?.tagName ?? '') ? 'field' : null
+}
 
 /**
  * Whether a sign-in question has to wait for its tab to be focused. A dropped session that comes back
