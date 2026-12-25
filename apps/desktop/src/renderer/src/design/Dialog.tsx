@@ -8,6 +8,20 @@ import { useToastObstacle } from '../lib/toast-avoid'
 /** The first field a dialog should open on: an explicit [autofocus]/[data-autofocus], else the first form control. */
 const FIRST_FIELD = '[autofocus], [data-autofocus], input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
 
+/** Where the keyboard belongs when nothing else holds it: the focused pane's terminal or launcher. */
+const workPlace = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>('[data-terminal-area] [data-pane-id][data-focused] .xterm-helper-textarea') ??
+  document.querySelector<HTMLElement>('[data-terminal-area] [data-pane-id][data-focused] [data-launcher] input') ??
+  document.querySelector<HTMLElement>('[data-terminal-area] .xterm-helper-textarea') ??
+  document.querySelector<HTMLElement>('[data-launcher] input') ??
+  document.querySelector<HTMLElement>('#session-search')
+
+/** A side panel closed with the keyboard in it: it goes back to the work, never to nothing. */
+export function leavePanel(panel: HTMLElement | null): void {
+  const now = document.activeElement
+  if (!now || now === document.body || panel?.contains(now)) workPlace()?.focus({ preventScroll: true })
+}
+
 /**
  * Focus after a dialog closes (Phase 6 keyboard pass): back to the element that had it when the
  * dialog opened, if it is still on screen; else (it was the palette, or a row that went away) the
@@ -16,16 +30,10 @@ const FIRST_FIELD = '[autofocus], [data-autofocus], input:not([type=hidden]):not
 export function restoreFocus(e: Event, opener: HTMLElement | null): void {
   e.preventDefault()
   const usable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && !el.closest('[inert]') && (el.offsetParent !== null || el.classList.contains('xterm-helper-textarea'))
-  const fallback = () =>
-    document.querySelector<HTMLElement>('[data-terminal-area] [data-pane-id][data-focused] .xterm-helper-textarea') ??
-    document.querySelector<HTMLElement>('[data-terminal-area] [data-pane-id][data-focused] [data-launcher] input') ??
-    document.querySelector<HTMLElement>('[data-terminal-area] .xterm-helper-textarea') ??
-    document.querySelector<HTMLElement>('[data-launcher] input') ??
-    document.querySelector<HTMLElement>('#session-search')
   // After Radix has unmounted the dialog (and any other dialog it opened from has settled).
   requestAnimationFrame(() => {
     if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return
-    const target = usable(opener) ? opener : fallback()
+    const target = usable(opener) ? opener : workPlace()
     target?.focus({ preventScroll: true })
   })
 }

@@ -65,3 +65,41 @@ test('and when that form is on screen already', async ({ hop }) => {
   await page.keyboard.press('Enter')
   await expect(anthropic).toBeFocused()
 })
+
+test('hiding Aira or the sidebar with the keyboard in it gives it back to the work', async ({ hop }) => {
+  const { page } = hop
+  const terminal = page.locator('.xterm-helper-textarea:focus')
+  const launcher = page.locator('[data-launcher] input')
+  const aira = page.locator('aside[aria-label="Assistant"]')
+  const hideAira = async () => {
+    await page.keyboard.press(`${MOD}+I`)
+    await expect(aira).toHaveAttribute('data-shown', 'true')
+    await aira.locator('button:visible').first().focus()
+    await page.keyboard.press(`${MOD}+I`)
+    await expect(aira).toHaveAttribute('data-shown', 'false')
+  }
+  await expect(launcher).toBeFocused()
+  await hideAira()
+  await expect(launcher).toBeFocused()
+  await hop.connect('core-sw1')
+  await hideAira()
+  await expect(terminal).toHaveCount(1)
+  await page.locator('#session-search').focus()
+  await page.keyboard.press(`${MOD}+B`)
+  await expect(terminal).toHaveCount(1)
+  // Elsewhere, the focus is left alone.
+  await page.keyboard.press(`${MOD}+I`)
+  await page.keyboard.press(`${MOD}+I`)
+  await expect(terminal).toHaveCount(1)
+})
+
+test('with no tab open, "Connect a model" reaches its form too', async ({ hop }) => {
+  const { page } = hop
+  await expect(page.locator('[data-launcher] input')).toBeFocused()
+  for (let i = 0; i < 2; i++) {
+    await page.keyboard.press(`${MOD}+L`)
+    await expect(page.getByRole('button', { name: 'Connect a model' }).last()).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.getByRole('form', { name: 'Connect a model' }).getByRole('radio', { name: 'Anthropic' })).toBeFocused()
+  }
+})

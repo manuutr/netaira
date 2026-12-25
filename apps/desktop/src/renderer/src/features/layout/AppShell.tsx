@@ -8,6 +8,7 @@ import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } 
 import { reducedMotion } from '../../design/theme'
 import { viewTransition } from '../../design/view-transition'
 import { AiPanel } from '../ai/AiPanel'
+import { leavePanel } from '../../design/Dialog'
 import { CommandPalette } from '../palette/CommandPalette'
 import { QuickConnect } from '../palette/QuickConnect'
 import { BulkEditDialog } from '../sessions/BulkEditDialog'
@@ -132,6 +133,20 @@ export function AppShell(): React.JSX.Element {
       if (!open && p && !p.isCollapsed()) p.collapse()
     })
   }, [aiOpen, shownAi])
+  // Closed with the keyboard inside (Mod+I from Aira's box, Mod+B from the search): the next command
+  // typed went nowhere. Noted before the panel turns inert, which takes the focus away.
+  const held = useRef<{ sidebar: boolean; ai: boolean }>({ sidebar: false, ai: false })
+  useEffect(() => useUi.subscribe((now, was) => {
+    const inside = (label: string) => !!document.activeElement?.closest(`aside[aria-label="${label}"]`)
+    if (was.sidebarOpen && !now.sidebarOpen) held.current.sidebar = inside('Sessions')
+    if (was.aiOpen && !now.aiOpen) held.current.ai = inside('Assistant')
+  }), [])
+  useEffect(() => {
+    if (!sidebarOpen && !shownSidebar && held.current.sidebar) leavePanel(document.querySelector('aside[aria-label="Sessions"]'))
+    if (!aiOpen && !shownAi && held.current.ai) leavePanel(document.querySelector('aside[aria-label="Assistant"]'))
+    if (!sidebarOpen && !shownSidebar) held.current.sidebar = false
+    if (!aiOpen && !shownAi) held.current.ai = false
+  }, [sidebarOpen, shownSidebar, aiOpen, shownAi])
   // The first frame: a panel stored closed starts collapsed (no transition).
   useEffect(() => {
     if (!useUi.getState().sidebarOpen) left.current?.collapse()
