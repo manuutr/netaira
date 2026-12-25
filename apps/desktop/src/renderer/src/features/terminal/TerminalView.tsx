@@ -36,7 +36,7 @@ import { pasteLines } from '../../lib/paste-lines'
 import { asConfig, foreignHostname } from '../../lib/engineer-text'
 import { promptState, type AnyPlatform } from '@shared/cli'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
-import { terminals } from '../../lib/terminals'
+import { outputFeed, terminals } from '../../lib/terminals'
 import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
 import { sessionById, syncTabState, useUi, type Tab } from '../../store'
 import { sessionSettings, useOverrides } from '../overrides/store'
@@ -113,7 +113,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   /** Load / drop the WebGL renderer (set once xterm is open). */
   const glRef = useRef<{ acquire: () => void; release: () => void } | null>(null)
   const activeRef = useRef(active)
-  useLayoutEffect(() => { activeRef.current = active }, [active])
+  useLayoutEffect(() => {
+    activeRef.current = active
+    // Coming on screen: whatever this terminal was still owed is written first.
+    if (active) outputFeed.drain(tab.tabId)
+  }, [active, tab.tabId])
   const [findOpen, setFindOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
@@ -394,6 +398,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           ac?.output(d)
           hl.push(d)
         },
+        visible: () => activeRef.current,
         ghost: () => ({ text: ac?.ghost ?? '', latencies: ac?.latencies ?? [], work: ac?.work ?? [], live: ac?.harvest.values ?? {} }),
         blocks: ctl,
         renderer: () => (webgl ? 'webgl' : 'dom')
@@ -807,6 +812,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       unsubOverrides()
       unsubThemes()
       terminals.delete(tab.tabId)
+      outputFeed.drop(tab.tabId)
       dropSignals(tab.tabId)
       highlighter?.flush()
       glRef.current = null

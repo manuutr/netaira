@@ -1,0 +1,289 @@
+{
+  "date": "2026-12-25T00:25:02.919Z",
+  "label": "pre2",
+  "git": {
+    "sha": "fe63bcba",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "linux",
+    "release": "6.18.58.1-microsoft-standard-WSL2",
+    "cpu": "Intel(R) Core(TM) i9-14900K",
+    "cores": 32,
+    "memGb": 31,
+    "load1End": 1.54
+  },
+  "context": {},
+  "metrics": {
+    "latency.webgl.idle_p50_ms": {
+      "value": 8.899999976158142,
+      "median": 9.399999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "runs": [
+        9.399999976158142,
+        9.600000023841858,
+        8.899999976158142
+      ],
+      "load1": 1.79
+    },
+    "latency.webgl.idle_p95_ms": {
+      "value": 10.399999976158142,
+      "median": 11.199999928474426,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "runs": [
+        15.199999928474426,
+        11.199999928474426,
+        10.399999976158142
+      ],
+      "load1": 1.79
+    },
+    "latency.webgl.idle_max_ms": {
+      "value": 26.299999952316284,
+      "median": 37.39999997615814,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, n=40",
+      "info": true,
+      "runs": [
+        37.39999997615814,
+        51.699999928474426,
+        26.299999952316284
+      ],
+      "load1": 1.79
+    },
+    "latency.webgl.idle_recv_p50_ms": {
+      "value": 2.600000023841858,
+      "median": 2.6999999284744263,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        2.6999999284744263,
+        2.600000023841858,
+        2.700000047683716
+      ],
+      "load1": 1.79
+    },
+    "latency.webgl.idle_parsed_p50_ms": {
+      "value": 3.100000023841858,
+      "median": 3.100000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "runs": [
+        3.1999999284744263,
+        3.100000023841858,
+        3.100000023841858
+      ],
+      "load1": 1.79
+    },
+    "latency.webgl.flood_backlog_max_kb": {
+      "value": 4643.9296875,
+      "median": 5247.072265625,
+      "unit": "KB",
+      "better": "lower",
+      "note": "most output waiting to be parsed",
+      "runs": [
+        5344,
+        4643.9296875,
+        5247.072265625
+      ],
+      "load1": 1.73
+    },
+    "latency.webgl.flood_other_tab_p50_ms": {
+      "value": 39.39999997615814,
+      "median": 41.89999997615814,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "runs": [
+        41.89999997615814,
+        39.39999997615814,
+        42.199999928474426
+      ],
+      "load1": 1.73
+    },
+    "latency.webgl.flood_other_tab_p95_ms": {
+      "value": 65.70000004768372,
+      "median": 68.40000009536743,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "runs": [
+        68.40000009536743,
+        65.70000004768372,
+        69.39999997615814
+      ],
+      "load1": 1.73
+    },
+    "latency.webgl.flood_other_tab_max_ms": {
+      "value": 72.19999992847443,
+      "median": 75.29999995231628,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=webgl, other tab flooding, n=40",
+      "info": true,
+      "runs": [
+        76.39999997615814,
+        75.29999995231628,
+        72.19999992847443
+      ],
+      "load1": 1.73
+    },
+    "latency.webgl.flood_other_tab_recv_p50_ms": {
+      "value": 24.300000071525574,
+      "median": 24.899999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        25.199999928474426,
+        24.300000071525574,
+        24.899999976158142
+      ],
+      "load1": 1.73
+    },
+    "latency.dom.idle_p50_ms": {
+      "value": 9.600000023841858,
+      "median": 9.700000047683716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "runs": [
+        9.900000095367432,
+        9.600000023841858,
+        9.700000047683716
+      ],
+      "load1": 1.75
+    },
+    "latency.dom.idle_p95_ms": {
+      "value": 10.899999976158142,
+      "median": 11.399999976158142,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "runs": [
+        10.899999976158142,
+        11.600000023841858,
+        11.399999976158142
+      ],
+      "load1": 1.75
+    },
+    "latency.dom.idle_max_ms": {
+      "value": 21.899999976158142,
+      "median": 22.100000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, n=40",
+      "info": true,
+      "runs": [
+        21.899999976158142,
+        23.100000023841858,
+        22.100000023841858
+      ],
+      "load1": 1.75
+    },
+    "latency.dom.idle_recv_p50_ms": {
+      "value": 2.600000023841858,
+      "median": 2.600000023841858,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        2.600000023841858,
+        2.600000023841858,
+        2.600000023841858
+      ],
+      "load1": 1.75
+    },
+    "latency.dom.idle_parsed_p50_ms": {
+      "value": 3.100000023841858,
+      "median": 3.1999999284744263,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo parsed by xterm",
+      "info": true,
+      "runs": [
+        3.1999999284744263,
+        3.100000023841858,
+        3.299999952316284
+      ],
+      "load1": 1.75
+    },
+    "latency.dom.flood_backlog_max_kb": {
+      "value": 4867.8876953125,
+      "median": 5247.27734375,
+      "unit": "KB",
+      "better": "lower",
+      "note": "most output waiting to be parsed",
+      "runs": [
+        4867.8876953125,
+        5248.55859375,
+        5247.27734375
+      ],
+      "load1": 1.77
+    },
+    "latency.dom.flood_other_tab_p50_ms": {
+      "value": 32.10000002384186,
+      "median": 36.60000002384186,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "runs": [
+        32.10000002384186,
+        40.700000047683716,
+        36.60000002384186
+      ],
+      "load1": 1.77
+    },
+    "latency.dom.flood_other_tab_p95_ms": {
+      "value": 52.199999928474426,
+      "median": 56.800000071525574,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "runs": [
+        52.199999928474426,
+        61.60000002384186,
+        56.800000071525574
+      ],
+      "load1": 1.77
+    },
+    "latency.dom.flood_other_tab_max_ms": {
+      "value": 54.89999997615814,
+      "median": 65.29999995231628,
+      "unit": "ms",
+      "better": "lower",
+      "note": "renderer=dom, other tab flooding, n=40",
+      "info": true,
+      "runs": [
+        54.89999997615814,
+        71.70000004768372,
+        65.29999995231628
+      ],
+      "load1": 1.77
+    },
+    "latency.dom.flood_other_tab_recv_p50_ms": {
+      "value": 19.800000071525574,
+      "median": 24.700000047683716,
+      "unit": "ms",
+      "better": "lower",
+      "note": "key → echo at the renderer",
+      "info": true,
+      "runs": [
+        24.700000047683716,
+        27.09999990463257,
+        19.800000071525574
+      ],
+      "load1": 1.77
+    }
+  }
+}

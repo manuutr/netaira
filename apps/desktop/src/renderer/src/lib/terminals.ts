@@ -1,5 +1,6 @@
 import { testClipboard } from './clipboard'
 import { glassOn } from '../design/glass'
+import { OutputFeed } from './output-feed'
 import { pendingSaves } from './save-queue'
 import type { Terminal } from '@xterm/xterm'
 import type { BlockController } from '../features/blocks/controller'
@@ -16,6 +17,8 @@ export interface TermHandle {
   paste?: (text: string, o?: { confirm?: boolean }) => void
   /** Device output goes through here (highlighting), not straight to term.write. */
   write: (data: string) => void
+  /** On screen now (hidden terminals share a small parsing budget: lib/output-feed). */
+  visible: () => boolean
   /** Autocomplete state for e2e: the ghost text shown, keydown→ghost latencies and render work (ms), learned live values. */
   ghost?: () => { text: string; latencies: number[]; work: number[]; live: Record<string, readonly string[] | undefined> }
   /** Command blocks of this terminal (prompt navigation, block actions). */
@@ -27,6 +30,9 @@ export interface TermHandle {
 /** tabId → live xterm instance. Main-process data is routed here. */
 export const terminals = new Map<string, TermHandle>()
 
+/** Device output to every terminal: the visible ones first (lib/output-feed). */
+export const outputFeed = new OutputFeed()
+
 let wired = false
 export function wireTerminalEvents(onState: Parameters<typeof window.netaira.term.onState>[0]): void {
   if (wired) return
@@ -34,10 +40,18 @@ export function wireTerminalEvents(onState: Parameters<typeof window.netaira.ter
   window.netaira.term.onData((tabId, data) => {
     const h = terminals.get(tabId)
     if (!h) return window.netaira.term.ack(tabId, data.length)
-    h.write(data)
-    // Ack once xterm has parsed it (writes are processed in order), so a flood pauses the device
-    // instead of piling up in renderer memory.
-    h.term.write('', () => window.netaira.term.ack(tabId, data.length))
+    outputFeed.push(tabId, data, {
+      visible: h.visible,
+      write: (d, parsed) => {
+        if (d) h.write(d)
+        // Ack once xterm has parsed it (writes are processed in order), so a flood pauses the device
+        // instead of piling up in renderer memory.
+        h.term.write('', () => {
+          if (d) window.netaira.term.ack(tabId, d.length)
+          parsed()
+        })
+      }
+    })
   })
   window.netaira.term.onState(onState)
 }
@@ -93,6 +107,8 @@ export function wireTerminalEvents(onState: Parameters<typeof window.netaira.ter
   /** Benchmarks: whether Liquid Glass draws, and scrollback saves still to land. */
   glass: glassOn,
   pendingSaves,
+  /** Benchmarks: output of a hidden tab waiting for its turn. */
+  feedWaiting: (tabId: string) => outputFeed.waiting(tabId),
   /** Open tab ids, in creation order (benchmarks drive several tabs). */
   tabs(): string[] {
     return [...terminals.keys()]

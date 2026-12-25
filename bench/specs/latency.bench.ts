@@ -30,7 +30,17 @@ for (const want of ['webgl', 'dom'] as const) {
       // Another tab floods for the whole measurement.
       await write(l.page, flooder, 'bench flood 2000\r')
       await l.page.waitForTimeout(500)
+      // Output received but not parsed yet: what a Ctrl-C (or a tab switch) has to wait behind.
+      await l.page.evaluate((id) => {
+        const t = (window as unknown as { __netairaTest: { raw: (id: string) => { _core: { _writeBuffer: { _pendingData: number } } }; feedWaiting?: (id: string) => number } }).__netairaTest
+        const w = window as unknown as { __backlog: number }
+        w.__backlog = 0
+        const core = t.raw(id)._core
+        setInterval(() => (w.__backlog = Math.max(w.__backlog, core._writeBuffer._pendingData + (t.feedWaiting?.(id) ?? 0))), 5)
+      }, flooder)
       const busy = await typeSamples(l.page, SAMPLES)
+      const backlog = await l.page.evaluate(() => (window as unknown as { __backlog: number }).__backlog)
+      record({ id: `latency.${want}.flood_backlog_max_kb`, value: backlog / 1024, unit: 'KB', better: 'lower', note: 'most output waiting to be parsed' })
       await write(l.page, flooder, '\x1e') // the IOS abort key stops the flood
       const n2 = `renderer=${actual}, other tab flooding, n=${busy.total.length}`
       record({ id: `latency.${want}.flood_other_tab_p50_ms`, value: percentile(busy.total, 50), unit: 'ms', better: 'lower', note: n2 })
