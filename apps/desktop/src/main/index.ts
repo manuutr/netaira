@@ -184,8 +184,16 @@ if (process.platform === 'linux' && /microsoft/i.test(release())) {
 if (process.env['NETAIRA_HIDDEN'] === '1' && !app.isPackaged) {
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   app.commandLine.appendSwitch('disable-renderer-backgrounding')
-  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
 }
+
+// After a key, Chromium holds back timers and messages until the next frame, so a page's own response
+// paints first. In a terminal the echo *is* one of those messages: it waited up to a frame, then for
+// another one to be drawn (key → echo on screen 26 ms; 9 ms without it, docs/PERFORMANCE.md). One
+// switch for every disabled feature: a second --disable-features would replace the first.
+app.commandLine.appendSwitch(
+  'disable-features',
+  [app.commandLine.getSwitchValue('disable-features'), 'DeferRendererTasksAfterInput', ...(process.env['NETAIRA_HIDDEN'] === '1' && !app.isPackaged ? ['CalculateNativeWinOcclusion'] : [])].filter(Boolean).join(',')
+)
 
 /** Multi-device runs, stopped when the window that started them reloads or closes. */
 let multi: MultiService | undefined
