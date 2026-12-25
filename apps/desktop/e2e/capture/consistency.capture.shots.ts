@@ -8,10 +8,11 @@ import { setTheme } from '../support/axe'
  * Every dialog, settings page and panel in dark and light, with a metrics.json of the control sizes,
  * where the focus landed and which text is cut with no tooltip. For consistency rounds: run it before
  * and after, and compare. Not part of the e2e suite.
- *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] [SWEEP_SIZE=900x600] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
+ *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] [SWEEP_SIZE=900x600] [SWEEP_LONG=1] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
  */
 const OUT = process.env['SWEEP_OUT'] ?? join(__dirname, '../../test-results/consistency')
 mkdirSync(OUT, { recursive: true })
+const NAME = process.env['SWEEP_LONG'] ? 'fra1-dc-core-switch-01.rack-b12.emea.corp.example.net' : 'core-sw1'
 const rows: unknown[] = []
 async function measure(page: Page, name: string) {
   const m = await page.evaluate(() => {
@@ -80,7 +81,36 @@ test('consistency sweep', async ({ hop }) => {
   const { page } = hop
   const size = /^(\d+)x(\d+)$/.exec(process.env['SWEEP_SIZE'] ?? '')
   if (size) await sizeWindow(hop.app, page, Number(size[1]), Number(size[2]))
+  // SWEEP_LONG: the names real inventories have (an FQDN, IPv6, nested folders, many tags).
+  if (process.env['SWEEP_LONG']) {
+    await page.evaluate(async (name) => {
+      const h = window.netaira
+      const { sessions } = await h.sessions.list()
+      const core = sessions.find((x) => x.name === 'core-sw1')!
+      let parentId: string | null = null
+      for (const n of ['Europe, Middle East and Africa', 'Frankfurt data centre 1 (primary)', 'Row B, racks 10 to 24']) parentId = ((await h.sessions.saveFolder({ name: n, parentId } as never)) as { id: string }).id
+      const tags = ['production-critical', 'change-freeze-2026', 'managed-by-netbox', 'pci-scope']
+      await h.sessions.save({ ...core, name, tags } as never)
+      const { id: _id, ...rest } = core
+      await h.sessions.save({ ...rest, folderId: parentId, tags, name: 'par2-edge-router-02.rack-a03.emea.corp.example.net', host: '2001:db8:85a3:8d3:1319:8a2e:370:7348', username: 'svc-network-automation' } as never)
+      await h.sessions.save({ ...rest, folderId: parentId, tags: [], name: 'console-server-oob-07.fra1.emea.corp.example.net', host: 'console-server-oob-07.fra1.emea.corp.example.net' } as never)
+    }, NAME)
+    await page.reload()
+    await expect(page.getByText(NAME).first()).toBeVisible()
+  }
   if (process.env['SWEEP_GLASS']) await allowSoftwareGlass(page)
+  // hop.connect waits for a prompt that names the session; under a long name the device is still core-sw1.
+  const open = async () => {
+    if (NAME === 'core-sw1') return hop.connect(NAME)
+    await showSessions(page)
+    await treeRow(page, NAME).first().dblclick()
+    const pw = page.locator('[role=dialog] input[type=password]')
+    const ready = /core-sw1#\s*$/
+    await expect.poll(async () => (await pw.isVisible()) || ready.test(await hop.termText()), { timeout: 20_000 }).toBe(true)
+    if (await pw.isVisible()) { await pw.fill('admin'); await pw.press('Enter') }
+    await expect.poll(hop.termText).toMatch(ready)
+    await page.locator('.xterm:visible').first().click()
+  }
   const step = async (name: string, f: () => Promise<void>) => { try { await f(); await shot(page, name) } catch (e) { console.log('STEP FAILED', name, String(e).split('\n').slice(0, 3).join(' ')) } await clear(page) }
   await step('00-empty', async () => {})
   await page.keyboard.press(`${MOD}+Comma`)
@@ -89,18 +119,18 @@ test('consistency sweep', async ({ hop }) => {
   let i = 0
   for (const t of await s.getByRole('tab').allTextContents()) { await s.getByRole('tab', { name: t }).click(); await shot(page, `10-settings-${i++}-${t.replace(/\W+/g, '')}`) }
   await clear(page)
-  await hop.connect('core-sw1')
+  await open()
   await page.keyboard.type('show ip interface brief\r'); await page.waitForTimeout(800)
   await step('20-connected', async () => {})
   const acts: Array<[string, string]> = [['new-session','New session…'],['new-serial','New serial session…'],['quick-connect','Quick connect…'],['switcher','Go to session…'],['import','Import sessions…'],['known-hosts','Known hosts…'],['plan','Plan a change…'],['change-window','Set a change window'],['egress','What left this machine'],['audit','Open audit log'],['shortcuts','Keyboard shortcuts'],['overrides','Overrides for this session…'],['forwards','Port forwarding…'],['tftp','TFTP server'],['backups','Config backups and diff…'],['multi','Run on many devices…'],['multicheck','Check these devices'],['snippets','snippets'],['layouts','layouts'],['packets','packet'],['find-all','Find in all tabs…'],['about','About'],['buffer','text']]
   for (const [n, t] of acts) await step(`30-${n}`, async () => { await run(page, t) })
   for (const [n, t] of [['neighbors','CDP/LLDP'],['changecheck','Change check'],['watch','Watch a show'],['findhost','Find host…'],['notes','Session notes'],['files','Files (SFTP']] as const) await step(`40-${n}`, async () => { await page.locator('.xterm:visible').first().click(); await run(page, t) })
-  await step('45-tree-menu', async () => { await showSessions(page); await treeRow(page, 'core-sw1').first().click({ button: 'right' }) })
+  await step('45-tree-menu', async () => { await showSessions(page); await treeRow(page, NAME).first().click({ button: 'right' }) })
   await step('46-term-menu', async () => { await page.locator('.xterm:visible').first().click({ button: 'right' }) })
   await step('47-palette', async () => { await page.keyboard.press(`${MOD}+K`) })
   await step('50-aira-setup', async () => { await page.keyboard.press(`${MOD}+I`) })
   await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b' }), hop.llm.ollama.url)
-  await page.reload(); await hop.connect('core-sw1')
+  await page.reload(); await open()
   await step('51-aira', async () => { if (!(await page.getByPlaceholder(/Ask about/).isVisible())) await page.keyboard.press(`${MOD}+I`); await expect(page.getByPlaceholder(/Ask about/)).toBeVisible() })
   await step('52-investigate', async () => { await run(page, 'Investigate') })
   await step('53-persona-gallery', async () => { await run(page, 'persona') })

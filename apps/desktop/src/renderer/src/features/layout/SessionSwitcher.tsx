@@ -24,6 +24,9 @@ import { closedSessions } from '../palette/rank'
 const row = commandRow
 const group = commandGroup
 
+/** The name tells two devices apart: the address and the folder give way first. */
+const nameCls = 'max-w-[65%] shrink-0 truncate text-fg'
+
 function Secondary({ s }: { s: Session | undefined }): React.JSX.Element | null {
   const folders = useUi((x) => x.folders)
   if (!s) return null
@@ -47,7 +50,7 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
       <span className="flex w-4 shrink-0 justify-center">
         <SessionStatus tabs={[tab]} />
       </span>
-      <span className="truncate text-fg">{tab.title}</span>
+      <span className={nameCls}>{tab.title}</span>
       <Secondary s={session} />
       <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">{lastOutput.get(tab.tabId) ? ago(lastOutput.get(tab.tabId)!) : ''}</span>
     </Command.Item>
@@ -192,7 +195,7 @@ export function SessionSwitcher(): React.JSX.Element {
                     className={row}
                   >
                     <Server />
-                    <span className="truncate text-fg">{s.name}</span>
+                    <span className={nameCls}>{s.name}</span>
                     <Secondary s={s} />
                   </Command.Item>
                 ))}

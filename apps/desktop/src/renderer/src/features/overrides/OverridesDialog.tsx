@@ -188,14 +188,14 @@ export function OverridesDialog(): React.JSX.Element | null {
       <div data-overrides={target.scope} className="-mx-1">
         {(['Terminal', 'Connection', 'Paste'] as const).map((g) => (
           <section key={g} className="pb-2">
-            <h3 className="grid grid-cols-[136px_40px_minmax(0,1fr)] gap-x-3 px-1 pb-1 pt-1 text-xs font-medium text-fg-muted">
+            <h3 className="grid grid-cols-[136px_52px_minmax(0,1fr)] gap-x-3 px-1 pb-1 pt-1 text-xs font-medium text-fg-muted">
               <span>{g}</span>
               {g === 'Terminal' && <span className="whitespace-nowrap text-2xs font-normal text-fg-subtle">Set here</span>}
             </h3>
             {defs
               .filter((d) => d.group === g)
               .map((d) => (
-                <div key={d.key} data-override={d.key} className="grid min-h-8 grid-cols-[136px_40px_minmax(0,1fr)] items-center gap-x-3 rounded px-1 py-0.5 hover:bg-hover">
+                <div key={d.key} data-override={d.key} className="grid min-h-8 grid-cols-[136px_52px_minmax(0,1fr)] items-center gap-x-3 rounded px-1 py-0.5 hover:bg-hover">
                   <span className={cn('truncate text-sm', on(d.key) ? 'text-fg' : 'text-fg-muted')}>{d.label}</span>
                   <Toggle label={`Override ${d.label.toLowerCase()}`} checked={on(d.key)} onChange={(v) => toggle(d.key, v)} />
                   <div className="flex min-w-0 items-center gap-2">

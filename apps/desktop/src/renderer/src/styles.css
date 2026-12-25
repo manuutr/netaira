@@ -382,17 +382,20 @@
  * state, and a platform is not a state. A UI label, so the UI face, not mono; the fixed width keeps
  * the tree's chip column aligned whatever the code ("XE", "AUTO").
  */
-.platform-chip {
-  display: inline-block;
-  width: 3.5em;
-  flex-shrink: 0;
-  text-align: center;
-  border-radius: var(--radius-full);
-  font: 500 var(--text-2xs)/1.55 var(--font-ui);
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-fg-muted);
-  background: var(--c-active);
+/* In a layer: outside one it beat every utility, so "hide in a narrow sidebar" never hid it. */
+@layer components {
+  .platform-chip {
+    display: inline-block;
+    width: 3.5em;
+    flex-shrink: 0;
+    text-align: center;
+    border-radius: var(--radius-full);
+    font: 500 var(--text-2xs)/1.55 var(--font-ui);
+    letter-spacing: 0.02em;
+    font-variant-numeric: tabular-nums;
+    color: var(--c-fg-muted);
+    background: var(--c-active);
+  }
 }
 [data-row-key], [data-ws-id], .list-exit-face { transform-origin: top left; }
 .list-exit-face {
@@ -800,3 +803,5 @@
 }
 /* These rows touch and their card clips: the ring goes inside. */
 [data-privacy-facts] button:focus-visible { outline-offset: -3px; }
+/* The kit's switches and checkboxes draw their ring in the kit's blue; ours is one colour. */
+[class*='focus-visible:outline-[#3291FF]']:focus-visible { outline-color: var(--c-ring); }
