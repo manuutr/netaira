@@ -13,6 +13,12 @@ describe('failureReason', () => {
     expect(failureReason('jump1 (10.9.9.9:22): connection refused', s)).toBe('jump1 (10.9.9.9:22): connection refused')
     expect(failureReason('core-sw1 (10.0.0.1:22) via jump1: connection refused', s)).toBe('core-sw1 (10.0.0.1:22) via jump1: connection refused')
   })
+  it('drops what a quick connect put before the reason: the user, or an IPv6 address in brackets', () => {
+    expect(failureReason('admin@10.0.0.1:22: connection refused', s)).toBe('Connection refused')
+    expect(failureReason('10.0.0.1:23: connection refused', { name: 'telnet://10.0.0.1', host: '10.0.0.1', port: 23 })).toBe('Connection refused')
+    expect(failureReason('admin@[2001:db8::1] (2001:db8::1:22): connection refused', { name: 'admin@[2001:db8::1]', host: '2001:db8::1', port: 22 })).toBe('Connection refused')
+    expect(failureReason('admin@10.9.9.9:22: connection refused', s)).toBe('admin@10.9.9.9:22: connection refused')
+  })
   it('takes names with pattern characters as they are, and nothing for nothing', () => {
     expect(failureReason('sw(1)+ (fe80::1:22): connection refused', { name: 'sw(1)+', host: 'fe80::1', port: 22 })).toBe('Connection refused')
     expect(failureReason(undefined, s)).toBe('')

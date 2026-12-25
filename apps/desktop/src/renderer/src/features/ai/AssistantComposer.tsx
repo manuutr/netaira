@@ -108,7 +108,7 @@ export const AssistantComposer = memo(function AssistantComposer({ tabId, sessio
     useDrafts.getState().clear(tabId)
   }
 
-  const next = useSendNext({ running, draft, mark: () => useAi.getState().byTab[tabId]?.lastRun, send })
+  const next = useSendNext({ running, draft, mark: () => useAi.getState().byTab[tabId]?.endedWell, send })
 
   return (
     <>

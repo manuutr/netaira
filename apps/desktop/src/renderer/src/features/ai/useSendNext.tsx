@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 /**
- * Enter while Aira is still answering: the question goes on its own once she has answered. It stays
+ * Enter while Aira is still working: the question goes on its own once she is done. It stays
  * in the box until then, so nothing is hidden: typing again or Esc takes it back. A run that was
  * stopped or failed sends nothing (the next question may no longer make sense), nor does leaving the
  * conversation: the draft is simply still there.
@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 export function useSendNext({ running, draft, mark, send }: {
   running: boolean
   draft: string
-  /** What identifies the last finished answer: a new value when the run ends means it answered, undefined or the same that it did not. */
+  /** What identifies the last run that ended well: a new value when the run ends means this one did, undefined or the same that it failed or was stopped. */
   mark: () => unknown
   send: () => void
 }): { queued: boolean; queue: () => void; unqueue: () => void } {
@@ -29,5 +29,5 @@ export function useSendNext({ running, draft, mark, send }: {
 /** The line under the box while a question waits. */
 export function SendNextNote({ queued }: { queued: boolean }): React.JSX.Element | null {
   if (!queued) return null
-  return <p role="status" data-testid="send-next" className="mt-1 px-1.5 text-xs text-fg-muted">Sends after this answer. Esc to hold it.</p>
+  return <p role="status" data-testid="send-next" className="mt-1 px-1.5 text-xs text-fg-muted">Sends when this finishes. Esc to hold it.</p>
 }

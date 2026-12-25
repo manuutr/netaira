@@ -318,6 +318,23 @@ export function movesBack(folders: Folder[], sessions: Session[], plan: MovePlan
   return [...out].map(([folderId, items]) => ({ folderId, items }))
 }
 
+/**
+ * The saved order with `ids` back where `before` had them, and everything else as it is now (Undo after
+ * something else was reordered too). `folderOf` says who their neighbours are: only a folder's own order shows.
+ */
+export function orderPutBack(now: readonly string[], before: readonly string[], ids: readonly string[], folderOf: (id: string) => string | null | undefined): string[] {
+  const moved = new Set(ids)
+  const out = now.filter((id) => !moved.has(id))
+  for (const id of before.filter((x) => moved.has(x))) {
+    const near = before.filter((x) => folderOf(x) === folderOf(id))
+    const i = near.indexOf(id)
+    const prev = near.slice(0, i).findLast((x) => out.includes(x))
+    const next = near.slice(i + 1).find((x) => out.includes(x))
+    out.splice(prev !== undefined ? out.indexOf(prev) + 1 : next !== undefined ? out.indexOf(next) : out.length, 0, id)
+  }
+  return out
+}
+
 // ------------------------------------------------------------------ colors
 
 /** Tag chips get a stable hue from their name: the same tag always looks the same. */

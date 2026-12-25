@@ -45,3 +45,36 @@ test('a question asked during an answer goes when it ends; Esc or a stopped run 
   await expect(composer).toHaveValue('fourth question')
   await expect(log).not.toContainText('fourth question')
 })
+
+/** A plan, a clicked suggestion or an outside agent's read writes no answer: the question must still go. */
+test('a question queued during a run without a written answer goes when it ends, not when it fails', async ({ hop }) => {
+  const { app, page } = hop
+  await page.evaluate((url) => window.netaira.settings.update({ aiProvider: 'ollama', ollamaEndpoint: url, ollamaModel: 'qwen3:8b', aiReadOnly: true }), hop.llm.ollama.url)
+  await page.reload()
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+I`)
+  const composer = page.getByPlaceholder(/Ask about core-sw1/)
+  const log = page.getByRole('log', { name: 'Assistant conversation' })
+  const note = page.getByTestId('send-next')
+  const tabId = (await page.locator('[data-terminal-area] [data-pane-id]').first().getAttribute('data-tab-id'))!
+  const event = (e: object) =>
+    app.evaluate(({ BrowserWindow }, ev) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('agent:event', ev)), { tabId, ...e })
+  const queueDuring = async (runId: string) => {
+    await event({ type: 'step', runId, stepId: runId, command: 'show clock', status: 'running' })
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
+    await composer.fill('the queued question')
+    await composer.press('Enter')
+    await expect(note).toBeVisible()
+  }
+
+  await queueDuring('failed')
+  await event({ type: 'done', runId: 'failed', error: 'The device closed the session' })
+  await expect(note).toHaveCount(0)
+  await expect(composer).toHaveValue('the queued question')
+
+  hop.llm.ollama.script.push({ text: 'The queued answer.' })
+  await queueDuring('fine')
+  await event({ type: 'done', runId: 'fine' })
+  await expect(log).toContainText('The queued answer.', { timeout: 30_000 })
+  await expect(composer).toHaveValue('')
+})

@@ -93,6 +93,8 @@ interface Thread {
   stopAsked?: boolean
   /** The last run that answered without an error: "Answered in 6.2s · 3 steps · gpt-6.2-sol · medium" after `entryId`. */
   lastRun?: { ms: number; steps: number; entryId: string; model?: RunModel }
+  /** A new value each time a run ends without an error or a stop, whether or not it wrote an answer (a plan, a clicked suggestion): a queued question goes on it. */
+  endedWell?: string
 }
 
 /**
@@ -476,7 +478,7 @@ export const useAi = create<AiState>((set, get) => {
                 ? { ms: Date.now() - t.run.at, steps: entries.slice(from).filter((x) => x.kind === 'step' && !folded.has(x.id)).length, entryId: entries.at(-1)!.id, ...(t.run.model ? { model: t.run.model } : {}) }
                 : undefined
             if (e.error) entries.push({ kind: 'error', id: uid(), text: e.error })
-            return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest, lastRun: e.error ? undefined : lastRun }
+            return { entries: expire(entries, 'run-ended'), runId: undefined, usage: t.usage, suggest: t.suggest, lastRun: e.error ? undefined : lastRun, endedWell: e.error || t.stopAsked ? undefined : uid() }
           }
           case 'usage':
             return { ...t, usage: { used: e.used, budget: e.budget, inputTokens: e.inputTokens, outputTokens: e.outputTokens, costUsd: e.costUsd, closing: e.closing } }

@@ -26,6 +26,7 @@ import { COLOR_CLASS } from './colors'
 import {
   allTags,
   movesBack,
+  orderPutBack,
   highlight,
   dropFolder,
   entityOrder,
@@ -151,9 +152,18 @@ function TagFilter({ tags, on, onToggle, onClear }: { tags: string[]; on: (tag: 
   }, [key])
   // Only while collapsed: expanded, a chip must not jump away from the pointer that pressed it.
   const shown = more && !all ? [...tags.filter(on), ...tags.filter((t) => !on(t))] : tags
+  // Collapsed, tabbing scrolls the box to a chip it hides. A pressed chip moves, so follow it; once focus leaves, back to the top.
+  const order = shown.join('\n')
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || all) return
+    el.scrollTop = 0
+    const chip = el.querySelector(':focus-visible')
+    if (chip) el.scrollTop = Math.max(0, chip.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom)
+  }, [order, all])
   return (
     <div role="group" aria-label="Filter by tag" data-tag-filter className="shrink-0 px-2 pt-2">
-      <div ref={box} className={cn('flex flex-wrap gap-1', all ? 'max-h-40 overflow-y-auto' : 'max-h-11 overflow-hidden')}>
+      <div ref={box} onBlur={(e) => { if (!all && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.scrollTop = 0 }} className={cn('flex flex-wrap gap-1', all ? 'max-h-40 overflow-y-auto' : 'max-h-11 overflow-hidden')}>
         {shown.map((tag) => (
           <TagChip key={tag} tag={tag} active={on(tag)} onClick={() => onToggle(tag)} />
         ))}
@@ -161,10 +171,7 @@ function TagFilter({ tags, on, onToggle, onClear }: { tags: string[]; on: (tag: 
       {(more || onClear) && (
         <div className="flex gap-1 pt-1">
           {more && (
-            <button type="button" aria-expanded={all} onClick={() => {
-              if (box.current) box.current.scrollTop = 0
-              setAll(!all)
-            }} className={cn(tagAction, '-ml-1')}>
+            <button type="button" aria-expanded={all} onClick={() => setAll(!all)} className={cn(tagAction, '-ml-1')}>
               {all ? 'Show fewer' : `Show all ${tags.length} tags`}
             </button>
           )}
@@ -228,6 +235,7 @@ export function SessionTree(): React.JSX.Element {
     saveOrder(next)
   }
   const saveOrder = (next: string[]) => {
+    orderRef.current = next
     setSessionOrder(next)
     try { localStorage.setItem('hopline.sessionOrder', JSON.stringify(next)) } catch { /* Order still applies in this window. */ }
   }
@@ -630,11 +638,14 @@ export function SessionTree(): React.JSX.Element {
       const n = plan.sessionIds.length + plan.folderIds.length
       const back = movesBack(useUi.getState().folders, useUi.getState().sessions, plan)
       const orderBefore = orderRef.current
+      let orderAfter = orderBefore
       const undo = async () => {
         try {
           for (const b of back) await window.netaira.sessions.moveMany(b.items, b.folderId)
           await reload()
-          if (r.reorder) saveOrder(orderBefore)
+          // Something else was reordered since: that stays, and only what this drag moved goes back.
+          const folderOf = new Map(useUi.getState().sessions.map((s) => [s.id, s.folderId ?? null]))
+          if (r.reorder) saveOrder(orderRef.current === orderAfter ? orderBefore : orderPutBack(orderRef.current, orderBefore, d.items.map(idOf), (id) => folderOf.get(id)))
         } catch (err) {
           await reload()
           notifyError('Could not undo the move', err)
@@ -645,6 +656,7 @@ export function SessionTree(): React.JSX.Element {
         .then(async () => {
           await reload()
           reorder()
+          orderAfter = orderRef.current
           if (r.folderId) setCollapsed((c) => new Set([...c].filter((x) => x !== r.folderId)))
           toast(`Moved ${n === 1 ? (d.items.length === 1 ? d.row.label : '1 item') : `${n} items`} to ${r.name}`, { duration: 8000, action: { label: 'Undo', onClick: () => void undo() } })
         })

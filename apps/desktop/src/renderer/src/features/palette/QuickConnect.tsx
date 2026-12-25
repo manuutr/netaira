@@ -134,7 +134,7 @@ export function QuickConnect(): React.JSX.Element {
               {failed && parsed?.ok && (
                 <p id="quick-failed" className="mb-1 flex min-h-7 items-center gap-2.5 px-2 text-danger">
                   <TriangleAlert className="size-3.5 shrink-0" />
-                  {failureReason(failed.detail, { name: parsed.target.label }) || 'Connection failed'}
+                  {failureReason(failed.detail, { name: parsed.target.label, host: parsed.target.host, port: parsed.target.port }) || 'Connection failed'}
                 </p>
               )}
               {parsed?.ok ? (
