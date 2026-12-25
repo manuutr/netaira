@@ -124,6 +124,11 @@ export function ReadOnlyConfirm({
           e.preventDefault()
           keepBtn.current?.focus()
         }}
+        // Back to the control: the anchor is no Radix trigger, so the focus fell to the page.
+        onCloseAutoFocus={(e) => {
+          e.preventDefault()
+          if (document.activeElement === document.body) anchor.current?.querySelector('button')?.focus()
+        }}
         // A click on the control itself toggles it closed (not dismiss, then reopen).
         onInteractOutside={(e) => anchor.current?.contains(e.target as Node) && e.preventDefault()}
       >

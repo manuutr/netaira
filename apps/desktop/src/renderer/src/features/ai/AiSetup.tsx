@@ -3,7 +3,7 @@ import { accountModel, CLOUD, PROVIDERS, isAccount, isKeyProvider, keyInfo, mode
 import { Cloud, HardDrive, RefreshCw } from 'lucide-react'
 import { Managed } from '../trust/Managed'
 import { policyName, policyPath, useLocks, useTrust } from '../trust/store'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId } from '@shared/types'
 import { Button, cn, Input, PasswordInput, Segmented, SelectMenu, Tooltip } from '../../design'
 import { useUi } from '../../store'
@@ -48,6 +48,21 @@ export function AiSetup({ pendingQuestion, greeted = false }: { pendingQuestion:
   const savedKey = !!keyState?.saved
   const busy = state.kind === 'testing'
 
+  // Connected: the question box takes this form's place, and the keyboard goes on there. The button
+  // that had it is gone, and what was typed next went nowhere.
+  const form = useRef<HTMLFormElement>(null)
+  const goOn = () => {
+    const panel = form.current?.parentElement?.parentElement
+    let tries = 10
+    const look = () => {
+      if (document.activeElement !== document.body && !form.current?.contains(document.activeElement)) return
+      const box = form.current?.isConnected ? null : panel?.querySelector<HTMLTextAreaElement>('textarea')
+      if (box) box.focus()
+      else if (--tries) requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  }
+
   const connect = async () => {
     if (busy) return
     if (cloud && (!model.trim() || (!key.trim() && !savedKey))) return
@@ -60,6 +75,7 @@ export function AiSetup({ pendingQuestion, greeted = false }: { pendingQuestion:
     if (result.settings) {
       setKey('')
       // Flips aiConfigured: the store sends any waiting question and the composer comes back.
+      goOn()
       useUi.getState().setSettings(result.settings)
     }
   }
@@ -87,6 +103,7 @@ export function AiSetup({ pendingQuestion, greeted = false }: { pendingQuestion:
 
   return (
     <form
+      ref={form}
       aria-label="Connect a model"
       className="space-y-2.5"
       onSubmit={(e) => {

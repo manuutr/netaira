@@ -262,7 +262,13 @@ function ScopeStep(): React.JSX.Element {
   const resolve = () => void resolveScope().catch((e) => notifyError('Could not find the devices', e))
   const startBlocker = canStart || status === 'starting' ? undefined : !preview ? 'Preview the devices first' : !included.length ? 'Tick at least one device' : tooMany ? `At most ${preview.limits.maxDevices} devices per run` : !question.trim() ? 'Type a question' : mention?.errors.length ? 'Fix the device names in the question' : undefined
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[280px_minmax(0,1fr)] gap-0">
+    // Mod+Enter from anywhere in the step: also right after picking devices or unticking one.
+    <div className="grid min-h-0 flex-1 grid-cols-[280px_minmax(0,1fr)] gap-0" onKeyDown={(e) => {
+      if (!isShortcut(e, 'Mod+Enter')) return
+      e.preventDefault()
+      if (preview) go()
+      else if (pickedCount(picked) && !resolving) resolve()
+    }}>
       <div className="flex min-h-0 flex-col border-r border-line p-3">
         <ScopePicker />
       </div>
@@ -274,13 +280,6 @@ function ScopeStep(): React.JSX.Element {
             data-autofocus
             value={question}
             onChange={(e) => useFleet.setState({ question: e.target.value })}
-            onKeyDown={(e) => {
-              if (isShortcut(e, 'Mod+Enter')) {
-                e.preventDefault()
-                if (preview) go()
-                else if (pickedCount(picked)) resolve()
-              }
-            }}
             rows={3}
             placeholder="What should the selected devices be checked for?"
             aria-label="Question"

@@ -143,7 +143,7 @@ export function TargetPicker({ picked, onPick }: { picked: Required<TargetSpec>;
   )
 }
 
-function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
+function Compose(): React.JSX.Element {
   const { mode, command, perPlatform, concurrency, picked, resolved, info } = useMulti()
   const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => input.current?.focus(), [mode])
@@ -170,14 +170,6 @@ function Compose({ onPreview }: { onPreview: () => void }): React.JSX.Element {
             maxLength={4000}
             placeholder={mode === 'run' ? 'show interfaces status' : 'ntp server 10.0.0.1\nlogging host 10.0.0.5'}
             onChange={(e) => useMulti.setState({ command: e.target.value })}
-            onKeyDown={(e) => {
-              // The same chord the Preview button shows.
-              if (isShortcut(e.nativeEvent, 'Mod+Enter')) {
-                e.preventDefault()
-                e.stopPropagation()
-                onPreview()
-              }
-            }}
             className="mt-1 w-full resize-y rounded-md border border-line-input bg-term px-2.5 py-2 font-mono text-xs leading-[1.55] text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none"
           />
           <span className="mt-1 block text-2xs text-fg-subtle">
@@ -423,7 +415,8 @@ function Results(): React.JSX.Element {
         <div className="flex h-7 shrink-0 items-center justify-between gap-2 border-b border-line px-2.5 text-2xs text-fg-subtle">
           <span className="font-medium text-fg-muted">Devices</span>
           <span className="shrink-0 tabular-nums" data-testid="multi-progress">
-            {done} of {rows.length} done
+            {/* Over, and not all of them answered: "3 of 3 done" hid the one that failed. */}
+            {done === rows.length && okRows.length < done ? `${okRows.length} of ${rows.length} answered` : `${done} of ${rows.length} done`}
           </span>
         </div>
         <div {...list.listProps} aria-label="Devices" className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-1">
@@ -646,6 +639,13 @@ export function MultiDialog(): React.JSX.Element {
     }
   }
   const willRun = preview ? preview.counts.read + preview.counts.config : 0
+  // The preview takes the place of what had the focus. When all it sends is read-only, the next key is
+  // on Run; configuration never gets that: its tick and button are walked to.
+  const runButton = useRef<HTMLButtonElement>(null)
+  const readsOnly = step === 'preview' && !busy && !!preview?.counts.read && !preview.counts.config && !preview.needsConfirm
+  useEffect(() => {
+    if (readsOnly) runButton.current?.focus()
+  }, [readsOnly])
   const previewWhy = busy ? undefined : !runnable ? 'Pick at least one device' : !command.trim() ? (mode === 'run' ? 'Type a show command' : 'Type the lines to send') : undefined
   const startWhy = busy || !preview ? undefined : !willRun ? 'No device can run this' : preview.needsConfirm && !confirm ? 'Tick the confirmation to send' : undefined
   const title = mode === 'run' ? 'Run on many devices' : 'Send to many devices'
@@ -690,7 +690,9 @@ export function MultiDialog(): React.JSX.Element {
             </Button>
             <Button variant="secondary" onClick={close}>Cancel</Button>
             {/* Configuration on many devices: the tick (ConfirmCheck) is the gate; the button keeps the approve style. Disruptive never goes to many. */}
-            <Button variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} disabledReason={startWhy ?? ''} onClick={() => void start()}>
+            <Button ref={runButton} variant="primary" disabled={busy || !willRun || (preview?.needsConfirm && !confirm)} disabledReason={startWhy ?? ''} onClick={() => void start()}
+              // The key that asked for the preview, still held, must not start the run.
+              onKeyDown={(e) => { if (e.key === 'Enter' && e.repeat) e.preventDefault() }}>
               <Play /> {mode === 'run' ? `Run on ${willRun}` : `Send to ${willRun}`}
             </Button>
           </>
@@ -714,8 +716,15 @@ export function MultiDialog(): React.JSX.Element {
       }
     >
       {step === 'results' && <ViewerGrip dialog />}
-      <div className={cn('flex min-h-0 flex-col', step === 'results' ? 'flex-1' : 'h-[min(540px,calc(65vh-2rem))]')} data-testid="multi-dialog" data-step={step}>
-        {step === 'compose' && <Compose onPreview={() => void doPreview()} />}
+      <div className={cn('flex min-h-0 flex-col', step === 'results' ? 'flex-1' : 'h-[min(540px,calc(65vh-2rem))]')} data-testid="multi-dialog" data-step={step}
+        onKeyDown={(e) => {
+          // The chord the Preview button shows, from anywhere in the step: also right after picking devices.
+          if (step !== 'compose' || !isShortcut(e.nativeEvent, 'Mod+Enter')) return
+          e.preventDefault()
+          e.stopPropagation()
+          if (!busy && command.trim() && runnable) void doPreview()
+        }}>
+        {step === 'compose' && <Compose />}
         {step === 'preview' && preview && <PreviewTable confirm={confirm} setConfirm={setConfirm} />}
         {step === 'results' && <Results />}
       </div>

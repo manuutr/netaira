@@ -389,10 +389,10 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Approve or Reject unmounts the button that had focus: keep focus on the card (not the page),
-  // so the keyboard stays here for Confirm / Roll back.
+  // so the keyboard stays here for Confirm / Roll back, and past them once the change is decided.
   useEffect(() => {
     if (!pending && document.activeElement === document.body) card.current?.focus({ preventScroll: true })
-  }, [pending])
+  }, [pending, e.change?.phase])
   // P2-16: the device this card would change is not connected: nothing can be applied, so Approve
   // waits, and says why. (An outside tool call sends nothing to the device.)
   const offline = useUi((s) => s.tabs.find((t) => t.tabId === tabId)?.state !== 'connected') && !e.outside

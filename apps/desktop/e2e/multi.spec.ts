@@ -194,3 +194,17 @@ test('the session tree context menu runs on a folder or the selected sessions', 
   await expect(dlg.getByTestId('multi-count')).toHaveText('2 devices')
   await expect(dlg).toContainText('telnet sign-in is typed at the device')
 })
+
+test('the Preview shortcut works right after picking a folder, not only in the command box', async ({ hop }) => {
+  const { page } = hop
+  await page.keyboard.press(`${MOD}+M`)
+  const dialog = page.getByRole('dialog', { name: 'Run on many devices' })
+  await dialog.getByLabel('Show command').fill('show version')
+  await dialog.getByRole('option', { name: 'Lab (simulator)' }).click()
+  await page.keyboard.press(`${MOD}+Enter`)
+  await expect(dialog.getByTestId('multi-dialog')).toHaveAttribute('data-step', 'preview')
+  // Read-only: the next key runs it. One device is refused (telnet), and the count says so.
+  await expect(dialog.getByRole('button', { name: 'Run on 2' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByTestId('multi-progress')).toHaveText('2 of 3 answered', { timeout: 20_000 })
+})

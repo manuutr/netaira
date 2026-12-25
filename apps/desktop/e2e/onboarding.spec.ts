@@ -173,7 +173,7 @@ test.describe('without an OS keychain (Linux without a keyring)', () => {
     await dlg.getByLabel('Show command').fill('show version')
     await dlg.getByRole('button', { name: /^Preview/ }).click()
     await dlg.getByRole('button', { name: /^Run on/ }).click()
-    await expect(dlg.getByTestId('multi-progress')).toHaveText('5 of 5 done', { timeout: 30_000 })
+    await expect(dlg.getByTestId('multi-progress')).toHaveText('4 of 5 answered', { timeout: 30_000 })
     await page.keyboard.press('Escape')
     await expect(list).toContainText('3 of 4')
 

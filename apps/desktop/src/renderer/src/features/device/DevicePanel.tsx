@@ -1,3 +1,4 @@
+import { terminals } from '../../lib/terminals'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
@@ -100,7 +101,9 @@ export function DevicePanel(): React.JSX.Element {
     if (!s.plans[tabId] && !s.errors[tabId]) void loadPlan(tabId)
   }, [tabId, connected, view])
   return (
-    <aside role="region" aria-label="Device" data-device-panel className="flex h-full min-w-0 flex-col bg-surface">
+    // Escape goes back to the terminal, as from Aira's box (a list or menu open in here takes it first).
+    <aside role="region" aria-label="Device" data-device-panel className="flex h-full min-w-0 flex-col bg-surface"
+      onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented && e.currentTarget.contains(e.target as Node)) tabId && terminals.get(tabId)?.focus() }}>
       <PanelHeader title={session ? <span>Device · <span className="font-mono text-fg">{session.name}</span></span> : 'Device'}>
         <Tooltip label="Close the device panel">
           <Button variant="ghost" size="icon-sm" aria-label="Close the device panel" onClick={closeDevice}><X /></Button>
