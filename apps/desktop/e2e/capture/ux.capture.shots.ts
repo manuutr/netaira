@@ -101,7 +101,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
       await expect(d).toBeVisible()
     },
     async () => {
-      await page.keyboard.press('Escape')
+      await page.getByRole('dialog', { name: 'Overrides for core-sw1' }).getByRole('button', { name: 'Cancel' }).click() // Esc would ask: a value changed
     }
   )
 

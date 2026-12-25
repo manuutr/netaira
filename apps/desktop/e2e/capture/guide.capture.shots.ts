@@ -382,6 +382,7 @@ test('guide: settings, keyboard, themes, overrides, import', async ({ hop }) => 
     const d = page.getByRole('dialog', { name: 'Overrides for core-sw1' })
     await d.locator('[data-override="termCursorStyle"]').getByRole('switch').click()
     await shot(page, 'overrides-dialog')
+    await page.getByRole('dialog', { name: 'Overrides for core-sw1' }).getByRole('button', { name: 'Cancel' }).click() // Esc would ask: a value changed
   })
   await step(page, 'import-review', async () => {
     // The review names the file; show it as ~/.ssh/config under a throwaway home, not this checkout.
