@@ -5,7 +5,7 @@
  *
  * A terminal on screen is written to at once, as before. A hidden one is too, until it has had
  * DIRECT characters in the current turn; past that it is flooding, and its output waits here, in
- * order, and is fed in portions that take about BUDGET_MS of parsing per turn, shared by all hidden
+ * order, and is fed in portions that take about SHARE of the thread's time, shared by all hidden
  * terminals. Nothing is dropped: output counts as received only once parsed (the caller's ack), so
  * the session host pauses the device when a queue grows (session-host/tab.ts › HIGH). A terminal that
  * comes on screen gets everything it is owed first.
@@ -19,8 +19,10 @@ export interface FeedTarget {
   write: (data: string, parsed: () => void) => void
 }
 
-/** Hidden terminals share this much parsing per turn (a frame is 16.7 ms). */
-export const BUDGET_MS = 3
+/** Hidden terminals share this much of the time since their last portion: 3 ms a frame at 60 Hz. */
+const SHARE = 0.18
+/** One portion at most (ms): on a slow machine, where turns come late, it must not become a long task itself. */
+const MAX_PORTION_MS = 8
 export const TURN_MS = 16
 /** A hidden terminal's output passes straight through up to this much per turn. */
 export const DIRECT = 16 * 1024
@@ -36,6 +38,7 @@ export class OutputFeed {
   private timer: ReturnType<typeof setTimeout> | null = null
   /** Characters parsed per ms, learned from each portion. */
   private rate = 8 * 1024
+  private lastPortion = -Infinity
   /** The terminal whose portion xterm is parsing. */
   private feeding: string | null = null
 
@@ -93,15 +96,18 @@ export class OutputFeed {
     this.timer = setTimeout(() => {
       this.timer = null
       this.turn()
-    }, TURN_MS - BUDGET_MS)
+    }, TURN_MS)
   }
 
-  /** One turn: the terminal that has waited longest gets a portion of about BUDGET_MS. */
+  /** One turn: the terminal that has waited longest gets a portion. */
   private turn(): void {
     const next = this.queues.entries().next().value
     if (!next) return
     const [id, q] = next
-    const max = Math.min(MAX_PORTION, Math.max(MIN_PORTION, Math.round(this.rate * BUDGET_MS)))
+    const t = this.now()
+    const ms = Math.min(MAX_PORTION_MS, SHARE * Math.max(TURN_MS, t - this.lastPortion))
+    this.lastPortion = t
+    const max = Math.min(MAX_PORTION, Math.max(MIN_PORTION, Math.round(this.rate * ms)))
     let portion = ''
     while (q.chunks.length && (!portion || portion.length + q.chunks[0]!.length <= max)) portion += q.chunks.shift()!
     if (portion.length > max) {
@@ -120,8 +126,7 @@ export class OutputFeed {
     q.target.write('', () => (started = this.now()))
     q.target.write(portion, () => {
       if (this.feeding !== id) return
-      const ms = Math.max(0.1, this.now() - started)
-      this.rate = 0.7 * this.rate + 0.3 * (size / ms)
+      this.rate = 0.7 * this.rate + 0.3 * (size / Math.max(0.1, this.now() - started))
       this.feeding = null
       this.schedule()
     })

@@ -59,7 +59,11 @@ for (const v of VARIANTS) {
         w.__flood = 0
         w.netaira.term.onData((t, d) => void (t === id && (w.__flood += d.length)))
       }, flooder)
-      const flooded = () => page.evaluate(() => (window as unknown as { __flood: number }).__flood)
+      /** Characters of the flood parsed so far (received, less what still waits). */
+      const flooded = () => page.evaluate((id) => {
+        const t = (window as unknown as { __netairaTest: { raw: (id: string) => { _core: { _writeBuffer: { _pendingData: number } } }; feedWaiting?: (id: string) => number } }).__netairaTest
+        return (window as unknown as { __flood: number }).__flood - t.raw(id)._core._writeBuffer._pendingData - (t.feedWaiting?.(id) ?? 0)
+      }, flooder)
       const whileFlooding = async <T>(what: string, fn: () => Promise<T>): Promise<T> => {
         const from = await flooded()
         const t0 = Date.now()

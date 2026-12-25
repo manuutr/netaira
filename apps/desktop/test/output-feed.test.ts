@@ -45,7 +45,7 @@ describe('OutputFeed', () => {
     for (const c of chunks) feed.push('a', c, target)
     expect(t.text.length).toBe(DIRECT)
     await vi.advanceTimersByTimeAsync(TURN_MS * 2)
-    expect(t.text.length).toBeLessThan(DIRECT + 3 * 32 * 1024)
+    expect(t.text.length).toBeLessThan(DIRECT + 3 * 70 * 1024)
     await vi.advanceTimersByTimeAsync(5_000)
     expect(t.text).toBe(chunks.join(''))
     expect(t.acked).toBe(t.text.length)
@@ -69,7 +69,7 @@ describe('OutputFeed', () => {
     const b = term()
     for (const c of numbered(16)) feed.push('a', c, a.target)
     for (const c of numbered(16)) feed.push('b', c, b.target)
-    await vi.advanceTimersByTimeAsync(TURN_MS - 2) // a's portion is with xterm
+    await vi.advanceTimersByTimeAsync(TURN_MS + 1) // a's portion is with xterm
     a.t.dead = true
     feed.drop('a')
     await vi.advanceTimersByTimeAsync(5_000)
