@@ -2,6 +2,7 @@ import { WorkspaceTour } from './features/onboarding/WorkspaceTour'
 import { WorkspaceTools } from './features/workspace/WorkspaceTools'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { AppShell } from './features/layout/AppShell'
+import { warmGlassControls } from './design/glass'
 import { DesignPreview } from './design/DesignPreview'
 import { applyMotion, applyTheme } from './design/theme'
 import { syncTabState, useUi } from './store'
@@ -77,6 +78,7 @@ export function App(): React.JSX.Element {
         }
         // Startup benchmark (bench/): the first frame with sessions and settings loaded.
         requestAnimationFrame(() => performance.mark('netaira:ready'))
+        warmGlassControls()
         // Deep link: #/open/<session name> opens a tab (used by dev screenshots and future CLI launch).
         const m = /^#\/open\/(.+)$/.exec(location.hash)
         if (m) {

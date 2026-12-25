@@ -110,6 +110,7 @@ for (const v of VARIANTS) {
       const cdp = await page.context().newCDPSession(page)
       for (const rate of [1, THROTTLE]) {
         await cdp.send('Emulation.setCPUThrottlingRate', { rate })
+        await page.evaluate(() => void ((window as unknown as { __netairaTest: { glassFrames?: number[] } }).__netairaTest.glassFrames ?? []).splice(0))
         const p = `incident.${v.name}${rate === 1 ? '' : `.cpu${rate}x`}`
         const short = p.slice(`incident.${v.name}.`.length)
         const step = (s: string) => (short ? `${short}.${s}` : s)
@@ -143,6 +144,16 @@ for (const v of VARIANTS) {
           record({ id: `${p}.${surface}.frame_max_ms`, value: f.max, unit: 'ms', better: 'lower', note: n, info: true })
           record({ id: `${p}.${surface}.frames_over_20ms`, value: passes.flatMap((x) => x.frames).filter((x) => x > 20).length / REPS, unit: 'count', better: 'lower', note: 'frames over 20 ms, per opening', info: true })
           record({ id: `${p}.${surface}.dropped_frames_pct`, value: (100 * f.dropped) / (f.frames + f.dropped), unit: '%', better: 'lower', note: n, info: true })
+        }
+        if (v.name === 'glass') {
+          const g = await page.evaluate(() => { const t = (window as unknown as { __netairaTest: { glass: () => boolean; glassFrames?: number[] } }).__netairaTest; return { on: t.glass(), ms: [...(t.glassFrames ?? [])] } })
+          context(`${p}.still_on`, g.on)
+          if (g.ms.length) {
+            const n = `${g.ms.length} frames that drew glass, up to the step-down if there was one`
+            record({ id: `${p}.glass_p50_ms`, value: percentile(g.ms, 50), unit: 'ms', better: 'lower', note: n, info: true })
+            record({ id: `${p}.glass_p95_ms`, value: percentile(g.ms, 95), unit: 'ms', better: 'lower', note: n, info: true })
+            record({ id: `${p}.glass_over_8ms_pct`, value: (100 * g.ms.filter((x) => x > 8).length) / g.ms.length, unit: '%', better: 'lower', note: n, info: true })
+          }
         }
       }
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })

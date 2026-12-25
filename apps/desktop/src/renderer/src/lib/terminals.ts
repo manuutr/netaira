@@ -1,5 +1,6 @@
 import { testClipboard } from './clipboard'
 import { glassOn } from '../design/glass'
+import { glassFrames } from '../design/glass-budget'
 import { OutputFeed } from './output-feed'
 import { pendingSaves } from './save-queue'
 import type { Terminal } from '@xterm/xterm'
@@ -106,6 +107,8 @@ export function wireTerminalEvents(onState: Parameters<typeof window.netaira.ter
   },
   /** Benchmarks: whether Liquid Glass draws, and scrollback saves still to land. */
   glass: glassOn,
+  /** What each animation frame that drew glass took (ms). */
+  glassFrames,
   pendingSaves,
   /** Benchmarks: output of a hidden tab waiting for its turn. */
   feedWaiting: (tabId: string) => outputFeed.waiting(tabId),
