@@ -42,3 +42,12 @@ test('the keyboard is never left on nothing: connect a model, allow changes, app
   await page.keyboard.press('Escape')
   await expect(page.locator('.xterm-helper-textarea:focus')).toHaveCount(1)
 })
+
+test('asking Aira with no model yet leads to the form by keyboard', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+L`)
+  await expect(page.getByRole('button', { name: 'Connect a model' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('form', { name: 'Connect a model' }).getByRole('radio', { name: 'Anthropic' })).toBeFocused()
+})

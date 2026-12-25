@@ -3,7 +3,7 @@ import { accountModel, CLOUD, PROVIDERS, isAccount, isKeyProvider, keyInfo, mode
 import { Cloud, HardDrive, RefreshCw } from 'lucide-react'
 import { Managed } from '../trust/Managed'
 import { policyName, policyPath, useLocks, useTrust } from '../trust/store'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DEFAULT_OLLAMA_ENDPOINT, type AiProviderId } from '@shared/types'
 import { Button, cn, Input, PasswordInput, Segmented, SelectMenu, Tooltip } from '../../design'
 import { useUi } from '../../store'
@@ -48,9 +48,20 @@ export function AiSetup({ pendingQuestion, greeted = false }: { pendingQuestion:
   const savedKey = !!keyState?.saved
   const busy = state.kind === 'testing'
 
+  const form = useRef<HTMLFormElement>(null)
+  // The button that led here ("Connect a model") is gone: the form takes the keyboard it left behind,
+  // never one that is somewhere (the terminal, when the panel is just shown).
+  useEffect(() => {
+    // The ask box holds it for a moment more, while it leaves.
+    let left = 60
+    let id = requestAnimationFrame(function look() {
+      if (document.activeElement === document.body) form.current?.querySelector<HTMLElement>('[role=radio][aria-checked=true]')?.focus()
+      else if (--left) id = requestAnimationFrame(look)
+    })
+    return () => cancelAnimationFrame(id)
+  }, [])
   // Connected: the question box takes this form's place, and the keyboard goes on there. The button
   // that had it is gone, and what was typed next went nowhere.
-  const form = useRef<HTMLFormElement>(null)
   const goOn = () => {
     const panel = form.current?.parentElement?.parentElement
     let tries = 10
