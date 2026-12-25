@@ -218,6 +218,9 @@
   - **P2, fixed.** The session, credential and persona forms lost everything typed on one Esc or a stray click. They now ask "Discard changes to …?" with Keep editing as the default (`lib/unsaved.ts`, shared with the snippet editor). The change plan already keeps its draft per tab.
   - **P3, fixed.** Bulk edit and overrides ask too, and only when a value changed. So do the controller and outside tool forms in Settings, which also went when you changed section, searched, followed a link or pressed Done; and a typed API token in the session form (`useInnerDraft`).
   - **P2, fixed.** Removing FortiOS or PAN-OS API access deleted its token and trusted certificate on one click; it asks (missed by the deletes round).
+- **Alignment sweep (2026-12-25, unreleased).** `consistency.capture.shots.ts` now lists columns that shift from row to row (`uneven`) and one-line items whose middles differ (`offCenter`).
+  - **P3.** Session overview's folder and state columns, dialog footers with text, the open connections in Go to session (2 px), the button bar switch in Snippets.
+  - Left on purpose: in Go to session the address and folder follow the name.
 - **Side panels and the window (2026-12-25, unreleased).**
   - **P2.** Side panels held a share of the window: maximized on a 2560 px screen the sidebar went from 260 to 463 px and Aira from 380 to 677, and those widths were saved. Now the sessions, Aira and the device panel keep the width you chose, and a wider window goes to the terminals (`lib/panel-sizes.ts`).
   - Below 520 px of terminal they give way evenly to their minimums, as before, and come back with the room. A squeezed width is not saved.

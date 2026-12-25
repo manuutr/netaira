@@ -209,7 +209,7 @@ export function SnippetEditor(): React.JSX.Element {
               <Label>Applies to</Label>
               <SelectMenu aria-label="Applies to" className="mt-1" value={scopeKey(form.scope)} onValueChange={(v) => setForm({ ...form, scope: scopeOf(v) })} groups={scopes} />
             </label>
-            <div className="flex items-end justify-between gap-2">
+            <div className="flex h-7 items-center self-end justify-between gap-2">
               <span>
                 <Label>On the button bar</Label>
                 <span className="block text-2xs text-fg-subtle">A button under the tabs</span>

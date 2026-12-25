@@ -48,7 +48,7 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
   return (
     <Command.Item value={value} keywords={[tab.title, session?.host ?? '', session?.username ?? '']} onSelect={() => onPick(value)} className={row}>
       {/* P2-11: one fixed 16 px status/icon column for open connections and hosts alike. */}
-      <span className="flex w-4 shrink-0 justify-center">
+      <span className="flex w-3.5 shrink-0 justify-center">
         <SessionStatus tabs={[tab]} />
       </span>
       <span className={nameCls}>{tab.title}</span>
@@ -139,7 +139,7 @@ export function SessionSwitcher(): React.JSX.Element {
                 <Command.Group heading="Needs you" className={group}>
                   {needs.map((n) => (
                     <Command.Item key={n.id} value={`need:${n.id}`} keywords={[n.name, n.verb, 'needs you']} onSelect={() => pick(`need:${n.id}`, false)} className={row}>
-                      <span className="flex w-4 shrink-0 justify-center">
+                      <span className="flex w-3.5 shrink-0 justify-center">
                         <StatusGlyph glyph={n.kind === 'auth' ? 'auth' : n.kind === 'unknown' ? 'unknown' : 'approval'} tooltip={false} />
                       </span>
                       <span className="truncate text-fg">{n.name}</span>
