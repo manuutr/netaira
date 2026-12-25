@@ -198,7 +198,9 @@ test(`soak: ${MINUTES} min, ${TABS} tabs`, async () => {
           // The oldest tab is first in the bar: select it, close it the user's way (Mod+Shift+W, confirm).
           await l.page.getByRole('tab').first().click()
           await l.page.keyboard.press('Control+Shift+W')
-          await l.page.getByRole('dialog').getByRole('button', { name: 'Close tab' }).click()
+          // A quiet session closes at once; one in the middle of something asks first.
+          const ask = l.page.getByRole('dialog').getByRole('button', { name: /^Close( tab)?$/ }).last()
+          if (await ask.waitFor({ timeout: 1000 }).then(() => true, () => false)) await ask.click()
           await expect.poll(async () => (await tabIds(l.page)).length).toBe(before - 1)
           const live = await tabIds(l.page)
           if (live.includes(old.id)) failures.push('churn: closed the wrong tab')

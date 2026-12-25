@@ -126,6 +126,18 @@ describe('HostTab', () => {
     expect(taken).toBe(9) // 512K is the high watermark
   })
 
+  it('a window that reloads resumes a device the old one had paused', async () => {
+    const { t, tab } = await open()
+    for (let i = 0; i < 3; i++) {
+      t.emit('data', Buffer.from('x'.repeat(200 * 1024)))
+      await tick()
+    }
+    expect(t.paused).toBe(true)
+    // The old window's acknowledgements will never come.
+    tab.attach(new FakePort())
+    expect(t.paused).toBe(false)
+  })
+
   it('validates renderer messages', async () => {
     const { t, tab, port } = await open()
     port.fromRenderer({ t: 'r', cols: 5, rows: 24 })
