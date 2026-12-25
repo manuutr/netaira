@@ -29,7 +29,7 @@ test('@ai works after Ctrl+Z leaves config mode, after Up-arrow, and with a lead
   await page.keyboard.press('Control+z')
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
   await page.keyboard.type('@ai why did config mode end?\r')
-  await expect(page.getByText('why did config mode end?')).toBeVisible()
+  await expect(page.getByTestId('ai').getByText('why did config mode end?')).toBeVisible()
   expect(await hop.termText()).not.toMatch(/Invalid input/)
 
   // History recall, then clear the line: still detected.
@@ -37,7 +37,8 @@ test('@ai works after Ctrl+Z leaves config mode, after Up-arrow, and with a lead
   await expect.poll(hop.termText).toMatch(/core-sw1#conf t\s*$/)
   await page.keyboard.press('Control+u')
   await page.keyboard.type(' @ai and with a leading space?\r')
-  await expect(page.getByText('and with a leading space?')).toBeVisible()
+  // In the panel: the typed line is still in the terminal for a moment.
+  await expect(page.getByTestId('ai').getByText('and with a leading space?')).toBeVisible()
   expect(await hop.termText()).not.toMatch(/Invalid input/)
 })
 
