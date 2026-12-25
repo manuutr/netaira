@@ -37,6 +37,7 @@ import { asConfig, foreignHostname } from '../../lib/engineer-text'
 import { promptState, type AnyPlatform } from '@shared/cli'
 import { StreamHighlighter, type NetworkTarget } from '../../lib/highlight'
 import { outputFeed, terminals } from '../../lib/terminals'
+import { pauseSelectionDraws } from '../../lib/xterm-paused'
 import { cancelSave, queueSave, registerFlush } from '../../lib/save-queue'
 import { sessionById, syncTabState, useUi, type Tab } from '../../store'
 import { sessionSettings, useOverrides } from '../overrides/store'
@@ -264,6 +265,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     void document.fonts.load(`13px ${BUNDLED_FONT}`).catch(() => []).then(async () => {
       if (disposed) return
       term.open(el)
+      pauseSelectionDraws(term)
       el.dataset.renderer = 'dom'
       // WebGL only while the terminal is on screen (see the [active] effect): Chromium allows 16
       // live WebGL contexts, so the 17th tab used to make the oldest one lose its context, and every

@@ -24,7 +24,8 @@ const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
 
 function run(cmd, argv, opts = {}) {
   console.log(`\n$ ${cmd} ${argv.join(' ')}`)
-  const r = spawnSync(cmd, argv, { stdio: 'inherit', cwd: root, ...opts, env: { ...process.env, ...opts.env } })
+  // Node runs a .cmd (npx, npm on Windows) only through a shell; without one the bench "passed" with no metrics.
+  const r = spawnSync(cmd, argv, { stdio: 'inherit', cwd: root, shell: cmd.endsWith('.cmd'), ...opts, env: { ...process.env, ...opts.env } })
   if (r.status !== 0 && !opts.allowFail) process.exit(r.status ?? 1)
   return r.status ?? 1
 }
