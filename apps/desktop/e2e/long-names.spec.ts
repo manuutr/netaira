@@ -220,6 +220,22 @@ test('names that start the same: what tells them apart stays visible', async ({ 
   const tab = page.locator('#sidebar').getByRole('tab', { name: names[2]! })
   await expect(tab).toBeVisible()
   expect(await drawn(tab)).toContain('-002.lima')
+  // A cut always shows its "…": "Switch 10" must not read as "Switch 1".
+  await page.evaluate(async () => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id: _id, ...rest } = sessions.find((s) => s.name === 'core-sw1')!
+    for (const what of ['Core Switch 1', 'Core Switch 2', 'Core Switch 10', 'Core Router 1', 'Dist Switch 1']) await window.netaira.sessions.save({ ...rest, name: `Santiago ${what}` })
+  })
+  await sidebarWidth(page, 180)
+  await page.reload()
+  await showSessions(page)
+  for (const n of [1, 2, 10]) {
+    const clipped = await treeRow(page, `Santiago Core Switch ${n}`).locator('[data-telling]').evaluate((e) => {
+      const box = e.getBoundingClientRect()
+      return [...e.firstElementChild!.children].some((p) => p.getBoundingClientRect().right > box.right + 1)
+    })
+    expect(clipped).toBe(false)
+  }
   // Names nothing else resembles are cut at the end, as always.
   await expect(treeRow(page, 'core-sw1').locator('[data-telling]')).toHaveCount(0)
 })

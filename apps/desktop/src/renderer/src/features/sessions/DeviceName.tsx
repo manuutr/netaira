@@ -41,7 +41,7 @@ export function DeviceName({ name, words = [], className, title }: { name: strin
   if (!kept) return <span className={cn('truncate', className)} title={title}>{words.length ? <Marked parts={highlight(name, words)} /> : name}</span>
   const own = kept === partsOf(useUi.getState().sessions).get(name) ? name.length : base.length
   const marks = highlight(name, words)
-  const cut = (a: number, b: number, cls: string) => {
+  const cut = (a: number, b: number, cls: string, gap = false) => {
     if (a >= b) return null
     let at = 0
     const parts = marks.flatMap((p) => {
@@ -50,6 +50,8 @@ export function DeviceName({ name, words = [], className, title }: { name: strin
       const text = p.text.slice(Math.max(0, a - start), Math.max(0, b - start))
       return text ? [{ ...p, text }] : []
     })
+    // A cut text always keeps its first character: in a gap an invisible one, so no stray letter shows.
+    if (gap) parts.unshift({ text: '\u200b', hit: false })
     return <Marked key={a} className={cn('overflow-hidden text-ellipsis whitespace-pre', cls)} parts={parts} />
   }
   const last = kept.length - 1
@@ -59,8 +61,8 @@ export function DeviceName({ name, words = [], className, title }: { name: strin
         {kept.map(([from, to], i) => (
           <Fragment key={from}>
             {/* Between two kept parts at least the ellipsis shows. */}
-            {i > 0 && cut(kept[i - 1]![1], from, 'min-w-[1em] shrink-[9999]')}
-            {cut(from, to, i === last ? 'shrink-0' : 'min-w-0 shrink')}
+            {i > 0 && cut(kept[i - 1]![1], from, 'min-w-[1em] shrink-[9999]', true)}
+            {cut(from, to, i === last ? 'max-w-full shrink-0' : 'min-w-0 shrink')}
           </Fragment>
         ))}
         {cut(kept[last]![1], own, 'min-w-0 shrink-[99999999]')}
