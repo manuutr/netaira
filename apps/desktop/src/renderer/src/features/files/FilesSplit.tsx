@@ -44,6 +44,8 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
   }
   /** The height remembered when the divider was taken. */
   const taken = useRef(300)
+  /** Closed by the drag still going on (its divider is disabled then, and no longer reads as held). */
+  const draggedShut = useRef(false)
   const held = () => !!box.current?.querySelector(':scope > [data-separator="active"]')
   useEffect(() => {
     const el = box.current!
@@ -51,6 +53,8 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
     let seen = el.clientHeight
     const take = () => { taken.current = panelSize('files', 300, 180, 640) }
     el.addEventListener('pointerdown', take, true)
+    const drop = () => { draggedShut.current = false }
+    for (const t of ['pointerup', 'pointercancel', 'blur'] as const) window.addEventListener(t, drop)
     const watch = new ResizeObserver(() => {
       if (el.clientHeight === seen) return
       seen = el.clientHeight
@@ -63,7 +67,7 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
     })
     watch.observe(el)
     const off = onPanelSizesReset(fit)
-    return () => { el.removeEventListener('pointerdown', take, true); watch.disconnect(); cancelAnimationFrame(due); off() }
+    return () => { for (const t of ['pointerup', 'pointercancel', 'blur'] as const) window.removeEventListener(t, drop); el.removeEventListener('pointerdown', take, true); watch.disconnect(); cancelAnimationFrame(due); off() }
   }, [fit])
   useEffect(() => useUi.subscribe((current, previous) => {
     if (!current.settings?.filesOnConnect || current.tabs === previous.tabs) return
@@ -73,7 +77,7 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
     }
   }), [])
   // A resize notification can lag a key press, or be coalesced with the resize before it.
-  // The closed divider is disabled, so only an explicit open request can reopen Files.
+  // The closed divider is disabled: only an explicit open request, or the drag that closed it, reopens Files.
   const syncCollapse = () => {
     if (ref.current?.isCollapsed() && useFiles.getState().open) closeFiles()
   }
@@ -122,7 +126,10 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         onResize={(size) => {
           // Dragged closed: the heights passed on the way down are not the one to open at.
           if (held()) savePanelSize('files', size.inPixels || taken.current, 180)
+          if (size.inPixels === 0 && held()) draggedShut.current = true
           if (size.inPixels === 0 && open) syncCollapse()
+          // Dragged closed and out again without letting go.
+          else if (size.inPixels > 0 && draggedShut.current && !useFiles.getState().open) useFiles.setState({ open: true, wantFocus: false })
         }}
       >
         {open && <FilesPanel />}

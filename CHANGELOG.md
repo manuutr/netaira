@@ -8,6 +8,7 @@
 - **Clear scrollback** under a long `@ai` question keeps the prompt.
 - `@ai` works in a tab whose session has ended, instead of Enter reconnecting it.
 - Files dragged closed opens again at the height it had.
+- Files dragged closed and out again in one movement is no longer empty.
 
 ## 1.9.9 · 2026-12-25
 

@@ -444,6 +444,24 @@ test('the Files panel keeps the height chosen for it when the window changes', a
   await expect.poll(height).toBe(0)
   await page.getByRole('button', { name: 'Browse remote files' }).click()
   await near(500)
+  // Closed and out again in one drag: open, with its content, at the height where it was let go.
+  const d = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(d.x + 200, d.y)
+  await page.mouse.down()
+  await page.mouse.move(d.x + 200, d.y + 490, { steps: 12 })
+  await expect.poll(height).toBe(0)
+  await page.mouse.move(d.x + 200, d.y + 100, { steps: 12 })
+  await page.mouse.up()
+  await near(400)
+  await expect(page.locator('#files').getByRole('button').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Browse remote files' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => Math.abs((await saved())! - 400)).toBeLessThanOrEqual(3)
+  const e = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(e.x + 200, e.y)
+  await page.mouse.down()
+  await page.mouse.move(e.x + 200, e.y - 100, { steps: 6 })
+  await page.mouse.up()
+  await near(500)
   // Closed and opened again, then a key: that height is remembered too.
   await page.getByRole('button', { name: 'Browse remote files' }).click()
   await page.getByRole('button', { name: 'Browse remote files' }).click()
