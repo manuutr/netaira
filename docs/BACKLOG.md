@@ -164,7 +164,7 @@
   - **P2, fixed (2026-12-25).** Enter in Aira's box did nothing while the previous answer finished. The question now waits in the box and goes when she has answered; Esc or typing takes it back, and a stopped or failed run sends nothing. Same in the workspace chat.
   - **P3, fixed (2026-12-25).** "New host…" opened a dialog titled "New session"; both say session.
   - **P3, fixed (2026-12-25).** Asking from Ask Aira with the panel open on the same conversation showed the answer twice. It now goes to the panel, with the keyboard.
-- **Consistency round (2026-12-25, unreleased).** Every dialog, settings page and panel captured in dark and light, with and without glass (`e2e/capture/consistency.capture.shots.ts`), then compared side by side.
+- **Consistency round (2026-12-25, 1.9.9).** Every dialog, settings page and panel captured in dark and light, with and without glass (`e2e/capture/consistency.capture.shots.ts`), then compared side by side.
   - **P1, fixed.** Ctrl+Shift+V in the terminal pasted twice on Linux: once from our key handler, once from the browser's own paste on the same key. Windows takes the same path and has not been checked by hand. The e2e paste tests also reached the real clipboard this way.
   - **P2, fixed.** With glass on, the switches in Settings fell to the left of their column.
   - **P2, fixed.** A failed quick connect repeated the address, hid the reason behind the dialog and left Enter doing nothing. It now gives the reason, keeps the address editable, and Enter tries again in the same tab.
@@ -172,56 +172,56 @@
   - **Checked, nothing to fix.** The first-run steps and the start screen no longer offer the same action twice, and the palette reopens cleanly at any point of its closing fade.
   - **Rules.** In a settings row the main control sits at the right edge, last (`RowEnd`). A dialog's dismiss button is `secondary`. Checkboxes come from `design/Checkbox`; the proposal card keeps its larger target. Words: a saved entry is a session, an open one is a connection, the box itself is a device, and a host is only an address.
   - **Left as is.** Native selects stay where the platform menu is enough. Security's protection choices stay buttons: arrow keys in a segmented control would open the mode dialogs.
-- **Small-window round (2026-12-25, unreleased).** The same sweep at 900×600 (`SWEEP_SIZE=900x600`), which now also lists controls cut off with no way to scroll to them.
+- **Small-window round (2026-12-25, 1.9.9).** The same sweep at 900×600 (`SWEEP_SIZE=900x600`), which now also lists controls cut off with no way to scroll to them.
   - **P2, fixed.** In a narrow sidebar the Meet Aira card cut off its Done button.
   - **P3, fixed.** A checkbox is centred on its label's first line at any text size; with glass on, the labels in the Check tab sat above their commands.
   - **P3, fixed.** A dropdown with nothing picked was blank: the placeholder could never show (`SelectMenu`). Config backups has no comparison toolbar before the first backup, and offers "Compare with live" once.
   - **P3, fixed.** Investigate across devices has its main button in a footer, like the other dialogs.
-- **Keyboard round (2026-12-25, unreleased).** Every Settings page and 23 dialogs walked with Tab and Esc, with and without glass. Every dialog closed back to the terminal, and Tab never left an open one.
+- **Keyboard round (2026-12-25, 1.9.9).** Every Settings page and 23 dialogs walked with Tab and Esc, with and without glass. Every dialog closed back to the terminal, and Tab never left an open one.
   - **P2, fixed.** Some buttons from the glass kit showed no focus: its `outline-none` also switched off the ring it asked for. Confirmed on the privacy questions; the rule in `styles.css` covers the same pattern in glass dialog, toast and search buttons.
   - **P3, fixed.** A text prompt's field had no accessible name; it now has its question's.
-- **Wording round (2026-12-25, unreleased).** Every error and confirmation message read side by side.
+- **Wording round (2026-12-25, 1.9.9).** Every error and confirmation message read side by side.
   - **P3, fixed.** Four ways to say something failed ("Delete failed", "Not saved", "Cannot read…", a bare "Failed") are one: "Could not save the theme", with the reason below it. `test/message-style.test.ts` holds the rule. "Not approved" stays: on a change card the outcome is the message. Backup, upload and download keep "failed": that is the state of the job.
   - **P3, fixed.** American spelling on screen (neighbor, color), and "1 host key", not "host key(s)". Settings search and the palette still find "colour" and "neighbours".
-- **Long-names round (2026-12-25, unreleased).** The sweep with real inventory names: FQDNs, IPv6, nested folders, four tags (`SWEEP_LONG=1`).
+- **Long-names round (2026-12-25, 1.9.9).** The sweep with real inventory names: FQDNs, IPv6, nested folders, four tags (`SWEEP_LONG=1`).
   - **P2, fixed.** A narrow sidebar never dropped the platform badge, though the code said so: `.platform-chip` sat outside the CSS layers and beat the utility. Names get that room now.
   - **P2, fixed.** Go to session cut the name as much as the address and folder. The name gives way last.
   - **P3, fixed.** With glass on, the Overrides switches touched the value beside them, and the kit's switches drew a blue focus ring. "Workspace" in Aira's scope switch was cut beside a long device name.
-- **Large-inventory round (2026-12-25, unreleased).** 800 sessions, 40 sites, 30 tags (`e2e/capture/inventory.capture.shots.ts`).
+- **Large-inventory round (2026-12-25, 1.9.9).** 800 sessions, 40 sites, 30 tags (`e2e/capture/inventory.capture.shots.ts`).
   - **P2, fixed.** Picking more devices than a run or a check may reach said "No devices picked", or kept listing the last picks, with the reason only in a toast. The reason now stays where the devices would be. Main always refused such a run.
   - **P2, fixed.** Go to session and the launcher could keep an old scroll position while typing, so the best match was out of view. They share the palette's fix (`useListTop`).
   - **P3, fixed.** One order for names (`lib/natural.ts`, rack-2 before rack-10); only the sidebar had it.
   - **P3, fixed.** The tag filter shows two whole rows and "Show all 30 tags"; tags in the filter come first.
   - **P2, fixed.** Every session row was in the page and re-rendered on each change. Past 100 rows the sidebar draws only the rows near the view (`lib/row-window.ts`), plus the focused, active, renamed and open-menu rows. With 800 sessions, main-thread busy time (long tasks, median of 5, `inventory-perf.capture.shots.ts`, Linux test build): five arrow keys 614 → 0 ms, selecting a row 161 → 0, opening and closing Go to session 694 → 121, the palette 643 → 108, Run on many devices 481 → 129.
-- **Sidebar drag round (2026-12-25, unreleased).**
+- **Sidebar drag round (2026-12-25, 1.9.9).**
   - **P2, fixed.** A drag never scrolled the sidebar, so a folder out of view was hard to reach. Held near the top or bottom edge, the list scrolls.
   - **P2, fixed.** Dropping a session or folder in the wrong place had no way back. "Moved … to …" offers Undo for 8 s, which returns each item to the folder it came from.
-- **Failure-states round (2026-12-25, unreleased).** Seven ways a connection fails, read on screen (`e2e/capture/failures.capture.shots.ts`).
+- **Failure-states round (2026-12-25, 1.9.9).** Seven ways a connection fails, read on screen (`e2e/capture/failures.capture.shots.ts`).
   - **P2, fixed.** The pane's bar began with the session's name and address, so a long name pushed the reason out of view. The reason leads; the tooltip and the terminal keep the address. A jump host's name stays: it is the news.
   - **P2, fixed.** A connection that never opened was called "Disconnected". It says "Could not connect".
   - **P3, fixed.** "Connection lost before handshake" names the usual causes: wrong port, an access list, no free vty line.
-- **Zoom and high-contrast round (2026-12-25, unreleased).** Every screen at 853x533 (1280x800 at 150 % zoom) and in high contrast (`SWEEP_THEMES=contrast`). Nothing is cut off or out of reach at 150 %.
+- **Zoom and high-contrast round (2026-12-25, 1.9.9).** Every screen at 853x533 (1280x800 at 150 % zoom) and in high contrast (`SWEEP_THEMES=contrast`). Nothing is cut off or out of reach at 150 %.
   - **P2, fixed.** In high contrast a switch's white knob vanished on its pale track (1.5:1 off, 1.2:1 on). The plain switch's off state was also under 3:1 in dark and light. `switch-contrast.spec.ts` measures all three themes. Exception, on purpose: the dark theme's white knob on the accent (2:1) matches the glass switches beside it; the track's colour and the knob's side both say "on".
   - **P3, fixed.** In a short window the Meet Aira card drops her picture, so the session list keeps its rows.
-- **Review of the consistency stack (2026-12-25, unreleased).** A separate read of #187 to #195: nothing touches the guard, approval or redaction. Four small bugs, all fixed.
+- **Review of the consistency stack (2026-12-25, 1.9.9).** A separate read of #187 to #195: nothing touches the guard, approval or redaction. Four small bugs, all fixed.
   - **P2.** A question queued during a run that writes no answer (a plan, a clicked suggestion, an outside agent's read) was never sent. It now goes whenever the run ends without an error or a stop (`endedWell` in ai/store.ts).
   - **P3.** Undo of a drag also undid later reordering; a failed quick connect could still repeat the address; a tag pressed from the keyboard could end up out of view.
   - **P3, fixed.** In the light theme a glass switch that is off was a white knob on `#c6c5c9` (1.7:1). `Toggle.tsx` sets the kit's light track to `#868c95` (3:1), without editing the vendored files; the font size slider shares it.
-- **Review of the incident-speed change (2026-12-25, unreleased).** A separate read of #186: the guard, read-only mode, approval and redaction see what they saw before. Four bugs, all fixed.
+- **Review of the incident-speed change (2026-12-25, 1.9.9).** A separate read of #186: the guard, read-only mode, approval and redaction see what they saw before. Four bugs, all fixed.
   - **P1.** An SSH session that closed while its output was paused lost what the channel still held (up to about 2 MB), on screen and in the session log. Older than #186, but slower hidden tabs made it much likelier. `ssh.ts` now reads the channel out before it reports the close.
   - **P1.** A reconnect's password question could open while someone typed in a field that is not a terminal, and take the rest as the password. It now waits for a pause there too.
   - **P2.** Closing a hidden tab that was still catching up saved its history without the newest part.
   - **P3.** The "while you were away" row did not count output a hidden tab was still owed (no test).
-- **Quit question (2026-12-25, unreleased).** **P1, fixed.** Quitting (menu, Ctrl/Cmd+Q) shut down the session host, Aira and the vault, and only then asked "Close N open sessions?": Cancel left a window where nothing worked. It now asks once, first. Failed and ended connections are no longer counted as open. In the app since 1.2.0; closing the window with its button always asked first.
-- **A stray "@" after " @ai …" (2026-12-25, unreleased).** P3, fixed. Typed faster than the device echoes, the local "@ai" was drawn before the echo of the key sent just before it, so erasing it left a character on the prompt (13 of 16 runs). Local echo now waits for the device's next output, 500 ms at most. Display only: what was sent never changed.
-- **Unsaved forms round (2026-12-25, unreleased).** Rule: a form with typed text asks before Esc, its close button or a press outside drops it. Its Cancel button is the decision itself and does not ask.
+- **Quit question (2026-12-25, 1.9.9).** **P1, fixed.** Quitting (menu, Ctrl/Cmd+Q) shut down the session host, Aira and the vault, and only then asked "Close N open sessions?": Cancel left a window where nothing worked. It now asks once, first. Failed and ended connections are no longer counted as open. In the app since 1.2.0; closing the window with its button always asked first.
+- **A stray "@" after " @ai …" (2026-12-25, 1.9.9).** P3, fixed. Typed faster than the device echoes, the local "@ai" was drawn before the echo of the key sent just before it, so erasing it left a character on the prompt (13 of 16 runs). Local echo now waits for the device's next output, 500 ms at most. Display only: what was sent never changed.
+- **Unsaved forms round (2026-12-25, 1.9.9).** Rule: a form with typed text asks before Esc, its close button or a press outside drops it. Its Cancel button is the decision itself and does not ask.
   - **P2, fixed.** The session, credential and persona forms lost everything typed on one Esc or a stray click. They now ask "Discard changes to …?" with Keep editing as the default (`lib/unsaved.ts`, shared with the snippet editor). The change plan already keeps its draft per tab.
   - **P3, fixed.** Bulk edit and overrides ask too, and only when a value changed. So do the controller and outside tool forms in Settings, which also went when you changed section, searched, followed a link or pressed Done; and a typed API token in the session form (`useInnerDraft`).
   - **P2, fixed.** Removing FortiOS or PAN-OS API access deleted its token and trusted certificate on one click; it asks (missed by the deletes round).
-- **Alignment sweep (2026-12-25, unreleased).** `consistency.capture.shots.ts` now lists columns that shift from row to row (`uneven`) and one-line items whose middles differ (`offCenter`).
+- **Alignment sweep (2026-12-25, 1.9.9).** `consistency.capture.shots.ts` now lists columns that shift from row to row (`uneven`) and one-line items whose middles differ (`offCenter`).
   - **P3.** Session overview's folder and state columns, dialog footers with text, the open connections in Go to session (2 px), the button bar switch in Snippets.
   - Left on purpose: in Go to session the address and folder follow the name.
-- **Side panels and the window (2026-12-25, unreleased).**
+- **Side panels and the window (2026-12-25, 1.9.9).**
   - **P2.** Side panels held a share of the window: maximized on a 2560 px screen the sidebar went from 260 to 463 px and Aira from 380 to 677, and those widths were saved. Now the sessions, Aira and the device panel keep the width you chose, and a wider window goes to the terminals (`lib/panel-sizes.ts`).
   - Below 520 px of terminal they give way evenly to their minimums, as before, and come back with the room. The same when a panel opens or closes. Only a divider you move, by mouse or keys, is saved.
   - An independent review, run twice, found fifteen cases the first versions missed (a drag with the device panel open was not saved, a reset skipped the device panel, Aira saved wide closed the sessions in a narrow window, others); `e2e/side-panels.spec.ts` holds all but one (panes in a grid, whose rule was removed). A double click on a divider puts its panel back to the default width.
@@ -229,27 +229,29 @@
   - A window snapped narrow never closes a side panel; with all three open the terminal gets what their minimums leave (about 240 px at 1000), since make-room acts only when you open a panel.
   - Open, rare (no width is lost): a right panel asked for by shortcut while a divider is held for half a second or more opens after make-room has looked, so both right panels stay in a narrow window; a panel squeezed for a split keeps its minimum in another tab until it is reopened or the window grows.
   - Left as they are: the files panel's height and the fleet answer column, which share their space on purpose.
-- **First CI run of #186 to #206 (2026-12-25, unreleased).** Linux passed; Windows and macOS found:
+  - **P3, fixed after 1.9.9.** A divider key pressed 2 to 4 frames after the window changed was undone by the fit still running; the fit now waits for the key's width.
+- **Cut last terminal row (2026-12-25, 1.9.9; owner report).** **P2, fixed.** xterm's fit addon counts the host's padding as room, so at about one window height in three the prompt's row lost up to 6 px. `wholeRows` in `TerminalView.tsx` counts what is inside the padding; `terminal-rows.spec.ts` covers heights, zoom, font sizes and splits.
+- **First CI run of #186 to #206 (2026-12-25, 1.9.9).** Linux passed; Windows and macOS found:
   - **P2.** Reset panel sizes skipped a closed panel, and one still opening: it came back at its old width. It now opens at its default.
   - Tests only: Run on many is ⌘⇧M on macOS; two layout tests depended on the runner's screen; the packed-history comparison needs more than 5 s on the Windows runner.
   - `semver` pinned to 7.8.6 for GHSA-rfgr-cjwv-66j6 (electron-updater and app-builder-lib ask for ~7.7.3). Drop the pin once they move.
-- **Review of #202 to #205 (2026-12-25, unreleased).** Independent review: nothing weakens the guard, approvals, read-only or redaction. Fixed:
+- **Review of #202 to #205 (2026-12-25, 1.9.9).** Independent review: nothing weakens the guard, approvals, read-only or redaction. Fixed:
   - **P2.** Esc while a form was saving closed it, and a save that then failed lost the text. It stays open until the save ends.
   - **P3.** Two refused shortcut saves at once left one looking changed; a fleet Stop that failed early kept its button off; Save in the session form dropped a typed API token; a device that connected during a cleared chat waited after Undo; a link to the page already open asked to discard for nothing; the snapshot questions sent the keyboard to the terminal.
   - **P2, reading time.** Every message left after 4 s, errors too. Now by length, 4 to 15 s, errors and messages with a button 8 s at least (`readingTime` in `lib/notify.ts`).
   - **P3.** The credential form said "Password" twice; the first is its Source.
   - Checked on Windows: #204, #205 and the credential, persona and overrides questions.
-- **Silent failures round (2026-12-25, unreleased).** Rule: what you pressed either works or says "Could not …" (`lib/report.ts`, checked by `message-style.test.ts`).
+- **Silent failures round (2026-12-25, 1.9.9).** Rule: what you pressed either works or says "Could not …" (`lib/report.ts`, checked by `message-style.test.ts`).
   - **P2, fixed.** Any palette, menu or shortcut action that failed said nothing; `runNow` in `lib/actions.ts` says it for all of them.
   - **P2, fixed.** Same for lock the vault, revoke the agent token, remove the API key, turn off folder sync, the Stop buttons (Aira, fleet, many devices, capture, TFTP), new folder, delete or move a snippet, and opening links.
   - **P3, fixed.** A shortcut that could not be saved looked changed until the next start; it goes back. A Stop that failed no longer counts as one.
-- **Stacked dialogs (2026-12-25, unreleased).** Found in Windows pictures of the new questions.
+- **Stacked dialogs (2026-12-25, 1.9.9).** Found in Windows pictures of the new questions.
   - **P2, fixed.** A question or dialog opened over another dialog did not dim it: same colour, no gap, so the two read as one. The dimming is on the dialogs' own level now.
   - Checked on Windows (production build, own data): the discard questions, Remove, Delete history, Esc, Enter and focus.
-- **Deletes round (2026-12-25, unreleased).** Rule: a delete you would have to rebuild asks first, or offers Undo. One click stays for what is easily done again (a document from the search list, a crash dump, a tag chip).
+- **Deletes round (2026-12-25, 1.9.9).** Rule: a delete you would have to rebuild asks first, or offers Undo. One click stays for what is easily done again (a document from the search list, a crash dump, a tag chip).
   - **P2, fixed.** These deleted on one click: saved terminal history (beside its switch), a controller, an outside tool server, a backup schedule, and a persona's edits (Reset). They ask now, and a failure shows a message.
   - **P2, fixed.** Discarding or retaking a "before" snapshot, for one device or several, asks: after the change it cannot be taken again. Crash dumps, one or all, stay one click: they expire after seven days and only matter to whoever sends them.
   - **P2, fixed.** "New conversation" in the workspace chat deleted it with no way back; it now has the same 8-second Undo as a device conversation. Main forgets it when that ends, or before the next question if that comes sooner. An unsent draft stays, as it does there.
 - **Benchmarks against 0.7 (2026-12-24).** On the Linux box, 1.9.8 was already slower than `bench/baseline.json` before the incident-speed work: startup about 45 to 69 %, floods 21 to 30 %, and redaction and the guard too. It came in between the two versions and has not been taken apart. The incident-speed work was judged against 1.9.8 and leaves the old baseline as it is, so `bench:compare` keeps showing the gap.
 - **Incident speed, left open (2026-12-25).** On a CPU four times slower, opening a surface beside a flood still takes 33 to 167 ms p95 (docs/PERFORMANCE.md › Incident), with and without glass. The main process pauses 12 to 14 ms while 20 scrollback saves land on Linux, up from about 8. Packing hidden history can take 13 to 34 ms in a stretch; spacing it out cost 200 MB and was reverted.
-- **A scroll in the same frame as new output is lost (P3, xterm 6.0.0).** `scrollLines` right after a write is parsed never moves the view (40 of 40, in 1.9.8 too); two frames later it always does. On a busy terminal a notch of the wheel can go missing. Found through `e2e/autocomplete.spec.ts`, which now waits for the echo to be drawn.
+- **A scroll in the same frame as new output is lost (P3, xterm 6.0.0).** `scrollLines` right after a write is parsed never moves the view (40 of 40, in 1.9.8 too); two frames later it always does. Only scrolling from code: with output every 4, 16 and 50 ms, 96 of 96 wheel notches moved the view (Linux, simulated input). A trackpad's small steps could not be simulated. Found through `e2e/autocomplete.spec.ts`, which now waits for the echo to be drawn.
