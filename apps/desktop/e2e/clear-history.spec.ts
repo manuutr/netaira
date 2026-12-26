@@ -1,4 +1,7 @@
-import { expect, test } from './fixtures'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, launchNetaira, test } from './fixtures'
 
 test('Clear scrollback with the vault locked: the saved history does not come back after unlocking', async ({ hop }) => {
   const { page } = hop
@@ -51,5 +54,65 @@ test('Clear scrollback inside a full-screen program: the lines before it are not
   } finally {
     ;(sock as import('node:net').Socket | null)?.destroy()
     server.close()
+  }
+})
+
+test('Clear scrollback while scrolled back: the view follows new output again', async ({ hop }) => {
+  const { page } = hop
+  const { createServer } = await import('node:net')
+  let sock: import('node:net').Socket | null = null
+  const server = createServer((s) => { sock = s; s.write('old line\r\n'.repeat(120) + 'host$ ') })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  try {
+    await page.evaluate(async (port) => { await window.netaira.sessions.save({ folderId: null, name: 'jump', host: '127.0.0.1', port, protocol: 'raw', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {} } as never) }, (server.address() as import('node:net').AddressInfo).port)
+    await page.reload()
+    await page.getByText('jump', { exact: true }).first().dblclick()
+    await expect.poll(hop.termText).toMatch(/host\$\s*$/)
+    const term = page.locator('.xterm:visible').first()
+    await term.hover()
+    await page.mouse.wheel(0, -600)
+    const jump = page.getByRole('button', { name: /Jump to bottom/ })
+    await expect(jump).toBeVisible()
+    await term.click({ button: 'right', position: { x: 300, y: 200 } })
+    await page.getByRole('menuitem', { name: 'More', exact: true }).hover()
+    await page.getByRole('menuitem', { name: 'Clear scrollback' }).click()
+    await expect.poll(hop.termText).not.toContain('old line')
+    sock!.write('\r\nnew line'.repeat(100) + '\r\nlast line')
+    await expect.poll(hop.termText).toMatch(/last line\s*$/)
+    await page.waitForTimeout(400)
+    await expect(jump).toBeHidden()
+  } finally {
+    ;(sock as import('node:net').Socket | null)?.destroy()
+    server.close()
+  }
+})
+
+test('old history left by a session that no longer exists is deleted at launch, the rest stays', async () => {
+  test.setTimeout(120_000)
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+  const file = (id: string) => join(dir, 'scrollback', `${id}.hsb`)
+  try {
+    const first = await launchNetaira({ dir })
+    const id = await first.page.evaluate(async () => {
+      const s = await window.netaira.sessions.save({ folderId: null, name: 'jump', host: '127.0.0.1', port: 22, protocol: 'ssh', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {} } as never)
+      return s.id
+    })
+    await first.app.close()
+    mkdirSync(join(dir, 'scrollback'), { recursive: true })
+    const old = Date.now() / 1000 - 31 * 24 * 3600
+    for (const f of [id, 'recent-no-session', 'no-such-session']) {
+      writeFileSync(file(f), 'x')
+      if (f !== 'recent-no-session') utimesSync(file(f), old, old)
+    }
+    const again = await launchNetaira({ dir })
+    try {
+      await expect.poll(() => existsSync(file('no-such-session'))).toBe(false)
+      await again.page.waitForTimeout(300)
+      expect([id, 'recent-no-session'].map((f) => existsSync(file(f)))).toEqual([true, true])
+    } finally {
+      await again.app.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
   }
 })

@@ -548,6 +548,8 @@ if (primary) void app.whenReady().then(async () => {
   vault.on('change', (info: VaultInfo) => (info.locked ? audit.forget() : void audit.prime()))
   const scrollback = new ScrollbackStore(join(app.getPath('userData'), 'scrollback'), vault.key)
   scrollbackIdle = () => scrollback.idle()
+  // Not with an empty list: a lost database must not take the history with it.
+  if (repo.listSessions().length) void scrollback.prune((id) => !!repo.getSession(id))
   const sync = new FolderSync(repo, vault.key)
   repo.onChange = () => sync.markDirty()
   sync.on('status', (s) => broadcast('sync:status', s))

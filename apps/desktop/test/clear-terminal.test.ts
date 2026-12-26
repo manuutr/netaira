@@ -34,4 +34,16 @@ describe('clearTerminal', () => {
     clearTerminal(t)
     expect(text(t)).toBe('sw1#')
   })
+
+  for (const inside of [false, true])
+    it(`scrolled back before${inside ? ' a full-screen program' : ''}: the view follows new output again`, async () => {
+      const t = new Terminal({ cols: 40, rows: 10, scrollback: 1000, allowProposedApi: true })
+      await write(t, 'old\r\n'.repeat(50) + 'host$ ')
+      t.scrollLines(-20)
+      if (inside) await write(t, '\x1b[?1049h\x1b[Hpage 1\r\nof the log')
+      clearTerminal(t)
+      if (inside) await write(t, '\x1b[?1049l')
+      await write(t, 'new\r\n'.repeat(50))
+      expect(t.buffer.active.viewportY).toBe(t.buffer.active.baseY)
+    })
 })
