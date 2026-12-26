@@ -16,6 +16,7 @@ import { describeTarget } from './QuickConnect'
 import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
+import { sessionScore } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
 import { useListTop } from '../../lib/use-list-top'
@@ -36,6 +37,10 @@ const group = commandGroup
 const QUICK = '__quick-connect__'
 const SETTING = 'setting '
 
+/** Session and open-connection rows: an id follows; the name is the first keyword. */
+const CONNECT = 'connect '
+const TAB = 'tab '
+
 /**
  * The quick-connect row always survives filtering and ranks first so Enter connects; it is only
  * offered for a clear target (looksLikeTarget). Commands and settings match on word prefixes or
@@ -52,6 +57,8 @@ const filter = (value: string, search: string, keywords?: string[]) => {
   if (value.startsWith(ACTION)) return wordScore(rowTitle(value), q, [...(keywords ?? []), id])
   // Keep shortcuts to existing actions ahead of matches in settings keywords.
   if (value.startsWith(SETTING)) return wordScore(rowTitle(value, SETTING), q, keywords) * .45
+  const verb = value.startsWith(CONNECT) ? CONNECT : value.startsWith(TAB) ? TAB : null
+  if (verb && keywords?.length) return sessionScore(keywords[0]!, q, keywords.slice(1), verb + keywords[0])
   return defaultFilter(value, q, keywords)
 }
 
@@ -173,7 +180,7 @@ export function CommandPalette(): React.JSX.Element | null {
   const tabRows = tabs.map((t) => {
     const s = sessions.find((x) => x.id === t.sessionId)
     return (
-      <Item key={t.tabId} value={`tab ${t.title} ${t.tabId}`} keywords={s ? [s.name, s.host, s.username ?? '', s.platform, ...s.tags] : undefined} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
+      <Item key={t.tabId} value={TAB + t.tabId} keywords={[t.title, ...(s ? [s.name, s.host, s.username ?? '', s.platform, ...s.tags] : [])]} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
         {t.title} <span className="ml-1 text-xs text-fg-subtle">Open</span>
       </Item>
     )
@@ -190,7 +197,7 @@ export function CommandPalette(): React.JSX.Element | null {
     })
   const sessionRows = (list: Session[]) =>
     list.map((s) => (
-      <Item key={s.id} value={`connect ${s.name} ${s.host} ${s.platform} ${s.tags.join(' ')}`} icon={<Server />} onSelect={run(() => focusOrOpen(s))}>
+      <Item key={s.id} value={CONNECT + s.id} keywords={[s.name, s.host, s.platform, ...s.tags]} icon={<Server />} onSelect={run(() => focusOrOpen(s))}>
         {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}</span>
       </Item>
     ))

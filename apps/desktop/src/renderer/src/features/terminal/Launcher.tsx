@@ -2,6 +2,7 @@ import { Command } from 'cmdk'
 import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useListTop } from '../../lib/use-list-top'
+import { byName } from '../../lib/session-rank'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
@@ -124,6 +125,7 @@ export function Launcher({
         ) : (
         <Command
           loop
+          filter={byName}
           onKeyDown={(e) => {
             if (e.key === 'Escape' && (q || onDismiss)) {
               e.preventDefault()

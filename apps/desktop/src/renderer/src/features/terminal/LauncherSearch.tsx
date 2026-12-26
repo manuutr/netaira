@@ -37,7 +37,8 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
         value: 'sessions',
         label: 'Sessions',
         icon: <Server />,
-        items: sessions.map((s) => {
+        // Equal matches keep this order: the shorter name is the closer one, so "sw1" comes before "sw10".
+        items: [...sessions].sort((a, b) => a.name.length - b.name.length).map((s) => {
           const path = folderPath(folders, s.folderId)
           const address = endpoint(s)
           return { value: s.id, label: s.name, description: address, keywords: [address, s.platform ?? '', s.protocol, path, ...(s.tags ?? [])].filter(Boolean) }

@@ -21,6 +21,7 @@ import { showPackets, usePackets } from '../packets/store'
 import { ago } from '../../lib/time'
 import { closedSessions } from '../palette/rank'
 import { useListTop } from '../../lib/use-list-top'
+import { byName } from '../../lib/session-rank'
 
 const row = commandRow
 const group = commandGroup
@@ -121,6 +122,7 @@ export function SessionSwitcher(): React.JSX.Element {
     >
           <Command
             loop
+            filter={byName}
             value={value}
             onValueChange={setValue}
             onKeyDown={(e) => {

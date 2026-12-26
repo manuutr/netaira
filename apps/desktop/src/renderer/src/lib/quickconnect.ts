@@ -1,5 +1,6 @@
 import { SESSION_PLATFORMS } from '@netaira/guard'
 import { SERIAL_DEFAULTS, type Session, type Protocol, type QuickSessionInput, type SerialSettings, type SessionPlatform } from '@shared/types'
+import { nameScore } from './session-rank'
 
 /**
  * Quick connect: turn what the user typed into a connection target.
@@ -244,8 +245,9 @@ export function quickMatches<S extends QuickMatchable>(text: string, sessions: r
     if (s.name.toLowerCase().startsWith(t) || s.host.toLowerCase().startsWith(t) ||
         (s.username && `${s.username}@${s.host}`.toLowerCase().startsWith(t))) {
       saved.push(s)
-      if (saved.length === 4) break
     }
   }
-  return { sessions: saved, recents: recent.slice(0, 4) }
+  // Four are shown: the exact name is always one of them.
+  saved.sort((a, b) => nameScore(b.name, t) - nameScore(a.name, t))
+  return { sessions: saved.slice(0, 4), recents: recent.slice(0, 4) }
 }
