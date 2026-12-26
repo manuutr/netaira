@@ -16,8 +16,8 @@ export function quietClosingKeys(): void {
     if (e.key !== 'Escape' && e.key !== 'Enter') return end()
     if (!e.repeat && performance.now() >= until) return end()
     if (e.target instanceof Element && e.target.closest('[role=dialog]:not([data-state=closed]), [role=alertdialog]:not([data-state=closed])')) return
-    // A press in a field you have moved to (Find, the message box) is for that field.
-    if (!e.repeat && e.target instanceof Element && e.target.matches('input, textarea:not(.xterm-helper-textarea)')) return
+    // An Enter in a field sends or searches there. A second Esc would leave the field, or empty it.
+    if (e.key === 'Enter' && !e.repeat && e.target instanceof Element && e.target.matches('input, textarea:not(.xterm-helper-textarea)')) return
     e.preventDefault()
     e.stopImmediatePropagation()
   }

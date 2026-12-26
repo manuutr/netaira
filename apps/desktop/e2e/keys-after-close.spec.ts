@@ -66,6 +66,23 @@ for (const [list, key] of [['Go to session', 'P'], ['the palette', 'K']] as cons
     await expect(search).toBeFocused()
     await search.fill('')
 
+    // A second Esc leaves the field and its text alone; from a button, the keyboard goes to the terminal.
+    await search.fill('core')
+    await page.keyboard.press(`${MOD}+${key}`)
+    await expect(field).toBeFocused()
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('core')
+    await search.fill('')
+    await page.locator('#sidebar').getByRole('button').first().focus()
+    await page.keyboard.press(`${MOD}+${key}`)
+    await expect(field).toBeFocused()
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Escape')
+    await expect(terminal).toBeFocused()
+
     // A second Esc or Enter, or one held down, was meant for the list.
     await page.evaluate(() => {
       const w = window as unknown as { __keys: string[] }

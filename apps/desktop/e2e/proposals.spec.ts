@@ -255,6 +255,33 @@ test('a dropped connection wins the row over a waiting approval (C08, round 5)',
   await expect(page.getByText(/needs you/)).toBeVisible()
 })
 
+test('proposal: typing after a list or dialog closes never approves, also when Approve had the keyboard', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-NOT-TYPED') }] }, { text: 'Not applied.' })
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled({ timeout: 20_000 })
+  const dialog = page.getByRole('dialog')
+  for (const [open, wait] of [['K', 0], ['P', 0], ['O', 0], ['Alt+F', 0], [',', 0], ['K', 400], ['P', 400], [',', 400]] as const) {
+    await approve.focus()
+    await page.keyboard.press(`${MOD}+${open}`)
+    await expect(dialog).toBeVisible()
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(wait)
+    await page.keyboard.type(' x')
+    await page.waitForTimeout(400)
+    await expect(approve, `${open} ${wait}`).toBeVisible()
+    await expect(approve, `${open} ${wait}`).not.toBeFocused()
+    await expect(dialog).toHaveCount(0)
+  }
+  expect((await audit(page)).filter((r) => r.kind === 'config')).toHaveLength(0)
+  expect(await hop.termText()).not.toMatch(/E2E-NOT-TYPED/)
+})
+
 test('proposal: a line copied from recent device output is flagged', async ({ hop }) => {
   const { page } = hop
   // The device carries a planted description; the model "relays" it into a proposal.

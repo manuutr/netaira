@@ -16,6 +16,7 @@
 - Typing a session's exact name always selects that session, in the palette, Go to session and an empty pane, and its exact address in the last two. With names like `sw1` and `sw10`, Enter could open the other one, above all when that one was already connected. Quick connect always lists the exact name.
 - In an empty pane, a whole address connects as typed. It could open a saved session whose name only begins with it.
 - Esc in the palette, Go to session or Quick connect gives the keyboard back at once, to the field it came from: the first letters typed were lost, and it always went to the terminal. A second Enter, or one held down, no longer reaches the device. Ctrl+F right after closing a list opens Find in the terminal. It could go to the sidebar's search, and what you typed to the device.
+- Closing a dialog such as Settings with Esc no longer puts the keyboard on the Approve button of a waiting change. Typing a space there approved it.
 - Ctrl+F while Find is open goes back to its field and selects the text. From the terminal it did nothing; from Find it jumped to the sidebar's search.
 - Opening the palette straight from Go to session keeps the keyboard in the palette. What you typed next went to the device behind it.
 - "Run a snippet…" chosen inside the palette lists the snippets.

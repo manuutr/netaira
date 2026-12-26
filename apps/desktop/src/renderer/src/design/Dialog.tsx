@@ -23,8 +23,9 @@ export function leavePanel(panel: HTMLElement | null): void {
 }
 
 // A terminal only while its pane is the focused one: keys must never go to a device out of sight.
+// Never a button of a change waiting for approval: typing goes on after Esc, and a space there approves.
 const usable = (el: HTMLElement | null): el is HTMLElement =>
-  !!el && el.isConnected && !el.closest('[inert]') && (el.classList.contains('xterm-helper-textarea') ? !!el.closest('[data-pane-id][data-focused]') : el.offsetParent !== null)
+  !!el && el.isConnected && !el.closest('[inert]') && !(el.closest('[data-proposal]') && el.matches('button')) && (el.classList.contains('xterm-helper-textarea') ? !!el.closest('[data-pane-id][data-focused]') : el.offsetParent !== null)
 
 /**
  * Focus after a dialog closes (Phase 6 keyboard pass): back to the element that had it when the

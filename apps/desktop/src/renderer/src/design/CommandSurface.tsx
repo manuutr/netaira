@@ -8,6 +8,12 @@ import { cn } from './cn'
 import { Kbd } from './Kbd'
 
 /**
+ * What the keyboard goes back to: places that are typed in. Never a button or a row: typing goes on
+ * at once after Esc, and a space or Enter there presses it (Approve would send the change).
+ */
+const TYPED_IN = 'textarea, [contenteditable=true], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])'
+
+/**
  * The one shell for keyboard-first overlays: command palette, session switcher, quick connect and
  * find in all tabs. Same width, the same top offset as dialogs (--overlay-top), a 40 px input row with a 14 px leading icon,
  * dense 28 px rows, sentence-case section labels and a 28 px hint footer.
@@ -32,7 +38,7 @@ export function CommandSurface({
   className?: string
   'aria-describedby'?: string
 }): React.JSX.Element {
-  // Dismissed (Esc, a click outside), the keyboard goes back where it was, like every dialog; after
+  // Dismissed (Esc, a click outside), the keyboard goes back to the field or terminal it was in; after
   // Enter it goes to the work. Read while rendering: the field takes the focus before any effect.
   const opener = useRef<HTMLElement | null>(null)
   const content = useRef<HTMLDivElement | null>(null)
@@ -41,7 +47,7 @@ export function CommandSurface({
   if (open !== was) {
     setWas(open)
     // Opened again during the fade: where it was before that still holds.
-    if (open && !content.current) opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+    if (open && !content.current) opener.current = document.activeElement instanceof HTMLElement && document.activeElement.matches(TYPED_IN) ? document.activeElement : null
   }
   const change = (o: boolean) => {
     dismissed.current = !o
