@@ -1,6 +1,6 @@
 import { Dialog as D } from 'radix-ui'
 import { X } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { cn } from './cn'
 import { useEarlyEscape } from './early-escape'
 import { useToastObstacle } from '../lib/toast-avoid'
@@ -125,9 +125,17 @@ export function Dialog({
     }
     onEscapeKeyDown?.(e)
   })
+  // Backdrop and panel leave the page one after the other. Opened again in between, only the backdrop
+  // would be new, and so lie over the panel: every opening gets a new pair.
+  const [was, setWas] = useState(open)
+  const [opening, setOpening] = useState(0)
+  if (open !== was) {
+    setWas(open)
+    if (open) setOpening(opening + 1)
+  }
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
-      <D.Portal>
+      <D.Portal key={opening}>
         {/* On the dialogs' own level: opened over another dialog, it dims that one too (later in the page wins). */}
         <D.Overlay className="fixed inset-0 z-[var(--z-dialog)] hop-fade bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
         <D.Content
