@@ -16,14 +16,14 @@ export const BACKUP_ACTIONS: { id: string; title: string; keywords: string; when
   {
     id: 'backups.takeActive',
     title: 'Back up config',
-    keywords: 'running-config save snapshot this session',
+    keywords: 'running-config save snapshot now this session',
     when: () => !!activeSession()?.connected,
     run: () => void backupNow([activeSession()!.sessionId])
   },
   {
     id: 'backups.open',
     title: 'Config backups…',
-    keywords: 'history diff compare versions running-config',
+    keywords: 'history and diff compare versions running-config',
     when: () => true,
     run: () => openBackups(activeSession()?.sessionId ?? undefined)
   },

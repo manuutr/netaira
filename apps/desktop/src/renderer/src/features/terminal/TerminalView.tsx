@@ -767,7 +767,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         }
       }
       // The strip over the terminal says it already, if it can be seen and has room for a sentence.
-      const said = () => activeRef.current && !modalOpen() && el.clientWidth >= 520
+      const said = () => activeRef.current && !modalOpen() && el.clientWidth >= 650
       await open().catch((e) => { if (!said()) notifyError(`Could not open ${tab.title}`, e) })
     })
 

@@ -4,7 +4,7 @@
  * registry actions: the palette lists the useful ones, Settings › Keyboard rebinds them, and a
  * menu runs them through `runAction`, the same gate as a key press.
  */
-import { BookOpen, Bug, Cable, ClipboardPaste, Compass, Contrast, Copy, CopyPlus, Cpu, Eraser, FileText, FolderOpen, FolderPlus, Info, LayoutGrid, LogOut, Maximize, MessageSquare, NotebookPen, PanelsTopLeft, RefreshCw, RotateCw, Save, Search, Settings2, Square, SunMoon, Upload, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Bug, ClipboardPaste, Compass, Contrast, Copy, CopyPlus, Cpu, Eraser, FileText, FolderOpen, FolderPlus, Info, LayoutGrid, LogOut, Maximize, MessageSquare, MessageSquareText, NotebookPen, NotebookText, PanelsTopLeft, Radio, RefreshCw, RotateCcw, RotateCw, Save, Settings2, Square, SunMoon, Upload, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { startTour } from '../onboarding/tour'
 import type { MainCommand } from '@shared/menu'
 import { isMac, inTerminal } from '../../lib/keys'
@@ -151,7 +151,7 @@ export const MENU_ACTIONS: Action[] = [
   { id: 'view.fullScreen', icon: Maximize, title: 'Toggle full screen', category: 'View', keywords: 'fullscreen', keys: fullScreenKeys(), run: main('view.fullScreen') },
   { id: 'view.zoomIn', icon: ZoomIn, title: 'Zoom in', category: 'View', keywords: 'bigger larger font ui scale', keys: ['Mod+='], run: main('view.zoomIn') },
   { id: 'view.zoomOut', icon: ZoomOut, title: 'Zoom out', category: 'View', keywords: 'smaller font ui scale', keys: zoomOutKeys(), run: main('view.zoomOut') },
-  { id: 'view.zoomReset', icon: Search, title: 'Reset zoom', category: 'View', keywords: 'actual size 100%', keys: ['Mod+0'], run: main('view.zoomReset') },
+  { id: 'view.zoomReset', icon: RotateCcw, title: 'Reset zoom', category: 'View', keywords: 'actual size 100%', keys: ['Mod+0'], run: main('view.zoomReset') },
   { id: 'help.tour', icon: Compass, title: 'Take a workspace tour', category: 'App', keywords: 'onboarding help walkthrough learn', run: startTour },
   { id: 'help.guide', icon: BookOpen, title: 'User guide', category: 'App', keywords: 'help docs documentation manual', run: main('help.guide') },
   { id: 'help.releaseNotes', icon: FileText, title: 'Release notes', category: 'App', keywords: 'changelog what is new', run: main('help.releaseNotes') },
@@ -248,10 +248,10 @@ export const MENU_ACTIONS: Action[] = [
   },
   { id: 'edit.findNext', title: 'Find next', category: 'Terminal', palette: false, keys: findNextKeys(), when: hasTerm, run: () => activeHandle()?.findStep?.('next') },
   { id: 'edit.findPrev', title: 'Find previous', category: 'Terminal', palette: false, keys: findPrevKeys(), when: hasTerm, run: () => activeHandle()?.findStep?.('prev') },
-  { id: 'packets.open', icon: Cable, title: 'Packet capture…', category: 'Sessions', keywords: 'wireshark tshark pcap traffic troubleshoot transfer analyze', keys: ['Mod+Alt+P'], run: showPackets },
+  { id: 'packets.open', icon: Radio, title: 'Packet capture…', category: 'Sessions', keywords: 'wireshark tshark pcap traffic troubleshoot transfer analyze', keys: ['Mod+Alt+P'], run: showPackets },
   { id: 'workspace.overview', icon: PanelsTopLeft, title: 'Session overview…', category: 'Sessions', keywords: 'dashboard open closed status connections activity', keys: ['Mod+Alt+S'], run: showOverview },
   { id: 'workspace.scratchpad', icon: NotebookPen, title: 'Open scratchpad…', category: 'Terminal', keywords: 'notes local text notebook', run: showScratchpad },
-  { id: 'workspace.noteSelection', title: 'Add selection to scratchpad', category: 'Terminal', keywords: 'notes selected lines', when: () => !!activeHandle()?.term.hasSelection(), run: () => appendTerminalSelection() },
+  { id: 'workspace.noteSelection', icon: NotebookText, title: 'Add selection to scratchpad', category: 'Terminal', keywords: 'notes selected lines', when: () => !!activeHandle()?.term.hasSelection(), run: () => appendTerminalSelection() },
   { id: 'terminal.copyAll', icon: Copy, title: 'Copy all terminal output', category: 'Terminal', keywords: 'screen buffer scrollback clipboard redacted', when: hasTerm, run: async () => {
     const handle = activeHandle()
     if (!handle) return
@@ -260,8 +260,8 @@ export const MENU_ACTIONS: Action[] = [
   } },
   { id: 'terminal.clear', icon: Eraser, title: 'Clear scrollback', category: 'Terminal', keywords: 'clear reset buffer history', when: hasTerm, run: () => activeHandle()?.clear?.() },
   // ------------------------------------------------------------ view
-  { id: 'pane.focusNext', title: 'Focus next pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(1) },
-  { id: 'pane.focusPrev', title: 'Focus previous pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(-1) },
+  { id: 'pane.focusNext', icon: ArrowRight, title: 'Focus next pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(1) },
+  { id: 'pane.focusPrev', icon: ArrowLeft, title: 'Focus previous pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(-1) },
   { id: 'view.theme.dark', title: 'Theme: dark', category: 'View', palette: false, run: setTheme('dark') },
   { id: 'view.theme.light', title: 'Theme: light', category: 'View', palette: false, run: setTheme('light') },
   { id: 'view.theme.contrast', icon: Contrast, title: 'Theme: high contrast', category: 'View', keywords: 'accessibility contrast', run: setTheme('contrast') },
@@ -313,6 +313,7 @@ export const MENU_ACTIONS: Action[] = [
   },
   {
     id: 'ai.explainSelection',
+    icon: MessageSquareText,
     title: 'Explain selection',
     category: 'Assistant',
     keywords: 'ai explain output selected',

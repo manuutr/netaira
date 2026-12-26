@@ -43,7 +43,7 @@ export function installExternalActions(): void {
       title: () => (useFiles.getState().open ? 'Hide the files panel' : 'Files (SFTP/SCP)…'),
       category: 'Sessions',
       icon: FolderOpen,
-      keywords: 'sftp scp files upload download transfer browse',
+      keywords: 'sftp scp files upload download transfer browser',
       // Mod+J: the bottom panel, as in VS Code and Zed (Ctrl+Shift+J / ⌘J); free of device keys.
       keys: ['Mod+J'],
       when: () => useFiles.getState().open || !!sshTab(),

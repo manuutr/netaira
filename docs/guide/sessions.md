@@ -19,7 +19,7 @@ The sidebar stays visible when you connect. **Open connections** lists your term
 - **Rename** inline with F2; **duplicate** from the context menu.
 - The tree is a single Tab stop: arrow keys move, Enter connects, Delete deletes (with a confirmation).
 
-Right-click a session for its menu: **Connect**, **Connect in split**, **Run a show command…**, **Edit…** and **Delete…**. **More** holds send to many devices, investigate across devices, back up, config history, rename, overrides, duplicate, favorite, tags and color. A folder's menu adds a new session or subfolder here, run on or send to the folder, back up the folder, schedule backups, import sessions here and overrides for the folder.
+Right-click a session for its menu: **Connect**, **Connect in split**, **Run a show command…**, **Edit…** and **Delete…**. **More** holds send to many devices, investigate across devices, back up config, config backups, rename, overrides, duplicate, favorite, tags and color. A folder's menu adds a new session or subfolder here, run on or send to the folder, back up the folder, schedule backups, import sessions here and overrides for the folder.
 
 ## Quick connect
 

@@ -62,6 +62,8 @@ export function EgressDialog(): React.JSX.Element {
   const [stats, setStats] = useState<EgressStats | null>(null)
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [q, setQ] = useState('')
+  /** The last read asked for everything and got nothing: said until another answer arrives. */
+  const [emptyLog, setEmptyLog] = useState(false)
   const [sel, setSel] = useState<number | null>(null)
   const [detail, setDetail] = useState<EgressDetail | null>(null)
   const [detailError, setDetailError] = useState<string | null>(null)
@@ -75,6 +77,7 @@ export function EgressDialog(): React.JSX.Element {
       if (n !== seq.current) return
       setRows(r.rows)
       setStats(s)
+      setEmptyLog(!r.rows.length && !search.trim())
       setLoad({ state: 'ready', payloadsSearched: r.payloadsSearched })
       setSel((cur) => (r.rows.some((x) => x.id === cur) ? cur : (r.rows[0]?.id ?? null)))
     } catch (e) {
@@ -168,7 +171,7 @@ export function EgressDialog(): React.JSX.Element {
           The vault is locked: only models, sessions and destinations were searched. Unlock to search payloads.
         </div>
       )}
-      {load.state === 'ready' && !rows.length && !searching ? (
+      {emptyLog && !searching && load.state !== 'error' ? (
         <EmptyState title="Nothing has been sent to a model yet." className="min-h-0 flex-1" />
       ) : (
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3">
