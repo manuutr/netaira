@@ -78,3 +78,45 @@ test('Clear scrollback under a long "@ai" question keeps the prompt, and forgets
   await expect.poll(saved).toContain('core-sw1#')
   expect(await saved()).not.toContain('Version')
 })
+
+test('a tab closed the instant its scrollback is cleared does not save the old history', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.locator('.xterm:visible').first().click()
+  await page.keyboard.type('show version\r')
+  await expect.poll(hop.termText).toMatch(/Version[\s\S]*core-sw1#\s*$/)
+  await page.keyboard.type('exit\r')
+  await expect(page.getByRole('button', { name: 'Reconnect' }).first()).toBeVisible()
+  const saved = () => page.evaluate(async () => {
+    const id = (await window.netaira.sessions.list()).sessions.find((s) => s.name === 'core-sw1')!.id
+    return (await window.netaira.scrollback.load(id))?.data ?? null
+  })
+  await page.keyboard.type('@ai why')
+  await expect.poll(hop.termText).toMatch(/@ai why\s*$/)
+  await page.locator('.xterm:visible').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'More', exact: true }).hover()
+  await expect(page.getByRole('menuitem', { name: 'Clear scrollback' })).toBeVisible()
+  await page.evaluate(() => {
+    const item = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find((e) => e.textContent!.includes('Clear scrollback'))!
+    item.click()
+    const close = [...document.querySelectorAll<HTMLElement>('button')].find((b) => b.getAttribute('aria-label') === 'Close' || b.textContent === 'Close')!
+    close.click()
+  })
+  await expect(page.locator('.xterm')).toHaveCount(0)
+  await page.waitForTimeout(300)
+  expect(await saved() ?? '').not.toContain('Version')
+})
+
+test('after a session has ended, "@ai" asks and Enter does not reconnect', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.locator('.xterm:visible').first().click()
+  await page.keyboard.type('exit\r')
+  // At once: Netaira's own closing line may still be on its way to the screen.
+  await expect(page.getByRole('button', { name: 'Reconnect' }).first()).toBeVisible()
+  await page.keyboard.type('@ai why did it end?')
+  await expect.poll(hop.termText).toMatch(/reconnect\.\s*\n@ai why did it end\?\s*$/)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('ai').getByText('why did it end?')).toBeVisible()
+  expect((await hop.termText()).match(/authenticated/g)).toHaveLength(1)
+})

@@ -6,6 +6,7 @@
 - Files keeps the height you gave it when the window changes, and its copy buttons stay in view on SCP devices.
 - `@ai` on a slow link leaves nothing at the prompt, and a log message in the middle of a question no longer runs into it.
 - **Clear scrollback** under a long `@ai` question keeps the prompt.
+- `@ai` works in a tab whose session has ended, instead of Enter reconnecting it.
 - Files dragged closed opens again at the height it had.
 
 ## 1.9.9 · 2026-12-25
