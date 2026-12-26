@@ -29,6 +29,7 @@ import { installCaret } from './caret'
 import { ConnectionStrip, reconnectTab } from './ConnectionStrip'
 import { ModemStrip } from '../files/modem'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
+import { LocalText } from './local-text'
 import { CommandHistory, InterfacePopover, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
 import { preservedCols } from './wide'
@@ -75,8 +76,6 @@ function accentHex(): string {
 
 /** How long a hidden terminal keeps its WebGL renderer before falling back to idle DOM rendering. */
 const GL_RELEASE_MS = 5_000
-/** A device's echo of a key can come this much later, and land on the "@ai" drawn here meanwhile. */
-const LATE_ECHO_MS = 5_000
 /** Pasted lines the pre-flight classifies (a long paste is still shown, the rest unchecked). */
 const MAX_PREFLIGHT = 500
 
@@ -146,6 +145,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   useEffect(() => {
     let disposed = false
     let removeCaret = () => {}
+    let localText: LocalText | null = null
     // Scrollback persistence: save when something changed, every 30 s and when the tab closes.
     let dirty = false
     /** The 30 s save: through the shared queue once the terminal is live (lib/save-queue). */
@@ -447,7 +447,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       term.onWriteParsed(() => ctl.written())
       setBlocks(ctl)
       const hl = new StreamHighlighter(
-        (s) => aroundLocal(s, () => writeWithAlerts(term, tab.tabId, s)),
+        (s) => local.output(() => writeWithAlerts(term, tab.tabId, s)),
         () => !raw.current && (sessionSettings(tab.sessionId)?.termHighlight ?? true),
         undefined,
         () => paintRules(sessionSettings(tab.sessionId)?.termHighlightSets)
@@ -456,22 +456,6 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // When the device last wrote, and when we last sent it a key (for the fresh-prompt check below).
       let lastKeyAt = 0
       let lastOutputAt = 0
-      // "@ai" is drawn here, not by the device, and an echo of the keys sent just before it (Ctrl+U, a
-      // leading space) can still be on its way: landing on top, it left a stray character once the
-      // question was erased. So the local text is lifted off, the output written, and the text drawn again.
-      let lifted = false
-      const aroundLocal = (out: string, write: () => void) => {
-        const text = ai.held + (ai.capture ?? '')
-        const fits = term.buffer.active.cursorX + text.length < term.cols // erasing does not cross a wrap
-        const lift = !!text && !lifted && activeRef.current && fits && performance.now() - lastKeyAt < LATE_ECHO_MS
-        if (lift) term.write('\b \b'.repeat(text.length))
-        write()
-        lifted ||= lift
-        // Not inside a control sequence whose rest is still to come.
-        if (!lifted || /\x1b(?:\[[0-9;?]*)?$/.test(out)) return
-        lifted = false
-        if (text) term.write(ai.color(text))
-      }
       let ac: TermAutocomplete | null = null
       terminals.set(tab.tabId, {
         term,
@@ -497,7 +481,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))
         return Number.isNaN(r) ? '\x1b[36m' : `\x1b[38;2;${r};${g};${b}m`
       }
-      const ai = new AiPrefix((s) => aiColor() + s + '\x1b[0m')
+      const ai = new AiPrefix()
+      const local = new LocalText(term, (s) => aiColor() + s + '\x1b[0m', () => showMention())
+      localText = local
+      term.onWriteParsed(() => local.parsed())
       /** Text before the cursor on its line. */
       const beforeCursor = () => {
         const b = term.buffer.active
@@ -517,7 +504,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         }
         const st = useUi.getState()
         const items = suggestMentions(a.query, { sessions: st.sessions, folders: st.folders })
-        mention = { start: a.start, query: a.query, items, index: 0 }
+        // Moved by output, not typed: the choice stays.
+        const index = mention?.start === a.start && mention.query === a.query ? mention.index : 0
+        mention = { start: a.start, query: a.query, items, index }
         const screen = term.element?.querySelector<HTMLElement>('.xterm-screen')
         const outer = host.current?.parentElement
         if (!screen || !outer || !term.cols || !term.rows) return
@@ -532,7 +521,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         const listHeight = Math.max(1, Math.min(items.length, 8)) * 28 + 36
         const below = sr.top - or.top + (b.cursorY + 1) * ch + 2 + listHeight <= or.height
         const pos: React.CSSProperties = below ? { position: 'absolute', left, top: sr.top - or.top + (b.cursorY + 1) * ch + 2 } : { position: 'absolute', left, bottom: or.bottom - (sr.top + b.cursorY * ch) + 2 }
-        setMentionView({ items, index: 0, pos })
+        setMentionView({ items, index, pos })
       }
       const moveMention = (index: number) => {
         if (!mention) return
@@ -555,9 +544,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           // Only trusted when the screen is current: device output after our last keystroke.
           atLineStart: () => lastOutputAt > lastKeyAt && isBarePrompt(before)
         })
-        // Lifted off just now: drawn again, as it then is, with the rest of the output.
-        if (o.echo && lifted) showMention()
-        else if (o.echo) term.write(o.echo, showMention)
+        if (o.echo) local.set(ai.held + (ai.capture ?? ''))
         else if (mention && ai.capture === null) showMention()
         if (o.send) {
           lastKeyAt = performance.now()
@@ -884,6 +871,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     return () => {
       disposed = true
       removeCaret()
+      localText?.dispose()
       autocomplete?.dispose()
       blockCtl?.dispose()
       srScheduler?.dispose()

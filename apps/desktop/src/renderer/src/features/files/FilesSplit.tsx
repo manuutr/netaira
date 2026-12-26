@@ -26,8 +26,22 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
     const want = Math.max(180, Math.min(panelSize('files', 300, 180, 640), room))
     if (Math.abs(p.getSize().inPixels - want) > 1) p.resize(want)
   }, [])
-  // Only a height someone sets is remembered, not what a small window leaves.
-  const save = () => savePanelSize('files', ref.current?.getSize().inPixels ?? 0, 180)
+  /** Keys whose new height cannot be read yet, and a fit that waits for them: it would undo them. */
+  const keyed = useRef({ now: 0, fit: false })
+  // Only a height someone sets is remembered: not what a small window leaves, nor a key that had no room.
+  const saveKeyed = () => {
+    const k = keyed.current
+    const before = ref.current?.getSize().inPixels ?? 0
+    k.now++
+    requestAnimationFrame(() => {
+      k.now--
+      const px = ref.current?.getSize().inPixels ?? 0
+      if (Math.abs(px - before) > 1) savePanelSize('files', px, 180)
+      if (k.now || !k.fit) return
+      k.fit = false
+      fit()
+    })
+  }
   const held = () => !!box.current?.querySelector(':scope > [data-separator="active"]')
   useEffect(() => {
     const el = box.current!
@@ -37,7 +51,11 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
       if (el.clientHeight === seen) return
       seen = el.clientHeight
       cancelAnimationFrame(due)
-      due = requestAnimationFrame(() => { if (!held()) fit() })
+      due = requestAnimationFrame(() => {
+        if (held()) return
+        if (keyed.current.now) keyed.current.fit = true
+        else fit()
+      })
     })
     watch.observe(el)
     const off = onPanelSizesReset(fit)
@@ -81,7 +99,7 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         panelSide="after"
         className={open ? handle : 'pointer-events-none h-0'}
         disabled={!open}
-        onKeyed={(toggled) => { if (!toggled) requestAnimationFrame(save) }}
+        onKeyed={(toggled) => { if (!toggled) saveKeyed() }}
         onCollapsedChange={() => {
           syncCollapse()
           if (!useFiles.getState().open) focusTerminal()
