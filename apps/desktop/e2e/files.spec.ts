@@ -428,6 +428,13 @@ test('the Files panel keeps the height chosen for it when the window changes', a
   expect(Math.abs((await saved())! - 500)).toBeLessThanOrEqual(3)
   await sizeWindow(app, page, 1400, 1000)
   await near(500)
+  // A key with no room to move into is not a choice either.
+  await sizeWindow(app, page, 1400, 600)
+  await expect.poll(height).toBeLessThan(400)
+  await page.getByRole('separator', { name: 'Resize files panel' }).press('ArrowUp')
+  await page.waitForTimeout(100)
+  await sizeWindow(app, page, 1400, 1000)
+  await near(500)
   // Closed and opened again, then a key: that height is remembered too.
   await page.getByRole('button', { name: 'Browse remote files' }).click()
   await page.getByRole('button', { name: 'Browse remote files' }).click()
@@ -435,6 +442,22 @@ test('the Files panel keeps the height chosen for it when the window changes', a
   await page.getByRole('separator', { name: 'Resize files panel' }).press('Shift+ArrowDown')
   await near(404)
   await expect.poll(async () => Math.abs((await saved())! - 404)).toBeLessThanOrEqual(3)
+  // A key in the first frames after the window changed still counts. It moves from the height of that
+  // moment, which the window's change has shifted a little.
+  for (const [frames, now, next] of [[0, 960, 500], [1, 1000, 404], [2, 960, 500], [3, 1000, 404]] as const) {
+    await page.evaluate(({ frames, key }) => {
+      const sep = document.querySelector<HTMLElement>('[aria-label="Resize files panel"]')!
+      sep.focus()
+      window.addEventListener('resize', async () => {
+        for (let i = 0; i < frames; i++) await new Promise((r) => requestAnimationFrame(r))
+        sep.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true, cancelable: true }))
+      }, { once: true })
+    }, { frames, key: frames % 2 ? 'ArrowDown' : 'ArrowUp' })
+    await sizeWindow(app, page, 1400, now)
+    await page.waitForTimeout(300)
+    expect(Math.abs((await height()) - next)).toBeLessThanOrEqual(45)
+    expect(Math.abs((await saved())! - (await height()))).toBeLessThanOrEqual(1)
+  }
   await page.evaluate(() => { localStorage.removeItem('hopline.panelSizes'); window.dispatchEvent(new Event('netaira:panel-sizes-reset')) })
   await near(300)
 })
