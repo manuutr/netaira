@@ -619,7 +619,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       })
       // Shortcuts that belong to the app, not the device.
       term.attachCustomKeyEventHandler((e) => {
-        if (e.type === 'keydown' && e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // R reconnects an ended session, but not inside a typed "@ai" question.
+        if (!ai.busy && e.type === 'keydown' && e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.altKey && !e.metaKey) {
           const live = useUi.getState().tabs.find((t) => t.tabId === tab.tabId)
           if (live && (live.state === 'down' || (live.state === 'reconnecting' && useSignals.getState()[tab.tabId]?.vitals?.retryAt))) {
             e.preventDefault()
