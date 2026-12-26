@@ -16,7 +16,8 @@ const slow = (hop: Netaira, channel: string, ms: number, only?: string, fail?: s
     const real = g.__real.get(o.channel)!
     map.set(o.channel, async (...a) => {
       if (o.only && !JSON.stringify(a.slice(1)).includes(o.only)) return real(...a)
-      await new Promise((r) => setTimeout(r, o.ms))
+      // Not even a tick when 0: after a reload the page that asked is gone, and main refuses it.
+      if (o.ms) await new Promise((r) => setTimeout(r, o.ms))
       if (o.fail) throw new Error(o.fail)
       return real(...a)
     })

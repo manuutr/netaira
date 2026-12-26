@@ -259,7 +259,7 @@ export const useUi = create<UiState>((set, get) => {
           window.netaira.vault.status()
         ])
         // Something was saved here while this was read: the answer may be from before it. Read again.
-        if (again && get().sessions !== before) return void get().load(true)
+        if (again && get().sessions !== before) return get().load(true)
         // Sorted once, here: the switcher, the palette and the device pickers list them as they come.
         folders.sort((a, b) => a.sort - b.sort || byName(a, b))
         sessions.sort(byName)

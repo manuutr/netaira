@@ -8,7 +8,7 @@
 - **Connect** from a session's menu puts the keyboard on the device, also when no password is asked.
 - After **Tab** then **?** on a slow link, the hints keep the words the device listed.
 - Folder sync sends notes edited in the device panel at once; they waited for the next other change.
-- With two windows open, each shows what the other changed, and notes typed in both are never replaced without asking.
+- With two windows open, each shows what the other changed, and notes typed in the device panel of both are never replaced without asking.
 - Device notes are never saved over another session's: switching tabs right after typing could do that. What was typed is saved on the way out, and kept if saving fails.
 - Files shows the folder you are in, also when a new folder, a rename or a delete in another one finishes late.
 - Port forwarding stays closed when you close it while a forward is starting.

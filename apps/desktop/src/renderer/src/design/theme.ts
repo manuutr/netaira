@@ -60,7 +60,12 @@ export function applyMotion(reduce: boolean): void {
   if (reduce) finishLayoutMotion()
 }
 
+/** The theme this window shows (the stored one is shared by all windows). */
+let applied: ThemePref | null = null
+export const appliedTheme = (): ThemePref | null => applied
+
 export function applyTheme(pref: ThemePref, animate = true): void {
+  applied = pref
   localStorage.setItem(KEY, pref)
   const theme = resolve(pref)
   const root = document.documentElement
