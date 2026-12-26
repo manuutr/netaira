@@ -279,3 +279,31 @@ test('after a reset, Enter opens Aira at the default beside the device panel', a
   await page.getByRole('separator', { name: DIVIDER.ai }).press('Enter')
   await near(page, 'ai', 380)
 })
+
+test('a window snapped narrow keeps the sessions beside a wide Aira, and both come back', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1900, { ai: true }, { sidebar: 260, ai: 720 })
+  await near(page, 'ai', 720)
+  for (let i = 0; i < 2; i++) {
+    await nudge(app, page, 1000)
+    await near(page, 'sidebar', 180)
+    await near(page, 'ai', 300)
+    await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'true')
+    await nudge(app, page, 1900)
+    await near(page, 'sidebar', 260)
+    await near(page, 'ai', 720)
+  }
+})
+
+test('a window snapped narrow keeps a wide device panel', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1900, { device: true }, { sidebar: 480, device: 640 })
+  await near(page, 'device', 640)
+  await nudge(app, page, 1000)
+  await near(page, 'sidebar', 189)
+  await expect.poll(() => px(page, 'column')).toBeGreaterThan(495)
+  await expect.poll(() => px(page, 'device')).toBeGreaterThanOrEqual(260)
+  await nudge(app, page, 1900)
+  await near(page, 'device', 640)
+  await near(page, 'sidebar', 480)
+})

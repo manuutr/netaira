@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { closeSidePanel, fitSidePanels, openSidePanel, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel } from '../../lib/panel-sizes'
+import { closeSidePanel, closedByWindow, fitSidePanels, openSidePanel, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel } from '../../lib/panel-sizes'
 import { DevicePanel } from './DevicePanel'
 import { useUi } from '../../store'
 import { forgetTab, useDevice } from './store'
@@ -54,7 +54,8 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
           const isOpen = size.inPixels > 0
-          if (isOpen !== useDevice.getState().open) useDevice.setState({ open: isOpen })
+          if (isOpen === useDevice.getState().open || (!isOpen && closedByWindow('device'))) return
+          useDevice.setState({ open: isOpen })
         }}
       >
         {open && <DevicePanel />}

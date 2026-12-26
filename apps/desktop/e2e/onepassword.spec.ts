@@ -96,7 +96,7 @@ test('a profile reads its password from 1Password at connect time; the value nev
   await page.getByRole('button', { name: 'Close', exact: true }).last().click()
 
   // A session with the profile: main reads the password when it connects (first binding confirmed by the fixture's dialog stub).
-  await page.getByRole('button', { name: 'New session' }).click()
+  await page.getByRole('button', { name: 'New session', exact: true }).click()
   const s = page.getByRole('dialog', { name: 'New session' })
   await s.getByPlaceholder('core-sw1').fill('op-sw')
   await s.getByPlaceholder('10.0.0.1 or hostname').fill('127.0.0.1')
@@ -154,7 +154,7 @@ test('a reference 1Password does not know leaves the tab down with why; fixing i
   await expect(dlg).toBeHidden()
   await page.getByRole('button', { name: 'Close', exact: true }).last().click()
 
-  await page.getByRole('button', { name: 'New session' }).click()
+  await page.getByRole('button', { name: 'New session', exact: true }).click()
   const s = page.getByRole('dialog', { name: 'New session' })
   await s.getByPlaceholder('core-sw1').fill('wrong-sw')
   await s.getByPlaceholder('10.0.0.1 or hostname').fill('127.0.0.1')

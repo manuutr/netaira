@@ -49,6 +49,11 @@ let draggedShut: Side | null = null
 let pressing = false
 /** Asked to open while a divider was held: opened when it is let go. */
 const waiting = new Set<Side>()
+/** The window's width as last seen, and the fit due for it. */
+let seen = 0
+let fitDue = 0
+/** Closed by the library when the window narrowed at once (a snap): opened again by that fit. */
+const shutByWindow = new Set<Side>()
 
 /** A panel beside the terminals. Its `Divider` carries the same `side`. */
 export function sidePanel(id: Side, ref: SidePanel, fallback: number, min: number, max: number): () => void {
@@ -99,9 +104,20 @@ export function openSidePanel(id: Side): void {
   if (!isOpen(id) || Math.abs(width(id) - px) > 1) s.ref.current.resize(px)
 }
 
+/**
+ * A panel reports itself closed: true when only the window's new size did it, which is not a wish to
+ * close it. It opens again with the fit that follows.
+ */
+export function closedByWindow(id: Side): boolean {
+  if (!box || held || isOpen(id) || (!fitDue && box.clientWidth === seen)) return false
+  shutByWindow.add(id)
+  return true
+}
+
 /** Closes a side panel; the others take back the width they gave up for it. */
 export function closeSidePanel(id: Side): void {
   waiting.delete(id)
+  shutByWindow.delete(id)
   const p = sides.get(id)?.ref.current
   if (p && !p.isCollapsed()) p.collapse()
   fitSidePanels()
@@ -167,14 +183,19 @@ export function resetSidePanel(id: Side): void {
  */
 export function watchSidePanels(el: HTMLElement): () => void {
   box = el
-  let last = 0
-  let frame = 0
+  seen = 0
   const watch = new ResizeObserver(() => {
-    if (el.clientWidth === last) return
-    last = el.clientWidth
-    cancelAnimationFrame(frame)
+    if (el.clientWidth === seen) return
+    seen = el.clientWidth
+    cancelAnimationFrame(fitDue)
     // A frame later: the panels take the new window size first, and report their old share until then.
-    frame = requestAnimationFrame(() => fitSidePanels())
+    fitDue = requestAnimationFrame(() => {
+      fitDue = 0
+      const shut = [...sides].filter(([id]) => shutByWindow.has(id) && !isOpen(id))
+      shutByWindow.clear()
+      if (shut.length && !held) fit([...sides].filter(([id]) => isOpen(id)).concat(shut))
+      else fitSidePanels()
+    })
   })
   watch.observe(el)
   // The library marks the divider held, also when it was taken a few pixels beside its line.
@@ -204,7 +225,7 @@ export function watchSidePanels(el: HTMLElement): () => void {
   for (const t of presses) window.addEventListener(t, press, true)
   hold.observe(el, { subtree: true, attributes: true, attributeFilter: ['data-separator'] })
   const off = onPanelSizesReset(releaseSqueeze)
-  return () => { box = held = null; watch.disconnect(); hold.disconnect(); cancelAnimationFrame(frame); for (const t of presses) window.removeEventListener(t, press, true); off() }
+  return () => { box = held = null; watch.disconnect(); hold.disconnect(); cancelAnimationFrame(fitDue); fitDue = 0; for (const t of presses) window.removeEventListener(t, press, true); off() }
 }
 
 /** Remember an open panel's size (a collapsed panel keeps the size it had). */

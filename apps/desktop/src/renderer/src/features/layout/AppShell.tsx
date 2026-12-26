@@ -29,7 +29,7 @@ import { useUi } from '../../store'
 import { cn } from '../../design'
 import { useToastObstacle } from '../../lib/toast-avoid'
 import { Divider } from '../../design/Divider'
-import { closeSidePanel, fitSidePanels, openSidePanel, panelSize, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel, watchSidePanels } from '../../lib/panel-sizes'
+import { closeSidePanel, closedByWindow, fitSidePanels, openSidePanel, panelSize, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel, watchSidePanels } from '../../lib/panel-sizes'
 import { installBuiltinActions } from '../actions/builtin'
 import { ShortcutSheet } from '../actions/ShortcutSheet'
 import { ButtonBar } from '../snippets/ButtonBar'
@@ -106,6 +106,7 @@ export function AppShell(): React.JSX.Element {
     const open = !p.isCollapsed()
     const key = which === 'sidebar' ? 'sidebarOpen' : 'aiOpen'
     if (open === shown.current[which] || open === useUi.getState()[key]) return
+    if (!open && closedByWindow(which)) return
     shown.current[which] = open
     useUi.getState().set({ [key]: open })
   }
