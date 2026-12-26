@@ -15,7 +15,7 @@ import { useBlocks } from '../blocks/store'
  * Mod+click on an interface (round 3): a small popover at the pointer, not a centred dialog. The
  * name, its full form when abbreviated, and what to do with it; Esc or a click away closes it.
  */
-export function InterfacePopover({ target, term, at, close, ask }: { target: NetworkTarget; term: Terminal; at: { x: number; y: number }; close(): void; ask(text: string): void }) {
+export function InterfacePopover({ target, term, insert, at, close, ask }: { target: NetworkTarget; term: Terminal; insert(command: string): void; at: { x: number; y: number }; close(): void; ask(text: string): void }) {
   const full = expandInterface(target.text)
   const name = full ?? target.text
   const command = 'show running-config interface ' + target.text
@@ -32,7 +32,7 @@ export function InterfacePopover({ target, term, at, close, ask }: { target: Net
         <div className={cn(dataText, 'text-sm text-fg')}>{target.text}{full && <span className="text-fg-muted"> · {full}</span>}</div>
         <div className="flex flex-wrap gap-1.5">
           <Button size="sm" onClick={() => { void writeClipboard(name); done() }}>{full ? 'Copy full name' : 'Copy'}</Button>
-          <Button size="sm" variant="secondary" onClick={() => { term.paste(command); done() }}>Insert show run</Button>
+          <Button size="sm" variant="secondary" onClick={() => { insert(command); done() }}>Insert show run</Button>
           <Button size="sm" variant="ghost" onClick={() => { ask(target.text); close() }}>Ask Aira</Button>
         </div>
       </PopoverContent>
@@ -40,13 +40,13 @@ export function InterfacePopover({ target, term, at, close, ask }: { target: Net
   )
 }
 
-export function TargetDialog({ target, term, close, ask }: { target: NetworkTarget; term: Terminal; close(): void; ask(text: string): void }) {
+export function TargetDialog({ target, insert, close, ask }: { target: NetworkTarget; insert(command: string): void; close(): void; ask(text: string): void }) {
   const command = target.kind === 'address' ? 'ping ' + target.text.split('/')[0] : 'show running-config interface ' + target.text
   // An abbreviated interface (Gi1/0/3) also offers its full name (GigabitEthernet1/0/3).
   const full = target.kind === 'interface' ? expandInterface(target.text) : null
   return <Dialog open title={target.text} description={full ?? undefined} onOpenChange={(open) => { if (!open) close() }}>
     <div className="flex flex-wrap gap-2">
-      <Button onClick={() => { term.paste(command); close() }}>Insert {command}</Button>
+      <Button onClick={() => { insert(command); close() }}>Insert {command}</Button>
       <Button variant="secondary" onClick={() => { void writeClipboard(target.text); close() }}>Copy</Button>
       {full && <Button variant="secondary" onClick={() => { void writeClipboard(full); close() }}>Copy full name</Button>}
       <Button variant="secondary" onClick={() => { ask(target.text); close() }}>Ask Aira</Button>

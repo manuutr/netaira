@@ -339,7 +339,7 @@ export function CommandPalette(): React.JSX.Element | null {
               {mode === 'all' && history.length > 0 && <Command.Group heading="Recent device commands" className={group}>
                 {history.map((h, i) => <Item key={h.id + i} value={`device command ${h.command} ${h.name} ${i}`} icon={<ChevronRight />} onSelect={run(() => {
                   useUi.getState().activate(h.id)
-                  terminals.get(h.id)?.term.paste(h.command)
+                  terminals.get(h.id)?.paste?.(h.command)
                 })}><span className="font-mono">{h.command}</span> <span className="ml-2 text-xs text-fg-subtle">{h.name} · Insert</span></Item>)}
               </Command.Group>}
               {mode === 'commands' && (

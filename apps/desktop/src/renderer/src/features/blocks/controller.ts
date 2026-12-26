@@ -214,6 +214,7 @@ export class BlockController {
 
   /** Re-run through main's guard: a read runs (executor, audited); anything else is typed without Enter. */
   async rerun(b: Block): Promise<void> {
+    if (useUi.getState().tabs.find((t) => t.tabId === this.tabId)?.state === 'down') return void toast('Nothing was run', { description: 'This session has ended. Reconnect, then run it again.' })
     // The new run lands at the live prompt: that is where the user is now.
     useBlocks.getState().select(this.tabId, null)
     try {
