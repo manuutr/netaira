@@ -6,7 +6,7 @@ import { blockOutput, BlockTracker, type Block } from '../../lib/blocks'
 import { writeClipboard } from '../../lib/clipboard'
 import { copyTicketReport, outputExcerpt, scrubTerminalText } from '../../lib/command-evidence'
 import { platformLabel } from '../../lib/platforms'
-import { notifyError } from '../../lib/connect'
+import { notConnected, notifyError } from '../../lib/connect'
 import { hasTemplate, parseInWorker } from '../../lib/parse-client'
 import { probeKind, readProbe } from '@netaira/parsers/probe'
 import { parseHistory, ParseHistory } from '../../lib/table'
@@ -214,7 +214,7 @@ export class BlockController {
 
   /** Re-run through main's guard: a read runs (executor, audited); anything else is typed without Enter. */
   async rerun(b: Block): Promise<void> {
-    if (useUi.getState().tabs.find((t) => t.tabId === this.tabId)?.state === 'down') return void toast('Nothing was run', { description: 'This session has ended. Reconnect, then run it again.' })
+    if (useUi.getState().tabs.find((t) => t.tabId === this.tabId)?.state !== 'connected') return void toast('Nothing was run', { description: notConnected(this.tabId, 'run it') })
     // The new run lands at the live prompt: that is where the user is now.
     useBlocks.getState().select(this.tabId, null)
     try {

@@ -33,7 +33,8 @@ test('an ended session: the menu offers only what works, and a paste says why it
   await expect(page.getByRole('dialog')).toHaveCount(0)
   // Into a question it still goes: that is Netaira's own text.
   await page.locator('.xterm:visible').first().click()
-  await page.keyboard.type('@ai why ')
+  await page.keyboard.type('@ai')
+  await paste(' why ')
   await paste('did it drop')
   await expect.poll(hop.termText).toMatch(/@ai why did it drop\s*$/)
   await page.keyboard.press('Escape')
@@ -74,4 +75,35 @@ test('a session that ends while the paste question is open does not reconnect an
   await ask.getByRole('button', { name: 'Paste', exact: true }).click()
   await expect(page.getByText('Nothing was pasted').first()).toBeVisible()
   expect((await hop.termText()).match(/authenticated/g)).toHaveLength(1)
+})
+
+test('while the link is down: a paste says so, and a question typed meanwhile is still there afterwards', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.locator('.xterm:visible').first().click()
+  await page.keyboard.type('show version\r')
+  await expect.poll(hop.termText).toMatch(/Version[\s\S]*core-sw1#\s*$/)
+  hop.sims.ios.faults.refuse(6_000)
+  hop.sims.ios.faults.drop('close')
+  const strip = page.locator('[data-connection-strip]')
+  await expect(strip).toContainText(/Reconnecting in \d+s/)
+
+  const clip = (text: string) => page.evaluate((t) => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set(t), text)
+  await clip('show clock\nshow version\n')
+  await page.locator('.xterm:visible').first().click({ button: 'right', position: { x: 300, y: 200 } })
+  await expect(page.getByRole('menuitem', { name: 'Copy command' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Re-run' })).toHaveCount(0)
+  await page.getByRole('menuitem', { name: 'Paste', exact: true }).click()
+  await expect(page.getByText('This session is still reconnecting. Once it is connected, paste again.').first()).toBeVisible()
+  await expect(page.getByRole('menu')).toHaveCount(0)
+
+  await page.locator('.xterm:visible').first().click()
+  await page.keyboard.type('@ai why did the Router drop')
+  await expect.poll(hop.termText).toMatch(/Reconnecting…\s*\n\s*@ai why did the Router drop\s*$/)
+  await expect(strip).toContainText('Authenticated as admin', { timeout: 30_000 })
+  // It moved on to the new prompt, whole; Enter asks and the prompt is clean.
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s?@ai why did the Router drop\s*$/)
+  await page.keyboard.press('Enter')
+  await expect(page.getByTestId('ai').getByText('why did the Router drop')).toBeVisible()
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
 })

@@ -16,7 +16,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, cn, Input, Tooltip } from '../../design'
 import { ContextItem, MenuCheckboxItem, MenuChevron, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
 import { trySplit } from '../actions/builtin'
-import { notifyError } from '../../lib/connect'
+import { notConnected, notifyError } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
 import { AiPrefix, isBarePrompt, isSecretPrompt } from '../../lib/aiprefix'
 import { readClipboard, writeClipboard } from '../../lib/clipboard'
@@ -147,9 +147,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     let disposed = false
     let removeCaret = () => {}
     let localText: LocalText | null = null
-    /** An "@ai" question is being typed. */
-    let asking = () => false
-    const ended = () => useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state === 'down'
+    /** `text` goes into an "@ai" question, typed already or its own. */
+    let asking = (_text: string) => false
+    /** Nothing typed or pasted reaches a device now: the host drops it. */
+    const offline = () => useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state !== 'connected'
     // Scrollback persistence: save when something changed, every 30 s and when the tab closes.
     let dirty = false
     /** The 30 s save: through the shared queue once the terminal is live (lib/save-queue). */
@@ -501,7 +502,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const ai = new AiPrefix()
       const local = new LocalText(term, (s) => aiColor() + s + '\x1b[0m', () => showMention())
       localText = local
-      asking = () => ai.capture !== null
+      asking = (text) => ai.capture !== null || /^ *@ai /.test(ai.held + text)
       term.onWriteParsed(() => local.parsed())
       /** Text before the cursor on its line. */
       const beforeCursor = () => {
@@ -556,8 +557,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       let swallow: string | null = null
       const input = (d: string) => {
         const before = beforeCursor()
-        // Ended: what stands there is Netaira's own "Press Enter to reconnect", nothing typed.
-        if (!ai.busy && ended()) ai.line = ''
+        // Not connected: what stands there is Netaira's own ("Press Enter to reconnect"), nothing typed.
+        if (!ai.busy && offline()) ai.line = ''
         const lineBefore = ai.busy ? null : ai.line
         const o = ai.input(d, {
           mayHold: !isSecretPrompt(before),
@@ -762,10 +763,10 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     const paste = (text: string, o?: { confirm?: boolean }) => {
       if (!text) return
       const lines = pasteLines(text)
-      // Ended: there is no device to take it. An "@ai" question, one line, is Netaira's own and still can.
+      // No device to take it. An "@ai" question, one line, is Netaira's own and still can.
       const lost = () => {
-        if (!ended() || (lines.length < 2 && (asking() || /^ *@ai /.test(text)))) return false
-        toast('Nothing was pasted', { description: 'This session has ended. Reconnect, then paste again.' })
+        if (!offline() || (lines.length < 2 && asking(text))) return false
+        toast('Nothing was pasted', { description: notConnected(tab.tabId, 'paste') })
         return true
       }
       if (lost()) return
@@ -1045,8 +1046,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
               </>
             )}
             <ContextItem label="Paste" keys="Mod+V" onSelect={() => void pasteFromMenu()} />
-            {/* Nothing to send to in a session that has ended. */}
-            {tab.state !== 'down' && <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />}
+            {/* Nothing to send to while not connected. */}
+            {tab.state === 'connected' && <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />}
             <ContextItem label="Select all" keys={sc('edit.selectAll')} onSelect={() => termRef.current?.selectAll()} />
             <ContextItem label="Find…" keys={sc('terminal.find') ?? 'Mod+F'} onSelect={() => setFindOpen(true)} />
             {blocks && menuBlock && (
@@ -1057,7 +1058,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <ContextItem label="Copy command" keys={sc('blocks.copyCommand')} onSelect={() => void blocks.copyCommand(menuBlock)} />
                 {!hasSelection && <ContextItem label="Copy as config" keys={sc('blocks.copyConfig')} onSelect={() => void blocks.copyAsConfig(menuBlock)} />}
                 {useBlocks.getState().parsed[tab.tabId]?.[menuBlock.id] && <ContextItem label="Show as table" keys={sc('blocks.table')} onSelect={() => blocks.openTable(menuBlock)} />}
-                {tab.state !== 'down' && <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />}
+                {tab.state === 'connected' && <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />}
                 <ContextItem label="Ask Aira about this block" onSelect={() => blocks.ask(menuBlock)} />
               </>
             )}
