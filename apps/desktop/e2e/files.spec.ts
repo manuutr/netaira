@@ -402,5 +402,39 @@ test('SCP device: the copy buttons are in view, also after the window got smalle
   await sizeWindow(app, page, 1373, 811)
   await expect(copy).toBeInViewport({ ratio: 1 })
   await expect(panel.getByRole('button', { name: 'Download', exact: true })).toBeInViewport({ ratio: 1 })
-  if (process.env['NETAIRA_SHOTS']) await page.waitForTimeout(600).then(() => page.screenshot({ path: join(process.env['NETAIRA_SHOTS']!, 'scp-form.png') }))
+  // Much smaller: Files keeps its height, the terminal gives way.
+  await sizeWindow(app, page, 1009, 667)
+  await expect(copy).toBeInViewport({ ratio: 1 })
+})
+
+test('the Files panel keeps the height chosen for it when the window changes', async ({ hop }) => {
+  const { app, page } = hop
+  const height = () => page.locator('#files').evaluate((e) => Math.round(e.getBoundingClientRect().height))
+  const near = (want: number) => expect.poll(async () => Math.abs((await height()) - want)).toBeLessThanOrEqual(3)
+  const saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('hopline.panelSizes') ?? '{}') as Record<string, number>).files)
+  await sizeWindow(app, page, 1400, 1000)
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await near(300)
+  const b = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(b.x + 200, b.y)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 200, b.y - 200, { steps: 6 })
+  await page.mouse.up()
+  await near(500)
+  // A small window leaves less; the terminal keeps its least, and the chosen height stays saved.
+  await sizeWindow(app, page, 1400, 600)
+  await expect.poll(height).toBeLessThan(400)
+  expect(Math.abs((await saved())! - 500)).toBeLessThanOrEqual(3)
+  await sizeWindow(app, page, 1400, 1000)
+  await near(500)
+  // Closed and opened again, then a key: that height is remembered too.
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await near(500)
+  await page.getByRole('separator', { name: 'Resize files panel' }).press('Shift+ArrowDown')
+  await near(404)
+  await expect.poll(async () => Math.abs((await saved())! - 404)).toBeLessThanOrEqual(3)
+  await page.evaluate(() => { localStorage.removeItem('hopline.panelSizes'); window.dispatchEvent(new Event('netaira:panel-sizes-reset')) })
+  await near(300)
 })

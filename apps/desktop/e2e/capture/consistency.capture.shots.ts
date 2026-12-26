@@ -8,7 +8,7 @@ import { setTheme } from '../support/axe'
  * Every dialog, settings page and panel in dark and light, with a metrics.json of the control sizes,
  * where the focus landed and which text is cut with no tooltip. For consistency rounds: run it before
  * and after, and compare. Not part of the e2e suite.
- *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] [SWEEP_SIZE=900x600] [SWEEP_LONG=1] [SWEEP_THEMES=dark,contrast] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
+ *   SWEEP_OUT=/tmp/sweep [SWEEP_GLASS=1] [SWEEP_SIZE=900x600] [SWEEP_SHRINK=1009x667] [SWEEP_LONG=1] [SWEEP_THEMES=dark,contrast] npx playwright test -c e2e/capture/playwright.capture.config.ts consistency
  */
 const OUT = process.env['SWEEP_OUT'] ?? join(__dirname, '../../test-results/consistency')
 mkdirSync(OUT, { recursive: true })
@@ -91,8 +91,13 @@ async function measure(page: Page, name: string) {
   rows.push({ name, ...m })
   writeFileSync(`${OUT}/metrics.json`, JSON.stringify(rows, null, 1))
 }
+/** SWEEP_SHRINK: each screen opens at the sweep's size and is looked at in this smaller window. */
+const wxh = (v: string | undefined) => { const m = /^(\d+)x(\d+)$/.exec(v ?? ''); return m && { width: Number(m[1]), height: Number(m[2]) } }
+const SHRINK = wxh(process.env['SWEEP_SHRINK'])
 async function shot(page: Page, name: string) {
   await page.waitForTimeout(450)
+  const full = page.viewportSize()
+  if (SHRINK) await page.setViewportSize(SHRINK).then(() => page.waitForTimeout(400))
   await measure(page, name).catch((e) => console.log('measure', name, String(e)))
   for (const t of (process.env['SWEEP_THEMES'] ?? 'dark,light').split(',') as Parameters<typeof setTheme>[1][]) {
     await setTheme(page, t)
@@ -100,6 +105,7 @@ async function shot(page: Page, name: string) {
     await page.screenshot({ path: `${OUT}/${name}-${t}.png` })
   }
   await setTheme(page, 'dark')
+  if (SHRINK && full) await page.setViewportSize(full).then(() => page.waitForTimeout(300))
 }
 async function run(page: Page, title: string) {
   await page.keyboard.press(`${MOD}+K`)
@@ -120,8 +126,8 @@ async function clear(page: Page) {
 test('consistency sweep', async ({ hop }) => {
   test.setTimeout(900_000)
   const { page } = hop
-  const size = /^(\d+)x(\d+)$/.exec(process.env['SWEEP_SIZE'] ?? '')
-  if (size) await sizeWindow(hop.app, page, Number(size[1]), Number(size[2]))
+  const size = wxh(process.env['SWEEP_SIZE'])
+  if (size) await sizeWindow(hop.app, page, size.width, size.height)
   // SWEEP_LONG: the names real inventories have (an FQDN, IPv6, nested folders, many tags).
   if (process.env['SWEEP_LONG']) {
     await page.evaluate(async (name) => {
