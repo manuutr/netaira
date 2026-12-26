@@ -323,7 +323,7 @@ export class Repo {
   /** Drag and drop: move sessions and folders into `folderId` (null: top level), all or nothing. */
   moveMany(items: { sessionIds: string[]; folderIds: string[] }, folderId: string | null): void {
     this.db.transaction(() => {
-      if (folderId !== null && !this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(folderId)) throw new Error('unknown folder')
+      if (folderId !== null && !this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(folderId)) throw new Error('That folder no longer exists.')
       for (const f of items.folderIds) {
         if (this.isWithin(folderId, f)) throw new Error('A folder cannot move into itself')
       }
@@ -346,8 +346,8 @@ export class Repo {
 
   bulkUpdate(ids: string[], patch: SessionPatch): Session[] {
     const out = this.db.transaction(() => {
-      if (patch.folderId && !this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(patch.folderId)) throw new Error('unknown folder')
-      if (patch.credentialId && !this.db.prepare('SELECT 1 FROM credentials WHERE id = ?').get(patch.credentialId)) throw new Error('unknown credential')
+      if (patch.folderId && !this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(patch.folderId)) throw new Error('That folder no longer exists.')
+      if (patch.credentialId && !this.db.prepare('SELECT 1 FROM credentials WHERE id = ?').get(patch.credentialId)) throw new Error('That credential profile no longer exists.')
       const now = Date.now()
       const add = normalizeTags(patch.addTags ?? [])
       const remove = new Set(normalizeTags(patch.removeTags ?? []))

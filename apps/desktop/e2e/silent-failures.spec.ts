@@ -79,3 +79,23 @@ test('Controllers: a list that cannot be read says so and can be read again', as
   await alert.getByRole('button', { name: 'Try again' }).click()
   await expect(alert).toHaveCount(0)
 })
+
+test('a session deleted before its tab opens is said in plain words', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await hop.app.evaluate(({ ipcMain }) => {
+    const map = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+    const real = map.get('term:open')!
+    map.set('term:open', async (e, req) => real(e, { ...(req as object), sessionId: 'deleted-meanwhile' }))
+  })
+  await page.getByText('core-sw1', { exact: true }).first().dblclick()
+  const strip = page.locator('[data-connection-strip]')
+  await expect(strip).toContainText('This session no longer exists.')
+  await expect(strip).toHaveAttribute('role', 'status')
+  // Said once: no notice repeats what the strip shows. Asked again, Reconnect does answer.
+  const notices = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem')
+  await page.waitForTimeout(500)
+  await expect(notices).toHaveCount(0)
+  await page.getByRole('button', { name: /^Reconnect/ }).first().click()
+  await expect(notices.filter({ hasText: 'Could not reconnect to core-sw1' })).toBeVisible()
+})

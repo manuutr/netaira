@@ -766,7 +766,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           throw e
         }
       }
-      await open().catch((e) => notifyError(`Could not open ${tab.title}`, e))
+      // On screen, the strip over the terminal says it already.
+      await open().catch((e) => { if (!activeRef.current) notifyError(`Could not open ${tab.title}`, e) })
     })
 
     const paste = (text: string, o?: { confirm?: boolean }) => {
