@@ -3,7 +3,7 @@ import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, 
 import { useEffect, useRef, useState } from 'react'
 import { useListTop } from '../../lib/use-list-top'
 import { MoreRows } from '../../design/MoreRows'
-import { findable, HOST_START, MAX_ROWS, NAMED, ranked, sessionScore } from '../../lib/session-rank'
+import { EXACT, findable, MAX_ROWS, ranked, sessionScore } from '../../lib/session-rank'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
@@ -72,8 +72,10 @@ export function Launcher({
   // first-run steps, P2-10).
   const found = q.trim() ? ranked(sessions.map((s) => ({ row: s, score: sessionScore(q, { ...findable(s), rest: [s.platform, s.protocol, folderPath(folders, s.folderId), ...(s.tags ?? [])] }) }))) : null
   const listed = found ? found.slice(0, MAX_ROWS).map((r) => r.row) : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
-  // The start of a saved host name is that device; the start of an address may be another one.
-  const savedFirst = (found?.[0]?.score ?? 0) >= (quick && /[a-z]/i.test(quick.host) && !quick.host.includes(':') ? HOST_START : NAMED)
+  // A whole address connects as typed, unless it is a saved one's, or the first labels of its name
+  // ("r1.lima" of r1.lima.example.net): 10.0.0.1 must not open 10.0.0.10.
+  const top = found?.[0]
+  const savedFirst = !!top && (top.score >= EXACT || [top.row.name, top.row.host].some((n) => n.toLowerCase().startsWith(`${q.trim().toLowerCase()}.`)))
   const sessionRows = listed.length > 0 && (
     <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
       {listed.map((s) => {

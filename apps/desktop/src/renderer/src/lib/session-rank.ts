@@ -9,6 +9,9 @@ export const NAMED = 0.6
 /** Written as an address: digits with a dot or a colon, an IPv6 address, or user@host. */
 const ADDRESS = /^\d+[.:][\d.:/]*$|^[\da-f]*:[\da-f:.]*$|@/
 
+/** The exact address scores this, the exact name 1. */
+export const EXACT = 0.97
+
 export interface Findable {
   /** What the row is called: the tab's title and the session's name. */
   names: readonly string[]
@@ -28,7 +31,7 @@ export const findable = (s: Session | undefined, title?: string): Findable => ({
 export const loose = (text: string, typed: string, rest: readonly string[] = []): number => defaultFilter?.(text, typed, [...rest]) ?? 0
 
 /** The start of an address, or of its host after user@, scores at least this. */
-export const HOST_START = 0.57
+const HOST_START = 0.57
 
 /** How well part of an address, as written, answers `q` (0: not in it): its start, a later octet or label, anywhere; whole octets first. */
 function hostScore(host: string, q: string): number {
@@ -49,7 +52,7 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
   const q = typed.trim().toLowerCase()
   if (!q) return 1
   const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
-  if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return 0.97
+  if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return EXACT
   if (named) return named
   // An address matches only as it is written, never digit by digit: one that isn't saved finds nothing,
   // so Enter can't open an unrelated device for it. Other words match loosely ("lima 10.20").

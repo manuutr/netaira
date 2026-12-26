@@ -147,3 +147,29 @@ test('From Go to session straight to the palette: what is typed stays in the pal
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
 })
+
+test('An empty pane connects to a whole address as typed, not to a saved one that begins with it', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(async () => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id: _id, ...rest } = sessions.find((s) => s.name === 'core-sw1')!
+    for (const [name, host] of [['10.77.0.10', '10.77.0.10'], ['sw9.lab.network', '10.77.0.20'], ['r1', 'r1.lima.example.net'], ['wan', '10.77.0.30']] as const)
+      await window.netaira.sessions.save({ ...rest, name, host })
+  })
+  await page.reload()
+  await waitForWorkspace(page)
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('>split right')
+  await page.keyboard.press('Enter')
+  const pane = page.locator('[data-launcher]').last()
+  const field = pane.getByRole('combobox')
+  const chosen = pane.locator('[cmdk-item][data-selected=true]')
+  for (const [typed, first] of [
+    ['10.77.0.1', /^Connect to/], ['sw9.lab.net', /^Connect to/], ['admin@sw9.lab.net', /^Connect to/], ['10.77.0.1:23', /^Connect to/],
+    ['10.77.0.10', /^10\.77\.0\.10/], ['10.77.0.30', /^wan/], ['r1.lima', /^r1/], ['sw9.lab.network', /^sw9\.lab\.network/]
+  ] as const) {
+    await field.fill(typed)
+    await expect(chosen, typed).toHaveText(first)
+  }
+})
