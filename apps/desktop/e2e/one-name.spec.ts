@@ -4,7 +4,7 @@ test('a command has the same name in the menu bar, the tab menu and the palette'
   const { page } = hop
   await waitForWorkspace(page)
   await hop.connect('core-sw1')
-  const names = ['Files (SFTP/SCP)', 'Port forwarding', 'Back up config', 'Config backups']
+  const names = ['Files (SFTP/SCP)', 'Port forwarding', 'Back up config', 'Config backups', 'Run on many devices', 'Send to many devices']
   const has = async (role: 'menuitem' | 'option', name: string) => {
     const re = new RegExp('^' + name.replace(/[()]/g, '\\$&'))
     const item = role === 'menuitem' ? page.getByRole('menuitem', { name: re }).or(page.getByRole('menuitemcheckbox', { name: re })) : page.getByRole('option', { name: re })

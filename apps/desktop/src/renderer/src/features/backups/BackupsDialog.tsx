@@ -77,12 +77,15 @@ function SideLabel({ role, text, tone }: { role: string; text: string; tone?: 'a
   )
 }
 
+const NO_VERSIONS: BackupVersion[] = []
+
 function HistoryView(): React.JSX.Element {
   const { sessionId, rev, set } = useBackups()
   const sessions = useUi((s) => s.sessions)
   const tabs = useUi((s) => s.tabs)
-  const [versions, setVersions] = useState<BackupVersion[]>([])
-  const [selected, setSelected] = useState<string | null>(null)
+  /** What was read, and for which session: an answer for another one is never shown as this one's. */
+  const [list, setList] = useState<{ sid: string; versions: BackupVersion[]; error: string | null } | null>(null)
+  const [picked, setSelected] = useState<string | null>(null)
   const [base, setBase] = useState<string | null>(null)
   const [texts, setTexts] = useState<Record<string, BackupText>>({})
   // A version that failed to open: shown in the diff pane, not left on "Loading…".
@@ -104,16 +107,23 @@ function HistoryView(): React.JSX.Element {
   const session = sessions.find((s) => s.id === sid)
   const connected = tabs.some((t) => t.sessionId === sid && t.state === 'connected')
 
-  const [listErr, setListErr] = useState<string | null>(null)
+  const loaded = list !== null && list.sid === sid
+  const versions = loaded ? list.versions : NO_VERSIONS
+  const listErr = loaded ? list.error : null
+  const selected = versions.some((v) => v.id === picked) ? picked : null
+  const current = useRef(sid)
+  current.current = sid
   const load = useCallback(async () => {
-    if (!sid) return setVersions([])
+    if (!sid) return
     try {
       const v = await window.netaira.backups.list(sid)
-      setListErr(null)
-      setVersions(v)
+      if (current.current !== sid) return
+      setList({ sid, versions: v, error: null })
       setSelected((cur) => (cur && v.some((x) => x.id === cur) ? cur : (v[0]?.id ?? null)))
     } catch (e) {
-      setListErr(errorText(e))
+      if (current.current !== sid) return
+      const error = errorText(e)
+      setList((l) => ({ sid, versions: l?.sid === sid ? l.versions : [], error }))
     }
   }, [sid])
   useEffect(() => {
@@ -153,7 +163,7 @@ function HistoryView(): React.JSX.Element {
     try {
       const [r] = await backupNow([sid], { quiet: true })
       await load()
-      if (r?.outcome === 'saved' && r.versionId) {
+      if (r?.outcome === 'saved' && r.versionId && current.current === sid) {
         setSelected(r.versionId)
         setBase(null)
       }
@@ -166,7 +176,9 @@ function HistoryView(): React.JSX.Element {
     if (!sid) return
     setBusy('live')
     try {
-      setLive(await window.netaira.backups.live(sid))
+      const text = await window.netaira.backups.live(sid)
+      if (current.current !== sid) return
+      setLive(text)
       setBase(LIVE)
     } catch (e) {
       toast.error('Could not read the running config', { description: errorText(e) })
@@ -262,9 +274,7 @@ function HistoryView(): React.JSX.Element {
               <LoadError what={`backups for ${session?.name ?? 'this session'}`} error={listErr} onRetry={() => void load()} />
             ) : !sid ? (
               <EmptyState title="No sessions yet." hint="Add a device" shortcut="session.new" />
-            ) : (
-              connected ? <EmptyState title="No backups yet." hint="Back up now to save the first version." /> : <EmptyState title="No backups yet." hint="Connect to the device, then back it up. Go to session" shortcut="session.switcher" />
-            )}
+            ) : null}
           </div>
         ) : (
         <div {...roving.listProps} aria-label="Versions" className="min-h-0 flex-1 overflow-auto">
@@ -405,7 +415,15 @@ function HistoryView(): React.JSX.Element {
               {selected && textErr[selected] ? (
                 <LoadError what="this version" error={textErr[selected]!} onRetry={() => setTextErr(({ [selected]: _, ...rest }) => rest)} />
               ) : !sel ? (
-                versions.length ? <Loading what="this version" /> : <EmptyState title="Nothing to compare yet." hint="Back up this session to start its history." />
+                versions.length ? (
+                  <Loading what="this version" />
+                ) : sid && !loaded ? (
+                  <Loading what="backups" />
+                ) : listErr || !sid ? null : connected ? ( // the list says why
+                  <EmptyState title="No backups yet." hint="Back up now to save the first version." />
+                ) : (
+                  <EmptyState title="No backups yet." hint="Connect to the device, then back it up. Go to session" shortcut="session.switcher" />
+                )
               ) : !both ? (
                 <EmptyState
                   title="Only one version."

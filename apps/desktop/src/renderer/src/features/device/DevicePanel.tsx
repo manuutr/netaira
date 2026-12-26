@@ -167,8 +167,7 @@ function Neighbors({ tabId, session }: { tabId: string; session: string }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        {/* Wraps rather than cuts ("Read just now · CDP and LL…"): the whole line is the point. */}
-        <span className="min-w-0 flex-1 text-pretty text-xs leading-4 text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))} · CDP/LLDP` : 'CDP/LLDP, read from this device'}</span>
+        <span className="min-w-0 flex-1 text-pretty text-xs leading-4 text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))}` : 'CDP/LLDP, read from this device'}</span>
         {v?.supported && <CopyTicket what="neighbors" text={() => neighborsTicket(v, session)} />}
         <Tooltip label={v ? 'Read the neighbors again' : 'Read the neighbors'}>
           <Button size="sm" disabled={busy} onClick={() => void loadNeighbors(tabId)}><RefreshCw /> {v ? 'Refresh' : 'Read'}</Button>

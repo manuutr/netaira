@@ -16,7 +16,7 @@ The strip at the top of each pane names the session and, while the device is in 
 - In **Open connections**, Up and Down move between rows, Enter activates the focused tab and Delete closes it. Drag a row to reorder it or drop it onto a terminal to create a split.
 - Closing a tab or the window with live sessions asks first ("Close N sessions?").
 
-The tab menu (right-click a tab) has Save as session, Set a change window…, Files, Port forwarding, Run on…, Send to…, Back up config and Config backups….
+The tab menu (right-click a tab) has Save as session, Set a change window…, Files, Port forwarding, Run on many devices…, Send to many devices…, Back up config and Config backups….
 
 ## Splits
 

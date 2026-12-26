@@ -152,7 +152,7 @@ export const MENU_ACTIONS: Action[] = [
   { id: 'view.zoomIn', icon: ZoomIn, title: 'Zoom in', category: 'View', keywords: 'bigger larger font ui scale', keys: ['Mod+='], run: main('view.zoomIn') },
   { id: 'view.zoomOut', icon: ZoomOut, title: 'Zoom out', category: 'View', keywords: 'smaller font ui scale', keys: zoomOutKeys(), run: main('view.zoomOut') },
   { id: 'view.zoomReset', icon: RotateCcw, title: 'Reset zoom', category: 'View', keywords: 'actual size 100%', keys: ['Mod+0'], run: main('view.zoomReset') },
-  { id: 'help.tour', icon: Compass, title: 'Take a workspace tour', category: 'App', keywords: 'onboarding help walkthrough learn', run: startTour },
+  { id: 'help.tour', icon: Compass, title: 'Workspace tour', category: 'App', keywords: 'take a onboarding help walkthrough learn', run: startTour },
   { id: 'help.guide', icon: BookOpen, title: 'User guide', category: 'App', keywords: 'help docs documentation manual', run: main('help.guide') },
   { id: 'help.releaseNotes', icon: FileText, title: 'Release notes', category: 'App', keywords: 'changelog what is new', run: main('help.releaseNotes') },
   { id: 'help.reportIssue', icon: Bug, title: 'Report an issue…', category: 'App', keywords: 'bug github feedback', run: main('help.reportIssue') },
@@ -446,7 +446,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'app.shortcuts': t('&Keyboard shortcuts'),
   'help.releaseNotes': t('&Release notes'),
   'help.reportIssue': t('Report an &issue…'),
-  'audit.open': t('View &audit log'),
+  'audit.open': t('Open &audit log'),
   'help.logsFolder': t('Open &logs folder'),
   'help.devTools': t('Toggle &developer tools')
 }
