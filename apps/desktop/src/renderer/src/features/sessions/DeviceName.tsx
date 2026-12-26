@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import type { Session } from '@shared/types'
 import { cn } from '../../design'
 import { tellingParts } from '../../lib/similar-names'
+import { baseTitle } from '../../lib/tab-title'
 import { useUi } from '../../store'
 import { highlight, type Segment } from './tree'
 
@@ -31,32 +32,41 @@ export function Marked({ parts, className }: { parts: Segment[]; className?: str
 
 /**
  * A device's name on one line. Cut at the end when it doesn't fit; when another session's name
- * starts the same, the part that tells them apart stays: the end gives way first, then the start.
+ * starts the same, what tells them apart stays: the end gives way first, then the text between.
  */
 export function DeviceName({ name, words = [], className, title }: { name: string; words?: string[]; className?: string; title?: string }): React.JSX.Element {
-  // A second tab to a device is "name (2)": its number stays too.
-  const copy = / \(\d+\)$/.exec(name)?.[0] ?? ''
-  const range = useUi((s) => partsOf(s.sessions).get(name) ?? (copy ? partsOf(s.sessions).get(name.slice(0, -copy.length)) : undefined))
-  if (!range) return <span className={cn('truncate', className)} title={title}>{words.length ? <Marked parts={highlight(name, words)} /> : name}</span>
-  const [from, to] = range
-  const own = name.length - (partsOf(useUi.getState().sessions).has(name) ? 0 : copy.length)
+  // A second tab to a device is "name · 2" (lib/tab-title): its number stays too.
+  const base = baseTitle(name)
+  const kept = useUi((s) => partsOf(s.sessions).get(name) ?? partsOf(s.sessions).get(base))
+  if (!kept) return <span className={cn('truncate', className)} title={title}>{words.length ? <Marked parts={highlight(name, words)} /> : name}</span>
+  const own = kept === partsOf(useUi.getState().sessions).get(name) ? name.length : base.length
+  const marks = highlight(name, words)
   const cut = (a: number, b: number, cls: string) => {
     if (a >= b) return null
     let at = 0
-    const parts = highlight(name, words).flatMap((p) => {
+    const parts = marks.flatMap((p) => {
       const start = at
       at += p.text.length
       const text = p.text.slice(Math.max(0, a - start), Math.max(0, b - start))
       return text ? [{ ...p, text }] : []
     })
-    return <Marked className={cn('whitespace-pre', cls)} parts={parts} />
+    return <Marked key={a} className={cn('overflow-hidden text-ellipsis whitespace-pre', cls)} parts={parts} />
   }
+  const last = kept.length - 1
   return (
-    <span data-telling className={cn('flex min-w-0 overflow-hidden', className)} title={title}>
-      {cut(0, from, 'min-w-0 overflow-hidden text-ellipsis')}
-      {cut(from, to, 'shrink-0')}
-      {cut(to, own, 'min-w-0 shrink-[9999] overflow-hidden text-ellipsis')}
-      {cut(own, name.length, 'shrink-0')}
+    <span data-telling className={cn('relative flex min-w-0 overflow-hidden', className)} title={title}>
+      <span aria-hidden className="flex min-w-0 overflow-hidden">
+        {kept.map(([from, to], i) => (
+          <Fragment key={from}>
+            {/* Between two kept parts at least the ellipsis shows. */}
+            {i > 0 && cut(kept[i - 1]![1], from, 'min-w-[1em] shrink-[9999]')}
+            {cut(from, to, i === last ? 'shrink-0' : 'min-w-0 shrink')}
+          </Fragment>
+        ))}
+        {cut(kept[last]![1], own, 'min-w-0 shrink-[99999999]')}
+        {cut(own, name.length, 'shrink-0')}
+      </span>
+      <span className="sr-only">{name}</span>
     </span>
   )
 }

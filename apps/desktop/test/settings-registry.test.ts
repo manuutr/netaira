@@ -42,6 +42,7 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(searchSettings('log folder')[0]!.def.key).toBe('logDir')
     expect(searchSettings('notification').map((h) => h.def.key).sort()).toEqual(['notifyApprovals', 'notifyDisconnects', 'notifyFinished'])
     expect(searchSettings('itermcolors')[0]!.def.key).toBe('themeImport')
+    expect(searchSettings('themes and fonts').length).toBe(searchSettings('themes & fonts').length)
     expect(searchSettings('zzzz nothing')).toEqual([])
     expect(searchSettings('   ')).toEqual([])
     // Accents and case do not matter.

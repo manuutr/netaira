@@ -211,7 +211,7 @@ export function searchSettings(query: string, extra: readonly SettingDef[] = [])
   const hits: SettingHit[] = []
   ;[...SETTINGS, ...extra].forEach((def, i) => {
     const label = norm(def.label)
-    const section = norm(SETTINGS_SECTIONS[def.section].title)
+    const section = norm(SETTINGS_SECTIONS[def.section].title).replace('&', '& and')
     const keywords = norm(`${def.keywords ?? ''} ${def.key}`)
     let score = 0
     for (const w of words) {

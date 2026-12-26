@@ -186,31 +186,40 @@ test('dragging to the edge of a long list scrolls it, and the move can be undone
   await expect.poll(where).toBe(home)
 })
 
-test('names that start the same: the part that tells them apart stays visible', async ({ hop }) => {
+test('names that start the same: what tells them apart stays visible', async ({ hop }) => {
   const { app, page } = hop
   await sizeWindow(app, page, 1000, 660)
-  const names = ['001', '002'].map((n) => `scl-dc4-access-stack-${n}.very-long-domain.corp.example.net`)
+  // Two numbers at two sites: they differ in two places.
+  const names = ['001.lima', '001.quito', '002.lima', '002.quito'].map((n) => `scl-dc4-access-stack-${n}.corp.example.net`)
   await page.evaluate(async (names) => {
     const { sessions } = await window.netaira.sessions.list()
     const { id: _id, ...rest } = sessions.find((s) => s.name === 'core-sw1')!
     for (const name of names) await window.netaira.sessions.save({ ...rest, name })
   }, names)
-  await sidebarWidth(page, 200)
-  await page.reload()
-  await showSessions(page)
-  /** The kept part, if it is drawn whole inside its row. */
-  const telling = (row: Locator) =>
+  /** The text of the pieces, with "…" for one that is cut and nothing for one that is gone. */
+  const drawn = (row: Locator) =>
     row.locator('[data-telling]').evaluate((e) => {
       const box = e.getBoundingClientRect()
-      const part = e.children[1]!.getBoundingClientRect()
-      return part.left >= box.left - 1 && part.right <= box.right + 1 ? e.children[1]!.textContent : 'cut'
+      return [...e.firstElementChild!.children].map((p) => {
+        const r = p.getBoundingClientRect()
+        return r.width < 1 ? '' : r.right > box.right + 1 ? '!' : p.scrollWidth > p.clientWidth + 1 ? '…' : p.textContent
+      }).join('')
     })
-  for (const [i, name] of names.entries()) {
-    expect(await telling(treeRow(page, name))).toBe(`-00${i + 1}`)
-    await treeRow(page, name).dblclick()
-    await expect(page.locator('#open-connections-title')).toBeVisible()
-    expect(await telling(page.locator('#sidebar').getByRole('tab', { name }))).toBe(`-00${i + 1}`)
+  for (const px of [200, 230, 280]) {
+    await sidebarWidth(page, px)
+    await page.reload()
+    await showSessions(page)
+    const seen: string[] = []
+    for (const name of names) seen.push(await drawn(treeRow(page, name)))
+    for (const [i, n] of ['001', '001', '002', '002'].entries()) {
+      expect(seen[i], `${px} px`).toContain(n)
+      expect(seen[i], `${px} px`).toContain(i % 2 ? '.quito' : '.lima')
+    }
   }
+  await treeRow(page, names[2]!).dblclick()
+  const tab = page.locator('#sidebar').getByRole('tab', { name: names[2]! })
+  await expect(tab).toBeVisible()
+  expect(await drawn(tab)).toContain('-002.lima')
   // Names nothing else resembles are cut at the end, as always.
   await expect(treeRow(page, 'core-sw1').locator('[data-telling]')).toHaveCount(0)
 })
