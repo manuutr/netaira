@@ -274,8 +274,12 @@ test('proposal: a line copied from recent device output is flagged', async ({ ho
   const flag = card.getByTestId('copied-flag')
   await expect(flag.first()).toBeVisible()
   // The explanation is the themed tooltip (no native title as well).
-  await flag.first().hover()
-  await expect(page.getByRole('tooltip')).toContainText(/show interfaces description/)
+  // "Before and after" loads above it and moves it from under the pointer: point at it again.
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await flag.first().hover()
+    await expect(page.getByRole('tooltip')).toContainText(/show interfaces description/, { timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
   await page.mouse.move(0, 0)
   // At 1280x800 the panel is narrow. Every character of the line stays in view: the line wraps
   // inside the well (no sideways scroll), and the flag sits on its own line below it, never over it.
