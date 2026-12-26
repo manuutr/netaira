@@ -501,3 +501,37 @@ test('the Files panel keeps the height chosen for it when the window changes', a
   await page.evaluate(() => { localStorage.removeItem('hopline.panelSizes'); window.dispatchEvent(new Event('netaira:panel-sizes-reset')) })
   await near(300)
 })
+
+test('closed, the Files panel never leaves an empty strip: closed in the middle of a drag, or by a very short window', async ({ hop }) => {
+  const { app, page } = hop
+  const height = () => page.locator('#files').evaluate((e) => Math.round(e.getBoundingClientRect().height))
+  const button = page.getByRole('button', { name: 'Browse remote files' })
+  await sizeWindow(app, page, 1400, 1000)
+  await hop.connect('core-sw1')
+  await button.click()
+  await expect.poll(height).toBeGreaterThan(290)
+
+  const b = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(b.x + 200, b.y)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 200, b.y - 60, { steps: 4 })
+  await button.evaluate((e) => (e as HTMLElement).click())
+  await expect.poll(height).toBe(0)
+  await page.mouse.move(b.x + 200, b.y - 140, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  expect(await height()).toBe(0)
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+
+  await button.click()
+  await expect.poll(height).toBeGreaterThan(290)
+  await sizeWindow(app, page, 1400, 300)
+  await page.waitForTimeout(300)
+  await sizeWindow(app, page, 1400, 1000)
+  await page.waitForTimeout(300)
+  const open = (await button.getAttribute('aria-pressed')) === 'true'
+  expect((await height()) > 0).toBe(open)
+  if (!open) await button.click()
+  await expect.poll(height).toBeGreaterThan(290)
+  await expect(page.locator('#files').getByRole('button').first()).toBeVisible()
+})

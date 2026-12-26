@@ -133,8 +133,11 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
           if (held()) savePanelSize('files', size.inPixels || taken.current, 180)
           if (size.inPixels === 0 && held()) draggedShut.current = true
           if (size.inPixels === 0 && open) syncCollapse()
+          if (size.inPixels === 0 || useFiles.getState().open) return
           // Dragged closed and out again without letting go.
-          else if (size.inPixels > 0 && draggedShut.current && !useFiles.getState().open) useFiles.setState({ open: true, wantFocus: false })
+          if (draggedShut.current) useFiles.setState({ open: true, wantFocus: false })
+          // Height given to it while closed (the window grew back, or a drag went on after its button): none.
+          else requestAnimationFrame(() => { if (!useFiles.getState().open) ref.current?.collapse() })
         }}
       >
         {open && <FilesPanel />}

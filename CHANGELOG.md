@@ -9,6 +9,7 @@
 - `@ai` works in a tab whose session has ended, instead of Enter reconnecting it.
 - Files dragged closed opens again at the height it had.
 - Files dragged closed and out again in one movement is no longer empty.
+- A closed Files panel no longer leaves an empty strip after a very short window, or when closed in the middle of a drag.
 - In a session that is not connected (ended, connecting or reconnecting), a paste says it went nowhere, and the menu leaves out **Re-run** and **Paste to device…**.
 - An `@ai` question typed while the link is down stays, and moves to the new prompt when the session is back.
 - A panel sized by key right after it opens, or right before it closes, keeps that size.
