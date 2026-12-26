@@ -336,14 +336,20 @@ export class Repo {
     this.changed()
   }
 
-  /** Bulk edit: apply `patch` to every session in `ids` in one transaction. */
-  /** A saved session's notes (the device panel's Notes view). */
-  setNotes(id: string, notes: string): Session {
+  /**
+   * A saved session's notes (the device panel's Notes view). `from` is the text they were edited from:
+   * when other notes were saved since (another window), nothing is written and those come back.
+   */
+  setNotes(id: string, notes: string, from?: string): Session {
+    const now = this.getSession(id)
+    if (now && from !== undefined && now.notes !== from) return now
     const r = this.db.prepare('UPDATE sessions SET notes = ?, updated_at = ? WHERE id = ?').run(notes, Date.now(), id)
     if (!r.changes) throw new Error('No such session')
+    this.changed()
     return this.getSession(id)!
   }
 
+  /** Bulk edit: apply `patch` to every session in `ids` in one transaction. */
   bulkUpdate(ids: string[], patch: SessionPatch): Session[] {
     const out = this.db.transaction(() => {
       if (patch.folderId && !this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(patch.folderId)) throw new Error('That folder no longer exists.')

@@ -279,8 +279,14 @@ export const clearWatch = (tabId: string): void => setFor('watches', tabId, unde
 
 // ------------------------------------------------------------------ notes
 
-/** Save a saved session's notes and update the session list in place. */
-export async function saveNotes(sessionId: string, notes: string): Promise<void> {
-  const saved = await window.netaira.sessions.setNotes(sessionId, notes)
+/** Notes on their way to main, per session: a save that starts meanwhile builds on them. */
+const sending = new Map<string, string>()
+
+/** Save a saved session's notes, edited from `from`, and update the session list in place. False: other notes were saved since, and are in the list now. */
+export async function saveNotes(sessionId: string, notes: string, from: string): Promise<boolean> {
+  const call = window.netaira.sessions.setNotes(sessionId, notes, sending.get(sessionId) ?? from)
+  sending.set(sessionId, notes)
+  const saved = await call.finally(() => sending.get(sessionId) === notes && sending.delete(sessionId))
   useUi.setState((s) => ({ sessions: s.sessions.map((x) => (x.id === saved.id ? saved : x)) }))
+  return saved.notes === notes
 }

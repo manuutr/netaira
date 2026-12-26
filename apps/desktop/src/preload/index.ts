@@ -144,7 +144,8 @@ const api: NetairaApi = {
     createEphemeral: (s) => inv('sessions:createEphemeral', s),
     saveEphemeral: (id, patch) => inv('sessions:saveEphemeral', { id, patch }),
     setPlatform: (id, platform) => inv('sessions:setPlatform', { id, platform }),
-    setNotes: (id, notes) => inv('sessions:setNotes', { id, notes })
+    setNotes: (id, notes, from) => inv('sessions:setNotes', { id, notes, from }),
+    onChange: (cb) => on<[]>('sessions:changed', cb)
   },
   credentials: {
     list: () => inv('credentials:list'),

@@ -160,6 +160,14 @@ describe('.netaira export format', () => {
 describe('folder sync', () => {
   const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+  it('hears of notes edited in the device panel', async () => {
+    const a = await seeded()
+    let heard = 0
+    a.repo.onChange = () => void heard++
+    a.repo.setNotes(a.repo.listSessions()[0]!.id, 'who to call')
+    expect(heard).toBe(1)
+  })
+
   it('writes on change, offers a file from another machine, and never clobbers it', async () => {
     const syncDir = mkdtempSync(join(dir, 'sync-'))
     const a = await seeded()

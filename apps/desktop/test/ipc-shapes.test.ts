@@ -463,6 +463,9 @@ describe('IPC never returns secrets', () => {
     await expect(call('sessions:setPlatform', { id: 'nope', platform: 'ios' })).rejects.toThrow(/No such session/)
     // Notes of a saved session, bounded; a quick-connect session has none until it is saved.
     expect(await call<{ notes: string }>('sessions:setNotes', { id: q.id, notes: 'Uplink Gi1/0/48 to dist; ticket CHG-1' })).toMatchObject({ notes: 'Uplink Gi1/0/48 to dist; ticket CHG-1' })
+    // Edited from notes that are not the stored ones any more (another window): not written, the newer ones come back.
+    expect(await call<{ notes: string }>('sessions:setNotes', { id: q.id, notes: 'mine', from: 'older' })).toMatchObject({ notes: 'Uplink Gi1/0/48 to dist; ticket CHG-1' })
+    expect(await call<{ notes: string }>('sessions:setNotes', { id: q.id, notes: 'mine', from: 'Uplink Gi1/0/48 to dist; ticket CHG-1' })).toMatchObject({ notes: 'mine' })
     await expect(call('sessions:setNotes', { id: 'nope', notes: '' })).rejects.toThrow(/No such session/)
     expect(() => handlers['sessions:setNotes']!.schema.parse({ id: q.id, notes: 'x'.repeat(4001) })).toThrow()
     const quick2 = await call<{ id: string }>('sessions:createEphemeral', quick)

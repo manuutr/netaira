@@ -769,7 +769,7 @@ function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: str
   const [text, setText] = useState(() => unsaved.get(sessionId)?.text ?? notes)
   const [state, setState] = useState<'saved' | 'editing' | 'saving' | 'failed' | 'conflict'>(() => (unsaved.has(sessionId) ? 'editing' : 'saved'))
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  // The session dialog changed them: follow, unless this one is being edited. (Another window's change is not seen here: BACKLOG.)
+  // The session dialog or another window changed them: follow, unless this one is being edited.
   useEffect(() => {
     if (state === 'saved') setText(notes)
   }, [notes, state])
@@ -782,9 +782,10 @@ function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: str
     if (stored !== draft.from && stored !== draft.text) return setState('conflict')
     const v = draft.text
     setState('saving')
-    saveNotes(sessionId, v).then(
-      () => {
+    saveNotes(sessionId, v, stored).then(
+      (ok) => {
         const now = unsaved.get(sessionId)
+        if (!ok) return now ? setState('conflict') : undefined
         // More was typed while this was being saved: that is still to be saved.
         if (now && now.text !== v) return void (now.from = storedNotes(sessionId) ?? v)
         unsaved.delete(sessionId)

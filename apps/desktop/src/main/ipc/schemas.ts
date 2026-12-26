@@ -126,7 +126,7 @@ export const QuickConnectInput = z.strictObject({
   options: z.strictObject({ serial: serialSettings.strict().optional() }).default({})
 })
 export const RemoveMany = z.strictObject({ sessionIds: z.array(id).max(5000), folderIds: z.array(id).max(5000) })
-export const SetNotes = z.strictObject({ id: z.string().min(1).max(80), notes: z.string().max(4000) })
+export const SetNotes = z.strictObject({ id: z.string().min(1).max(80), notes: z.string().max(4000), from: z.string().optional() })
 export const SetPlatform = z.strictObject({ id: z.string().min(1).max(80), platform: z.enum(SESSION_PLATFORMS) })
 export const SaveEphemeral = z.strictObject({ id, patch: z.strictObject({ name, folderId: id.nullable() }) })
 
