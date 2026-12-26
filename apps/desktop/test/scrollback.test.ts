@@ -36,6 +36,19 @@ describe('DataKey', () => {
 })
 
 describe('ScrollbackStore', () => {
+  it('prune deletes the files of sessions that are gone, and nothing else', async () => {
+    const at = join(dir, 'prune')
+    const store = new ScrollbackStore(at, new DataKey(memStore()))
+    await store.prune(() => false) // no folder yet
+    await store.save('kept', 'a')
+    await store.save('gone', 'b')
+    writeFileSync(join(at, 'notes.txt'), 'not ours')
+    await store.prune((id) => id === 'kept')
+    expect(readdirSync(at).sort()).toEqual(['kept.hsb', 'notes.txt'])
+    expect((await store.load('kept'))?.data).toBe('a')
+    rmSync(at, { recursive: true })
+  })
+
   it('saves encrypted, loads back, trims huge buffers, and clears', async () => {
     const store = new ScrollbackStore(dir, new DataKey(memStore()))
     await store.save('s1', 'core-sw1#show version\r\nSECRET-LOOKING-TEXT\r\n')

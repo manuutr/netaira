@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile, rename } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip as gunzipCb, gzip as gzipCb } from 'node:zlib'
@@ -91,6 +91,14 @@ export class ScrollbackStore {
       return typeof v.data === 'string' ? v : null
     } catch {
       return null
+    }
+  }
+
+  /** Delete the files of sessions that are gone: before this, sync and "replace" imports left them. */
+  async prune(exists: (sessionId: string) => boolean): Promise<void> {
+    for (const name of await readdir(this.dir).catch(() => [])) {
+      const id = /^([\w-]{1,64})\.hsb$/.exec(name)?.[1]
+      if (id && !exists(id)) await this.clear(id).catch(() => undefined)
     }
   }
 

@@ -1,4 +1,7 @@
-import { expect, test } from './fixtures'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, launchNetaira, test } from './fixtures'
 
 test('Clear scrollback with the vault locked: the saved history does not come back after unlocking', async ({ hop }) => {
   const { page } = hop
@@ -81,5 +84,30 @@ test('Clear scrollback while scrolled back: the view follows new output again', 
   } finally {
     ;(sock as import('node:net').Socket | null)?.destroy()
     server.close()
+  }
+})
+
+test('history left by a session that no longer exists is deleted at launch, the rest stays', async () => {
+  test.setTimeout(120_000)
+  const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
+  const file = (id: string) => join(dir, 'scrollback', `${id}.hsb`)
+  try {
+    const first = await launchNetaira({ dir })
+    const id = await first.page.evaluate(async () => {
+      const s = await window.netaira.sessions.save({ folderId: null, name: 'jump', host: '127.0.0.1', port: 22, protocol: 'ssh', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {} } as never)
+      return s.id
+    })
+    await first.app.close()
+    mkdirSync(join(dir, 'scrollback'), { recursive: true })
+    for (const f of [id, 'no-such-session']) writeFileSync(file(f), 'x')
+    const again = await launchNetaira({ dir })
+    try {
+      await expect.poll(() => existsSync(file('no-such-session'))).toBe(false)
+      expect(existsSync(file(id))).toBe(true)
+    } finally {
+      await again.app.close()
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
   }
 })
