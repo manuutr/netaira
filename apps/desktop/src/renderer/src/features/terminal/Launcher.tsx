@@ -75,7 +75,7 @@ export function Launcher({
   // A whole address connects as typed, unless it is a saved one's, or the first labels of its name
   // ("r1.lima" of r1.lima.example.net): 10.0.0.1 must not open 10.0.0.10.
   const top = found?.[0]
-  const savedFirst = !!top && (top.score >= EXACT || [top.row.name, top.row.host].some((n) => n.toLowerCase().startsWith(`${q.trim().toLowerCase()}.`)))
+  const savedFirst = !!top && (top.score >= EXACT || !/^[\d.]+$/.test(quick?.host ?? '') && [top.row.name, top.row.host].some((n) => n.toLowerCase().startsWith(`${q.trim().toLowerCase()}.`)))
   const sessionRows = listed.length > 0 && (
     <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
       {listed.map((s) => {

@@ -12,7 +12,7 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { ContextMenu as CM } from 'radix-ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, cn, Input, Tooltip } from '../../design'
 import { ContextItem, MenuCheckboxItem, MenuChevron, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
 import { trySplit } from '../actions/builtin'
@@ -128,6 +128,12 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     if (active) outputFeed.drain(tab.tabId)
   }, [active, tab.tabId])
   const [findOpen, setFindOpen] = useState(false)
+  // Opened, or asked for again: the keyboard in the field, the last search selected.
+  const findField = useRef<HTMLInputElement | null>(null)
+  const findRef = useCallback((el: HTMLInputElement | null) => {
+    findField.current = el
+    el?.select()
+  }, [])
   const [query, setQuery] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
   const [regex, setRegex] = useState(false)
@@ -481,7 +487,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       terminals.set(tab.tabId, {
         term,
         focus: () => term.focus(),
-        openFind: () => setFindOpen(true),
+        openFind: () => {
+          setFindOpen(true)
+          findField.current?.focus()
+          findField.current?.select()
+        },
         findStep: (dir) => findStepRef.current(dir),
         clear: () => clearRef.current(),
         paste: (text, o) => paste(text, o),
@@ -1174,6 +1184,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           className="hop-pop @container/find absolute right-4 top-2 z-10 flex w-[min(26.75rem,calc(100%-2rem))] flex-wrap items-center gap-0.5 rounded-lg bg-overlay p-1 shadow-menu"
         >
           <Input
+            ref={findRef}
+            data-find-field=""
             autoFocus
             value={query}
             placeholder="Find in scrollback"
