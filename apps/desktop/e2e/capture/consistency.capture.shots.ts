@@ -45,6 +45,16 @@ async function measure(page: Page, name: string) {
       }
       return b.left < l - 2 || b.right > rt + 2 || b.top < t - 2 || b.bottom > bt + 2
     }).map(label)
+    // Buttons with words cut through by the edge of a box that scrolls: reachable, but it looks broken as it opens.
+    const halfCut = [...root.querySelectorAll<HTMLElement>('button')].filter((e) => vis(e) && e.textContent?.trim()).flatMap((e) => {
+      const b = e.getBoundingClientRect()
+      for (let p = e.parentElement; p; p = p.parentElement) {
+        if (!/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) continue
+        const c = p.getBoundingClientRect(), seen = Math.min(b.bottom, c.bottom) - Math.max(b.top, c.top)
+        if (seen > 1 && seen < b.height - 2) return [`${Math.round(seen)} of ${Math.round(b.height)}px ${label(e)}${/bg-accent|primary/.test(e.className) ? ' MAIN' : ''}`]
+      }
+      return []
+    })
     // Columns that start and end somewhere else from one row to the next, and one-line items in a row whose middles differ.
     const uneven: string[] = [], offCenter: string[] = []
     for (const p of root.querySelectorAll<HTMLElement>('*')) {
@@ -76,7 +86,7 @@ async function measure(page: Page, name: string) {
         if (line.length > 1 && line.length === kids.length && Math.max(...mids) - Math.min(...mids) > 2) offCenter.push(`${Math.round(Math.max(...mids) - Math.min(...mids))}px ${line.slice(0, 4).map((k) => nm(k.e)).join(' | ')}`)
       }
     }
-    return { uneven, offCenter, sideways, lost, box: `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`, focus: a ? `${a.tagName}:${nm(a)}` : 'none', ctl, cut, small }
+    return { halfCut, uneven, offCenter, sideways, lost, box: `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`, focus: a ? `${a.tagName}:${nm(a)}` : 'none', ctl, cut, small }
   })
   rows.push({ name, ...m })
   writeFileSync(`${OUT}/metrics.json`, JSON.stringify(rows, null, 1))
