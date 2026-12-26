@@ -49,7 +49,8 @@ export class LocalText {
     const more = this.drawn && text.startsWith(this.drawn) ? text.slice(this.drawn.length) : null
     const after = this.measure(more ?? '', this.x)
     // Out of the room it was given (about to wrap, or up against other text): look again.
-    if (more !== null && (this.rows > 0 || (!after.rows && after.x <= this.limit))) this.append(more)
+    // An accent or a joiner only joins the character before it when both are written in one go.
+    if (more !== null && ![...more].some((c) => this.cells(c) === 0) && (this.rows > 0 || (!after.rows && after.x <= this.limit))) this.append(more)
     else {
       this.erase()
       this.draw()
@@ -151,9 +152,13 @@ export class LocalText {
     return true
   }
 
+  private cells(char: string): number {
+    return this.core.unicodeService?.wcwidth(char.codePointAt(0)!) ?? 1
+  }
+
   private measure(text: string, x: number, rows = 0): { x: number; rows: number } {
     for (const c of text) {
-      const w = this.core.unicodeService?.wcwidth(c.codePointAt(0)!) ?? 1
+      const w = this.cells(c)
       if (x + w > this.term.cols) {
         x = w
         rows++
