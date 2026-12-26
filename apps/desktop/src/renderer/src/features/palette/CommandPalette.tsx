@@ -3,7 +3,7 @@ import { openSettings } from '../../lib/settings-nav'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
 import { Command, defaultFilter } from 'cmdk'
-import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Settings2, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
@@ -180,7 +180,7 @@ export function CommandPalette(): React.JSX.Element | null {
   })
   const actionRows = (list: typeof actions) =>
     list.map((a) => {
-      const Icon = a.icon ?? CircleHelp
+      const Icon = a.icon ?? ChevronRight
       const t = titleOf(a)
       return (
         <Item key={a.id} value={`${ACTION}${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => runNow(a))}>
@@ -259,7 +259,7 @@ export function CommandPalette(): React.JSX.Element | null {
               {suggested.length > 0 && (
                 <Command.Group heading="Suggested" className={group}>
                   {suggested.map((a) => {
-                    const Icon = a.icon ?? CircleHelp
+                    const Icon = a.icon ?? ChevronRight
                     const t = titleOf(a)
                     return (
                       <Item key={a.id} value={`suggest ${t} ${a.id}`} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => runNow(a))}>
@@ -348,7 +348,7 @@ export function CommandPalette(): React.JSX.Element | null {
                 </Command.Group>
               )}
               {mode === 'all' && !!search.trim() && <Command.Group heading="Settings" className={group}>
-                {settingRows.map((def) => <Item key={def.key} value={`${SETTING}${def.label} ${def.key}`} keywords={def.keywords?.split(' ')} icon={<Keyboard />} onSelect={run(() => openSettings(def.key))}>
+                {settingRows.map((def) => <Item key={def.key} value={`${SETTING}${def.label} ${def.key}`} keywords={def.keywords?.split(' ')} icon={<Settings2 />} onSelect={run(() => openSettings(def.key))}>
                   {def.label} <span className="ml-2 text-xs text-fg-subtle">{SETTINGS_SECTIONS[def.section].title}</span>
                 </Item>)}
               </Command.Group>}
