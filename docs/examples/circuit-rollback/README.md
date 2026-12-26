@@ -16,7 +16,7 @@ The assistant runs `show ip interface brief` and `show ip bgp summary` on this s
 
 ## 2. Ask for the change and its acceptance checks
 
-For an authorized window, switch the assistant header from **Read-only** to **Changes allowed** if needed. Ask the follow-up in the same conversation.
+For an authorized window, switch **Aira read-only** in the status bar to **Changes allowed** if needed. Ask the follow-up in the same conversation.
 
 > The turn-up is authorized for this window. Show the exact change, the rollback and the acceptance checks.
 
