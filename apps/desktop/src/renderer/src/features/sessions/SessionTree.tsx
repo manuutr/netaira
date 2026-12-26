@@ -796,7 +796,7 @@ export function SessionTree(): React.JSX.Element {
               </CM.Item>
               {!many && (
                 <CM.Item className={menuItem} onSelect={() => openBackups(s.id)}>
-                  Config history…
+                  Config backups…
                 </CM.Item>
               )}
               <CM.Separator className={sep} />

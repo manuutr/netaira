@@ -105,7 +105,7 @@ test('axe: connected tab, splits, files, backups, multi-run', async ({ hop }) =>
   await page.keyboard.press('Escape')
   await expect(files).toHaveCount(0)
 
-  await run(page, 'Config backups and diff…')
+  await run(page, 'Config backups…')
   await expect(page.getByRole('dialog', { name: /backups/i })).toBeVisible()
   await axeCheck(page, 'backups')
   await closeDialog(page)

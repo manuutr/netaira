@@ -34,7 +34,7 @@ test('config backups: back up, change, back up again, diff in Monaco, export red
 
   // History with the diff viewer.
   await row.click({ button: 'right' })
-  await (await sessionMenuItem(page, 'Config history…')).click()
+  await (await sessionMenuItem(page, 'Config backups…')).click()
   const dialog = page.getByRole('dialog', { name: 'Config backups' })
   await expect(dialog.getByRole('option')).toHaveCount(2)
   // The newest version against the one before it.
@@ -103,7 +103,7 @@ test('R2: a session without a tab is backed up over a background connection; fol
   // No tab was opened for it: the background connection is invisible and closed.
   expect(await tabs.count()).toBe(before)
   await row.click({ button: 'right' })
-  await (await sessionMenuItem(page, 'Config history…')).click()
+  await (await sessionMenuItem(page, 'Config backups…')).click()
   const dialog = page.getByRole('dialog', { name: 'Config backups' })
   await expect(dialog.getByRole('option')).toHaveCount(1)
   await page.keyboard.press('Escape')

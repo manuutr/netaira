@@ -12,6 +12,7 @@
 - **Reconnect** works on a tab whose first connection was refused; it did nothing.
 - A tab that cannot open says why once, in plain words.
 - Every command in the palette has its own icon; a third of them showed a question mark.
+- Files, port forwarding and config backups have one name in every menu and the palette.
 - Every **Copy** says so when the system refuses the clipboard, so an older text is not pasted by surprise.
 - Settings says when the list of controllers, documents or outside tools cannot be read, instead of showing none.
 - Sessions removed by folder sync or a "replace" import leave no saved history behind; what earlier versions left is deleted at launch once it is 30 days old.

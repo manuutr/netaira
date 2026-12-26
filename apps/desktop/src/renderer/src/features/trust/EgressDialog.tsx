@@ -3,7 +3,7 @@ import { Download, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
 import type { EgressDetail, EgressRow, EgressStats } from '@shared/egress'
-import { Badge, Button, cn, Dialog, Input, useRovingList, uiNum } from '../../design'
+import { Badge, Button, cn, Dialog, Input, useRovingList, uiNum, EmptyState } from '../../design'
 import { useTrust } from './store'
 import { fmtWhen } from '../../lib/time'
 import { errorText } from '../../lib/errors'
@@ -125,7 +125,7 @@ export function EgressDialog(): React.JSX.Element {
         <Loader2 className="size-3.5 animate-spin" /> Loading…
       </span>
     ) : load.state === 'error' ? null : !rows.length ? (
-      searching ? 'No request matches.' : 'Nothing has been sent to a model yet.'
+      'No request matches.'
     ) : null
 
   return (
@@ -168,6 +168,9 @@ export function EgressDialog(): React.JSX.Element {
           The vault is locked: only models, sessions and destinations were searched. Unlock to search payloads.
         </div>
       )}
+      {load.state === 'ready' && !rows.length && !searching ? (
+        <EmptyState title="Nothing has been sent to a model yet." className="min-h-0 flex-1" />
+      ) : (
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3">
         <div {...list.listProps} aria-label="Requests" aria-busy={load.state === 'loading'} className="min-h-0 space-y-px overflow-y-auto border-r border-line pr-1">
           {empty && <div className="px-2 py-3 text-xs text-fg-subtle">{empty}</div>}
@@ -221,6 +224,7 @@ export function EgressDialog(): React.JSX.Element {
           </pre>
         </div>
       </div>
+      )}
     </Dialog>
   )
 }

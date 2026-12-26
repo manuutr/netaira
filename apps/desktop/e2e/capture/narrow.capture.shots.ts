@@ -169,7 +169,7 @@ test('narrow: config backups dialog with the AI panel and a split', async ({ hop
   for (const { w, h } of NARROW) {
     await sizeTo(app, page, w, h)
     await row.click({ button: 'right' })
-    await page.getByRole('menuitem', { name: /Config history/ }).click()
+    await page.getByRole('menuitem', { name: /Config backups/ }).click()
     const dialog = page.getByRole('dialog', { name: 'Config backups' })
     await dialog.getByRole('option').first().click()
     await expect(dialog.locator('.monaco-diff-editor')).toBeVisible()

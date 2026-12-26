@@ -232,7 +232,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
               {!quick && (
                 <>
                   <ContextItem label="Back up config" onSelect={() => void backupNow([focused.sessionId])} />
-                  <ContextItem label="Config history…" onSelect={() => openBackups(focused.sessionId)} />
+                  <ContextItem label="Config backups…" onSelect={() => openBackups(focused.sessionId)} />
                 </>
               )}
               <CM.Separator className={menuSeparator} />
