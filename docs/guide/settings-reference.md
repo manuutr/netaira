@@ -102,7 +102,7 @@ The tables below are generated from the settings registry (`apps/desktop/src/sha
 | **Character delay** | Wait between characters of a multi-line paste. Single keystrokes are never delayed. | 0 ms (off) | `pasteCharDelayMs`<br>`netaira://settings/paste/pasteCharDelayMs` |
 | **Wait for the prompt between lines** | Send the next line only when the device shows its prompt again. After 10 seconds without one, the next line goes anyway. | Off | `pasteWaitPrompt`<br>`netaira://settings/paste/pasteWaitPrompt` |
 
-### Themes and fonts
+### Themes & fonts
 
 | Setting | What it does | Default | Key and deep link |
 | --- | --- | --- | --- |

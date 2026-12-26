@@ -65,7 +65,7 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(parseDeepLink('netaira://settings')).toEqual({ kind: 'settings' })
     expect(parseDeepLink('netaira://settings/')).toEqual({ kind: 'settings' })
     expect(parseDeepLink('netaira://settings/terminal/termScrollback')).toEqual({ kind: 'settings', section: 'terminal', key: 'termScrollback' })
-    // A row that moved (P1-11: the font now lives in Themes and fonts): an old link still lands on it.
+    // A row that moved (P1-11: the font now lives in Themes & fonts): an old link still lands on it.
     expect(parseDeepLink('netaira://settings/terminal/termFontSize')).toEqual({ kind: 'settings', section: 'themes', key: 'termFontSize' })
     expect(resolveTarget('terminal/termLigatures')).toEqual({ tab: 'themes', section: 'themes', key: 'fontPreview' })
     // The Terminal tab's theme dropdown became the palette list.

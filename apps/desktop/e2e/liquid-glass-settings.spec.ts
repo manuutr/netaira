@@ -28,8 +28,8 @@ test('settings: glass controls keep their names, and Escape in the provider list
   await motion.press('Space')
   await expect(motion).toHaveAttribute('aria-checked', 'false')
 
-  // Themes and fonts: the font size is a slider; the arrow keys step it by half a pixel.
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  // Themes & fonts: the font size is a slider; the arrow keys step it by half a pixel.
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
   const size = dlg.getByRole('slider', { name: 'Font size' })
   await size.focus()
   await page.keyboard.press('ArrowRight')
@@ -70,7 +70,7 @@ test('high contrast keeps our own switch, slider and segmented control', async (
   await expect(motion).toBeVisible()
   await expect(motion.locator('canvas')).toHaveCount(0)
   await expect(dlg.getByRole('radiogroup', { name: 'Theme', exact: true }).getByRole('radio')).toHaveCount(4)
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
   await expect(dlg.getByRole('spinbutton', { name: 'Font size' })).toBeVisible()
 })
 

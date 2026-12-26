@@ -12,7 +12,7 @@ test('theme generator: AA report, save, use for the terminal; import an iTerm2 f
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+Comma`)
   const dlg = page.getByRole('dialog', { name: 'Settings' })
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
 
   await dlg.getByText('Create a theme', { exact: true }).click()
 
@@ -50,7 +50,7 @@ test('theme generator: AA report, save, use for the terminal; import an iTerm2 f
   const out = join(dir, 'exported.netaira-theme.json')
   await stubDialogs(app, { open: FIXTURE, save: out })
   await page.keyboard.press(`${MOD}+Comma`)
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
   await dlg.getByRole('button', { name: 'Import…' }).click()
   const draft = dlg.locator('[data-import-draft]')
   await expect(draft).toBeVisible()
@@ -88,7 +88,7 @@ test('MobaXterm and Royal TS palettes preview, save and apply to a live terminal
   await hop.connect('core-sw1')
   await page.keyboard.press(`${MOD}+Comma`)
   const dlg = page.getByRole('dialog', { name: 'Settings' })
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
   for (const [file, data, name, color] of [
     ['Branch.ini', '[Colors]\nBackgroundColour=18,35,52\nRed=205,55,55\n', 'Branch', '#122334'],
     ['HQ.rtcp', JSON.stringify({ terminal: true, colors: [{ terminalMapping: 'background', color: '#211239' }] }), 'HQ', '#211239']
@@ -123,7 +123,7 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, applied t
   const filter = library.getByRole('radiogroup', { name: 'Filter terminal palettes' })
   const choices = library.getByRole('radiogroup', { name: 'Terminal palettes', exact: true })
   await page.keyboard.press(`${MOD}+Comma`)
-  await dlg.getByRole('tab', { name: 'Themes and fonts', exact: true }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts', exact: true }).click()
   await expect(choices.getByRole('radio')).toHaveCount(20)
   await filter.getByRole('radio', { name: 'Light', exact: true }).click()
   await expect(choices.getByRole('radio')).toHaveCount(6)
@@ -141,7 +141,7 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, applied t
   await expect(dlg).toBeHidden()
 
   await page.keyboard.press(`${MOD}+Comma`)
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
   await expect(choices.getByRole('radio', { name: 'Netaira', exact: true })).toBeChecked()
   await choices.getByRole('radio', { name: 'Cobalt', exact: true }).check()
   if (process.env['NETAIRA_SHOTS']) await page.screenshot({ animations: 'disabled', path: join(process.env['NETAIRA_SHOTS'], 'terminal-palettes.png') })
@@ -155,7 +155,7 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, applied t
   await dlg.getByRole('button', { name: 'Done', exact: true }).click()
   await expect.poll(() => termPaint(page)).toBe('#eaf4f8')
   await page.keyboard.press(`${MOD}+Comma`)
-  await dlg.getByRole('tab', { name: 'Themes and fonts', exact: true }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts', exact: true }).click()
   await expect(choices.getByRole('radio', { name: 'Glacier', exact: true })).toBeChecked()
   const search = dlg.getByTestId('settings-search')
   await search.fill('theme generator')

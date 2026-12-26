@@ -366,7 +366,7 @@ test('guide: settings, keyboard, themes, overrides, import', async ({ hop }) => 
   })
   await step(page, 'theme-generator', async () => {
     await page.keyboard.press(`${MOD}+Comma`)
-    await settings.getByRole('tab', { name: 'Themes and fonts' }).click()
+    await settings.getByRole('tab', { name: 'Themes & fonts' }).click()
     await settings.getByText('Create a theme', { exact: true }).click()
     await settings.getByLabel('Base hex').fill('#1e3a5f')
     await settings.getByLabel('Accent hex').fill('#ff9933')

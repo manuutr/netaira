@@ -92,7 +92,7 @@ test('font preview: missing Nerd glyphs are a muted dash, not tofu; the colour f
   const { page } = hop
   await page.keyboard.press(`${MOD}+Comma`)
   const dlg = page.getByRole('dialog', { name: 'Settings' })
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
   await dlg.getByText('Create a theme', { exact: true }).click()
   await expect(dlg.locator('[data-color-field="Base"]')).toContainText('Base')
   await expect(dlg.locator('[data-color-field="Accent"]')).toContainText('Accent')
