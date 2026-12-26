@@ -33,6 +33,12 @@ for (const [list, key] of [['Go to session', 'P'], ['the palette', 'K']] as cons
     await expect.poll(() => hop.termText()).toMatch(/core-sw1#show clock\s*$/)
     for (let i = 0; i < 10; i++) await page.keyboard.press('Backspace')
 
+    // A whole command typed at once: its Enter is for the device.
+    await open()
+    await page.keyboard.press('Escape')
+    await page.keyboard.type('show clock\r')
+    await expect.poll(() => hop.termText()).toMatch(/UTC[\s\S]*core-sw1#\s*$/)
+
     // Opened again while it fades out: the keyboard is in the list, not in the terminal behind it.
     for (const wait of [0, 30, 60, 90, 120, 200]) {
       await open()
