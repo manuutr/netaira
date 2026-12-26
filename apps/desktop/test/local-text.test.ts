@@ -108,6 +108,34 @@ describe('LocalText: the typed "@ai …" on the device\'s line', () => {
     expect(row(p.t)).toBe('red @ai why')
   })
 
+  it('never covers text to the right of the prompt or below it: it shows its end', async () => {
+    // A clock at the right edge of a prompt; lines under one.
+    for (const [first, room] of [['\r\ntwo\x1b[H❯ \x1b[50G12:00:00\x1b[3G', 47], ['\r\nmenu 1\r\nmenu 2\x1b[Hsw1# ', COLS - 5]] as const) {
+      const p = pair()
+      p.device(first)
+      await flush(p.t)
+      p.local.set('@ai')
+      await new Promise((r) => setTimeout(r, 750))
+      expect(row(p.t, 0)).toContain('@ai')
+      const long = '@ai why is this port ' + 'down '.repeat(20) + 'now?'
+      for (let n = 4; n <= long.length; n++) {
+        p.local.set(long.slice(0, n))
+        await flush(p.t)
+        await tick()
+      }
+      const shown = row(p.t, 0).slice(p.ref.buffer.active.cursorX).slice(0, room)
+      expect(shown.startsWith('…')).toBe(true)
+      expect(shown.trimEnd().endsWith('now?')).toBe(true)
+      p.local.set('@ai why')
+      await flush(p.t)
+      await tick()
+      await flush(p.t)
+      expect(row(p.t, 0)).toContain(' @ai why')
+      await p.same()
+      p.local.dispose()
+    }
+  })
+
   it('leaves the device\'s output as it is without it: random output, cuts and typing', async () => {
     let seed = 7
     let drawn = 0

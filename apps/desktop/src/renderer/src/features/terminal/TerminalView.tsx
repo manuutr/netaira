@@ -689,13 +689,15 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // other connection's (both save under the session), and showing it here would read as this one's.
       const sibling = useUi.getState().tabs.some((t) => t.tabId !== tab.tabId && t.sessionId === tab.sessionId)
       if (useUi.getState().settings?.termRestoreScrollback && !sibling) {
+        // Around an "@ai" typed already, as the device's output.
+        const restore = (data: string) => new Promise<void>((r) => localText ? localText.output(() => term.write(data, r)) : term.write(data, r))
         const saved = await window.netaira.scrollback.load(tab.sessionId).catch(() => null)
         if (disposed) return
         if (saved?.data) {
-          await new Promise<void>((r) => term.write(saved.data, r))
+          await restore(saved.data)
           if (disposed) return
           const when = fmtWhen(saved.savedAt)
-          await new Promise<void>((r) => term.write(`\x1b[0m\r\n\x1b[90mrestored history from ${when}\x1b[0m\r\n`, r))
+          await restore(`\x1b[0m\r\n\x1b[90mrestored history from ${when}\x1b[0m\r\n`)
           if (disposed) return
           const marker = term.registerMarker(-1)
           if (marker) {

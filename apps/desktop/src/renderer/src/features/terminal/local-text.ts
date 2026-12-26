@@ -1,5 +1,4 @@
 import type { Terminal } from '@xterm/xterm'
-import { isBarePrompt } from '../../lib/aiprefix'
 
 /**
  * "@ai …" as it is typed: drawn here, on the device's own line, and never sent. The device can print
@@ -8,7 +7,8 @@ import { isBarePrompt } from '../../lib/aiprefix'
  *
  * It must never cost a character or a colour of the device's:
  * - drawn only when xterm has parsed all it was given and stands between control sequences, with
- *   nothing where the text will go, not even a coloured blank, and no colour still open;
+ *   nothing where the text will go, not even a coloured blank, and no colour still open; after a
+ *   pause a colour no longer matters, and text that has no room shows only its end;
  * - erased by the cells it took from the column it began in, and only while it is really drawn.
  */
 
@@ -19,7 +19,7 @@ interface Core {
   unicodeService?: { wcwidth(code: number): number }
 }
 
-/** A prompt that leaves a colour open, or has text at its right edge, gets the text after this long without output. */
+/** A prompt that leaves a colour open, or has text to its right or below, gets the text after this long without output. */
 const GIVE_IN_MS = 600
 
 export class LocalText {
@@ -29,6 +29,8 @@ export class LocalText {
   private from = 0
   private x = 0
   private rows = 0
+  /** The column the text may reach before it has to be looked at again. */
+  private limit = 0
   private timer: ReturnType<typeof setTimeout> | undefined
   private lastOutput = -Infinity
   private writing = false
@@ -45,8 +47,9 @@ export class LocalText {
     const had = this.want
     this.want = text
     const more = this.drawn && text.startsWith(this.drawn) ? text.slice(this.drawn.length) : null
-    // About to wrap for the first time: that needs the rows below, so look again.
-    if (more !== null && (this.rows > 0 || !this.measure(more, this.x).rows)) this.append(more)
+    const after = this.measure(more ?? '', this.x)
+    // Out of the room it was given (about to wrap, or up against other text): look again.
+    if (more !== null && (this.rows > 0 || (!after.rows && after.x <= this.limit))) this.append(more)
     else {
       this.erase()
       this.draw()
@@ -85,44 +88,62 @@ export class LocalText {
   private draw(): boolean {
     clearTimeout(this.timer)
     if (!this.want || this.drawn) return false
-    if (!this.safe()) {
+    const text = this.fitting()
+    if (!text) {
       // Parsing calls back; a line that stays as it is needs the clock.
       this.timer = setTimeout(() => this.parsed(), GIVE_IN_MS)
       return false
     }
     this.from = this.x = this.term.buffer.active.cursorX
     this.rows = 0
-    this.append(this.want)
+    this.append(text)
     return true
   }
 
-  private safe(): boolean {
+  /** What can be drawn at the cursor now: all of it, its end if other text is in the way, or nothing. */
+  private fitting(): string {
     const { _writeBuffer: queue, _inputHandler: input } = this.core
-    if (queue && queue._writeBuffer.length > queue._bufferOffset) return false
-    if (input?._parser && input._parser.currentState !== 0) return false
-    const b = this.term.buffer.active
+    if (queue && queue._writeBuffer.length > queue._bufferOffset) return ''
+    if (input?._parser && input._parser.currentState !== 0) return ''
+    const { cursorX, cursorY } = this.term.buffer.active
+    const { cols } = this.term
     // At the very edge the next character wraps: the cursor could not be put back.
-    if (b.cursorX >= this.term.cols) return false
+    if (cursorX >= cols) return ''
     const pen = input?._curAttrData
-    const wraps = this.measure(this.want, b.cursorX).rows > 0
-    if ((!pen || (pen.fg === 0 && pen.bg === 0)) && this.blank(b.cursorY, b.cursorX) && (!wraps || this.blankBelow(b.cursorY))) return true
-    if (performance.now() - this.lastOutput < GIVE_IN_MS) return false
-    const line = b.getLine(b.baseY + b.cursorY)
-    return isBarePrompt(line?.translateToString(true, 0, b.cursorX) ?? '') || (line?.translateToString(true).length ?? 0) <= b.cursorX
+    const plain = !pen || (pen.fg === 0 && pen.bg === 0)
+    const paused = performance.now() - this.lastOutput >= GIVE_IN_MS
+    this.limit = this.blankTo(cursorY, cursorX, paused)
+    const wraps = this.measure(this.want, cursorX).rows > 0
+    if (this.limit === cols && (!wraps || this.blankBelow(cursorY))) return plain || paused ? this.want : ''
+    return paused ? this.end(this.want, this.limit - cursorX) : ''
   }
 
-  /** Nothing on this row of the screen from column `x`: no characters, no background. */
-  private blank(y: number, x: number): boolean {
+  /** The column up to which this row of the screen is empty from `x`: no characters, and no background unless `colored` is fine. */
+  private blankTo(y: number, x: number, colored: boolean): number {
     const b = this.term.buffer.active
     const line = b.getLine(b.baseY + y)
-    for (let cell = line?.getCell(x); cell && x < this.term.cols; cell = line?.getCell(++x))
+    for (let cell = line?.getCell(x); cell && x < this.term.cols; cell = line?.getCell(++x)) {
       // Width 0: the second half of a wide character.
-      if (cell.getChars().trim() || cell.getWidth() === 0 || !cell.isBgDefault() || cell.isInverse() || cell.isUnderline()) return false
-    return true
+      if (cell.getChars().trim() || cell.getWidth() === 0) return x
+      if (!colored && (!cell.isBgDefault() || cell.isInverse() || cell.isUnderline())) return x
+    }
+    return this.term.cols
+  }
+
+  /** The last of `text` that fits in `room` cells. */
+  private end(text: string, room: number): string {
+    if (this.measure(text, 0).x <= room && !this.measure(text, 0).rows) return text
+    const chars = [...text]
+    let from = chars.length
+    for (let used = 1; from > 0; from--) {
+      used += this.measure(chars[from - 1]!, 0).x
+      if (used > room) break
+    }
+    return from < chars.length ? '…' + chars.slice(from).join('') : ''
   }
 
   private blankBelow(y: number): boolean {
-    while (++y < this.term.rows) if (!this.blank(y, 0)) return false
+    while (++y < this.term.rows) if (this.blankTo(y, 0, false) < this.term.cols) return false
     return true
   }
 
