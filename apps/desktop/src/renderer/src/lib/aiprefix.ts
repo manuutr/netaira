@@ -51,7 +51,7 @@ export class AiPrefix {
   capture: string | null = null
 
   /** `color(s)` wraps locally echoed text in the AI colour. */
-  constructor(private readonly color: (s: string) => string = (s) => s) {}
+  constructor(readonly color: (s: string) => string = (s) => s) {}
 
   get busy(): boolean {
     return this.held !== '' || this.capture !== null
