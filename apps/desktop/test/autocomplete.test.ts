@@ -152,6 +152,35 @@ describe('the device’s own ? answer wins (ENGINEER-NATIVE P1-3)', () => {
     expect(helpPoint('show ip in')).toEqual({ context: 'show ip', partial: 'in' })
   })
 
+  it('is not cut short by the late answer to a Tab pressed before the ?', () => {
+    for (const late of ['\r\ncore-sw1#show ip ', '\x07\r\ncore-sw1#show ip ']) {
+      const h = new DeviceHelp(() => 'iosxe')
+      h.asked('show ip ', 'exec')
+      h.output(late)
+      expect(h.lookup('exec', 'show ip ')).toBeUndefined()
+      h.output(listing)
+      expect(suggest('iosxe', 'exec', 'show ip ', {}, h).source).toBe('device')
+    }
+  })
+
+  it('after Tab, files the words under the line the device redraws', () => {
+    const h = new DeviceHelp(() => 'iosxe')
+    h.asked(null, 'exec')
+    h.output(' \x07' + listing.slice(listing.indexOf('?'), -'show ip '.length))
+    h.output('show ip ')
+    expect(suggest('iosxe', 'exec', 'show ip ', {}, h).source).toBe('device')
+    expect(h.lookup('exec', 'show ip')).toBeUndefined()
+  })
+
+  it('never takes the output of a command for the help', () => {
+    const h = new DeviceHelp(() => 'iosxe')
+    h.asked('show ip ', 'exec')
+    h.output('\r\ncore-sw1#show ip ')
+    h.stop()
+    h.output('show arp\r\nProtocol  Address\r\nInternet  10.0.0.1\r\ncore-sw1#')
+    expect(h.lookup('exec', 'show ip ')).toBeUndefined()
+  })
+
   it('keeps only keywords the device listed, and says so', () => {
     const model = suggest('iosxe', 'exec', 'show ip ')
     expect(model.source).toBe('model')

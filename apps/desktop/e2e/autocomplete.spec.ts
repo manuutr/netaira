@@ -263,3 +263,16 @@ test('the hint list never covers the lines just above a prompt at the bottom (A1
   await shot(page, 'autocomplete-bottom')
   await page.keyboard.press('Control+U')
 })
+
+test('Tab and ? pressed before the line is echoed still teach the hints the words for that point', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.type('show ip')
+  await echoed(hop.termText, /core-sw1#show ip$/)
+  for (const key of ['Space', 'Tab', '?']) await page.keyboard.press(key)
+  await echoed(hop.termText, /arp\s+IP ARP table[\s\S]*core-sw1#show ip\s*$/)
+  await page.keyboard.press('Control+C')
+  await echoed(hop.termText, /core-sw1#\s*$/)
+  await page.keyboard.type('show ip ')
+  await expect(page.locator('.hop-hints')).toHaveAttribute('data-source', 'device')
+})

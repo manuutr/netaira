@@ -110,13 +110,14 @@ export class TermAutocomplete {
     if (data === '\r' && before !== null) this.harvest.ran(before, this.mode, this.shownLine())
     if (data === '?') {
       // The device answers with its own help: learn its words, and keep the hints off it.
-      // After Tab or history recall the local line is unknown: the screen's copy is the device's.
-      const line = before ?? this.shownLine()
-      if (line !== undefined) this.help.asked(line, this.mode)
+      // After Tab or history recall the line is not known here, and the screen may still miss the
+      // last keys: the device redraws it below its listing.
+      this.help.asked(before, this.mode)
       this.helpOnLine = true
       this.helpPrinting = true
     } else this.helpPrinting = false
     if (data.endsWith('\r') || data.includes('\x03')) {
+      this.help.stop()
       // A new line: the mode comes from the next prompt.
       this.mode = null
       this.anchor = null

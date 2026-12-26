@@ -105,16 +105,22 @@ export function parseHelp(body: string): Map<string, string> {
  */
 export class DeviceHelp {
   private said = new Map<string, { partial: string; words: Map<string, string> }>()
-  private capture: { key: string; partial: string; text: string } | null = null
+  private capture: { mode: ModeId; line: string | null; text: string } | null = null
 
   constructor(private readonly platform: () => PlatformId | null) {}
 
-  /** The user pressed `?` after `line` (the line before the `?`) at a prompt in `mode`. */
-  asked(line: string, mode: ModeId | null): void {
+  /**
+   * The user pressed `?` after `line` (the line before the `?`) at a prompt in `mode`. Null: not known
+   * here (after Tab or history recall); the line the device redraws below its listing says it.
+   */
+  asked(line: string | null, mode: ModeId | null): void {
     this.capture = null
-    if (!mode || line.length > MAX_LINE) return
-    const { context, partial } = helpPoint(line)
-    this.capture = { key: mode + '\u0000' + context, partial: partial.toLowerCase(), text: '' }
+    if (mode && (line?.length ?? 0) <= MAX_LINE) this.capture = { mode, line, text: '' }
+  }
+
+  /** The line was sent or given up: what comes next is not the listing. */
+  stop(): void {
+    this.capture = null
   }
 
   /** Device output (raw). The listing ends at the redrawn prompt. */
@@ -133,10 +139,17 @@ export class DeviceHelp {
     const full = at >= 0 ? c.text.slice(0, at) : c.text
     const nl = full.indexOf('\n')
     const words = parseHelp(nl >= 0 ? full.slice(nl + 1) : '')
+    // No list, and the `?` itself not echoed yet: a redraw for a key before it (Tab). The list is still to come.
+    if (!words.size && !full.includes('?')) return void (c.text = '')
+    // The prompt is back, the line after it not yet.
+    if (words.size && c.line === null && !st.pending) return
     this.capture = null
-    if (!words.size) return
-    if (this.said.size >= MAX_HELP_KEYS && !this.said.has(c.key)) this.said.delete(this.said.keys().next().value!)
-    this.said.set(c.key, { partial: c.partial, words })
+    const line = c.line ?? st.pending
+    if (!words.size || line.length > MAX_LINE) return
+    const { context, partial } = helpPoint(line)
+    const key = c.mode + '\u0000' + context
+    if (this.said.size >= MAX_HELP_KEYS && !this.said.has(key)) this.said.delete(this.said.keys().next().value!)
+    this.said.set(key, { partial: partial.toLowerCase(), words })
   }
 
   /** What the device listed at this point of `line`, if it answered `?` there (with a covering partial). */
