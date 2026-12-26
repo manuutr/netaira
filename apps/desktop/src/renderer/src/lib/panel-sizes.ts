@@ -56,6 +56,9 @@ let fitDue = 0
 const shutByWindow = new Map<Side, () => void>()
 /** Closed by key while a fit is due: that one is a wish. */
 const shutByKey = new Set<Side>()
+/** Sizes set by key and not saved yet: a fit in between would put the old width back. */
+let keyed = 0
+let fitAfterKey = false
 
 /** A panel beside the terminals. Its `Divider` carries the same `side`. */
 export function sidePanel(id: Side, ref: SidePanel, fallback: number, min: number, max: number): () => void {
@@ -76,6 +79,7 @@ function wanted(id: Side, s: Entry): number {
 /** Every open side panel at its chosen width, or what fits: when the window changes, when one closes, after a reset. Not while a divider is held. */
 export function fitSidePanels(): void {
   if (!box?.clientWidth || held) return
+  if (keyed) return void (fitAfterKey = true)
   fit([...sides].filter(([id]) => isOpen(id)))
 }
 
@@ -121,6 +125,8 @@ function refit(): void {
   fitDue = 0
   // A divider is held: its release does this.
   if (held || !box) return
+  // A key's new width is not saved yet: a frame later.
+  if (keyed) return void (fitDue = requestAnimationFrame(refit))
   const shut = [...sides].filter(([id]) => shutByWindow.has(id) && !isOpen(id))
   fit([...sides].filter(([id]) => isOpen(id)).concat(shut))
   // Again on the next frames: the device panel sits inside the middle one, which takes its new
@@ -179,13 +185,18 @@ export function sidePanelKeyed(id: Side, toggled: boolean): void {
     shutByWindow.get(id)?.()
     shutByWindow.delete(id)
   }
+  if (!toggled) keyed++
   settled(() => {
     if (toggled) {
       const s = sides.get(id)
       if (s) s.squeezedAt = undefined
       return isOpen(id) ? openSidePanel(id) : fitSidePanels()
     }
+    keyed--
     if (Math.abs(width(id) - before) > 1) save(id)
+    if (keyed || !fitAfterKey) return
+    fitAfterKey = false
+    fitSidePanels()
   })
 }
 
