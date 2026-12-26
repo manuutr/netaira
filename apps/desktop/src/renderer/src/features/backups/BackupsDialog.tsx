@@ -11,7 +11,7 @@ import { fmtWhen } from '../../lib/time'
 import { useUi } from '../../store'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
 import { DiffView, type DiffHandle } from './DiffView'
-import { backupNow, useBackups } from './store'
+import { backupNow, reportBackups, useBackups } from './store'
 import { GlassActionButton } from '../../components/liquid-glass'
 import { byName } from '../../lib/natural'
 import { errorText } from '../../lib/errors'
@@ -91,7 +91,7 @@ function HistoryView(): React.JSX.Element {
   // A version that failed to open: shown in the diff pane, not left on "Loading…".
   const [textErr, setTextErr] = useState<Record<string, string>>({})
   const [live, setLive] = useState<BackupText | null>(null)
-  const [busy, setBusy] = useState<'backup' | 'live' | null>(null)
+  const [work, setWork] = useState<{ sid: string; what: 'backup' | 'live' } | null>(null)
   const [sideBySide, setSideBySide] = useState(true)
   const [hideNoise, setHideNoise] = useState(true)
   const [collapse, setCollapse] = useState(true)
@@ -107,6 +107,7 @@ function HistoryView(): React.JSX.Element {
   const session = sessions.find((s) => s.id === sid)
   const connected = tabs.some((t) => t.sessionId === sid && t.state === 'connected')
 
+  const busy = work?.sid === sid ? work.what : null
   const loaded = list !== null && list.sid === sid
   const versions = loaded ? list.versions : NO_VERSIONS
   const listErr = loaded ? list.error : null
@@ -159,9 +160,11 @@ function HistoryView(): React.JSX.Element {
   // so; the toast says why) when nothing was backed up.
   const takeNow = async () => {
     if (!sid) return
-    setBusy('backup')
+    setWork({ sid, what: 'backup' })
     try {
       const [r] = await backupNow([sid], { quiet: true })
+      // The button that would say so belongs to the session chosen now.
+      if (r?.outcome === 'saved' && current.current !== sid) reportBackups([r])
       await load()
       if (r?.outcome === 'saved' && r.versionId && current.current === sid) {
         setSelected(r.versionId)
@@ -169,12 +172,12 @@ function HistoryView(): React.JSX.Element {
       }
       if (!r || r.outcome === 'failed' || r.outcome === 'skipped') throw new Error(r?.reason ?? 'Backup failed')
     } finally {
-      setBusy(null)
+      setWork((w) => (w?.sid === sid ? null : w))
     }
   }
   const compareLive = async () => {
     if (!sid) return
-    setBusy('live')
+    setWork({ sid, what: 'live' })
     try {
       const text = await window.netaira.backups.live(sid)
       if (current.current !== sid) return
@@ -183,7 +186,7 @@ function HistoryView(): React.JSX.Element {
     } catch (e) {
       toast.error('Could not read the running config', { description: errorText(e) })
     } finally {
-      setBusy(null)
+      setWork((w) => (w?.sid === sid ? null : w))
     }
   }
   const exportVersion = async (includeSecrets: boolean) => {
@@ -252,6 +255,7 @@ function HistoryView(): React.JSX.Element {
         <Tooltip label={connected ? 'Capture the running config now (read-only, audited)' : 'Open a connected tab to this session first'}>
           <span className="block">
             <GlassActionButton
+              key={sid ?? ''}
               size="sm"
               material="tinted"
               className="w-full bg-accent text-accent-fg"

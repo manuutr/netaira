@@ -40,9 +40,7 @@ export function reportBackups(results: BackupResult[], quiet = false): void {
     // Quiet: the button that started it shows the success (Backups dialog).
     if (r.outcome === 'saved') {
       if (!quiet) toast.success(`Backed up ${r.sessionName}`, { description: 'New version saved (encrypted)' })
-    }
-    if (r.outcome === 'saved') toast.success(`Backed up ${r.sessionName}`, { description: 'New version saved (encrypted)' })
-    else if (r.outcome === 'unchanged') toast.success(`${r.sessionName}: no changes`, { description: 'Same as the last version, nothing new stored' })
+    } else if (r.outcome === 'unchanged') toast.success(`${r.sessionName}: no changes`, { description: 'Same as the last version, nothing new stored' })
     else
       toast.error(`${r.sessionName}: backup ${r.outcome === 'skipped' ? 'skipped' : 'failed'}`, {
         description: sentence(r.reason),

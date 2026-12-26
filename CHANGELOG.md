@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Device notes are never saved over another session's: switching tabs right after typing could do that. What was typed is saved on the way out, and kept if saving fails.
+- Files shows the folder you are in, also when a new folder, a rename or a delete in another one finishes late.
+- Port forwarding stays closed when you close it while a forward is starting.
 - A side panel resized with the keyboard right after the window changed size keeps its new width.
 - Files keeps the height you gave it when the window changes, and its copy buttons stay in view on SCP devices.
 - `@ai` on a slow link leaves nothing at the prompt, and a log message in the middle of a question no longer runs into it.

@@ -315,6 +315,8 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     refreshers.set(tabId, () => void load())
     return () => void refreshers.delete(tabId)
   }, [tabId, load])
+  /** After a change: the folder on screen by then, which may no longer be the one that was changed. */
+  const reload = () => refreshers.get(tabId)?.()
   // Opening the panel focuses the list (round 2): keyboard-first, never focus on <body>.
   const wantFocus = useFiles((s) => s.wantFocus)
   useEffect(() => {
@@ -360,7 +362,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     if (/[/\\]/.test(name)) return void toast.error('A folder name cannot contain / or \\')
     try {
       await api.op(tabId, { op: 'mkdir', path: remoteJoin(cwd, name) })
-      await load()
+      reload()
     } catch (e) {
       toast.error('Could not create the folder', { description: errorText(e) })
     }
@@ -372,7 +374,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     if (/[/\\]/.test(name)) return void toast.error('A name cannot contain / or \\')
     try {
       await api.op(tabId, { op: 'rename', from: pathOf(e), to: remoteJoin(cwd, name) })
-      await load()
+      reload()
     } catch (err) {
       toast.error('Could not rename', { description: errorText(err) })
     }
@@ -389,7 +391,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
       return void toast.error('Could not delete', { description: errorText(err) })
     }
     setSelected(new Set())
-    await load()
+    reload()
   }
   const activate = (e: RemoteEntry | undefined) => {
     if (!e) return
