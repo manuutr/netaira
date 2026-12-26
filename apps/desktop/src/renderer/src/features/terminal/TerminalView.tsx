@@ -1138,7 +1138,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         </CM.Portal>
       </CM.Root>
 
-      {hasSelection && attachmentAt && !selectionChip && <button className="terminal-pill absolute z-10" style={attachmentAt}
+      {hasSelection && attachmentAt && !selectionChip && !findOpen && <button className="terminal-pill absolute z-10" style={attachmentAt}
         onPointerDown={(e) => e.preventDefault()} onClick={() => {
           const term = termRef.current
           if (!term?.hasSelection()) return
@@ -1170,7 +1170,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           // The popover motion, grown from its top-right corner as if anchored to the pane's edge.
           data-side="bottom"
           style={{ '--radix-popper-transform-origin': 'top right' } as React.CSSProperties}
-          className="hop-pop absolute right-4 top-2 z-10 flex items-center gap-0.5 rounded-lg bg-overlay p-1 shadow-menu"
+          // In a narrow pane the field gives way first; then the buttons take a row of their own.
+          className="hop-pop @container/find absolute right-4 top-2 z-10 flex w-[min(26.75rem,calc(100%-2rem))] flex-wrap items-center gap-0.5 rounded-lg bg-overlay p-1 shadow-menu"
         >
           <Input
             autoFocus
@@ -1178,7 +1179,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             placeholder="Find in scrollback"
             aria-label="Find in scrollback"
             aria-invalid={noMatch || undefined}
-            className="h-6 w-52"
+            className="h-6 w-auto min-w-0 flex-[1_1_6rem]"
             onChange={(e) => {
               setQuery(e.target.value)
               find('next', e.target.value, { caseSensitive, regex, incremental: true })
@@ -1188,39 +1189,41 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
               if (e.key === 'Escape') closeFind()
             }}
           />
-          <span aria-live="polite" className={cn('w-20 shrink-0 px-1.5 text-right text-2xs tabular-nums', noMatch ? 'text-danger' : 'text-fg-subtle')}>
-            {counter}
-          </span>
-          {(
-            [
-              ['Match case', 'Aa', caseSensitive, () => (setCaseSensitive(!caseSensitive), find('next', query, { caseSensitive: !caseSensitive, regex }))],
-              ['Regular expression', '.*', regex, () => (setRegex(!regex), find('next', query, { caseSensitive, regex: !regex }))]
-            ] as const
-          ).map(([label, glyph, on, toggle]) => (
-            <Tooltip key={label} label={label}>
-              <button
-                type="button"
-                aria-label={label}
-                aria-pressed={on}
-                onClick={toggle}
-                className={cn(
-                  'flex size-6 items-center justify-center rounded-md font-mono text-2xs transition-colors duration-[var(--dur-fast)]',
-                  on ? 'bg-accent-soft text-accent' : 'text-fg-subtle hover:bg-hover hover:text-fg'
-                )}
-              >
-                {glyph}
-              </button>
-            </Tooltip>
-          ))}
-          <Button variant="ghost" size="icon-sm" aria-label="Previous match" onClick={() => find('prev')}>
-            <ChevronUp />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Next match" onClick={() => find('next')}>
-            <ChevronDown />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Close find" onClick={closeFind}>
-            <X />
-          </Button>
+          <div className="ml-auto flex min-w-0 items-center gap-0.5 [&>button]:shrink-0">
+            <span aria-live="polite" className={cn('w-20 shrink-0 pl-1.5 text-right text-2xs tabular-nums @max-[230px]/find:sr-only', noMatch ? 'text-danger' : 'text-fg-subtle')}>
+              {counter}
+            </span>
+            {(
+              [
+                ['Match case', 'Aa', caseSensitive, () => (setCaseSensitive(!caseSensitive), find('next', query, { caseSensitive: !caseSensitive, regex }))],
+                ['Regular expression', '.*', regex, () => (setRegex(!regex), find('next', query, { caseSensitive, regex: !regex }))]
+              ] as const
+            ).map(([label, glyph, on, toggle]) => (
+              <Tooltip key={label} label={label}>
+                <button
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={on}
+                  onClick={toggle}
+                  className={cn(
+                    'flex size-6 items-center justify-center rounded-md font-mono text-2xs transition-colors duration-[var(--dur-fast)]',
+                    on ? 'bg-accent-soft text-accent' : 'text-fg-subtle hover:bg-hover hover:text-fg'
+                  )}
+                >
+                  {glyph}
+                </button>
+              </Tooltip>
+            ))}
+            <Button variant="ghost" size="icon-sm" aria-label="Previous match" onClick={() => find('prev')}>
+              <ChevronUp />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Next match" onClick={() => find('next')}>
+              <ChevronDown />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Close find" onClick={closeFind}>
+              <X />
+            </Button>
+          </div>
         </div>
       )}
     </div>

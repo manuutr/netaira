@@ -12,6 +12,7 @@
 - High-contrast theme: grey text in the terminal is brighter (7:1), the focus frame goes round a whole search field, and windows no longer get one.
 - Settings: **Themes & fonts** is named like its neighbours, and Credentials says in plain words what it holds.
 - Sessions whose long names start the same can be told apart in a narrow list: the part that differs stays visible (`scl-dc4-ac…-007`) in the sidebar, the device pickers and the results of a run on many devices.
+- **Find** in a narrow split pane shows its whole field; it was cut off on the left.
 - Device notes are never saved over another session's: switching tabs right after typing could do that. What was typed is saved on the way out, and kept if saving fails.
 - Files shows the folder you are in, also when a new folder, a rename or a delete in another one finishes late.
 - Port forwarding stays closed when you close it while a forward is starting.
