@@ -204,9 +204,18 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     let tableCols = 0
     let historyCols = 0
     let widestCols = 0
+    // The addon counts the host's padding as room, which cut the last row, the prompt, at about one
+    // window height in three: whole rows only, inside the padding and above a sideways scrollbar.
+    const wholeRows = (el: HTMLElement): number | undefined => {
+      const row = (term.element?.querySelector('.xterm-screen')?.getBoundingClientRect().height ?? 0) / term.rows
+      if (!row) return undefined
+      const pad = getComputedStyle(el)
+      return Math.max(1, Math.floor((el.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom)) / row + 0.01))
+    }
     const fitGrid = () => {
       if (!term.element || !host.current?.offsetWidth) return
-      const dims = fit.proposeDimensions()
+      const proposed = fit.proposeDimensions()
+      const dims = proposed && { cols: proposed.cols, rows: wholeRows(host.current) ?? proposed.rows }
       const screen = term.element.querySelector<HTMLElement>('.xterm-screen')
       if (!dims || !screen || !screen.clientWidth) return
       const cellWidth = screen.getBoundingClientRect().width / term.cols
@@ -362,6 +371,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       updateLigatures()
       if (activeRef.current) glRef.current.acquire()
       fit.fit()
+      fitGrid()
       let queuedFit = false
       term.onRender(({ start, end }) => {
         const width = tableWidth(term, start, end, tableCols)

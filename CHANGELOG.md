@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.9 · 2026-12-25
 
 **Faster during an incident**
 
@@ -29,6 +29,7 @@
 
 **Look and accessibility**
 
+- **The last terminal row is always whole.** At some window heights the prompt was cut off at the bottom.
 - One style for checkboxes, dialog buttons and footers, and a dialog over a dialog dims the one beneath.
 - Switches, their knobs and the keyboard focus ring stand out in every theme.
 - Long device names stay readable in the sidebar, the session picker and Aira's panel.
