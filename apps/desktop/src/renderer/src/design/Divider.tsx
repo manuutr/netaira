@@ -93,8 +93,8 @@ export function Divider({
   onKeyboardResize?: (layout: Layout) => void
   /** A key collapsed or expanded `collapsible`: called at once, before the library reports the resize. */
   onCollapsedChange?: () => void
-  /** A key was used on `panel`; `toggled` when it closed or opened it. */
-  onKeyed?: (toggled: boolean) => void
+  /** A key was used on `panel`, `from` pixels wide before it; `toggled` when it closed or opened it. */
+  onKeyed?: (toggled: boolean, from: number) => void
   /** The side panel this divider sizes (lib/panel-sizes.ts keeps its width). */
   side?: 'sidebar' | 'ai' | 'device'
   /** A double click: `panel` back to its default width. */
@@ -112,10 +112,11 @@ export function Divider({
       if (!p) return
       e.preventDefault()
       e.stopPropagation()
+      const from = p.getSize().inPixels
       if (p.isCollapsed()) p.expand()
       else p.collapse()
       onCollapsedChange?.()
-      onKeyed?.(true)
+      onKeyed?.(true, from)
       onKeyboardResize?.(g.getLayout())
       return
     }
@@ -124,7 +125,8 @@ export function Divider({
     // move pixel-sized panels); split panes, all percentages, through the group.
     const p = panel?.current
     if (p) {
-      const px = panelKeyboardSize(p.getSize().inPixels, e.key, e.shiftKey, { side: panelSide, horizontal })
+      const from = p.getSize().inPixels
+      const px = panelKeyboardSize(from, e.key, e.shiftKey, { side: panelSide, horizontal })
       if (px === null) return
       e.preventDefault()
       e.stopPropagation()
@@ -135,7 +137,7 @@ export function Divider({
         p.resize(Math.max(1, px))
       }
       if (p.isCollapsed() !== was) onCollapsedChange?.()
-      onKeyed?.(p.isCollapsed() !== was)
+      onKeyed?.(p.isCollapsed() !== was, from)
       return
     }
     const next = keyboardLayout(g.getLayout(), e.key, e.shiftKey, { before, after, horizontal, axisPx: box ? (horizontal ? box.width : box.height) : 0 })

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { onPanelSizesReset, panelSize, savePanelSize } from '../../lib/panel-sizes'
+import { onPanelSizesReset, panelSize, savePanelSize, whenMoved } from '../../lib/panel-sizes'
 import { activeTab, sessionById, useUi } from '../../store'
 import { FilesPanel } from './FilesPanel'
 import { closeFiles, focusTerminal, useFiles } from './store'
@@ -29,14 +29,13 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
   /** Keys whose new height cannot be read yet, and a fit that waits for them: it would undo them. */
   const keyed = useRef({ now: 0, fit: false })
   // Only a height someone sets is remembered: not what a small window leaves, nor a key that had no room.
-  const saveKeyed = () => {
+  const saveKeyed = (from: number) => {
     const k = keyed.current
-    const before = ref.current?.getSize().inPixels ?? 0
     k.now++
-    requestAnimationFrame(() => {
+    const px = () => ref.current?.getSize().inPixels ?? 0
+    whenMoved(px, from, (moved) => {
       k.now--
-      const px = ref.current?.getSize().inPixels ?? 0
-      if (Math.abs(px - before) > 1) savePanelSize('files', px, 180)
+      if (moved) savePanelSize('files', px(), 180)
       if (k.now || !k.fit) return
       k.fit = false
       fit()
@@ -107,7 +106,7 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         panelSide="after"
         className={open ? handle : 'pointer-events-none h-0'}
         disabled={!open}
-        onKeyed={(toggled) => { if (!toggled) saveKeyed() }}
+        onKeyed={(toggled, from) => { if (!toggled) saveKeyed(from) }}
         onCollapsedChange={() => {
           syncCollapse()
           if (!useFiles.getState().open) focusTerminal()

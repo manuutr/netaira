@@ -59,6 +59,8 @@ const shutByKey = new Set<Side>()
 /** Sizes set by key and not saved yet: a fit in between would put the old width back. */
 let keyed = 0
 let fitAfterKey = false
+/** The width each of those panels had before. */
+const moving = new Map<Side, number>()
 
 /** A panel beside the terminals. Its `Divider` carries the same `side`. */
 export function sidePanel(id: Side, ref: SidePanel, fallback: number, min: number, max: number): () => void {
@@ -177,23 +179,42 @@ export function squeezeSidePanel(id: Side): void {
 /** A size set from code reads as the old one until the next frame. */
 const settled = (f: () => void) => requestAnimationFrame(f)
 
-/** A key was used on this panel's divider (called before its new size can be read). */
-export function sidePanelKeyed(id: Side, toggled: boolean): void {
-  const before = width(id)
+/**
+ * Runs once a panel sized by a key reads other than `from`: mostly the next frame, on a busy machine
+ * a few later. `moved` is false when it never does (no room).
+ */
+export function whenMoved(size: () => number, from: number, done: (moved: boolean) => void, frames = 4): void {
+  settled(() => {
+    const moved = Math.abs(size() - from) > 1
+    if (moved || frames <= 1) done(moved)
+    else whenMoved(size, from, done, frames - 1)
+  })
+}
+
+/** A key was used on this panel's divider; it was `from` wide before. */
+export function sidePanelKeyed(id: Side, toggled: boolean, from: number): void {
   if (toggled && !isOpen(id) && fitDue) {
     shutByKey.add(id)
     shutByWindow.get(id)?.()
     shutByWindow.delete(id)
   }
-  if (!toggled) keyed++
-  settled(() => {
-    if (toggled) {
-      const s = sides.get(id)
-      if (s) s.squeezedAt = undefined
-      return isOpen(id) ? openSidePanel(id) : fitSidePanels()
-    }
-    keyed--
-    if (Math.abs(width(id) - before) > 1) save(id)
+  if (toggled) {
+    // Closed before the key ahead of it was saved: the width it left is `from`.
+    const start = moving.get(id)
+    if (start !== undefined && !isOpen(id) && Math.abs(from - start) > 1) savePanelSize(id, from, sides.get(id)?.min ?? 0)
+  }
+  if (toggled) return void settled(() => {
+    const s = sides.get(id)
+    if (s) s.squeezedAt = undefined
+    // Sized by a key since: that width first, then the fit.
+    if (keyed) return void (fitAfterKey = true)
+    return isOpen(id) ? openSidePanel(id) : fitSidePanels()
+  })
+  keyed++
+  if (!moving.has(id)) moving.set(id, from)
+  whenMoved(() => width(id), from, (moved) => {
+    if (!--keyed) moving.clear()
+    if (moved) save(id)
     if (keyed || !fitAfterKey) return
     fitAfterKey = false
     fitSidePanels()

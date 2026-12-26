@@ -254,7 +254,7 @@ export function AppShell(): React.JSX.Element {
           </aside>
         </Panel>
         {/* A collapsed panel leaves no hairline at the window edge. */}
-        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} onCollapsedChange={() => syncFromPanel('sidebar')} side="sidebar" onKeyed={(t) => sidePanelKeyed('sidebar', t)} onReset={() => resetSidePanel('sidebar')} className={cn(handle, !shownSidebar && 'w-0')} />
+        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} onCollapsedChange={() => syncFromPanel('sidebar')} side="sidebar" onKeyed={(t, from) => sidePanelKeyed('sidebar', t, from)} onReset={() => resetSidePanel('sidebar')} className={cn(handle, !shownSidebar && 'w-0')} />
         <Panel id="main" minSize={360} style={{ overflow: 'hidden' }}>
           <section aria-label="Terminals" data-vt-main="" className="panel-card flex h-full flex-col bg-term">
             <h1 className="sr-only">Netaira</h1>
@@ -269,7 +269,7 @@ export function AppShell(): React.JSX.Element {
             </div>
           </section>
         </Panel>
-        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} onCollapsedChange={() => syncFromPanel('ai')} side="ai" onKeyed={(t) => sidePanelKeyed('ai', t)} onReset={() => resetSidePanel('ai')} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
+        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} onCollapsedChange={() => syncFromPanel('ai')} side="ai" onKeyed={(t, from) => sidePanelKeyed('ai', t, from)} onReset={() => resetSidePanel('ai')} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
         <Panel
           id="ai"
           groupResizeBehavior="preserve-pixel-size"
