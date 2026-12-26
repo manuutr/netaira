@@ -29,6 +29,7 @@ import { installCaret } from './caret'
 import { ConnectionStrip, reconnectTab } from './ConnectionStrip'
 import { ModemStrip } from '../files/modem'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
+import { toast } from '../../lib/notify'
 import { LocalText } from './local-text'
 import { CommandHistory, InterfacePopover, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
@@ -146,6 +147,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     let disposed = false
     let removeCaret = () => {}
     let localText: LocalText | null = null
+    /** An "@ai" question is being typed. */
+    let asking = () => false
     // Scrollback persistence: save when something changed, every 30 s and when the tab closes.
     let dirty = false
     /** The 30 s save: through the shared queue once the terminal is live (lib/save-queue). */
@@ -497,6 +500,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const ai = new AiPrefix()
       const local = new LocalText(term, (s) => aiColor() + s + '\x1b[0m', () => showMention())
       localText = local
+      asking = () => ai.busy
       term.onWriteParsed(() => local.parsed())
       /** Text before the cursor on its line. */
       const beforeCursor = () => {
@@ -757,6 +761,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
 
     const paste = (text: string, o?: { confirm?: boolean }) => {
       if (!text) return
+      // Ended: there is no device to take it. An "@ai" question is Netaira's own and still can.
+      if (!asking() && !/^\s*@ai /.test(text) && useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state === 'down')
+        return void toast('Nothing was pasted', { description: 'This session has ended. Reconnect, then paste again.' })
       const lines = pasteLines(text)
       // Edit › Paste to device… always shows what is about to be sent, even one line.
       if (lines.length < 2 && !o?.confirm) return void term.paste(text)
@@ -1033,7 +1040,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
               </>
             )}
             <ContextItem label="Paste" keys="Mod+V" onSelect={() => void pasteFromMenu()} />
-            <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />
+            {/* Nothing to send to in a session that has ended. */}
+            {tab.state !== 'down' && <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />}
             <ContextItem label="Select all" keys={sc('edit.selectAll')} onSelect={() => termRef.current?.selectAll()} />
             <ContextItem label="Find…" keys={sc('terminal.find') ?? 'Mod+F'} onSelect={() => setFindOpen(true)} />
             {blocks && menuBlock && (
@@ -1044,7 +1052,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <ContextItem label="Copy command" keys={sc('blocks.copyCommand')} onSelect={() => void blocks.copyCommand(menuBlock)} />
                 {!hasSelection && <ContextItem label="Copy as config" keys={sc('blocks.copyConfig')} onSelect={() => void blocks.copyAsConfig(menuBlock)} />}
                 {useBlocks.getState().parsed[tab.tabId]?.[menuBlock.id] && <ContextItem label="Show as table" keys={sc('blocks.table')} onSelect={() => blocks.openTable(menuBlock)} />}
-                <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />
+                {tab.state !== 'down' && <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />}
                 <ContextItem label="Ask Aira about this block" onSelect={() => blocks.ask(menuBlock)} />
               </>
             )}
