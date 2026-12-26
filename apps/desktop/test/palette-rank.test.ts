@@ -30,7 +30,7 @@ describe('palette word matching (engineer-native P1-8)', () => {
     ['Browse persona templates', 'persona template gallery bot assistant style bgp vpn mop'.split(' ')],
     ['Focus the next area (toolbar, connections, sessions, terminal, files, assistant)', []],
     ['Focus the previous area', []],
-    ['Config backups and diff…', []],
+    ['Config backups…', []],
     ['Take a workspace tour', []],
     ['Show getting started', []],
     ['Watch a command…', 'watch repeat poll monitor refresh interval changes'.split(' ')],

@@ -14,7 +14,7 @@ const ROWS: [keyof AppInfo, string][] = [
   ['node', 'Node.js'],
   ['v8', 'V8'],
   ['os', 'OS'],
-  ['license', 'Licence']
+  ['license', 'License']
 ]
 
 /** The text "Copy version info" puts on the clipboard (bug reports). */
