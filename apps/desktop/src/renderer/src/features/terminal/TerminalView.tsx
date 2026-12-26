@@ -261,7 +261,16 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     })
     term.onResize(() => changes++)
     let slicing: { at: number; text: SlicedSerializer } | null = null
+    /** "Clear scrollback" was chosen and waits for xterm: nothing may be saved before it is done. */
+    let clearDue = false
+    const clearBuffer = () => {
+      clearDue = false
+      term.clear() // fires no write, so the buffer is marked changed by hand
+      changes++
+      dirty = true
+    }
     const saveScrollback = () => {
+      if (clearDue) clearBuffer()
       if (slicing) {
         slicing = null
         dirty = true
@@ -290,6 +299,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           slicing = null
           return 'done'
         }
+        if (clearDue) return 'changed'
         if (!slicing) {
           dirty = false
           slicing = { at: changes, text: new SlicedSerializer(term, 5000) }
@@ -308,17 +318,20 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       }
     }
     // "Clear scrollback" also clears what is saved, so old history does not come back on reconnect.
-    // term.clear() fires no write, so mark the buffer changed by hand.
-    clearRef.current = () => {
-      term.clear()
-      changes++
+    const clear = () => {
+      clearBuffer()
       tableCols = 0
       historyCols = 0
-      fitRef.current?.()
-      if (useUi.getState().settings?.termRestoreScrollback) {
-        dirty = true
-        saveScrollback()
-      } else void window.netaira.scrollback.clear(tab.sessionId).catch(() => {})
+      if (!disposed) fitRef.current?.()
+      saveScrollback()
+    }
+    clearRef.current = () => {
+      if (clearDue) return
+      if (!useUi.getState().settings?.termRestoreScrollback) void window.netaira.scrollback.clear(tab.sessionId).catch(() => {})
+      if (!localText?.showing) return clear()
+      // A typed "@ai" comes off first: what it wrapped onto would stay.
+      clearDue = true
+      localText.output(() => term.write('', () => { if (clearDue) clear() }))
     }
     const el = host.current!
     /** A confirmed paste is going through xterm right now: its text goes to the host as a paste (paced there). */
@@ -538,6 +551,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       let swallow: string | null = null
       const input = (d: string) => {
         const before = beforeCursor()
+        // Ended: what stands there is Netaira's own "Press Enter to reconnect", nothing typed.
+        const state = useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state
+        if (!ai.busy && state === 'down') ai.line = ''
         const lineBefore = ai.busy ? null : ai.line
         const o = ai.input(d, {
           mayHold: !isSecretPrompt(before),
@@ -603,7 +619,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       })
       // Shortcuts that belong to the app, not the device.
       term.attachCustomKeyEventHandler((e) => {
-        if (e.type === 'keydown' && e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // R reconnects an ended session, but not inside a typed "@ai" question.
+        if (!ai.busy && e.type === 'keydown' && e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.altKey && !e.metaKey) {
           const live = useUi.getState().tabs.find((t) => t.tabId === tab.tabId)
           if (live && (live.state === 'down' || (live.state === 'reconnecting' && useSignals.getState()[tab.tabId]?.vitals?.retryAt))) {
             e.preventDefault()

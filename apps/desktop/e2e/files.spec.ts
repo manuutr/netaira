@@ -435,6 +435,15 @@ test('the Files panel keeps the height chosen for it when the window changes', a
   await page.waitForTimeout(100)
   await sizeWindow(app, page, 1400, 1000)
   await near(500)
+  // Dragged closed, it opens again as it was.
+  const c = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(c.x + 200, c.y)
+  await page.mouse.down()
+  await page.mouse.move(c.x + 200, c.y + 490, { steps: 12 })
+  await page.mouse.up()
+  await expect.poll(height).toBe(0)
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await near(500)
   // Closed and opened again, then a key: that height is remembered too.
   await page.getByRole('button', { name: 'Browse remote files' }).click()
   await page.getByRole('button', { name: 'Browse remote files' }).click()

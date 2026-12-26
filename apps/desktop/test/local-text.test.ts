@@ -92,6 +92,22 @@ describe('LocalText: the typed "@ai …" on the device\'s line', () => {
     expect(row(p.t, 1)).toBe('%LINK-3-UPDOWN: down')
   })
 
+  it('keeps the prompt when the terminal is cleared under a question that wraps', async () => {
+    const p = pair()
+    p.device('line\r\nsw1# ')
+    await flush(p.t)
+    p.local.set('@ai ' + 'why '.repeat(30))
+    await flush(p.t)
+    p.local.output(() => p.t.write('', () => p.t.clear()))
+    await flush(p.ref)
+    p.ref.clear()
+    await flush(p.t)
+    await tick()
+    await flush(p.t)
+    expect(row(p.t, 0)).toContain('sw1# @ai why')
+    await p.same()
+  })
+
   it('stays visible after a message that brings no new prompt, and when a colour was left open', async () => {
     const p = pair()
     p.device('sw1# ')

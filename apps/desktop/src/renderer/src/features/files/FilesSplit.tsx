@@ -42,11 +42,15 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
       fit()
     })
   }
+  /** The height remembered when the divider was taken. */
+  const taken = useRef(300)
   const held = () => !!box.current?.querySelector(':scope > [data-separator="active"]')
   useEffect(() => {
     const el = box.current!
     let due = 0
     let seen = el.clientHeight
+    const take = () => { taken.current = panelSize('files', 300, 180, 640) }
+    el.addEventListener('pointerdown', take, true)
     const watch = new ResizeObserver(() => {
       if (el.clientHeight === seen) return
       seen = el.clientHeight
@@ -59,7 +63,7 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
     })
     watch.observe(el)
     const off = onPanelSizesReset(fit)
-    return () => { watch.disconnect(); cancelAnimationFrame(due); off() }
+    return () => { el.removeEventListener('pointerdown', take, true); watch.disconnect(); cancelAnimationFrame(due); off() }
   }, [fit])
   useEffect(() => useUi.subscribe((current, previous) => {
     if (!current.settings?.filesOnConnect || current.tabs === previous.tabs) return
@@ -116,7 +120,8 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         collapsedSize={0}
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
-          if (held()) savePanelSize('files', size.inPixels, 180)
+          // Dragged closed: the heights passed on the way down are not the one to open at.
+          if (held()) savePanelSize('files', size.inPixels || taken.current, 180)
           if (size.inPixels === 0 && open) syncCollapse()
         }}
       >
