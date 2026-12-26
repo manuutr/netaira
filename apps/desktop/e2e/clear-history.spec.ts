@@ -25,3 +25,31 @@ test('Clear scrollback with the vault locked: the saved history does not come ba
   await expect.poll(() => page.evaluate(async () => (await window.netaira.vault.status()).locked)).toBe(false)
   expect((await saved()) ?? '').not.toContain('Version')
 })
+
+test('Clear scrollback inside a full-screen program: the lines before it are not saved again', async ({ hop }) => {
+  const { page } = hop
+  const { createServer } = await import('node:net')
+  let sock: import('node:net').Socket | null = null
+  const server = createServer((s) => { sock = s; s.write('old Version line\r\n'.repeat(60) + 'host$ less log') })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  try {
+    const id = await page.evaluate(async (port) => (await window.netaira.sessions.save({ folderId: null, name: 'jump', host: '127.0.0.1', port, protocol: 'raw', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {} } as never)).id, (server.address() as import('node:net').AddressInfo).port)
+    await page.reload()
+    await page.getByText('jump', { exact: true }).first().dblclick()
+    await expect.poll(hop.termText).toMatch(/less log$/)
+    sock!.write('\x1b[?1049h\x1b[Hpage 1 of the log')
+    await expect.poll(hop.termText).toContain('page 1')
+    await page.locator('.xterm:visible').first().click({ button: 'right', position: { x: 300, y: 200 } })
+    await page.getByRole('menuitem', { name: 'More', exact: true }).hover()
+    await page.getByRole('menuitem', { name: 'Clear scrollback' }).click()
+    const saved = () => page.evaluate(async (id) => (await window.netaira.scrollback.load(id))?.data ?? '', id)
+    await expect.poll(saved).toContain('less log')
+    expect(await saved()).not.toContain('Version')
+    sock!.write('\x1b[?1049l\r\nhost$ ')
+    await expect.poll(hop.termText).toMatch(/less log\n+host\$\s*$/)
+    expect(await hop.termText()).not.toContain('Version')
+  } finally {
+    ;(sock as import('node:net').Socket | null)?.destroy()
+    server.close()
+  }
+})

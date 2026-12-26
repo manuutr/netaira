@@ -31,6 +31,7 @@ import { ModemStrip } from '../files/modem'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
 import { toast } from '../../lib/notify'
 import { LocalText } from './local-text'
+import { clearTerminal } from '../../lib/clear-terminal'
 import { CommandHistory, InterfacePopover, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
 import { preservedCols } from './wide'
@@ -270,7 +271,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     let clearDue = false
     const clearBuffer = () => {
       clearDue = false
-      term.clear() // fires no write, so the buffer is marked changed by hand
+      clearTerminal(term) // fires no write, so the buffer is marked changed by hand
       changes++
       dirty = true
     }
