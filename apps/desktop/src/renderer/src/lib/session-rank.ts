@@ -6,6 +6,9 @@ import { nameScore } from './name-score'
 /** A name match, exact or partial, scores at least this; an exact address too. Below it a match is loose. */
 export const NAMED = 0.6
 
+/** Written as an address: digits with a dot or a colon, an IPv6 address, or user@host. */
+const ADDRESS = /^\d+[.:][\d.:/]*$|^[\da-f]*:[\da-f:.]*$|@/
+
 export interface Findable {
   /** What the row is called: the tab's title and the session's name. */
   names: readonly string[]
@@ -33,7 +36,13 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
   if (!q) return 1
   const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
   if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return 0.97
-  return named || 0.5 * loose(verb + f.names.join(' '), q, [...f.hosts, ...f.rest])
+  if (named) return named
+  // An address matches only as it is written, never digit by digit: one that isn't saved finds nothing,
+  // so Enter can't open an unrelated device for it. Other words match loosely ("lima 10.20").
+  const words = q.split(/\s+/).filter((w) => !f.hosts.some((h) => h.toLowerCase().includes(w)))
+  if (!words.length) return 0.55
+  if (words.some((w) => ADDRESS.test(w) && !f.names.some((n) => n.toLowerCase().includes(w)))) return 0
+  return 0.5 * loose(verb + f.names.join(' '), words.join(' '), f.rest)
 }
 
 export interface Ranked<T> {
@@ -43,3 +52,6 @@ export interface Ranked<T> {
 
 /** The rows that match, best first; equals keep their order. cmdk only draws them (`shouldFilter={false}`): it never reorders groups, and sorts before new rows are on screen. */
 export const ranked = <T>(rows: readonly Ranked<T>[]): Ranked<T>[] => rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score)
+
+/** The most rows a group draws: cmdk searches the whole list again for every row that goes, which takes seconds with thousands. */
+export const MAX_ROWS = 200

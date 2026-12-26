@@ -2,7 +2,8 @@ import { Command } from 'cmdk'
 import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useListTop } from '../../lib/use-list-top'
-import { findable, NAMED, ranked, sessionScore } from '../../lib/session-rank'
+import { MoreRows } from '../../design/MoreRows'
+import { findable, MAX_ROWS, NAMED, ranked, sessionScore } from '../../lib/session-rank'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
@@ -70,7 +71,7 @@ export function Launcher({
   // Typing searches every saved session; at rest only the recent ones show (none behind the
   // first-run steps, P2-10).
   const found = q.trim() ? ranked(sessions.map((s) => ({ row: s, score: sessionScore(q, { ...findable(s), rest: [s.platform, s.protocol, folderPath(folders, s.folderId), ...(s.tags ?? [])] }) }))) : null
-  const listed = found ? found.map((r) => r.row) : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
+  const listed = found ? found.slice(0, MAX_ROWS).map((r) => r.row) : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
   const sessionRows = listed.length > 0 && (
     <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
       {listed.map((s) => {
@@ -87,6 +88,7 @@ export function Launcher({
           </Command.Item>
         )
       })}
+      <MoreRows found={found?.length ?? 0} />
     </Command.Group>
   )
   const connectRows = (quick || (!q && (loaded || loadError))) && (

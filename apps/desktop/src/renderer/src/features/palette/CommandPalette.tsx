@@ -17,7 +17,9 @@ import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
 import { nameScore } from '../../lib/name-score'
-import { findable, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
+import { MoreRows } from '../../design/MoreRows'
+import { useLingering } from '../../lib/use-lingering'
+import { findable, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
 import { useListTop } from '../../lib/use-list-top'
@@ -63,7 +65,7 @@ const matching = (rows: Row[], search: string): Row[] => ranked(rows.map((row) =
 
 /** A group with something in it; none is drawn for an empty one. */
 function Rows({ heading, rows }: { heading: string; rows: React.ReactNode[] }): React.JSX.Element | null {
-  return rows.length ? <Command.Group heading={heading} className={group}>{rows}</Command.Group> : null
+  return rows.length ? <Command.Group heading={heading} className={group}>{rows.slice(0, MAX_ROWS)}<MoreRows found={rows.length} /></Command.Group> : null
 }
 
 /**
@@ -104,6 +106,10 @@ export function folderLabel(f: FolderLike, folders: readonly FolderLike[]): stri
  * `#` tags and folders, `!` snippets, `?` help). Actions come from the registry (lib/actions).
  */
 export function CommandPalette(): React.JSX.Element | null {
+  return useLingering(useUi((s) => s.paletteOpen)) ? <Palette /> : null
+}
+
+function Palette(): React.JSX.Element | null {
   const { paletteOpen, sessions, tabs, folders } = useUi()
   const overrides = useKeymap((s) => s.overrides)
   useActionsVersion()

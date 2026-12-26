@@ -82,6 +82,17 @@ test('Enter opens the device that was typed: similar tabs open, a renamed tab, a
   await go.fill('127.0.0.10')
   await expect(chosen).toHaveText(/^wan-a/)
   await esc()
+  // An address that isn't saved opens nothing.
+  await page.keyboard.press(`${MOD}+P`)
+  await go.fill('10.21.1.254')
+  await expect(page.getByText('No session matches.')).toBeVisible()
+  await esc()
+  await page.keyboard.press(`${MOD}+K`)
+  for (const q of ['10.20.300.1', '@10.20.300.1']) {
+    await palette.fill(q)
+    await expect(page.getByRole('dialog').locator('[cmdk-item][data-value^="connect "], [cmdk-item][data-value^="tab "]')).toHaveCount(0)
+  }
+  await esc()
   // A saved name with dots is a session before it is a host to connect to.
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('core-sw1.lima.example.net')

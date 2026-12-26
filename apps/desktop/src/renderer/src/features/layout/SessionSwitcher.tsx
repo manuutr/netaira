@@ -21,7 +21,9 @@ import { showPackets, usePackets } from '../packets/store'
 import { ago } from '../../lib/time'
 import { closedSessions } from '../palette/rank'
 import { useListTop } from '../../lib/use-list-top'
-import { findable, loose, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
+import { MoreRows } from '../../design/MoreRows'
+import { useLingering } from '../../lib/use-lingering'
+import { findable, loose, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
 import { nameScore } from '../../lib/name-score'
 
 const row = commandRow
@@ -66,7 +68,11 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
  * and the open packet capture, then saved sessions. Enter focuses an open session (or connects a
  * host); Alt+Enter opens it in a split to the right. A "needs you" row only navigates.
  */
-export function SessionSwitcher(): React.JSX.Element {
+export function SessionSwitcher(): React.JSX.Element | null {
+  return useLingering(useUi((s) => s.switcherOpen)) ? <Switcher /> : null
+}
+
+function Switcher(): React.JSX.Element {
   const open = useUi((s) => s.switcherOpen)
   const tabs = useUi((s) => s.tabs)
   const sessions = useUi((s) => s.sessions)
@@ -242,7 +248,8 @@ export function SessionSwitcher(): React.JSX.Element {
               <Command.Empty><EmptyState title="No session matches." hint={query ? 'Try a device name or address.' : 'Save a device to open it here.'} action={<Button size="sm" onClick={() => query ? setQuery('') : set({ switcherOpen: false, editing: { open: true } })}>{query ? 'Clear search' : 'Add a device'}</Button>} /></Command.Empty>
               {groups.map((g) => (
                 <Command.Group key={g.heading} heading={g.heading} className={group}>
-                  {g.rows.map((r) => r.row)}
+                  {g.rows.slice(0, MAX_ROWS).map((r) => r.row)}
+                  <MoreRows found={g.rows.length} />
                 </Command.Group>
               ))}
             </Command.List>

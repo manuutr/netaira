@@ -23,6 +23,15 @@ describe('finding a session by name', () => {
     }
     expect(score('10.77.0.1', '10.77.0.1', '192.0.2.1')).toBe(1)
   })
+  it('an address that is not saved finds nothing; a part of one, as written, does', () => {
+    const f = findable(session('scl-acc-26', '10.22.5.141'))
+    for (const q of ['10.21.1.254', '10.20.300.1', '172.16.0.1', '10.22.5.14.1', 'admin@10.21.1.2', '10.25', '2001:db8::1', 'scl 10.21']) expect(sessionScore(q, f), q).toBe(0)
+    for (const q of ['10.22', '22.5.141', 'admin@10.22', '10.22.5.141:22', 'scl 10.22', '10.22 acc-26', 'campus 10.22']) {
+      expect(sessionScore(q, f), q).toBeGreaterThan(0)
+      expect(sessionScore(q, f), q).toBeLessThan(1)
+    }
+    expect(sessionScore('10.22', findable(session('site-10.22.9', '192.0.2.1')))).toBeGreaterThan(NAMED)
+  })
   it('a renamed tab is found by its session name too', () => {
     expect(sessionScore('stack-1', findable(session('stack-1'), 'uplink work'))).toBe(1)
     expect(sessionScore('uplink work', findable(session('stack-1'), 'uplink work'))).toBe(1)
