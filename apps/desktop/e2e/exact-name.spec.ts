@@ -121,3 +121,29 @@ test('Enter opens the device that was typed: similar tabs open, a renamed tab, a
     await esc()
   }
 })
+
+test('From Go to session straight to the palette: what is typed stays in the palette', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+P`)
+  await expect(page.getByPlaceholder('Go to session…')).toBeFocused()
+  await page.keyboard.press(`${MOD}+K`)
+  const palette = page.getByRole('combobox', { name: 'Command palette' })
+  await expect(palette).toBeFocused()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  // Past the exit fade, when the list that closed gives its focus back.
+  await page.waitForTimeout(600)
+  await expect(palette).toBeFocused()
+  await page.keyboard.type('zqx')
+  await expect(palette).toHaveValue('zqx')
+  expect(await hop.termText()).not.toContain('zqx')
+  // A command that opens the palette in another mode does so from inside it.
+  await palette.fill('>run a snippet')
+  await page.keyboard.press('Enter')
+  await expect(palette).toHaveValue('!')
+  await expect(palette).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
+})

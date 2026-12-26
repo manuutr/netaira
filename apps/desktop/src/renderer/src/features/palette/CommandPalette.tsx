@@ -159,6 +159,12 @@ function Palette(): React.JSX.Element | null {
     if (!useUi.getState().paletteOpen) return
     close()
     f()
+    // A command that opens the palette again ("Run a snippet…"): it never closed, so start over here.
+    if (useUi.getState().paletteOpen) {
+      setCommandChosen(false)
+      setPicked(null)
+      setSearch(takePaletteStart())
+    }
   }
   const set = useUi.getState().set
   const show = { quick: mode === 'all' || mode === 'sessions', sessions: mode === 'all' || mode === 'sessions', actions: mode === 'all' || mode === 'commands' }

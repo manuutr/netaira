@@ -32,6 +32,20 @@ describe('finding a session by name', () => {
     }
     expect(sessionScore('10.22', findable(session('site-10.22.9', '192.0.2.1')))).toBeGreaterThan(NAMED)
   })
+  it('the start of an address comes before the same digits inside another', () => {
+    const score = (q: string, host: string) => sessionScore(q, findable(session('x', host)))
+    for (const [q, near, far] of [['10.1.1', '10.1.1.5', '10.10.1.1'], ['10.1.1.', '10.1.1.5', '110.1.1.7'], ['10.1', '10.1.9.9', '10.10.9.9'], ['1.5', '10.1.1.5', '10.1.11.5'], ['admin@10.1.1', '10.1.1.5', '10.1.10.5'], ['x 10.1.1', '10.1.1.5', '10.10.1.1']] as const) {
+      expect(score(q, near), q).toBeGreaterThan(score(q, far))
+      expect(score(q, near), q).toBeLessThan(NAMED)
+      expect(score(q, far), q).toBeGreaterThan(0)
+    }
+    expect(sessionScore('10.9.9.9:22', findable(session('x', '10.9.9.9')))).toBeGreaterThan(NAMED)
+  })
+  it('a tag or folder that looks like an address is found', () => {
+    const f = { ...findable(session('x')), rest: ['17.9', 'aa:bb', '10.30 Lima'] }
+    for (const q of ['17.9', 'aa:bb', '10.30', '10.30 lima']) expect(sessionScore(q, f), q).toBeGreaterThan(0)
+    expect(sessionScore('17.8', f)).toBe(0)
+  })
   it('a renamed tab is found by its session name too', () => {
     expect(sessionScore('stack-1', findable(session('stack-1'), 'uplink work'))).toBe(1)
     expect(sessionScore('uplink work', findable(session('stack-1'), 'uplink work'))).toBe(1)

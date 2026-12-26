@@ -14,6 +14,8 @@
 - Sessions whose long names start the same can be told apart in a narrow list: the part that differs stays visible (`scl-dc4-ac…-007`) in the sidebar, the device pickers and the results of a run on many devices.
 - **Find** in a narrow split pane shows its whole field; it was cut off on the left.
 - Typing a session's exact name always selects that session, in the palette, Go to session and an empty pane, and its exact address in the last two. With names like `sw1` and `sw10`, Enter could open the other one, above all when that one was already connected. Quick connect always lists the exact name.
+- Opening the palette straight from Go to session keeps the keyboard in the palette. What you typed next went to the device behind it.
+- "Run a snippet…" chosen inside the palette lists the snippets.
 - The palette, Go to session and an empty pane draw at most 200 sessions at a time and say how many they found, so typing stays quick with thousands.
 - Device notes are never saved over another session's: switching tabs right after typing could do that. What was typed is saved on the way out, and kept if saving fails.
 - Files shows the folder you are in, also when a new folder, a rename or a delete in another one finishes late.

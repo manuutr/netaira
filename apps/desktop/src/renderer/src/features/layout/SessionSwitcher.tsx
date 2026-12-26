@@ -224,6 +224,8 @@ function Switcher(): React.JSX.Element {
         // Focus goes to the terminal we switched to, not back to the one we came from.
         e.preventDefault()
         requestAnimationFrame(() => {
+          // The palette, or a dialog, opened from here has it: typing must not reach the device behind.
+          if (document.activeElement?.closest('[role=dialog][data-state=open], [role=alertdialog][data-state=open]')) return
           const id = useUi.getState().activeTabId
           if (id) terminals.get(id)?.focus()
         })

@@ -3,7 +3,7 @@ import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, 
 import { useEffect, useRef, useState } from 'react'
 import { useListTop } from '../../lib/use-list-top'
 import { MoreRows } from '../../design/MoreRows'
-import { findable, MAX_ROWS, NAMED, ranked, sessionScore } from '../../lib/session-rank'
+import { findable, HOST_START, MAX_ROWS, NAMED, ranked, sessionScore } from '../../lib/session-rank'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
@@ -72,6 +72,8 @@ export function Launcher({
   // first-run steps, P2-10).
   const found = q.trim() ? ranked(sessions.map((s) => ({ row: s, score: sessionScore(q, { ...findable(s), rest: [s.platform, s.protocol, folderPath(folders, s.folderId), ...(s.tags ?? [])] }) }))) : null
   const listed = found ? found.slice(0, MAX_ROWS).map((r) => r.row) : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
+  // The start of a saved host name is that device; the start of an address may be another one.
+  const savedFirst = (found?.[0]?.score ?? 0) >= (quick && /[a-z]/i.test(quick.host) && !quick.host.includes(':') ? HOST_START : NAMED)
   const sessionRows = listed.length > 0 && (
     <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
       {listed.map((s) => {
@@ -225,7 +227,7 @@ export function Launcher({
               {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a session" shortcut="session.new" />}
             </Command.Empty>
             {/* An address that only looks like a saved one ("10.0.0.1", saved: 10.0.0.10) connects as typed: that row goes first. */}
-            {quick && !((found?.[0]?.score ?? 0) >= NAMED) ? <>{connectRows}{sessionRows}</> : <>{sessionRows}{connectRows}</>}
+            {quick && !savedFirst ? <>{connectRows}{sessionRows}</> : <>{sessionRows}{connectRows}</>}
           </Command.List>
         </Command>
         )}
