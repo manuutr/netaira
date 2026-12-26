@@ -12,7 +12,7 @@ test('high contrast: the focus frame goes round the whole search field, and neve
   const framed = async (field: Locator) => {
     await expect(field).toBeFocused()
     expect(await outline(field)).toBe(0)
-    const box = field.locator('xpath=ancestor::*[contains(@class,"focus-within:border")][1]')
+    const box = field.locator('xpath=ancestor::*[contains(@class,"focus-within:border") or @data-focus-box][1]')
     expect(await outline(box)).toBeGreaterThanOrEqual(2)
   }
   await page.keyboard.press(`${MOD}+K`)
@@ -36,4 +36,14 @@ test('high contrast: the focus frame goes round the whole search field, and neve
   await page.locator('#session-search').focus()
   await expect(page.locator('#session-search')).toBeFocused()
   expect(await outline(page.locator('#session-search'))).toBeGreaterThanOrEqual(2)
+  // The model menu, once a provider is set up.
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await setup.getByRole('radio', { name: 'Ollama' }).click()
+  await setup.getByLabel('Ollama server').fill(hop.llm.ollama.url)
+  await expect(setup.getByRole('combobox', { name: 'Ollama model' })).toHaveText(/qwen3:8b/)
+  await setup.getByRole('button', { name: 'Connect' }).click()
+  await page.getByTestId('model-pill').click()
+  await framed(page.getByRole('combobox', { name: 'Find a model' }))
 })

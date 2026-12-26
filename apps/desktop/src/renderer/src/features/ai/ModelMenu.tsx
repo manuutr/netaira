@@ -161,7 +161,7 @@ function ModelMenuBody({ settings, onDone }: { settings: Settings; onDone: () =>
   let index = -1
   return (
     <div className="flex max-h-[min(480px,var(--radix-popover-content-available-height,480px))] flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 px-2.5 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-fg-subtle">
+      <div data-focus-box className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-fg-subtle">
         <Search aria-hidden />
         <input
           autoFocus

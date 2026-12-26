@@ -363,8 +363,8 @@
 .contrast .pane-shade { display: none; }
 .contrast :focus-visible { outline: var(--ring-width) solid var(--c-ring); outline-offset: 2px; }
 /* A field with an icon in one box: the frame goes round the box, inside its edge (the palette clips). */
-.contrast [class*='focus-within:border'] :is(input, textarea):focus-visible { outline: none; }
-.contrast [class*='focus-within:border']:has(:is(input, textarea):focus-visible) { outline: var(--ring-width) solid var(--c-ring); outline-offset: calc(-1 * var(--ring-width)); }
+.contrast :is([class*='focus-within:border'], [data-focus-box]) :is(input, textarea):focus-visible { outline: none; }
+.contrast :is([class*='focus-within:border'], [data-focus-box]):has(:is(input, textarea):focus-visible) { outline: var(--ring-width) solid var(--c-ring); outline-offset: calc(-1 * var(--ring-width)); }
 /* A window that holds the focus until one of its controls does is not a control. */
 .contrast :is([role=dialog], [role=alertdialog]):focus-visible { outline: none; }
 
