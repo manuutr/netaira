@@ -80,6 +80,29 @@ describe('LocalText: the typed "@ai …" on the device\'s line', () => {
         await p.same()
       })
 
+  it('leaves nothing of joined emoji and separate accents typed key by key', async () => {
+    for (const text of ['@ai e\u0301sta', '@ai 👩\u200d🚀 ok', '@ai ❤\ufe0f', '@ai n\u0303andu\u0301 👨\u200d👩\u200d👧']) {
+      const p = pair()
+      p.device('sw1# ')
+      await flush(p.t)
+      const chars = [...text]
+      for (let n = 1; n <= chars.length; n++) {
+        p.local.set(chars.slice(0, n).join(''))
+        await flush(p.t)
+        await tick()
+      }
+      await flush(p.t)
+      expect(row(p.t)).toBe('sw1# ' + text)
+      p.device('\r\n%LINK-3-UPDOWN: down\r\nsw1# ')
+      for (let n = chars.length; n >= 1; n--) {
+        p.local.set(chars.slice(0, n).join(''))
+        await flush(p.t)
+        await tick()
+      }
+      await p.same()
+    }
+  })
+
   it('moves on to the new prompt with a log message', async () => {
     const p = pair()
     p.device('sw1# ')

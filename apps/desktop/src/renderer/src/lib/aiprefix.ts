@@ -39,6 +39,14 @@ export interface PrefixOutput {
 
 const ERASE = '\b \b'
 
+const characters = new Intl.Segmenter()
+
+/** How many Backspaces take `text` away. */
+export const characterCount = (text: string): number => [...characters.segment(text)].length
+
+/** `text` without its last character as read: an emoji, or a letter with its accent, goes whole. */
+const withoutLast = (text: string): string => [...characters.segment(text)].slice(0, -1).map((c) => c.segment).join('')
+
 export class AiPrefix {
   /**
    * What we believe is typed on the device line since its prompt: '' at a fresh prompt, null when
@@ -89,7 +97,7 @@ export class AiPrefix {
         }
         if (ch === '\x7f' || ch === '\b') {
           if (this.capture.length) {
-            this.capture = this.capture.slice(0, -1)
+            this.capture = withoutLast(this.capture)
             out.echo += ERASE
           } else {
             // Backspace over the space after "@ai": back to holding "@ai".

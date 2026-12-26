@@ -18,7 +18,7 @@ import { ContextItem, MenuCheckboxItem, MenuChevron, menuContent, menuItem, menu
 import { trySplit } from '../actions/builtin'
 import { notConnected, notifyError } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
-import { AiPrefix, isBarePrompt, isSecretPrompt } from '../../lib/aiprefix'
+import { AiPrefix, characterCount, isBarePrompt, isSecretPrompt } from '../../lib/aiprefix'
 import { readClipboard, writeClipboard } from '../../lib/clipboard'
 import { askConfirm, requestClosePane } from '../../lib/confirm'
 import { paneOfTab } from '../../lib/layout'
@@ -550,7 +550,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       pickMentionRef.current = (i: number) => {
         const item = mention?.items[i]
         if (!mention || !item || ai.capture === null) return
-        const typed = ai.capture.length - mention.start - 1
+        const typed = characterCount(ai.capture.slice(mention.start + 1))
         input('\x7f'.repeat(typed) + item.insert.slice(1))
       }
       /** A key the list used on keydown: its keypress (Enter's "\r") must not reach xterm either. */
