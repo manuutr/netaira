@@ -20,8 +20,18 @@ After \`no shutdown\` the session should come up.`
 /** Scroll up the way a reader does: the wheel over the thread. */
 const scrollUp = async (log: Locator) => {
   await log.hover()
-  await log.page().mouse.wheel(0, -20_000)
-  await expect.poll(() => log.evaluate((el) => el.scrollTop)).toBeLessThan(48)
+  // Again if a slow machine cut the first one short.
+  await expect(async () => {
+    await log.page().mouse.wheel(0, -20_000)
+    await expect.poll(() => log.evaluate((el) => el.scrollTop), { timeout: 1000 }).toBeLessThan(48)
+  }).toPass({ timeout: 10_000 })
+}
+
+/** The mouse alone: click() may first scroll the pill into view, which is the bottom, where it leaves. */
+const clickInPlace = async (pill: Locator) => {
+  await pill.evaluate((el) => Promise.all(el.parentElement!.getAnimations({ subtree: true }).map((a) => a.finished)))
+  const b = (await pill.boundingBox())!
+  await pill.page().mouse.click(b.x + b.width / 2, b.y + b.height / 2)
 }
 
 const gap = (log: Locator) => log.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight)
@@ -62,7 +72,7 @@ test('a streaming answer is formatted as it arrives, and Jump to latest brings a
   expect(await log.evaluate((el) => el.scrollTop)).toBe(top)
   if (process.env.NETAIRA_SHOTS) await page.waitForTimeout(500).then(() => page.screenshot({ path: join(process.env.NETAIRA_SHOTS!, 'jump-to-latest.png') }))
 
-  await jump.click()
+  await clickInPlace(jump)
   await expect(jump).toHaveCount(0)
   await expect.poll(() => gap(log)).toBeLessThan(48)
   // Following again: the rest of the answer keeps the view at the bottom.
