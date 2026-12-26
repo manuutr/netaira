@@ -8,13 +8,12 @@ import { useEffect, useRef, useState } from 'react'
 import { create } from 'zustand'
 import { TFTP_MINUTES, tftpExample, type TftpFolderView, type TftpInterface, type TftpMinutes, type TftpStatus } from '@shared/tftp'
 import { Badge, Button, cn, Dialog, Input, Label, Segmented, Select, Toggle, Tooltip, dataText } from '../../design'
-import { writeClipboard } from '../../lib/clipboard'
 import { toast } from '../../lib/notify'
 import { sessionById, useUi } from '../../store'
 import { useTrust } from '../trust/store'
 import { formatBytes } from '../files/store'
 import { errorText } from '../../lib/errors'
-import { orSay } from '../../lib/report'
+import { copyText, orSay } from '../../lib/report'
 
 interface TftpState {
   open: boolean
@@ -263,7 +262,7 @@ function StartForm(): React.JSX.Element {
       {example && (
         <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-2 py-1.5">
           <code className="min-w-0 flex-1 truncate font-mono text-xs">{example}</code>
-          <Button type="button" size="sm" variant="ghost" aria-label="Copy the device command" onClick={() => void writeClipboard(example).then(() => toast.success('Command copied'))}>
+          <Button type="button" size="sm" variant="ghost" aria-label="Copy the device command" onClick={() => void copyText(example).then((ok) => ok && toast.success('Command copied'))}>
             <Copy />
             Copy
           </Button>
@@ -398,7 +397,7 @@ function LinuxLowPort({ port, useHighPort }: { port: number; useHighPort: () => 
       <span>Or allow low ports once, in a terminal on this computer (any program can then use ports {port}–1023; the guide lists a narrower redirect):</span>
       <div className="flex w-full items-center gap-1.5">
         <code className={cn(dataText, 'min-w-0 flex-1 select-text truncate rounded-sm bg-active px-1.5 py-1 text-fg')} title={command}>{command}</code>
-        <Button type="button" size="sm" aria-label="Copy the sysctl command" onClick={() => void writeClipboard(command).then(() => toast('Copied'), () => toast.error('Could not copy'))}><Copy /> Copy</Button>
+        <Button type="button" size="sm" aria-label="Copy the sysctl command" onClick={() => void copyText(command).then((ok) => ok && toast('Copied'))}><Copy /> Copy</Button>
       </div>
     </div>
   )

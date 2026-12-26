@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, MOD, test } from './fixtures'
 
 test('Reconnect that fails says so in the same words from the tab menu and the palette', async ({ hop }) => {
   const { page } = hop
@@ -15,7 +15,7 @@ test('Reconnect that fails says so in the same words from the tab menu and the p
   await page.getByRole('menuitem', { name: 'Reconnect', exact: true }).click()
   await expect(failed(1)).toBeVisible()
 
-  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+K' : 'Control+K')
+  await page.keyboard.press(`${MOD}+K`)
   await page.getByRole('combobox').fill('Reconnect')
   await page.getByRole('option', { name: /^Reconnect/ }).first().click()
   await expect(failed(2)).toBeVisible()

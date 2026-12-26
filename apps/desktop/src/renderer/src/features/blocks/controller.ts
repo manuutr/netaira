@@ -3,7 +3,7 @@ import type { Terminal } from '@xterm/xterm'
 import { toast } from '../../lib/notify'
 import { promptState, type AnyPlatform } from '@shared/cli'
 import { blockOutput, BlockTracker, type Block } from '../../lib/blocks'
-import { writeClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { copyTicketReport, outputExcerpt, scrubTerminalText } from '../../lib/command-evidence'
 import { platformLabel } from '../../lib/platforms'
 import { notConnected, notifyError } from '../../lib/connect'
@@ -172,9 +172,10 @@ export class BlockController {
   }
 
   /** `inPlace`: the button that asked shows its own check, so no toast says it again. */
-  async copyOutput(b: Block, opts: { inPlace?: boolean } = {}): Promise<void> {
-    await writeClipboard(this.output(b))
+  async copyOutput(b: Block, opts: { inPlace?: boolean } = {}): Promise<boolean> {
+    if (!(await copyText(this.output(b)))) return false
     if (!opts.inPlace) toast.success('Output copied', { description: b.command })
+    return true
   }
 
   /**
@@ -185,12 +186,12 @@ export class BlockController {
     // The prompt and command go through the same filter as the output: `do show run` or `end` drop out.
     const text = asConfig(`${b.prompt}${b.command}\n${this.output(b)}`)
     if (!text) return void toast('Nothing to copy as config', { description: b.command })
-    await writeClipboard(text)
+    if (!(await copyText(text))) return
     toast('Copied as config', { description: `${text.split('\n').length} lines` })
   }
 
   async copyCommand(b: Block): Promise<void> {
-    await writeClipboard(b.command)
+    if (!(await copyText(b.command))) return
     toast.success('Command copied', { description: b.command })
   }
 

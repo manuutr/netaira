@@ -1,3 +1,4 @@
+import { writeClipboard } from './clipboard'
 import { errorText } from './errors'
 import { toast } from './notify'
 
@@ -10,3 +11,13 @@ export const orSay = <T>(title: string, work: Promise<T>): Promise<T | undefined
     toast.error(title, { description: errorText(e) })
     return undefined
   })
+
+/** Copy, and say so if it failed: the next paste would be something older. Resolves to whether it worked. */
+export const copyText = (text: string): Promise<boolean> =>
+  writeClipboard(text).then(
+    () => true,
+    (e: unknown) => {
+      toast.error('Could not copy', { description: errorText(e) })
+      return false
+    }
+  )

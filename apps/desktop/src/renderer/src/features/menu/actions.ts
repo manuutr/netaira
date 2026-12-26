@@ -8,7 +8,8 @@ import { startTour } from '../onboarding/tour'
 import type { MainCommand } from '@shared/menu'
 import { isMac, inTerminal } from '../../lib/keys'
 import { registerActions, setMenuMeta, type Action, type MenuMeta } from '../../lib/actions'
-import { readClipboard, writeClipboard } from '../../lib/clipboard'
+import { readClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { requestCloseWorkspace } from '../../lib/confirm'
 import { openAnother, openSession, reconnectTab } from '../../lib/connect'
 import { panes } from '../../lib/layout'
@@ -74,14 +75,14 @@ async function editCopy(cut: boolean): Promise<void> {
   const t = editTarget()
   if (t?.kind === 'terminal') {
     const sel = activeHandle()?.term.getSelection()
-    if (sel) await writeClipboard(sel)
+    if (sel) await copyText(sel)
     return
   }
   if (t?.kind === 'field') {
     const text = selectedText(t.el)
     if (!text) return
     // Through lib/clipboard (e2e keeps it in memory), never document.execCommand('copy').
-    await writeClipboard(text)
+    if (!(await copyText(text))) return
     if (cut && !t.el.readOnly) document.execCommand('insertText', false, '')
   }
 }
@@ -249,7 +250,7 @@ export const MENU_ACTIONS: Action[] = [
   { id: 'terminal.copyAll', title: 'Copy all terminal output', category: 'Terminal', keywords: 'screen buffer scrollback clipboard redacted', when: hasTerm, run: async () => {
     const handle = activeHandle()
     if (!handle) return
-    await writeClipboard(scrubTerminalText(bufferText(handle.term.buffer.active).text))
+    if (!(await copyText(scrubTerminalText(bufferText(handle.term.buffer.active).text)))) return
     toast.success('Terminal output copied')
   } },
   { id: 'terminal.clear', title: 'Clear scrollback', category: 'Terminal', keywords: 'clear reset buffer history', when: hasTerm, run: () => activeHandle()?.clear?.() },
