@@ -1,29 +1,45 @@
 import { defaultFilter } from 'cmdk'
+import type { Session } from '@shared/types'
+import { endpoint } from './quickconnect'
+import { nameScore } from './name-score'
+
+/** A name match, exact or partial, scores at least this; an exact address too. Below it a match is loose. */
+export const NAMED = 0.6
+
+export interface Findable {
+  /** What the row is called: the tab's title and the session's name. */
+  names: readonly string[]
+  /** Its address, as it can be typed: host, user@host, user@host:port. */
+  hosts: readonly string[]
+  /** Anything else worth finding it by. */
+  rest: readonly string[]
+}
+
+export const findable = (s: Session | undefined, title?: string): Findable => ({
+  names: [title, s?.name].filter((x): x is string => !!x),
+  hosts: s ? [s.host, `${s.username}@${s.host}`, endpoint(s)] : [],
+  rest: s ? [s.platform, s.protocol, ...(s.tags ?? [])] : []
+})
+
+/** cmdk's own loose match: letters in order, anywhere. */
+export const loose = (text: string, typed: string, rest: readonly string[] = []): number => defaultFilter?.(text, typed, [...rest]) ?? 0
 
 /**
- * How well a session's name answers what was typed, 0 to 1; 0 is no match in the name. The exact
- * name comes first, always: Enter must not open "sw10" for "sw1". Then a whole word of the name, its
- * start, the start of a word, anywhere; among equals the shorter name, which is closer to it.
+ * How well a session answers what was typed, 0 to 1: its exact name, its exact address, a partial
+ * name (nameScore), then a loose match on everything. Used by every list Enter opens a device from.
  */
-export function nameScore(name: string, typed: string): number {
-  const n = name.toLowerCase()
+export function sessionScore(typed: string, f: Findable, verb = ''): number {
   const q = typed.trim().toLowerCase()
-  if (!q || !n.includes(q)) return 0
-  if (n === q) return 1
-  const edge = (c: string | undefined) => c === undefined || /[^\p{L}\p{N}]/u.test(c)
-  let best = 0.6
-  for (let i = n.indexOf(q); i >= 0; i = n.indexOf(q, i + 1)) {
-    const starts = edge(n[i - 1]) || edge(q[0])
-    best = Math.max(best, starts && (edge(n[i + q.length]) || edge(q.at(-1))) ? 0.9 : i === 0 ? 0.8 : starts ? 0.7 : 0.6)
-  }
-  return best + (0.05 * q.length) / n.length
+  if (!q) return 1
+  const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
+  if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return 0.97
+  return named || 0.5 * loose(verb + f.names.join(' '), q, [...f.hosts, ...f.rest])
 }
 
-/** A session row's score in a list: its name, else (below any name match) a loose match on `text` and `rest`. */
-export function sessionScore(name: string, typed: string, rest: readonly string[] = [], text = name): number {
-  return nameScore(name, typed) || 0.5 * (defaultFilter?.(text, typed, [...rest]) ?? 0)
+export interface Ranked<T> {
+  score: number
+  row: T
 }
 
-/** cmdk's filter for lists whose rows carry their name as the first keyword. The value is an id: it never counts. */
-export const byName = (value: string, typed: string, keywords?: string[]): number =>
-  keywords?.length ? sessionScore(keywords[0]!, typed, keywords.slice(1)) : (defaultFilter?.(value, typed) ?? 0)
+/** The rows that match, best first; equals keep their order. cmdk only draws them (`shouldFilter={false}`): it never reorders groups, and sorts before new rows are on screen. */
+export const ranked = <T>(rows: readonly Ranked<T>[]): Ranked<T>[] => rows.filter((r) => r.score > 0).sort((a, b) => b.score - a.score)

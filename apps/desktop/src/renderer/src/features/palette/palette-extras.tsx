@@ -2,6 +2,8 @@ import { Command } from 'cmdk'
 import { Archive, Braces, ListChecks, Network, Play, Plus, Send, TextCursorInput, Waypoints } from 'lucide-react'
 import { useEffect } from 'react'
 import { commandGroup, commandRow } from '../../design'
+import { nameScore } from '../../lib/name-score'
+import { loose, ranked } from '../../lib/session-rank'
 import { useUi } from '../../store'
 import { applySnippet, snippetsFor, useSnippets } from '../snippets/store'
 import { useMultiCheck } from '../multicheck/store'
@@ -11,13 +13,15 @@ import { backupNow } from '../backups/store'
 import type { PaletteGroup } from './CommandPalette'
 
 /** `!` snippets in the palette: the ones that apply to the focused session. */
-export function PaletteSnippets({ onDone }: { onDone: () => void }): React.JSX.Element {
+export function PaletteSnippets({ onDone, query }: { onDone: () => void; query: string }): React.JSX.Element {
   const { list, loaded } = useSnippets()
   const tabId = useUi((s) => s.activeTabId)
   useEffect(() => {
     if (!loaded) void useSnippets.getState().load().catch(() => {})
   }, [loaded])
-  const usable = snippetsFor(tabId, list)
+  const usable = ranked(
+    snippetsFor(tabId, list).map((s) => ({ row: s, score: query.trim() ? nameScore(s.name, query) || 0.5 * loose(`${s.name} ${s.body}`, query) : 1 }))
+  ).map((r) => r.row)
   return (
     <Command.Group heading={tabId ? 'Snippets for this session' : 'Snippets'} className={commandGroup}>
       {!tabId && (

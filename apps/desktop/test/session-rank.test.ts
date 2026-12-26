@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { quickMatches } from '../src/renderer/src/lib/quickconnect'
-import { byName, nameScore, sessionScore } from '../src/renderer/src/lib/session-rank'
+import { nameScore } from '../src/renderer/src/lib/name-score'
+import { findable, NAMED, ranked, sessionScore } from '../src/renderer/src/lib/session-rank'
 
+const session = (name: string, host = '192.0.2.7') => ({ id: 'sw1sw1', name, host, port: 22, username: 'admin', protocol: 'ssh', platform: 'iosxe', tags: ['campus'] }) as unknown as NonNullable<Parameters<typeof findable>[0]>
 const best = (q: string, names: string[]) => [...names].sort((a, b) => nameScore(b, q) - nameScore(a, q))
 
 describe('finding a session by name', () => {
@@ -12,13 +14,30 @@ describe('finding a session by name', () => {
   it('then a whole word, the start of the name, the start of a word, anywhere; the shorter first', () => {
     expect(best('sw1', ['asw1b', 'core-sw12', 'sw10', 'core-sw1', 'sw1000'])).toEqual(['core-sw1', 'sw10', 'sw1000', 'core-sw12', 'asw1b'])
   })
-  it('an address or loose letters match below any name; the id never counts', () => {
-    const rest = ['admin@10.0.0.5', 'iosxe']
-    expect(byName('host:sw1sw1', 'sw1', ['edge-r1', ...rest])).toBe(0)
-    expect(byName('x', '10.0.0.5', ['edge-r1', ...rest])).toBeGreaterThan(0)
-    expect(byName('x', 'csw', ['core-sw1', ...rest])).toBeGreaterThan(0)
-    expect(byName('x', 'csw', ['core-sw1', ...rest])).toBeLessThan(nameScore('abcsw1', 'csw'))
-    expect(sessionScore('core-sw1', 'connect core', rest, 'connect core-sw1')).toBeGreaterThan(0)
+  it('the exact address comes before a longer one, and below an exact name', () => {
+    const score = (q: string, name: string, host: string) => sessionScore(q, findable(session(name, host)))
+    for (const q of ['10.77.0.1', 'admin@10.77.0.1']) {
+      expect(score(q, 'wan-b', '10.77.0.1')).toBeGreaterThan(NAMED)
+      expect(score(q, 'wan-a', '10.77.0.10')).toBeLessThan(NAMED)
+      expect(score(q, 'wan-a', '10.77.0.10')).toBeGreaterThan(0)
+    }
+    expect(score('10.77.0.1', '10.77.0.1', '192.0.2.1')).toBe(1)
+  })
+  it('a renamed tab is found by its session name too', () => {
+    expect(sessionScore('stack-1', findable(session('stack-1'), 'uplink work'))).toBe(1)
+    expect(sessionScore('uplink work', findable(session('stack-1'), 'uplink work'))).toBe(1)
+  })
+  it('tags and loose letters match below any name; the id never counts', () => {
+    const f = findable(session('core-rtr'))
+    expect(sessionScore('sw1', f)).toBe(0)
+    for (const q of ['campus', 'crtr']) {
+      expect(sessionScore(q, f)).toBeGreaterThan(0)
+      expect(sessionScore(q, f)).toBeLessThan(NAMED)
+    }
+    expect(sessionScore('connect core', f, 'connect ')).toBeGreaterThan(0)
+  })
+  it('best first, equals in their order, no match left out', () => {
+    expect(ranked([{ row: 'a', score: 0 }, { row: 'b', score: 0.5 }, { row: 'c', score: 1 }, { row: 'd', score: 0.5 }]).map((r) => r.row)).toEqual(['c', 'b', 'd'])
   })
   it('names in other scripts have words too', () => {
     expect(nameScore('Ñuñoa sw1', 'ñuñoa')).toBeGreaterThan(0.9)

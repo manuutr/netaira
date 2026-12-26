@@ -1,6 +1,6 @@
 import { SESSION_PLATFORMS } from '@netaira/guard'
 import { SERIAL_DEFAULTS, type Session, type Protocol, type QuickSessionInput, type SerialSettings, type SessionPlatform } from '@shared/types'
-import { nameScore } from './session-rank'
+import { nameScore } from './name-score'
 
 /**
  * Quick connect: turn what the user typed into a connection target.

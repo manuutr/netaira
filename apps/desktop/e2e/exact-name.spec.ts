@@ -1,4 +1,4 @@
-import { expect, MOD, test, waitForWorkspace } from './fixtures'
+import { expect, MOD, test, treeRow, waitForWorkspace } from './fixtures'
 
 test('typing a session\'s exact name selects it in every list, not one that starts the same', async ({ hop }) => {
   const { page } = hop
@@ -40,4 +40,73 @@ test('typing a session\'s exact name selects it in every list, not one that star
   await type(page.getByPlaceholder('Search sessions or enter user@host'))
   await page.keyboard.press('Enter')
   await expect(page.getByRole('tab', { name: 'core-sw1 + c1-sw1', exact: true })).toBeVisible()
+})
+
+/** Every way a list used to put another device under Enter (v1.9.9), pressed for real. */
+test('Enter opens the device that was typed: similar tabs open, a renamed tab, a replaced query, an address', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(async () => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id: _id, ...rest } = sessions.find((s) => s.name === 'core-sw1')!
+    for (const [name, host] of [['edge-sw10', '127.0.0.1'], ['edge-sw1', '127.0.0.1'], ['stack-1', '127.0.0.1'], ['stack-12', '127.0.0.1'], ['wan-a', '127.0.0.10'], ['wan-b', '127.0.0.1'], ['core-sw1.lima.example.net', '127.0.0.1']] as const)
+      await window.netaira.sessions.save({ ...rest, name, host, ...(name === 'wan-b' ? { username: 'wan' } : {}) })
+  })
+  await page.reload()
+  await waitForWorkspace(page)
+  await treeRow(page, 'edge-sw10').dblclick()
+  await expect.poll(() => hop.termText()).toMatch(/core-sw1#\s*$/)
+  const chosen = page.getByRole('dialog').locator('[cmdk-item][data-selected=true]')
+  const go = page.getByPlaceholder('Go to session…')
+  const palette = page.getByRole('combobox', { name: 'Command palette' })
+  const active = () => page.evaluate(() => document.querySelector('#sidebar [role=tab][aria-selected=true]')?.textContent ?? '')
+  const esc = async () => { await page.keyboard.press('Escape'); await expect(page.getByRole('dialog')).toHaveCount(0) }
+
+  // A similar connection is open: its group no longer goes first.
+  for (const [key, field, prefix] of [['P', go, ''], ['K', palette, '@'], ['K', palette, '']] as const) {
+    await page.keyboard.press(`${MOD}+${key}`)
+    await expect(field).toBeFocused()
+    await page.keyboard.type(`${prefix}edge-sw1`)
+    await expect(chosen).toHaveText(/^edge-sw1(admin@| 127)/)
+    // A query replaced in one step (a paste).
+    await field.fill(`${prefix}zzzz`)
+    await field.fill(`${prefix}stack-12`)
+    await expect(chosen).toHaveText(/^stack-12(admin@| 127)/)
+    await field.fill(`${prefix}stack-1`)
+    await expect(chosen).toHaveText(/^stack-1(admin@| 127)/)
+    await esc()
+  }
+  // The exact address, not a longer one.
+  await page.keyboard.press(`${MOD}+P`)
+  await go.fill('wan@127.0.0.1')
+  await expect(chosen).toHaveText(/^wan-bwan@127\.0\.0\.1/)
+  await go.fill('127.0.0.10')
+  await expect(chosen).toHaveText(/^wan-a/)
+  await esc()
+  // A saved name with dots is a session before it is a host to connect to.
+  await page.keyboard.press(`${MOD}+K`)
+  await palette.fill('core-sw1.lima.example.net')
+  await expect(chosen).toHaveText(/^core-sw1\.lima\.example\.net 127/)
+  await palette.fill('core-sw1.lima.example.org')
+  await expect(chosen).toHaveText(/^Connect to/)
+  await esc()
+
+  // For real: Enter, and a tab with another title.
+  await page.keyboard.press(`${MOD}+P`)
+  await expect(go).toBeFocused()
+  await page.keyboard.type('edge-sw1')
+  await page.keyboard.press('Enter')
+  await expect.poll(active).toMatch(/^edge-sw1(?!0)/)
+  await page.locator('#sidebar').getByRole('tab', { name: 'edge-sw1', exact: true }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Rename…' }).click()
+  const name = page.getByRole('dialog').getByRole('textbox')
+  await expect(name).toBeFocused()
+  await name.fill('uplink work')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  for (const [key, field] of [['K', palette], ['P', go]] as const) {
+    await page.keyboard.press(`${MOD}+${key}`)
+    await field.fill('edge-sw1')
+    await expect(chosen).toHaveText(/^uplink work/)
+    await esc()
+  }
 })
