@@ -130,3 +130,11 @@ export async function saveQuickSession(id: string): Promise<void> {
     notifyError('Could not save session', e)
   }
 }
+
+/** Why something meant for the device went nowhere, and what to do: "Reconnect, then paste again." */
+export function notConnected(tabId: string, again: 'paste' | 'run it'): string {
+  const state = useUi.getState().tabs.find((t) => t.tabId === tabId)?.state
+  return state === 'connecting' || state === 'reconnecting'
+    ? `This session is still ${state}. Once it is connected, ${again} again.`
+    : `This session has ended. Reconnect, then ${again} again.`
+}
