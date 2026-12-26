@@ -226,7 +226,7 @@ export const useAi = create<AiState>((set, get) => {
       patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
       settleStop(tabId, runId)
     } catch (e) {
-      const text = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
+      const text = errorText(e)
       patch(tabId, (t) => ({ ...t, runId: undefined, entries: [...t.entries, { kind: 'error', id: uid(), text }] }))
     }
   }
@@ -361,7 +361,7 @@ export const useAi = create<AiState>((set, get) => {
         patch(tabId, (t) => (t.runId === 'pending' ? { ...t, runId } : t))
         settleStop(tabId, runId)
       } catch (e) {
-        const text = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
+        const text = errorText(e)
         patch(tabId, (t) => ({ ...t, runId: undefined, entries: [...t.entries, { kind: 'error', id: uid(), text }] }))
       }
     },

@@ -1,11 +1,12 @@
 import { toast } from './notify'
 import type { Folder, Session } from '@shared/types'
-import { useUi } from '../store'
+import { useUi, type Tab } from '../store'
 import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
 import { baseTitle, markAddressNamed, uniqueTitle } from './tab-title'
 import { endpointOf } from './endpoint'
+import { errorText } from './errors'
 
 /**
  * Open a saved session: focus its tab if it is already open (in a tab or a split pane), otherwise
@@ -60,7 +61,12 @@ export function folderPath(folders: Folder[], folderId: string | null): string {
 }
 
 export function notifyError(title: string, e: unknown): void {
-  toast.error(title, { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e) })
+  toast.error(title, { description: errorText(e) })
+}
+
+/** Reconnect, wherever it is chosen. */
+export function reconnectTab(tab: Pick<Tab, 'tabId' | 'title'>): void {
+  void window.netaira.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
 }
 
 /**

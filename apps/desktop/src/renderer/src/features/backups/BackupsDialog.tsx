@@ -14,13 +14,13 @@ import { DiffView, type DiffHandle } from './DiffView'
 import { backupNow, useBackups } from './store'
 import { GlassActionButton } from '../../components/liquid-glass'
 import { byName } from '../../lib/natural'
+import { errorText } from '../../lib/errors'
 
 const LIVE = '__live__'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 /** One wording for the noise filter everywhere (backups and the multi-device compare view). */
 const NOISE_HINT = 'Clocks, uptimes, counters and timestamps'
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
 const stamp = (ts: number) => fmtWhen(ts, { seconds: true, cap: true })
 
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`)
@@ -113,7 +113,7 @@ function HistoryView(): React.JSX.Element {
       setVersions(v)
       setSelected((cur) => (cur && v.some((x) => x.id === cur) ? cur : (v[0]?.id ?? null)))
     } catch (e) {
-      setListErr(errText(e))
+      setListErr(errorText(e))
     }
   }, [sid])
   useEffect(() => {
@@ -134,7 +134,7 @@ function HistoryView(): React.JSX.Element {
         void window.netaira.backups
           .get(id)
           .then((t) => setTexts((m) => ({ ...m, [id]: t })))
-          .catch((e) => setTextErr((m) => ({ ...m, [id]: errText(e) })))
+          .catch((e) => setTextErr((m) => ({ ...m, [id]: errorText(e) })))
   }, [selected, baseId, texts, textErr])
 
   const pick = (i: number) => {
@@ -169,7 +169,7 @@ function HistoryView(): React.JSX.Element {
       setLive(await window.netaira.backups.live(sid))
       setBase(LIVE)
     } catch (e) {
-      toast.error('Could not read the running config', { description: errText(e) })
+      toast.error('Could not read the running config', { description: errorText(e) })
     } finally {
       setBusy(null)
     }
@@ -180,7 +180,7 @@ function HistoryView(): React.JSX.Element {
       const r = await window.netaira.backups.exportVersion(selected, includeSecrets)
       if (r.file) toast.success('Exported', { description: r.file })
     } catch (e) {
-      toast.error('Could not export the backup', { description: errText(e) })
+      toast.error('Could not export the backup', { description: errorText(e) })
     }
   }
 
@@ -500,7 +500,7 @@ function SchedulesView(): React.JSX.Element {
       await window.netaira.backups.saveSchedule({ id: s.id, kind: s.kind, target: s.target, cadence: s.cadence, weekday: s.weekday, time: s.time, enabled: s.enabled })
       await load()
     } catch (e) {
-      toast.error('Could not save the schedule', { description: errText(e) })
+      toast.error('Could not save the schedule', { description: errorText(e) })
     }
   }
   const removeSchedule = async (s: BackupSchedule) => {
@@ -510,7 +510,7 @@ function SchedulesView(): React.JSX.Element {
       await window.netaira.backups.removeSchedule(s.id)
       await load()
     } catch (e) {
-      toast.error('Could not delete the schedule', { description: errText(e) })
+      toast.error('Could not delete the schedule', { description: errorText(e) })
     }
   }
   const add = () => {
@@ -538,7 +538,7 @@ function SchedulesView(): React.JSX.Element {
     try {
       setRet(await window.netaira.backups.setRetention(r))
     } catch (e) {
-      toast.error('Could not save retention', { description: errText(e) })
+      toast.error('Could not save retention', { description: errorText(e) })
     }
   }
 

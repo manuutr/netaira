@@ -2,6 +2,7 @@ import { toast } from '../../lib/notify'
 import { create } from 'zustand'
 import type { BackupResult } from '@shared/backups'
 import { sentence } from '../../lib/sentence'
+import { errorText } from '../../lib/errors'
 
 type View = 'history' | 'schedules'
 
@@ -63,7 +64,7 @@ export async function acceptRename(sessionId: string, hostname: string): Promise
     reportBackups([r])
     return r
   } catch (e) {
-    toast.error('Backup failed', { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : String(e) })
+    toast.error('Backup failed', { description: errorText(e) })
     return undefined
   }
 }
@@ -80,7 +81,7 @@ export async function backupNow(sessionIds: string[], { quiet = false }: { quiet
     return r
   } catch (e) {
     if (id !== null) toast.dismiss(id)
-    toast.error('Backup failed', { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : String(e) })
+    toast.error('Backup failed', { description: errorText(e) })
     return []
   }
 }

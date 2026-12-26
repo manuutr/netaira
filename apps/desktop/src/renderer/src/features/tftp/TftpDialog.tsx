@@ -12,7 +12,8 @@ import { writeClipboard } from '../../lib/clipboard'
 import { toast } from '../../lib/notify'
 import { sessionById, useUi } from '../../store'
 import { useTrust } from '../trust/store'
-import { cleanError, formatBytes } from '../files/store'
+import { formatBytes } from '../files/store'
+import { errorText } from '../../lib/errors'
 import { orSay } from '../../lib/report'
 
 interface TftpState {
@@ -151,7 +152,7 @@ function StartForm(): React.JSX.Element {
       setToken(r.wildcardToken ?? null)
       setLowPortRefused(r.code === 'EACCES' && document.documentElement.dataset.os === 'linux' && portN < 1024)
     } catch (e) {
-      setError(cleanError(e))
+      setError(errorText(e))
     } finally {
       setBusy(false)
     }
