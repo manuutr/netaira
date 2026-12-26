@@ -31,6 +31,7 @@ import { ModemStrip } from '../files/modem'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
 import { toast } from '../../lib/notify'
 import { LocalText } from './local-text'
+import { clearTerminal } from '../../lib/clear-terminal'
 import { CommandHistory, InterfacePopover, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
 import { preservedCols } from './wide'
@@ -270,7 +271,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     let clearDue = false
     const clearBuffer = () => {
       clearDue = false
-      term.clear() // fires no write, so the buffer is marked changed by hand
+      clearTerminal(term) // fires no write, so the buffer is marked changed by hand
       changes++
       dirty = true
     }
@@ -332,7 +333,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     }
     clearRef.current = () => {
       if (clearDue) return
-      if (!useUi.getState().settings?.termRestoreScrollback) void window.netaira.scrollback.clear(tab.sessionId).catch(() => {})
+      // Deleted, not only saved over with the empty screen: a locked vault takes no saves.
+      void window.netaira.scrollback.clear(tab.sessionId).catch((e) => notifyError('Could not delete the saved history', e))
       if (!localText?.showing) return clear()
       // A typed "@ai" comes off first: what it wrapped onto would stay.
       clearDue = true
