@@ -1,6 +1,6 @@
 import { Dialog as D } from 'radix-ui'
-import { useRef, type ReactNode } from 'react'
-import { restoreFocus } from './Dialog'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { focusBack, restoreFocus } from './Dialog'
 import { useEarlyEscape } from './early-escape'
 import { reducedMotion } from './theme'
 import { cn } from './cn'
@@ -33,13 +33,34 @@ export function CommandSurface({
 }): React.JSX.Element {
   // Focus goes back where it was (or to the terminal) when the surface closes, like every dialog.
   const opener = useRef<HTMLElement | null>(null)
-  const escape = useEarlyEscape(open, () => onOpenChange(false))
+  const content = useRef<HTMLDivElement | null>(null)
+  const dismissed = useRef(false)
+  const change = (o: boolean) => {
+    dismissed.current = !o
+    onOpenChange(o)
+  }
+  // Dismissed (Esc, a click outside): the keyboard goes back at once, not after the fade, which took
+  // the first letters typed. After Enter it waits: a second Enter must not reach the device.
+  useEffect(() => {
+    if (open) {
+      dismissed.current = false
+      // Opened again during the fade: it never left, so nothing else moves the keyboard back into it.
+      const el = content.current
+      if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>('input, textarea')?.focus()
+      return
+    }
+    if (!dismissed.current) return
+    dismissed.current = false
+    if (content.current?.contains(document.activeElement)) focusBack(opener.current)
+  }, [open])
+  const escape = useEarlyEscape(open, () => change(false))
   return (
-    <D.Root open={open} onOpenChange={onOpenChange}>
+    <D.Root open={open} onOpenChange={change}>
       <D.Portal>
         {/* No blur: it muddies rows over busy terminal output. 120 ms, with the palette. */}
         <D.Overlay data-command-backdrop="" className="fixed inset-0 z-[var(--z-scrim)] hop-fade bg-scrim animate-fade-in data-[state=closed]:animate-palette-out" />
         <D.Content
+          ref={content}
           data-command-surface=""
           onOpenAutoFocus={() => {
             opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null

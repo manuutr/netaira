@@ -260,7 +260,9 @@ export const BUILTIN_ACTIONS: Action[] = [
       // From a menu (no key event): the terminal counts as focused when the keyboard is in its xterm.
       const el = document.activeElement
       const inTerm = e ? inTerminal(e) : !!el?.closest('.xterm')
-      if (t && (inTerm || !el?.closest('input,textarea'))) t.openFind()
+      // The field of a list that is fading out is no longer where you are.
+      const field = el?.closest('input,textarea')
+      if (t && (inTerm || !field || field.closest('[data-state=closed]'))) t.openFind()
       else document.getElementById('session-search')?.focus()
     }
   },

@@ -22,6 +22,10 @@ export function leavePanel(panel: HTMLElement | null): void {
   if (!now || now === document.body || panel?.contains(now)) workPlace()?.focus({ preventScroll: true })
 }
 
+// A terminal only while its pane is the focused one: keys must never go to a device out of sight.
+const usable = (el: HTMLElement | null): el is HTMLElement =>
+  !!el && el.isConnected && !el.closest('[inert]') && (el.classList.contains('xterm-helper-textarea') ? !!el.closest('[data-pane-id][data-focused]') : el.offsetParent !== null)
+
 /**
  * Focus after a dialog closes (Phase 6 keyboard pass): back to the element that had it when the
  * dialog opened, if it is still on screen; else (it was the palette, or a row that went away) the
@@ -29,15 +33,16 @@ export function leavePanel(panel: HTMLElement | null): void {
  */
 export function restoreFocus(e: Event, opener: HTMLElement | null): void {
   e.preventDefault()
-  // A terminal only while its pane is the focused one: keys must never go to a device out of sight.
-  const usable = (el: HTMLElement | null): el is HTMLElement =>
-    !!el && el.isConnected && !el.closest('[inert]') && (el.classList.contains('xterm-helper-textarea') ? !!el.closest('[data-pane-id][data-focused]') : el.offsetParent !== null)
   // After Radix has unmounted the dialog (and any other dialog it opened from has settled).
   requestAnimationFrame(() => {
     if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return
-    const target = usable(opener) ? opener : workPlace()
-    target?.focus({ preventScroll: true })
+    focusBack(opener)
   })
+}
+
+/** Where the keyboard was, or the place of work (the focused terminal). */
+export function focusBack(opener: HTMLElement | null): void {
+  ;(usable(opener) ? opener : workPlace())?.focus({ preventScroll: true })
 }
 
 /** Someone was at work there: typing in a field (not a terminal), or in another dialog. */

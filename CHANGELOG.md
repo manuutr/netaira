@@ -15,6 +15,7 @@
 - **Find** in a narrow split pane shows its whole field; it was cut off on the left.
 - Typing a session's exact name always selects that session, in the palette, Go to session and an empty pane, and its exact address in the last two. With names like `sw1` and `sw10`, Enter could open the other one, above all when that one was already connected. Quick connect always lists the exact name.
 - In an empty pane, a whole address connects as typed. It could open a saved session whose name only begins with it.
+- Esc in the palette, Go to session or Quick connect gives the keyboard back at once: the first letters typed were lost. Ctrl+F right after closing a list opens Find in the terminal. It could go to the sidebar's search, and what you typed to the device.
 - Opening the palette straight from Go to session keeps the keyboard in the palette. What you typed next went to the device behind it.
 - "Run a snippet…" chosen inside the palette lists the snippets.
 - The palette, Go to session and an empty pane draw at most 200 sessions at a time and say how many they found, so typing stays quick with thousands.
