@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A window opened again while it was still closing is no longer dimmed behind its own backdrop, where nothing in it could be clicked.
+- Closing a window puts the keyboard back where it was. Windows that open with the cursor in a field always sent it to the terminal.
 - Device notes are never saved over another session's: switching tabs right after typing could do that. What was typed is saved on the way out, and kept if saving fails.
 - Files shows the folder you are in, also when a new folder, a rename or a delete in another one finishes late.
 - Port forwarding stays closed when you close it while a forward is starting.

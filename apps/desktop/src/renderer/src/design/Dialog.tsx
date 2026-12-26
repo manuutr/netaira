@@ -94,17 +94,14 @@ export function Dialog({
   const content = useRef<HTMLDivElement>(null)
   // Toasts move aside while the dialog is open, so they never cover its actions (lib/toast-avoid).
   const contentRef = useToastObstacle(content)
-  // Where the keyboard was when the dialog opened (Radix calls onOpenAutoFocus before moving focus).
+  // Where the keyboard was when the dialog opened. Read at that moment (below): Radix does not call
+  // onOpenAutoFocus when a field with autoFocus has the focus already.
   const opener = useRef<HTMLElement | null>(null)
   const defaultAutoFocus = (e: Event) => {
     e.preventDefault()
     const el = content.current
     const target = el?.querySelector<HTMLElement>(FIRST_FIELD) ?? el
     target?.focus()
-  }
-  const autoFocus = (e: Event) => {
-    opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
-    ;(onOpenAutoFocus ?? defaultAutoFocus)(e)
   }
   // The caller may send it somewhere (and preventDefault); otherwise it goes back.
   const closeAutoFocus = (e: Event) => {
@@ -127,11 +124,15 @@ export function Dialog({
   })
   // Backdrop and panel leave the page one after the other. Opened again in between, only the backdrop
   // would be new, and so lie over the panel: every opening gets a new pair.
-  const [was, setWas] = useState(open)
+  const [was, setWas] = useState(false)
   const [opening, setOpening] = useState(0)
   if (open !== was) {
     setWas(open)
-    if (open) setOpening(opening + 1)
+    if (open) {
+      // While it still closes, the focus is in the panel about to go: where it was before that still holds.
+      if (!content.current) opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+      setOpening(opening + 1)
+    }
   }
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
@@ -140,7 +141,7 @@ export function Dialog({
         <D.Overlay className="fixed inset-0 z-[var(--z-dialog)] hop-fade bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
         <D.Content
           ref={contentRef}
-          onOpenAutoFocus={autoFocus}
+          onOpenAutoFocus={onOpenAutoFocus ?? defaultAutoFocus}
           onCloseAutoFocus={closeAutoFocus}
           onEscapeKeyDown={escape.onEscapeKeyDown}
           onKeyDown={escape.onKeyDown}
