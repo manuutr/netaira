@@ -5,6 +5,7 @@ import { notifyError } from '../../lib/connect'
 import { useInnerDraft, useUnsaved } from '../../lib/unsaved'
 import { askConfirm } from '../../lib/confirm'
 import { Row } from './parts'
+import { useReadList } from './read-list'
 
 /**
  * Settings › Assistant › Outside tools (competitor gap G4): MCP servers such as NetBox or IP Fabric
@@ -13,19 +14,19 @@ import { Row } from './parts'
  * changes on the server is off again until it is reviewed.
  */
 export function OutsideToolsSection(): React.JSX.Element {
-  const [list, setList] = useState<OutsideServerInfo[] | null>(null)
+  const { list, reload, problem } = useReadList('servers', () => window.netaira.mcpClient.list())
   const [editing, setEditing] = useState<OutsideServerInfo | 'new' | null>(null)
   const [dirty, setDirty] = useState(false)
   const what = editing && editing !== 'new' ? editing.name : 'the new server'
   useInnerDraft(dirty, what)
   // Opening another server's form replaces this one.
   const leave = useUnsaved(dirty, what)
-  const reload = () => window.netaira.mcpClient.list().then(setList, () => setList([]))
   useEffect(() => void reload(), [])
 
   return (
     <Row k="mcpClient" label="Outside tools" hint="MCP servers Aira may ask during an investigation, such as a source of truth or a monitoring system. Each tool starts off. Calls are logged under What left this machine, with the real names they send.">
       <div className="space-y-2">
+        {problem}
         {list?.map((s) =>
           editing !== 'new' && editing?.id === s.id ? (
             <ServerForm key={s.id} server={s} onDirty={setDirty} onDone={(saved) => (setEditing(null), saved && void reload())} />

@@ -6,6 +6,7 @@ import { fmtBytes } from '../ai/status'
 import { Managed } from '../trust/Managed'
 import { useLocks } from '../trust/store'
 import { Row } from './parts'
+import { useReadList } from './read-list'
 
 /**
  * Settings › Assistant › Documents: runbooks, standards and vendor guides Aira may search. Files are
@@ -13,10 +14,9 @@ import { Row } from './parts'
  */
 export function DocumentsSection(): React.JSX.Element {
   const off = useLocks().documentsDisabled
-  const [list, setList] = useState<DocumentInfo[] | null>(null)
+  const { list, reload, problem } = useReadList('documents', () => window.netaira.documents.list())
   const [busy, setBusy] = useState<string | null>(null)
   const [skipped, setSkipped] = useState<{ name: string; reason: string }[]>([])
-  const reload = () => window.netaira.documents.list().then(setList, () => setList([]))
   useEffect(() => void reload(), [off])
 
   const run = async (key: string, title: string, f: () => Promise<unknown>) => {
@@ -44,6 +44,7 @@ export function DocumentsSection(): React.JSX.Element {
         <Managed what="Documents" />
       ) : (
         <div className="space-y-2">
+          {problem}
           {list?.map((d) => (
             <div key={d.id} data-document={d.name} className="flex items-center justify-between gap-3 rounded-md border border-line px-2.5 py-1.5 text-sm">
               <div className="min-w-0">

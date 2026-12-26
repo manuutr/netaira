@@ -12,7 +12,7 @@
 - **Reconnect** works on a tab whose first connection was refused; it did nothing.
 - A tab that cannot open says why once, in plain words.
 - Every **Copy** says so when the system refuses the clipboard, so an older text is not pasted by surprise.
-- Settings says when the list of controllers cannot be read, instead of showing none.
+- Settings says when the list of controllers, documents or outside tools cannot be read, instead of showing none.
 - Sessions removed by folder sync or a "replace" import leave no saved history behind; what earlier versions left is deleted at launch once it is 30 days old.
 - In an `@ai` question, emoji and accents leave nothing at the prompt, and Backspace takes a whole character.
 - `@ai` works in a tab whose session has ended, instead of Enter reconnecting it.

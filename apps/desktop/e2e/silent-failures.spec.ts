@@ -60,24 +60,28 @@ test('a copy the system refuses is said, from the terminal and the text view', a
   await expect.poll(() => page.evaluate(() => (window as unknown as Hook).__netairaTest.clipboard.get())).toContain('Version')
 })
 
-test('Controllers: a list that cannot be read says so and can be read again', async ({ hop }) => {
+test('Settings: a list that cannot be read says so and can be read again', async ({ hop }) => {
   const { page } = hop
   await hop.app.evaluate(({ ipcMain }) => {
-    let first = true
-    ipcMain.removeHandler('controllers:list')
-    ipcMain.handle('controllers:list', () => {
-      if (!first) return []
-      first = false
-      throw new Error('The database is busy.')
-    })
+    for (const channel of ['controllers:list', 'documents:list', 'mcpClient:list']) {
+      let first = true
+      ipcMain.removeHandler(channel)
+      ipcMain.handle(channel, () => {
+        if (!first) return []
+        first = false
+        throw new Error('The database is busy.')
+      })
+    }
   })
   await waitForWorkspace(page)
   await page.keyboard.press(`${MOD}+Comma`)
   await page.getByRole('tab', { name: 'Assistant' }).click()
-  const alert = page.getByRole('alert').filter({ hasText: 'Could not read the controllers: The database is busy.' })
-  await expect(alert).toBeVisible()
-  await alert.getByRole('button', { name: 'Try again' }).click()
-  await expect(alert).toHaveCount(0)
+  for (const what of ['controllers', 'documents', 'servers']) {
+    const alert = page.getByRole('alert').filter({ hasText: `Could not read the ${what}: The database is busy.` })
+    await expect(alert).toBeVisible()
+    await alert.getByRole('button', { name: 'Try again' }).click()
+    await expect(alert).toHaveCount(0)
+  }
 })
 
 test('a session deleted before its tab opens is said in plain words', async ({ hop }) => {
