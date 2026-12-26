@@ -369,3 +369,24 @@ test('snapped narrow while a divider is held: the sessions are there after the r
   await near(page, 'sidebar', 180)
   await near(page, 'ai', 300)
 })
+
+test('a key on a divider right after the window changed keeps its new width', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1700, {})
+  let want = 260
+  // The fits for a new window size run over a few frames: a key on any of them counts.
+  for (const frames of [0, 1, 2, 3, 4, 5]) {
+    const key = frames % 2 ? 'ArrowLeft' : 'ArrowRight'
+    want += frames % 2 ? -96 : 96
+    await page.evaluate(async ({ frames, key, label }) => {
+      const main = document.querySelector<HTMLElement>('[role=main]')!
+      main.style.width = main.style.width ? '' : `${main.parentElement!.clientWidth - 20}px`
+      for (let i = 0; i < frames; i++) await new Promise((r) => requestAnimationFrame(r))
+      document.querySelector(`[role=separator][aria-label="${label}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true, cancelable: true }))
+    }, { frames, key, label: DIVIDER.sidebar })
+    await page.waitForTimeout(300)
+    // The window's own change moves the width a few pixels first.
+    await near(page, 'sidebar', want, 12)
+    expect(Math.abs((await saved(page)).sidebar! - (await px(page, 'sidebar')))).toBeLessThanOrEqual(1)
+  }
+})
