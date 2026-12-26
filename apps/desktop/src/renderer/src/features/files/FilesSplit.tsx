@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { panelSize, savePanelSize } from '../../lib/panel-sizes'
+import { onPanelSizesReset, panelSize, savePanelSize } from '../../lib/panel-sizes'
 import { activeTab, sessionById, useUi } from '../../store'
 import { FilesPanel } from './FilesPanel'
 import { closeFiles, focusTerminal, useFiles } from './store'
@@ -9,11 +9,40 @@ import { closeFiles, focusTerminal, useFiles } from './store'
 const handle =
   'relative h-px bg-line transition-colors duration-[var(--dur-fast)] data-[separator=hover]:bg-accent/50 data-[separator=hover]:delay-200 data-[separator=active]:bg-accent data-[separator=active]:delay-0 data-[separator=active]:duration-0 before:absolute before:inset-x-0 before:-top-1 before:-bottom-1 before:content-[""]'
 
+/** The height the terminals always keep. */
+const TERMINALS_MIN = 160
+
 /** The terminal area with the files panel below it (collapsed until opened from the tab menu). */
 export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Element {
   const open = useFiles((s) => s.open)
   const ref = useRef<PanelImperativeHandle | null>(null)
   const group = useRef<GroupImperativeHandle | null>(null)
+  const box = useRef<HTMLDivElement | null>(null)
+  /** The height chosen for it, or what fits: when it opens, when the window changes, after a reset. */
+  const fit = useCallback(() => {
+    const p = ref.current
+    if (!p || p.isCollapsed() || !box.current) return
+    const room = box.current.clientHeight - TERMINALS_MIN - 1
+    const want = Math.max(180, Math.min(panelSize('files', 300, 180, 640), room))
+    if (Math.abs(p.getSize().inPixels - want) > 1) p.resize(want)
+  }, [])
+  // Only a height someone sets is remembered, not what a small window leaves.
+  const save = () => savePanelSize('files', ref.current?.getSize().inPixels ?? 0, 180)
+  const held = () => !!box.current?.querySelector(':scope > [data-separator="active"]')
+  useEffect(() => {
+    const el = box.current!
+    let due = 0
+    let seen = el.clientHeight
+    const watch = new ResizeObserver(() => {
+      if (el.clientHeight === seen) return
+      seen = el.clientHeight
+      cancelAnimationFrame(due)
+      due = requestAnimationFrame(() => { if (!held()) fit() })
+    })
+    watch.observe(el)
+    const off = onPanelSizesReset(fit)
+    return () => { watch.disconnect(); cancelAnimationFrame(due); off() }
+  }, [fit])
   useEffect(() => useUi.subscribe((current, previous) => {
     if (!current.settings?.filesOnConnect || current.tabs === previous.tabs) return
     const tab = activeTab(current)
@@ -31,15 +60,13 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
     if (!p) return
     if (open && p.isCollapsed()) {
       p.expand()
-      // First open: the remembered height, else a useful one rather than the minimum.
-      const want = panelSize('files', 300, 180, 640)
-      if (p.getSize().inPixels < 280 || want !== 300) p.resize(want)
+      fit()
     }
     if (!open && !p.isCollapsed()) p.collapse()
-  }, [open])
+  }, [open, fit])
   return (
-    <Group orientation="vertical" className="h-full" groupRef={group}>
-      <Panel id="terminals" minSize={160} style={{ overflow: 'hidden' }}>
+    <Group orientation="vertical" className="h-full" groupRef={group} elementRef={box}>
+      <Panel id="terminals" minSize={TERMINALS_MIN} style={{ overflow: 'hidden' }}>
         {children}
       </Panel>
       {/* Closed: no handle to grab (the panel opens from the tab menu). */}
@@ -54,6 +81,7 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         panelSide="after"
         className={open ? handle : 'pointer-events-none h-0'}
         disabled={!open}
+        onKeyed={(toggled) => { if (!toggled) requestAnimationFrame(save) }}
         onCollapsedChange={() => {
           syncCollapse()
           if (!useFiles.getState().open) focusTerminal()
@@ -65,11 +93,12 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         defaultSize={0}
         minSize={180}
         maxSize={640}
+        groupResizeBehavior="preserve-pixel-size"
         collapsible
         collapsedSize={0}
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
-          savePanelSize('files', size.inPixels, 180)
+          if (held()) savePanelSize('files', size.inPixels, 180)
           if (size.inPixels === 0 && open) syncCollapse()
         }}
       >

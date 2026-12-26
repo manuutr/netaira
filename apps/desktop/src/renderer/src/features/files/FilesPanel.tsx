@@ -695,11 +695,9 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
       </div>
     )
   return (
-    <div className="h-full overflow-auto px-4 py-3">
+    <div className="h-full overflow-auto px-4 py-2.5">
       {/* P2-13: one short line; that SCP can't resume is said on the transfer row, where it matters. */}
-      <p className="max-w-[68ch] text-sm text-fg-muted">
-        {supportsScpDirectory(platform) ? 'Browse the device, or enter a full path.' : 'Enter a full path on the device.'}
-      </p>
+      {!supportsScpDirectory(platform) && <p className="max-w-[68ch] text-sm text-fg-muted">Enter a full path on the device.</p>}
       {supportsScpDirectory(platform) && <ScpDirectory tabId={tabId} roots={info.roots} pick={(path) => { setFrom(path); setPreview(path) }} />}
       <div className="mt-3 grid max-w-3xl gap-3 @[640px]/files:grid-cols-2">
         <form
