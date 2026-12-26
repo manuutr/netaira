@@ -26,6 +26,11 @@ function subscribe(): void {
 export function openForwards(tabId: string): void {
   subscribe()
   useForwards.setState({ tabId })
+  refresh(tabId)
+}
+
+/** Reads the list again. Never opens the dialog: it may have been closed, or opened for another tab, meanwhile. */
+function refresh(tabId: string): void {
   void window.netaira.forward.list(tabId).then(
     (list) => useForwards.setState((s) => ({ byTab: { ...s.byTab, [tabId]: list } })),
     (e: unknown) => toast.error('Port forwarding is not available', { description: errorText(e) })
@@ -53,7 +58,7 @@ const browserHost = (h: string) => (isAnyAddressBind(h) ? '127.0.0.1' : h.includ
 function ForwardRow({ tabId, f }: { tabId: string; f: ForwardStatus }): React.JSX.Element {
   const api = window.netaira.forward
   const running = f.state === 'listening' || f.state === 'waiting' || f.state === 'starting'
-  const act = (p: Promise<unknown>) => void p.catch((e: unknown) => toast.error('Port forwarding', { description: sentence(errorText(e)) })).then(() => openForwards(tabId))
+  const act = (p: Promise<unknown>) => void p.catch((e: unknown) => toast.error('Port forwarding', { description: sentence(errorText(e)) })).then(() => refresh(tabId))
   return (
     <li className="flex items-start gap-3 border-b border-line px-1 py-2.5 last:border-b-0">
       <span role="img" aria-label={STATE_TEXT[f.state]} className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', TONE[f.state])} />
@@ -138,6 +143,9 @@ export function ForwardsDialog(): React.JSX.Element {
     setErrors(e)
     if (Object.keys(e).length) return
     const kind = draft.kind
+    const onScreen = () => useForwards.getState().tabId === tabId
+    // Closed meanwhile: a problem is a notice instead.
+    const say = (problem: string | null) => (onScreen() ? setFailed(problem) : problem && toast.error(problem))
     setBusy(true)
     try {
       const st = await window.netaira.forward.add(tabId, {
@@ -146,11 +154,11 @@ export function ForwardsDialog(): React.JSX.Element {
         bindPort: Number(draft.bindPort || (kind === 'D' ? 1080 : 0)),
         ...(kind !== 'D' ? { destHost: (draft.destHost ?? '').trim(), destPort: Number(draft.destPort) } : {})
       })
-      setDraft({ ...blank, kind })
-      setFailed(st.state === 'error' ? `The forward did not start: ${st.error ?? 'unknown error'}` : null)
-      openForwards(tabId)
+      if (onScreen()) setDraft({ ...blank, kind })
+      say(st.state === 'error' ? `The forward did not start: ${st.error ?? 'unknown error'}` : null)
+      refresh(tabId)
     } catch (err) {
-      setFailed(`Could not add the forward: ${errorText(err)}`)
+      say(`Could not add the forward: ${errorText(err)}`)
     } finally {
       setBusy(false)
     }

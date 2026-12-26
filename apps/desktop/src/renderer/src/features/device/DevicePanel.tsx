@@ -121,7 +121,7 @@ export function DevicePanel(): React.JSX.Element {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
         {view === 'notes' && session ? (
-          <Notes sessionId={session.id} saved={!session.ephemeral && useUi.getState().sessions.some((x) => x.id === session.id)} notes={session.notes} />
+          <Notes key={session.id} sessionId={session.id} name={session.name} saved={!session.ephemeral && useUi.getState().sessions.some((x) => x.id === session.id)} notes={session.notes} />
         ) : !tab || !connected ? (
           <p className="text-fg-muted">Connect to use the device tools.</p>
         ) : view === 'neighbors' ? (
@@ -755,20 +755,47 @@ function Reads({ h }: { h: FindHostHop }) {
 
 // ------------------------------------------------------------------ notes
 
-function Notes({ sessionId, saved, notes }: { sessionId: string; saved: boolean; notes: string }) {
-  const [text, setText] = useState(notes)
-  const [state, setState] = useState<'saved' | 'editing' | 'saving'>('saved')
+/** Text not stored yet, per session: it outlives the box, so a tab switch or a failed save loses nothing. */
+const unsaved = new Map<string, string>()
+
+/** Mounted per session (`key`): what is typed for one is never saved for another. */
+function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: string; saved: boolean; notes: string }) {
+  const [text, setText] = useState(() => unsaved.get(sessionId) ?? notes)
+  const [state, setState] = useState<'saved' | 'editing' | 'saving' | 'failed'>(() => (unsaved.has(sessionId) ? 'editing' : 'saved'))
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // Another window or the session dialog changed them: follow, unless this one is being edited.
   useEffect(() => {
     if (state === 'saved') setText(notes)
   }, [notes, state])
-  useEffect(() => () => clearTimeout(timer.current), [])
-  if (!saved) return <p className="text-fg-muted">Save this session to keep notes for it.</p>
-  const save = (v: string) => {
+  const save = () => {
+    clearTimeout(timer.current)
+    const v = unsaved.get(sessionId)
+    if (v === undefined) return
     setState('saving')
-    saveNotes(sessionId, v).then(() => setState('saved'), (e: unknown) => (setState('editing'), notifyError('Could not save the notes', e)))
+    // What was typed while this was being saved is still to be saved: it keeps its own state.
+    saveNotes(sessionId, v).then(
+      () => {
+        if (unsaved.get(sessionId) !== v) return
+        unsaved.delete(sessionId)
+        setState('saved')
+      },
+      (e: unknown) => {
+        if (unsaved.get(sessionId) === v) setState('failed')
+        notifyError(`Could not save the notes for ${name}`, e)
+      }
+    )
   }
+  useEffect(() => {
+    save() // left over from a save that failed
+    return () => {
+      clearTimeout(timer.current)
+      // Another tab, another view or the panel closed: save now. A removed session has nothing to save to.
+      if (useUi.getState().sessions.some((x) => x.id === sessionId)) save()
+      else unsaved.delete(sessionId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  if (!saved) return <p className="text-fg-muted">Save this session to keep notes for it.</p>
   return (
     <div className="flex h-full flex-col gap-2">
       <label htmlFor="device-notes" className="text-xs text-fg-muted">Notes for this session: circuit IDs, quirks, who to call. Kept on this computer with the session; never sent to Aira.</label>
@@ -781,17 +808,16 @@ function Notes({ sessionId, saved, notes }: { sessionId: string; saved: boolean;
         onChange={(e) => {
           const v = e.target.value
           setText(v)
+          unsaved.set(sessionId, v)
           setState('editing')
           clearTimeout(timer.current)
-          timer.current = setTimeout(() => save(v), 600)
+          timer.current = setTimeout(save, 600)
         }}
         onBlur={() => {
-          if (state !== 'editing') return
-          clearTimeout(timer.current)
-          save(text)
+          if (state === 'editing' || state === 'failed') save()
         }}
       />
-      <div role="status" className="text-2xs text-fg-subtle">{state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : 'Editing'} · {text.length}/4000</div>
+      <div role="status" className="text-2xs text-fg-subtle">{state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : state === 'failed' ? 'Not saved' : 'Editing'} · {text.length}/4000</div>
     </div>
   )
 }

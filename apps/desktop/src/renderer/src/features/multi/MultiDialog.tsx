@@ -597,17 +597,25 @@ export function MultiDialog(): React.JSX.Element {
     dropPreview()
     useMulti.getState().close()
   }
+  /** Which opening of the dialog this is: a preview that arrives after it was closed belongs to none. */
+  const opening = useRef(0)
+  useEffect(() => {
+    opening.current++
+    setBusy(false)
+  }, [open])
   const runnable = resolved.some((t) => !t.excluded)
   const doPreview = async () => {
     if (!command.trim() || !runnable) return
+    const mine = opening.current
     setBusy(true)
     try {
       const p = await window.netaira.multi.preview({ mode, targets: picked, command, ...(mode === 'run' ? { perPlatform } : {}) })
+      if (mine !== opening.current) return void window.netaira.multi.decline(p.previewId).catch(() => {})
       useMulti.setState({ preview: p, step: 'preview' })
     } catch (e) {
       notifyError('Could not preview the run', e)
     } finally {
-      setBusy(false)
+      if (mine === opening.current) setBusy(false)
     }
   }
   const start = async () => {
