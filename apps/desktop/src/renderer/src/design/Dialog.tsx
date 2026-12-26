@@ -29,7 +29,9 @@ export function leavePanel(panel: HTMLElement | null): void {
  */
 export function restoreFocus(e: Event, opener: HTMLElement | null): void {
   e.preventDefault()
-  const usable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && !el.closest('[inert]') && (el.offsetParent !== null || el.classList.contains('xterm-helper-textarea'))
+  // A terminal only while its pane is the focused one: keys must never go to a device out of sight.
+  const usable = (el: HTMLElement | null): el is HTMLElement =>
+    !!el && el.isConnected && !el.closest('[inert]') && (el.classList.contains('xterm-helper-textarea') ? !!el.closest('[data-pane-id][data-focused]') : el.offsetParent !== null)
   // After Radix has unmounted the dialog (and any other dialog it opened from has settled).
   requestAnimationFrame(() => {
     if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return

@@ -1,4 +1,4 @@
-import { expect, MOD, test, waitForWorkspace } from './fixtures'
+import { expect, MOD, showSessions, test, treeRow, waitForWorkspace } from './fixtures'
 
 /**
  * The backdrop leaves the page before the dialog does. Reopened in between, the dialog was kept and
@@ -45,4 +45,49 @@ test('a dialog with a field that takes the focus gives it back where it was', as
   await expect(field).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(page.locator('.xterm-helper-textarea').first()).toBeFocused()
+})
+
+test('after a sign-in the keys go to the device, also when it was connected from a menu', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await page.evaluate(async (port) => {
+    await window.netaira.sessions.save({ folderId: null, name: 'asks', host: '127.0.0.1', port, protocol: 'ssh', platform: 'iosxe', username: 'admin', credentialId: null, logToFile: false, notes: '', options: {} } as never)
+  }, hop.sims.ios.port)
+  await page.reload()
+  await waitForWorkspace(page)
+  await showSessions(page)
+  const signIn = async () => {
+    const pw = page.locator('[role=dialog] input[type=password]')
+    await expect(pw).toBeFocused()
+    await page.keyboard.type('admin')
+    await page.keyboard.press('Enter')
+    await expect(pw).toHaveCount(0)
+  }
+  for (const [item, mark] of [['Connect', 'one'], ['Connect in split', 'two']] as const) {
+    await treeRow(page, 'asks').first().click({ button: 'right' })
+    await page.getByRole('menuitem', { name: item, exact: true }).click()
+    await signIn()
+    await expect.poll(hop.termText).toMatch(/core-sw1[#>]\s*$/)
+    await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
+    await page.keyboard.type(`show ${mark}`)
+    await expect.poll(hop.termText).toContain(`show ${mark}`)
+  }
+})
+
+test('after unlocking for a connection the keys go to the device', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await page.evaluate(async () => {
+    await window.netaira.vault.setMode({ mode: 'master', password: 'correct-horse-battery' } as never)
+    await window.netaira.vault.lock()
+  })
+  await showSessions(page)
+  await treeRow(page, 'core-sw1').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
+  const dlg = page.getByRole('dialog', { name: 'Unlock Netaira' })
+  await dlg.getByLabel('Master password').fill('correct-horse-battery')
+  await dlg.getByLabel('Master password').press('Enter')
+  await expect(dlg).toHaveCount(0)
+  await expect.poll(hop.termText).toMatch(/core-sw1[#>]\s*$/)
+  await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
 })

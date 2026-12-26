@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { CircleAlert } from 'lucide-react'
 import type { PromptAnswer, PromptRequest } from '@shared/types'
 import { Button, cn, Dialog, Input, Label } from '@/design'
+import { restoreFocus } from '../../design/Dialog'
 import { useUi } from '../../store'
 import { QUIET_MS, typingIn, waitsForTab } from './waiting'
 
@@ -128,6 +129,8 @@ function PromptBody({ req, busy, reply }: { req: PromptRequest; busy: boolean; r
       open
       onOpenChange={(o) => !o && reply(null)}
       onOpenAutoFocus={focusOnOpen(first)}
+      // It opens by itself, over whatever had the focus (the tree row of a "Connect"): the next keys are for the device.
+      onCloseAutoFocus={(e) => restoreFocus(e, null)}
       title={title}
       description={description}
       footer={
