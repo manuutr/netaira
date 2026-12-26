@@ -52,8 +52,10 @@ const waiting = new Set<Side>()
 /** The window's width as last seen, and the fit due for it. */
 let seen = 0
 let fitDue = 0
-/** Closed by the library when the window narrowed at once (a snap): opened again by that fit. */
-const shutByWindow = new Set<Side>()
+/** Closed by the library when the window narrowed at once (a snap): opened again by that fit, or else reported closed. */
+const shutByWindow = new Map<Side, () => void>()
+/** Closed by key while a fit is due: that one is a wish. */
+const shutByKey = new Set<Side>()
 
 /** A panel beside the terminals. Its `Divider` carries the same `side`. */
 export function sidePanel(id: Side, ref: SidePanel, fallback: number, min: number, max: number): () => void {
@@ -106,12 +108,33 @@ export function openSidePanel(id: Side): void {
 
 /**
  * A panel reports itself closed: true when only the window's new size did it, which is not a wish to
- * close it. It opens again with the fit that follows.
+ * close it. It opens again with the fit that follows; `close` runs if there is no room for it.
  */
-export function closedByWindow(id: Side): boolean {
-  if (!box || held || isOpen(id) || (!fitDue && box.clientWidth === seen)) return false
-  shutByWindow.add(id)
+export function closedByWindow(id: Side, close: () => void): boolean {
+  if (!box || held?.id === id || shutByKey.has(id) || isOpen(id) || (!fitDue && box.clientWidth === seen)) return false
+  shutByWindow.set(id, close)
   return true
+}
+
+/** The fit for a new window size, with the panels that size closed. */
+function refit(): void {
+  fitDue = 0
+  // A divider is held: its release does this.
+  if (held || !box) return
+  const shut = [...sides].filter(([id]) => shutByWindow.has(id) && !isOpen(id))
+  fit([...sides].filter(([id]) => isOpen(id)).concat(shut))
+  // Again on the next frames: the device panel sits inside the middle one, which takes its new
+  // width a frame after this.
+  fitDue = requestAnimationFrame(() => {
+    fitSidePanels()
+    fitDue = requestAnimationFrame(() => {
+      fitDue = 0
+      fitSidePanels()
+      for (const [id, close] of shutByWindow) if (!isOpen(id)) close()
+      shutByWindow.clear()
+      shutByKey.clear()
+    })
+  })
 }
 
 /** Closes a side panel; the others take back the width they gave up for it. */
@@ -151,6 +174,11 @@ const settled = (f: () => void) => requestAnimationFrame(f)
 /** A key was used on this panel's divider (called before its new size can be read). */
 export function sidePanelKeyed(id: Side, toggled: boolean): void {
   const before = width(id)
+  if (toggled && !isOpen(id) && fitDue) {
+    shutByKey.add(id)
+    shutByWindow.get(id)?.()
+    shutByWindow.delete(id)
+  }
   settled(() => {
     if (toggled) {
       const s = sides.get(id)
@@ -189,13 +217,7 @@ export function watchSidePanels(el: HTMLElement): () => void {
     seen = el.clientWidth
     cancelAnimationFrame(fitDue)
     // A frame later: the panels take the new window size first, and report their old share until then.
-    fitDue = requestAnimationFrame(() => {
-      fitDue = 0
-      const shut = [...sides].filter(([id]) => shutByWindow.has(id) && !isOpen(id))
-      shutByWindow.clear()
-      if (shut.length && !held) fit([...sides].filter(([id]) => isOpen(id)).concat(shut))
-      else fitSidePanels()
-    })
+    fitDue = requestAnimationFrame(refit)
   })
   watch.observe(el)
   // The library marks the divider held, also when it was taken a few pixels beside its line.
@@ -210,7 +232,7 @@ export function watchSidePanels(el: HTMLElement): () => void {
       const px = width(was.id)
       if (!px && pressing) draggedShut = was.id
       if (px && Math.abs(px - was.px) > 1 && el.clientWidth === was.box) save(was.id)
-      else if (!px || el.clientWidth !== was.box) fitSidePanels()
+      else if (!px || el.clientWidth !== was.box) refit()
       openWaiting()
     })
   })

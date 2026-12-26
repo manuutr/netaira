@@ -9,8 +9,9 @@ import { setTheme } from './support/axe'
 test('switches: the knob and the track stand out, on and off, in every theme', async ({ hop }) => {
   const { page } = hop
   const dlg = await openSettings(page)
-  // A real graphics chip draws the glass kit's switches, which this cannot measure; CI has none.
-  test.skip(!(await dlg.locator('.switch-thumb').count()), 'glass switches')
+  // A real graphics chip draws the glass kit's switches, which this cannot measure; CI has none, and must not skip.
+  await expect(dlg.getByRole('switch').first()).toBeVisible()
+  test.skip(!process.env['CI'] && !(await dlg.locator('.switch-thumb').count()), 'glass switches')
   const low: string[] = []
   for (const theme of ['dark', 'light', 'contrast'] as const) {
     await setTheme(page, theme)

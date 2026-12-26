@@ -106,9 +106,11 @@ export function AppShell(): React.JSX.Element {
     const open = !p.isCollapsed()
     const key = which === 'sidebar' ? 'sidebarOpen' : 'aiOpen'
     if (open === shown.current[which] || open === useUi.getState()[key]) return
-    if (!open && closedByWindow(which)) return
-    shown.current[which] = open
-    useUi.getState().set({ [key]: open })
+    const store = () => {
+      shown.current[which] = open
+      useUi.getState().set({ [key]: open })
+    }
+    if (open || !closedByWindow(which, store)) store()
   }
   useLayoutEffect(() => {
     if (sidebarOpen === shownSidebar) return

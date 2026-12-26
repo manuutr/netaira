@@ -307,3 +307,65 @@ test('a window snapped narrow keeps a wide device panel', async ({ hop }) => {
   await near(page, 'device', 640)
   await near(page, 'sidebar', 480)
 })
+
+test('snapped narrow with both right panels open: the terminal keeps what the minimums leave', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1920, { ai: true, device: true })
+  await near(page, 'device', 360)
+  for (const w of [1000, 960]) {
+    await nudge(app, page, w)
+    await near(page, 'device', 264)
+    // 180 + 300 + 264 beside it.
+    await expect.poll(() => px(page, 'column')).toBeGreaterThanOrEqual(w - 180 - 300 - 264 - 20)
+    await nudge(app, page, 1920)
+    await near(page, 'device', 360)
+    await near(page, 'ai', 380)
+    await near(page, 'sidebar', 260)
+  }
+})
+
+test('zoomed in until the sidebar has no room: its button says so', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1000, { ai: true })
+  // 150 % zoom leaves the layout two thirds of the window.
+  await page.setViewportSize({ width: 667, height: 600 })
+  await page.waitForTimeout(500)
+  const on = (await page.getByRole('button', { name: 'Toggle session sidebar' }).getAttribute('aria-pressed')) === 'true'
+  expect(on).toBe((await px(page, 'sidebar')) > 0)
+  void app
+})
+
+test('Enter on a divider while the window is changing closes the panel for good', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1700, { ai: true, device: true })
+  for (const which of ['sidebar', 'device'] as const) {
+    const divider = page.getByRole('separator', { name: DIVIDER[which] })
+    await divider.focus()
+    await page.evaluate(async (label) => {
+      const main = document.querySelector<HTMLElement>('[role=main]')!
+      const d = document.querySelector<HTMLElement>(`[role=separator][aria-label="${label}"]`)!
+      for (let i = 0; i < 20; i++) {
+        main.style.width = `${main.parentElement!.clientWidth - i}px`
+        await new Promise((r) => requestAnimationFrame(r))
+        if (i === 10) d.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      }
+      main.style.width = ''
+    }, DIVIDER[which])
+    await page.waitForTimeout(500)
+    if (which === 'sidebar') await near(page, 'sidebar', 0)
+    else await expect(page.locator(PANEL.device)).toHaveCount(0)
+  }
+  await expect(page.getByRole('button', { name: 'Toggle session sidebar' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('snapped narrow while a divider is held: the sessions are there after the release', async ({ hop }) => {
+  const { app, page } = hop
+  await start(hop, 1900, { ai: true }, { sidebar: 260, ai: 720 })
+  const b = (await page.getByRole('separator', { name: DIVIDER.ai }).boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, 500)
+  await page.mouse.down()
+  await nudge(app, page, 1000)
+  await page.mouse.up()
+  await near(page, 'sidebar', 180)
+  await near(page, 'ai', 300)
+})

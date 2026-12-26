@@ -54,8 +54,9 @@ export function DeviceSplit({ children }: { children: ReactNode }): React.JSX.El
         style={{ overflow: 'hidden' }}
         onResize={(size) => {
           const isOpen = size.inPixels > 0
-          if (isOpen === useDevice.getState().open || (!isOpen && closedByWindow('device'))) return
-          useDevice.setState({ open: isOpen })
+          if (isOpen === useDevice.getState().open) return
+          const store = () => useDevice.setState({ open: isOpen })
+          if (isOpen || !closedByWindow('device', store)) store()
         }}
       >
         {open && <DevicePanel />}
