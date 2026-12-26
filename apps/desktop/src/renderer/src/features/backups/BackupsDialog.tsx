@@ -91,7 +91,8 @@ function HistoryView(): React.JSX.Element {
   // A version that failed to open: shown in the diff pane, not left on "Loading…".
   const [textErr, setTextErr] = useState<Record<string, string>>({})
   const [live, setLive] = useState<BackupText | null>(null)
-  const [work, setWork] = useState<{ sid: string; what: 'backup' | 'live' } | null>(null)
+  /** What runs, per session; `visit` is the stay on that session it was started in. */
+  const [work, setWork] = useState<Record<string, { what: 'backup' | 'live'; visit: object } | undefined>>({})
   const [sideBySide, setSideBySide] = useState(true)
   const [hideNoise, setHideNoise] = useState(true)
   const [collapse, setCollapse] = useState(true)
@@ -107,13 +108,21 @@ function HistoryView(): React.JSX.Element {
   const session = sessions.find((s) => s.id === sid)
   const connected = tabs.some((t) => t.sessionId === sid && t.state === 'connected')
 
-  const busy = work?.sid === sid ? work.what : null
   const loaded = list !== null && list.sid === sid
   const versions = loaded ? list.versions : NO_VERSIONS
   const listErr = loaded ? list.error : null
   const selected = versions.some((v) => v.id === picked) ? picked : null
   const current = useRef(sid)
+  const visit = useRef<{ sid: string | null } | null>({ sid })
+  if (current.current !== sid) visit.current = { sid }
   current.current = sid
+  useEffect(() => {
+    visit.current ??= { sid: current.current }
+    return () => void (visit.current = null)
+  }, [])
+  const busy = (sid && work[sid]?.what) || null
+  /** Started before going to another session and back: this button does not show its progress. */
+  const elsewhere = busy === 'backup' && !!sid && work[sid]?.visit !== visit.current
   const load = useCallback(async () => {
     if (!sid) return
     try {
@@ -160,11 +169,12 @@ function HistoryView(): React.JSX.Element {
   // so; the toast says why) when nothing was backed up.
   const takeNow = async () => {
     if (!sid) return
-    setWork({ sid, what: 'backup' })
+    const mine = visit.current ?? {}
+    setWork((w) => ({ ...w, [sid]: { what: 'backup', visit: mine } }))
     try {
       const [r] = await backupNow([sid], { quiet: true })
-      // The button that would say so belongs to the session chosen now.
-      if (r?.outcome === 'saved' && current.current !== sid) reportBackups([r])
+      // The button that would say so is gone: the dialog closed, or another session was chosen.
+      if (r?.outcome === 'saved' && visit.current !== mine) reportBackups([r])
       await load()
       if (r?.outcome === 'saved' && r.versionId && current.current === sid) {
         setSelected(r.versionId)
@@ -172,12 +182,12 @@ function HistoryView(): React.JSX.Element {
       }
       if (!r || r.outcome === 'failed' || r.outcome === 'skipped') throw new Error(r?.reason ?? 'Backup failed')
     } finally {
-      setWork((w) => (w?.sid === sid ? null : w))
+      setWork((w) => ({ ...w, [sid]: undefined }))
     }
   }
   const compareLive = async () => {
     if (!sid) return
-    setWork({ sid, what: 'live' })
+    setWork((w) => ({ ...w, [sid]: { what: 'live', visit: visit.current ?? {} } }))
     try {
       const text = await window.netaira.backups.live(sid)
       if (current.current !== sid) return
@@ -186,7 +196,7 @@ function HistoryView(): React.JSX.Element {
     } catch (e) {
       toast.error('Could not read the running config', { description: errorText(e) })
     } finally {
-      setWork((w) => (w?.sid === sid ? null : w))
+      setWork((w) => ({ ...w, [sid]: undefined }))
     }
   }
   const exportVersion = async (includeSecrets: boolean) => {
@@ -260,14 +270,14 @@ function HistoryView(): React.JSX.Element {
               material="tinted"
               className="w-full bg-accent text-accent-fg"
               icon={<FileClock />}
-              disabled={!connected || busy === 'live'}
+              disabled={!connected || busy === 'live' || elsewhere}
               pendingLabel="Backing up"
               successLabel="Backed up"
               errorLabel="Not backed up"
               resetAfter={2000}
               onAction={takeNow}
             >
-              Back up now
+              {elsewhere ? 'Backing up' : 'Back up now'}
             </GlassActionButton>
           </span>
         </Tooltip>

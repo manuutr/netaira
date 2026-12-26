@@ -390,7 +390,8 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     } catch (err) {
       return void toast.error('Could not delete', { description: errorText(err) })
     }
-    setSelected(new Set())
+    // Another folder may be on screen by now, with its own selection.
+    if ((useFiles.getState().byTab[tabId]?.cwd ?? info.home) === cwd) setSelected(new Set())
     reload()
   }
   const activate = (e: RemoteEntry | undefined) => {

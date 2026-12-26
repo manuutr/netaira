@@ -1,4 +1,4 @@
-import { expect, MOD, test, waitForWorkspace, type Netaira } from './fixtures'
+import { expect, MOD, sessionMenuItem, test, treeRow, waitForWorkspace, type Netaira } from './fixtures'
 import { makeEosDevice, startSim } from '../../../packages/simulator/src/index.ts'
 
 /** An answer that arrives late must not land on another session, folder or dialog than its own. */
@@ -151,4 +151,78 @@ test('a multi-device preview that arrives after closing does not open in the nex
   await open()
   await page.waitForTimeout(2200)
   await expect(dlg.getByRole('button', { name: /^Preview/ })).toBeVisible()
+})
+
+test('notes: text left from a failed save never replaces newer notes without asking', async ({ hop }) => {
+  const { page } = hop
+  const { panel, box } = await twoTabsWithNotes(hop)
+  const open = () => page.getByRole('button', { name: 'Show the device panel' }).click()
+  const close = () => panel.getByRole('button', { name: 'Close the device panel' }).click()
+  const newer = async (text: string) => {
+    await treeRow(page, 'core-sw1').and(page.locator('[data-row-key^="tree:"]')).click({ button: 'right' })
+    await (await sessionMenuItem(page, 'Edit…')).click()
+    const dlg = page.getByRole('dialog').last()
+    const field = dlg.getByLabel(/^Notes/)
+    await field.fill(text)
+    await dlg.getByRole('button', { name: /^Save/ }).first().click()
+    await expect.poll(() => notesOf(hop, 'core-sw1')).toBe(text)
+  }
+  const failThen = async (typed: string, text: string) => {
+    await slow(hop, 'sessions:setNotes', 0, undefined, 'Disk full')
+    await box.fill(typed)
+    await expect(panel.getByRole('status').filter({ hasText: /^Not saved/ })).toBeVisible()
+    await close()
+    await slow(hop, 'sessions:setNotes', 0)
+    await newer(text)
+    await open()
+  }
+  await failThen('older', 'newer')
+  await expect(panel.getByRole('alert')).toContainText('changed elsewhere')
+  await expect(box).toHaveValue('older')
+  await close()
+  await open()
+  await page.waitForTimeout(800)
+  expect(await notesOf(hop, 'core-sw1')).toBe('newer')
+  await panel.getByRole('button', { name: 'Use the newer notes' }).click()
+  await expect(box).toHaveValue('newer')
+  await failThen('mine', 'newest')
+  await panel.getByRole('button', { name: 'Save this text' }).click()
+  await expect.poll(() => notesOf(hop, 'core-sw1')).toBe('mine')
+  await expect(panel.getByRole('status').filter({ hasText: /^Saved/ })).toBeVisible()
+  // Away and back during a slow save: it still ends as saved. A reload right after typing keeps the text.
+  await slow(hop, 'sessions:setNotes', 1200)
+  await box.fill('slow')
+  await page.keyboard.press('Control+Tab')
+  await page.keyboard.press('Control+Tab')
+  await expect(box).toHaveValue('slow')
+  await expect(panel.getByRole('status').filter({ hasText: /^Saved/ })).toBeVisible()
+  await slow(hop, 'sessions:setNotes', 0)
+  await box.fill('just before the reload')
+  await page.reload()
+  await expect.poll(() => notesOf(hop, 'core-sw1')).toBe('just before the reload')
+})
+
+test('config backups: one that ends after leaving says so, and is not started twice', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await hop.connect('core-sw1')
+  await slow(hop, 'backups:take', 2500)
+  const openIt = async () => {
+    await page.keyboard.press(`${MOD}+K`)
+    await page.getByRole('combobox', { name: 'Command palette' }).fill('>Config backups')
+    await page.keyboard.press('Enter')
+  }
+  await openIt()
+  const dlg = page.getByRole('dialog', { name: 'Config backups' })
+  const pick = async (name: string) => {
+    await dlg.getByRole('combobox', { name: 'Session' }).click()
+    await page.getByRole('option', { name: new RegExp('^' + name + '( connected)?$') }).click()
+  }
+  await dlg.getByRole('button', { name: 'Back up now' }).click()
+  await pick('dist-eos1')
+  await pick('core-sw1')
+  await expect(dlg.getByRole('button', { name: 'Backing up' })).toBeDisabled()
+  const notices = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Backed up core-sw1' })
+  await expect(notices).toHaveCount(1)
+  await expect(dlg.getByRole('button', { name: 'Back up now' })).toBeEnabled()
 })

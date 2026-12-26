@@ -122,6 +122,8 @@ export function DevicePanel(): React.JSX.Element {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
         {view === 'notes' && session ? (
           <Notes key={session.id} sessionId={session.id} name={session.name} saved={!session.ephemeral && useUi.getState().sessions.some((x) => x.id === session.id)} notes={session.notes} />
+        ) : view === 'notes' && tab ? (
+          <p className="text-fg-muted">This session no longer exists.</p>
         ) : !tab || !connected ? (
           <p className="text-fg-muted">Connect to use the device tools.</p>
         ) : view === 'neighbors' ? (
@@ -755,13 +757,17 @@ function Reads({ h }: { h: FindHostHop }) {
 
 // ------------------------------------------------------------------ notes
 
-/** Text not stored yet, per session: it outlives the box, so a tab switch or a failed save loses nothing. */
-const unsaved = new Map<string, string>()
+/**
+ * Text not stored yet, per session, and the stored notes it started from. It outlives the box, so a
+ * tab switch or a failed save loses nothing.
+ */
+const unsaved = new Map<string, { text: string; from: string }>()
+const storedNotes = (id: string) => useUi.getState().sessions.find((x) => x.id === id)?.notes
 
 /** Mounted per session (`key`): what is typed for one is never saved for another. */
 function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: string; saved: boolean; notes: string }) {
-  const [text, setText] = useState(() => unsaved.get(sessionId) ?? notes)
-  const [state, setState] = useState<'saved' | 'editing' | 'saving' | 'failed'>(() => (unsaved.has(sessionId) ? 'editing' : 'saved'))
+  const [text, setText] = useState(() => unsaved.get(sessionId)?.text ?? notes)
+  const [state, setState] = useState<'saved' | 'editing' | 'saving' | 'failed' | 'conflict'>(() => (unsaved.has(sessionId) ? 'editing' : 'saved'))
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // Another window or the session dialog changed them: follow, unless this one is being edited.
   useEffect(() => {
@@ -769,32 +775,47 @@ function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: str
   }, [notes, state])
   const save = () => {
     clearTimeout(timer.current)
-    const v = unsaved.get(sessionId)
-    if (v === undefined) return
+    const draft = unsaved.get(sessionId)
+    const stored = storedNotes(sessionId)
+    if (!draft || stored === undefined) return
+    // Newer notes were saved elsewhere since this was typed: neither text is dropped without asking.
+    if (stored !== draft.from && stored !== draft.text) return setState('conflict')
+    const v = draft.text
     setState('saving')
-    // What was typed while this was being saved is still to be saved: it keeps its own state.
     saveNotes(sessionId, v).then(
       () => {
-        if (unsaved.get(sessionId) !== v) return
+        const now = unsaved.get(sessionId)
+        // More was typed while this was being saved: that is still to be saved.
+        if (now && now.text !== v) return void (now.from = storedNotes(sessionId) ?? v)
         unsaved.delete(sessionId)
         setState('saved')
       },
       (e: unknown) => {
-        if (unsaved.get(sessionId) === v) setState('failed')
+        if (unsaved.get(sessionId)?.text === v) setState('failed')
         notifyError(`Could not save the notes for ${name}`, e)
       }
     )
   }
   useEffect(() => {
     save() // left over from a save that failed
+    window.addEventListener('pagehide', save)
     return () => {
-      clearTimeout(timer.current)
+      window.removeEventListener('pagehide', save)
       // Another tab, another view or the panel closed: save now. A removed session has nothing to save to.
-      if (useUi.getState().sessions.some((x) => x.id === sessionId)) save()
-      else unsaved.delete(sessionId)
+      save()
+      if (storedNotes(sessionId) === undefined) unsaved.delete(sessionId)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  const settle = (mine: boolean) => {
+    const draft = unsaved.get(sessionId)
+    if (mine && draft) {
+      draft.from = notes
+      return save()
+    }
+    unsaved.delete(sessionId)
+    setState('saved')
+  }
   if (!saved) return <p className="text-fg-muted">Save this session to keep notes for it.</p>
   return (
     <div className="flex h-full flex-col gap-2">
@@ -802,13 +823,14 @@ function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: str
       <textarea
         id="device-notes"
         value={text}
+        readOnly={state === 'conflict'}
         maxLength={4000}
         spellCheck
         className="min-h-40 w-full flex-1 resize-none rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-sm text-fg focus:border-accent/60 focus:outline-none"
         onChange={(e) => {
           const v = e.target.value
           setText(v)
-          unsaved.set(sessionId, v)
+          unsaved.set(sessionId, { text: v, from: unsaved.get(sessionId)?.from ?? notes })
           setState('editing')
           clearTimeout(timer.current)
           timer.current = setTimeout(save, 600)
@@ -817,7 +839,16 @@ function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: str
           if (state === 'editing' || state === 'failed') save()
         }}
       />
-      <div role="status" className="text-2xs text-fg-subtle">{state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : state === 'failed' ? 'Not saved' : 'Editing'} · {text.length}/4000</div>
+      {state === 'conflict' && (
+        <div role="alert" className="space-y-2 text-xs text-warn">
+          <p>Not saved: these notes were changed elsewhere since.</p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => settle(true)}>Save this text</Button>
+            <Button size="sm" onClick={() => settle(false)}>Use the newer notes</Button>
+          </div>
+        </div>
+      )}
+      <div role="status" className="text-2xs text-fg-subtle">{state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : state === 'editing' ? 'Editing' : 'Not saved'} · {text.length}/4000</div>
     </div>
   )
 }
