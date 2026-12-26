@@ -309,7 +309,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     }
     // "Clear scrollback" also clears what is saved, so old history does not come back on reconnect.
     // term.clear() fires no write, so mark the buffer changed by hand.
-    clearRef.current = () => {
+    const clear = () => {
+      if (disposed) return
       term.clear()
       changes++
       tableCols = 0
@@ -320,6 +321,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         saveScrollback()
       } else void window.netaira.scrollback.clear(tab.sessionId).catch(() => {})
     }
+    // A typed "@ai" comes off first: what it wrapped onto would stay.
+    clearRef.current = () => (localText?.showing ? localText.output(() => term.write('', clear)) : clear())
     const el = host.current!
     /** A confirmed paste is going through xterm right now: its text goes to the host as a paste (paced there). */
     let pasteInFlight = false

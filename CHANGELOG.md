@@ -5,6 +5,8 @@
 - A side panel resized with the keyboard right after the window changed size keeps its new width.
 - Files keeps the height you gave it when the window changes, and its copy buttons stay in view on SCP devices.
 - `@ai` on a slow link leaves nothing at the prompt, and a log message in the middle of a question no longer runs into it.
+- **Clear scrollback** under a long `@ai` question keeps the prompt.
+- Files dragged closed opens again at the height it had.
 
 ## 1.9.9 · 2026-12-25
 

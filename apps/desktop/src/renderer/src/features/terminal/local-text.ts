@@ -57,6 +57,10 @@ export class LocalText {
     if (text !== had) this.term.write('', this.changed)
   }
 
+  get showing(): boolean {
+    return !!this.drawn
+  }
+
   /** Every write of device output goes through here. */
   output(write: () => void): void {
     this.lastOutput = performance.now()

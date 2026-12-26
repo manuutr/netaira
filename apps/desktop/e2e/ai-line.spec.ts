@@ -54,3 +54,27 @@ test('late echoes and a log message in the middle of an "@ai" question leave a c
     server.close()
   }
 })
+
+test('Clear scrollback under a long "@ai" question keeps the prompt, and forgets what was there', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.locator('.xterm:visible').first().click()
+  await page.keyboard.type('show version\r')
+  await expect.poll(hop.termText).toMatch(/Version[\s\S]*core-sw1#\s*$/)
+  const question = '@ai ' + 'why is this port down '.repeat(12) + 'end'
+  await page.keyboard.type(question)
+  await expect.poll(hop.termText).toMatch(/end\s*$/)
+  await page.locator('.xterm:visible').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'More', exact: true }).hover()
+  await page.getByRole('menuitem', { name: 'Clear scrollback' }).click()
+  await expect.poll(async () => (await hop.termText()).trim()).toMatch(/^core-sw1#\s?@ai why/)
+  await page.locator('.xterm:visible').first().click()
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await hop.termText()).trim()).toBe('core-sw1#')
+  const saved = () => page.evaluate(async () => {
+    const id = (await window.netaira.sessions.list()).sessions.find((s) => s.name === 'core-sw1')!.id
+    return (await window.netaira.scrollback.load(id))?.data ?? null
+  })
+  await expect.poll(saved).toContain('core-sw1#')
+  expect(await saved()).not.toContain('Version')
+})
