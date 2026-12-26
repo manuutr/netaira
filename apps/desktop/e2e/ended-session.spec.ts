@@ -33,7 +33,8 @@ test('an ended session: the menu offers only what works, and a paste says why it
   await expect(page.getByRole('dialog')).toHaveCount(0)
   // Into a question it still goes: that is Netaira's own text.
   await page.locator('.xterm:visible').first().click()
-  await page.keyboard.type('@ai why ')
+  await page.keyboard.type('@ai')
+  await paste(' why ')
   await paste('did it drop')
   await expect.poll(hop.termText).toMatch(/@ai why did it drop\s*$/)
   await page.keyboard.press('Escape')

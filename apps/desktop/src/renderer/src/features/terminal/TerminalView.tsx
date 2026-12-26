@@ -147,8 +147,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     let disposed = false
     let removeCaret = () => {}
     let localText: LocalText | null = null
-    /** An "@ai" question is being typed. */
-    let asking = () => false
+    /** `text` goes into an "@ai" question, typed already or its own. */
+    let asking = (_text: string) => false
     /** Nothing typed or pasted reaches a device now: the host drops it. */
     const offline = () => useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state !== 'connected'
     // Scrollback persistence: save when something changed, every 30 s and when the tab closes.
@@ -502,7 +502,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const ai = new AiPrefix()
       const local = new LocalText(term, (s) => aiColor() + s + '\x1b[0m', () => showMention())
       localText = local
-      asking = () => ai.capture !== null
+      asking = (text) => ai.capture !== null || /^ *@ai /.test(ai.held + text)
       term.onWriteParsed(() => local.parsed())
       /** Text before the cursor on its line. */
       const beforeCursor = () => {
@@ -765,7 +765,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const lines = pasteLines(text)
       // No device to take it. An "@ai" question, one line, is Netaira's own and still can.
       const lost = () => {
-        if (!offline() || (lines.length < 2 && (asking() || /^ *@ai /.test(text)))) return false
+        if (!offline() || (lines.length < 2 && asking(text))) return false
         toast('Nothing was pasted', { description: notConnected(tab.tabId, 'paste') })
         return true
       }
