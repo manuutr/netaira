@@ -31,7 +31,7 @@ describe('palette word matching (engineer-native P1-8)', () => {
     ['Focus the next area (toolbar, connections, sessions, terminal, files, assistant)', []],
     ['Focus the previous area', []],
     ['Config backups…', []],
-    ['Take a workspace tour', []],
+    ['Workspace tour', []],
     ['Show getting started', []],
     ['Watch a command…', 'watch repeat poll monitor refresh interval changes'.split(' ')],
     ['Wait for the prompt between lines', ['paste', 'pacing', 'prompt']],

@@ -121,8 +121,8 @@ test('R2: a session without a tab is backed up over a background connection; fol
   // Tab menu: run/send and backups for the tab's session.
   await hop.connect('core-sw1')
   await page.getByRole('tab', { selected: true }).click({ button: 'right' })
-  await expect(page.getByRole('menuitem', { name: 'Run on…' })).toBeVisible()
-  await expect(page.getByRole('menuitem', { name: 'Send to…' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Run on many devices…' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Send to many devices…' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Back up config' }).click()
   await expect(page.getByRole('region', { name: 'Notifications' }).getByText('Backed up core-sw1')).toBeVisible({ timeout: 30_000 })
   // Focus moving around never scrolls the window sideways.
@@ -167,10 +167,83 @@ test('config backups: nothing to compare shows no toolbar; one version says ther
   await page.keyboard.press('Enter')
   const dlg = page.getByRole('dialog', { name: 'Config backups' })
   const compare = dlg.getByRole('combobox', { name: 'Compare with' })
-  await expect(dlg.getByText('Nothing to compare yet.')).toBeVisible()
+  await expect(dlg.getByText('No backups yet.')).toBeVisible()
   await expect(compare).toHaveCount(0)
   await dlg.getByRole('button', { name: 'Back up now' }).click()
   await expect(dlg.getByText('Only one version.')).toBeVisible()
   await expect(compare).toHaveText('No earlier version')
   await expect(dlg.getByRole('button', { name: 'Compare with live' })).toHaveCount(1)
+})
+
+test('config backups: another session never shows the previous one’s versions, slow or failed', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('>Config backups')
+  await page.keyboard.press('Enter')
+  const dlg = page.getByRole('dialog', { name: 'Config backups' })
+  await expect(dlg.getByText('No backups yet.')).toBeVisible()
+  await dlg.getByRole('button', { name: 'Back up now' }).click()
+  await expect(dlg.getByText('Only one version.')).toBeVisible()
+  const other = await page.evaluate(async () => (await window.netaira.sessions.list()).sessions.find((s) => s.name === 'dist-eos1')!.id)
+  await hop.app.evaluate(({ ipcMain }, id) => {
+    const map = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+    const real = map.get('backups:list')!
+    map.set('backups:list', async (e: unknown, q: unknown) => {
+      if ((q as { sessionId?: string }).sessionId !== id) return real(e, q)
+      await new Promise((r) => setTimeout(r, 1500))
+      throw new Error('The list could not be read.')
+    })
+  }, other)
+  const pick = async (name: string) => {
+    await dlg.getByRole('combobox', { name: 'Session' }).click()
+    await page.getByRole('option', { name: new RegExp('^' + name + '( connected)?$') }).click()
+  }
+  await pick('dist-eos1')
+  // While it is read: neither the other device's versions nor "none".
+  await expect(dlg.getByText('Only one version.')).toHaveCount(0, { timeout: 1000 })
+  await expect(dlg.getByText('No backups yet.')).toHaveCount(0)
+  await expect(dlg.getByText('The list could not be read.')).toBeVisible()
+  await expect(dlg.getByText('Only one version.')).toHaveCount(0)
+  await expect(dlg.getByText('No backups yet.')).toHaveCount(0)
+  // A late answer for a session no longer chosen changes nothing.
+  await pick('core-sw1')
+  await expect(dlg.getByText('Only one version.')).toBeVisible()
+  await pick('dist-eos1')
+  await pick('core-sw1')
+  await page.waitForTimeout(1800)
+  await expect(dlg.getByText('The list could not be read.')).toHaveCount(0)
+  await expect(dlg.getByText('Only one version.')).toBeVisible()
+})
+
+test('config backups: a live config read for one session is never compared with another one’s backup', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('>Config backups')
+  await page.keyboard.press('Enter')
+  const dlg = page.getByRole('dialog', { name: 'Config backups' })
+  await dlg.getByRole('button', { name: 'Back up now' }).click()
+  await expect(dlg.getByText('Only one version.')).toBeVisible()
+  await hop.app.evaluate(({ ipcMain }) => {
+    const map = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+    const list = map.get('backups:list')!
+    const live = map.get('backups:live')!
+    // Every session has the same one version, so the other one has something to compare with.
+    let known: unknown
+    map.set('backups:list', async (...a) => { const r = (await list(...a)) as { v?: unknown[] } & unknown[]; if (JSON.stringify(r).includes('trigger')) known = r; return known ?? r })
+    map.set('backups:live', async (...a) => { const r = await live(...a); await new Promise((d) => setTimeout(d, 1500)); setTimeout(() => ((globalThis as { liveDone?: boolean }).liveDone = true), 300); return r })
+  })
+  const pick = async (name: string) => {
+    await dlg.getByRole('combobox', { name: 'Session' }).click()
+    await page.getByRole('option', { name: new RegExp('^' + name + '( connected)?$') }).click()
+  }
+  await pick('dist-eos1')
+  await pick('core-sw1')
+  await expect(dlg.getByText('Only one version.')).toBeVisible()
+  await dlg.getByRole('button', { name: 'Compare with live' }).first().click()
+  await pick('dist-eos1')
+  await expect.poll(() => hop.app.evaluate(() => (globalThis as { liveDone?: boolean }).liveDone), { timeout: 20_000 }).toBe(true)
+  await expect(dlg.getByText('Only one version.')).toBeVisible()
+  await expect(dlg.getByTestId('diff-sides')).toHaveCount(0)
 })

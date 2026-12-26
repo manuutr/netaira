@@ -227,8 +227,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                   </CM.SubContent>
                 </CM.Portal>
               </CM.Sub>
-              <ContextItem label="Run on…" onSelect={() => useMulti.getState().show('run', { tabs: [focused.tabId] })} />
-              <ContextItem label="Send to…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
+              <ContextItem label="Run on many devices…" onSelect={() => useMulti.getState().show('run', { tabs: [focused.tabId] })} />
+              <ContextItem label="Send to many devices…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
               {!quick && (
                 <>
                   <ContextItem label="Back up config" onSelect={() => void backupNow([focused.sessionId])} />

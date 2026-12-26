@@ -54,7 +54,7 @@ test('palette: "bgp" lists only commands that name it, and a bare word offers no
   await search.fill('>bgp')
   const options = page.getByRole('dialog', { name: 'Command palette' }).getByRole('option')
   await expect(options.filter({ hasText: 'Investigate across devices' })).toHaveCount(1)
-  for (const noise of ['Focus the next area', 'Take a workspace tour', 'Show getting started', 'Config backups']) await expect(options.filter({ hasText: noise })).toHaveCount(0)
+  for (const noise of ['Focus the next area', 'Workspace tour', 'Show getting started', 'Config backups']) await expect(options.filter({ hasText: noise })).toHaveCount(0)
   await search.fill('bgp')
   await expect(page.getByText('Quick connect', { exact: true })).toHaveCount(0)
   await expect(options.filter({ hasText: /^Connect to/ })).toHaveCount(0)
