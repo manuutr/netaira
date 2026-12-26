@@ -3,10 +3,9 @@ import { Check, CornerDownLeft, Loader2, Server, TriangleAlert, X, Zap } from 'l
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { cn, CommandFooter, CommandInputRow, CommandSurface, commandInput, commandRow } from '../../design'
 import { recentEndpoints } from '../../lib/quick-history'
-import { focusOrOpen, quickConnect } from '../../lib/connect'
+import { focusOrOpen, quickConnect, reconnectTab } from '../../lib/connect'
 import { endpoint, parseQuickConnect, quickMatches, type QuickTarget } from '../../lib/quickconnect'
 import { useUi } from '../../store'
-import { reconnectTab } from '../terminal/ConnectionStrip'
 import { failureReason } from '../../lib/failure'
 
 const PROTO_LABEL: Record<QuickTarget['protocol'], string> = { ssh: 'SSH', telnet: 'Telnet', raw: 'Raw TCP', serial: 'Serial' }

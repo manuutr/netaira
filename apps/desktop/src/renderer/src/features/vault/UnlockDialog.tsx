@@ -12,6 +12,7 @@ import { reducedMotion } from '@/design/theme'
 import { useGlass } from '@/design/glass'
 import { notifyError } from '@/lib/connect'
 import { useUi } from '@/store'
+import { errorText } from '../../lib/errors'
 
 /** Open the unlock dialog (status bar, settings, or main asking for a stored secret). */
 export const openUnlock = (): void => void window.dispatchEvent(new Event('netaira:unlock'))
@@ -37,7 +38,6 @@ const TEAL = ['#064a42', '#0a8a7a', '#5ec9b6', '#c8f5ec']
  */
 const terminalOnScreen = () => [...document.querySelectorAll('.xterm')].some((el) => el.getClientRects().length > 0)
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
 /**
  * Master-password unlock. The password goes to main once per attempt and is never kept here:

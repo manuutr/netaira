@@ -33,7 +33,8 @@ import { supportsScpDirectory } from '@shared/scp-directory'
 import { ScpDirectory } from './ScpDirectory'
 import { FilePreviewDialog } from './FilePreviewDialog'
 import { ConflictHost } from './ConflictDialog'
-import { cleanError, closeFiles, ensureInfo, focusTerminal, formatBytes, handleQueue, installSecondEsc, refreshers, subscribeTransfers, takeFocus, useFiles } from './store'
+import { closeFiles, ensureInfo, focusTerminal, formatBytes, handleQueue, installSecondEsc, refreshers, subscribeTransfers, takeFocus, useFiles } from './store'
+import { errorText } from '../../lib/errors'
 import { TransferQueue, useQueueItems } from './TransferQueue'
 import { fmtWhen } from '../../lib/time'
 
@@ -299,7 +300,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     } catch (e) {
       if (request !== latestRequest.current) return
       setEntries([])
-      setError(cleanError(e))
+      setError(errorText(e))
     }
   }, [api, tabId, cwd])
   useEffect(() => {
@@ -343,14 +344,14 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
       handleQueue(await api.download({ tabId, items: files.map((e) => ({ path: pathOf(e), size: e.size })), policy }))
       useFiles.setState({ downloadDir: await api.downloadDir() })
     } catch (e) {
-      toast.error('Download failed', { description: cleanError(e) })
+      toast.error('Download failed', { description: errorText(e) })
     }
   }
   const upload = async () => {
     try {
       handleQueue(await api.pickUpload({ tabId, remoteDir: cwd, policy }))
     } catch (e) {
-      toast.error('Upload failed', { description: cleanError(e) })
+      toast.error('Upload failed', { description: errorText(e) })
     }
   }
   const mkdir = async () => {
@@ -361,7 +362,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
       await api.op(tabId, { op: 'mkdir', path: remoteJoin(cwd, name) })
       await load()
     } catch (e) {
-      toast.error('Could not create the folder', { description: cleanError(e) })
+      toast.error('Could not create the folder', { description: errorText(e) })
     }
   }
   const rename = async (e = cur) => {
@@ -373,7 +374,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
       await api.op(tabId, { op: 'rename', from: pathOf(e), to: remoteJoin(cwd, name) })
       await load()
     } catch (err) {
-      toast.error('Could not rename', { description: cleanError(err) })
+      toast.error('Could not rename', { description: errorText(err) })
     }
   }
   const remove = async () => {
@@ -383,9 +384,9 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     try {
       const r = await api.removeMany(tabId, items.map((e) => ({ path: pathOf(e), dir: e.type === 'dir' })))
       if (!r) return
-      for (const f of r.failed) toast.error(`Could not delete ${remoteBase(f.path)}`, { description: cleanError(f.error) })
+      for (const f of r.failed) toast.error(`Could not delete ${remoteBase(f.path)}`, { description: errorText(f.error) })
     } catch (err) {
-      return void toast.error('Could not delete', { description: cleanError(err) })
+      return void toast.error('Could not delete', { description: errorText(err) })
     }
     setSelected(new Set())
     await load()
@@ -430,7 +431,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     try {
       handleQueue(await api.uploadDropped({ tabId, remoteDir: cwd, policy }, files))
     } catch (err) {
-      toast.error('Upload failed', { description: cleanError(err) })
+      toast.error('Upload failed', { description: errorText(err) })
     }
   }
 
@@ -666,7 +667,7 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
     try {
       handleQueue(await api.pickUpload({ tabId, remotePath: path, policy }))
     } catch (e) {
-      toast.error('Upload failed', { description: cleanError(e) })
+      toast.error('Upload failed', { description: errorText(e) })
     }
   }
   const fetch = async () => {
@@ -676,7 +677,7 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
       handleQueue(await api.download({ tabId, items: [{ path }], policy }))
       useFiles.setState({ downloadDir: await api.downloadDir() })
     } catch (e) {
-      toast.error('Download failed', { description: cleanError(e) })
+      toast.error('Download failed', { description: errorText(e) })
     }
   }
   const roots = (set: (v: string) => void, v: string) =>

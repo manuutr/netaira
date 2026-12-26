@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import type * as Monaco from 'monaco-editor/editor'
 import { getTheme } from '../../design/theme'
 import type { LineChange } from './changes'
+import { errorText } from '../../lib/errors'
 
 type MonacoModule = typeof import('./monaco')
 
@@ -102,7 +103,7 @@ export const DiffView = forwardRef<DiffHandle, { original: DiffSide; modified: D
         }
         setReady(true)
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => setError(errorText(e)))
     return () => {
       disposed = true
       off?.()

@@ -4,6 +4,7 @@ import { Button, Dialog, Label } from '../../design'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
 import { useAi } from './store'
+import { errorText } from '../../lib/errors'
 
 const AREA = 'w-full resize-y rounded-md border border-line-strong bg-surface px-2.5 py-1.5 font-mono text-xs leading-5 text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none'
 
@@ -73,7 +74,7 @@ export function ChangePlanDialog(): React.JSX.Element {
       await useAi.getState().runPlan({ tabId: tab.tabId, commands: linesOf(commands), rollback: linesOf(rollback), verify: parseVerify(verify), rationale: rationale.trim() })
       useUi.getState().set({ planFor: null, aiOpen: true })
     } catch (e) {
-      toast.error('The plan was not sent', { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e) })
+      toast.error('The plan was not sent', { description: errorText(e) })
     } finally {
       setBusy(false)
     }

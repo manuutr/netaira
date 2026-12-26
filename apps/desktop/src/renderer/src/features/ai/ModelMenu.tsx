@@ -12,6 +12,7 @@ import { useLocks } from '../trust/store'
 import { curatedChoices, EffortField, loadModelList, modelPatch, modelValue, type ModelPatch } from './ModelPicker'
 import { modelDisplayName } from './status'
 import { useAi } from './store'
+import { errorText } from '../../lib/errors'
 
 /**
  * The model menu: one or two clicks to switch model, like other assistant apps. It opens from the
@@ -146,7 +147,7 @@ function ModelMenuBody({ settings, onDone }: { settings: Settings; onDone: () =>
       useUi.getState().setSettings(await window.netaira.settings.update(patch))
       return true
     } catch (e) {
-      setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
+      setError(errorText(e))
       return false
     }
   }

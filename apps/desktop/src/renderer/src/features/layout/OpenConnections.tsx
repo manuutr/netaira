@@ -9,7 +9,7 @@ import { requestCloseWorkspace, requestCloseWorkspaces } from '../../lib/confirm
 import { ContextItem, MenuChevron, MenuShortcut, MenuText, menuContent, menuDanger, menuItem, menuSeparator, menuSurface } from '../../design/Menu'
 import { askText } from '../../lib/prompt'
 import { isMac } from '../../lib/keys'
-import { openAnother, saveQuickSession } from '../../lib/connect'
+import { openAnother, reconnectTab, saveQuickSession } from '../../lib/connect'
 import { connectionCount, splitTitle } from '../../lib/tab-title'
 import { COLOR_CLASS } from '../sessions/colors'
 import { openSetPlatform } from '../sessions/PlatformDetect'
@@ -193,7 +193,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                 }
               />
               {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openAnother(session)} />}
-              <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.netaira.term.reconnect(focused.tabId).catch(() => {})} />
+              <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => reconnectTab(focused)} />
               <CM.Separator className={menuSeparator} />
               <ContextItem label="Set platform…" onSelect={() => openSetPlatform(focused.sessionId)} />
               <ContextItem label={windowSet ? 'Change window…' : 'Set a change window…'} onSelect={() => useChangeWindow.getState().edit(focused.tabId)} />

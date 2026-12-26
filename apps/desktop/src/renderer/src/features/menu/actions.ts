@@ -10,7 +10,7 @@ import { isMac, inTerminal } from '../../lib/keys'
 import { registerActions, setMenuMeta, type Action, type MenuMeta } from '../../lib/actions'
 import { readClipboard, writeClipboard } from '../../lib/clipboard'
 import { requestCloseWorkspace } from '../../lib/confirm'
-import { openAnother, openSession } from '../../lib/connect'
+import { openAnother, openSession, reconnectTab } from '../../lib/connect'
 import { panes } from '../../lib/layout'
 import { askText } from '../../lib/prompt'
 import { openSettings } from '../../lib/settings-nav'
@@ -271,8 +271,8 @@ export const MENU_ACTIONS: Action[] = [
       return !!t && t.state !== 'connecting' && t.state !== 'reconnecting'
     },
     run: () => {
-      const id = ui().activeTabId
-      if (id) void window.netaira.term.reconnect(id).catch((e: unknown) => toast.error('Could not reconnect', { description: String((e as Error)?.message ?? e) }))
+      const t = activeTab(ui())
+      if (t) reconnectTab(t)
     }
   },
   {

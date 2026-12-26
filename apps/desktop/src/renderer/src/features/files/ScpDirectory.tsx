@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { remoteJoin, remoteParent } from '@shared/files'
 import type { ScpDirectoryEntry } from '@shared/scp-directory'
 import { Button } from '../../design'
-import { cleanError, formatBytes } from './store'
+import { formatBytes } from './store'
+import { errorText } from '../../lib/errors'
 
 export function ScpDirectory({ tabId, roots, pick }: { tabId: string; roots: string[]; pick(path: string): void }): React.JSX.Element {
   const [path, setPath] = useState('')
@@ -14,7 +15,7 @@ export function ScpDirectory({ tabId, roots, pick }: { tabId: string; roots: str
     let active = true
     window.netaira.transfer.listScpDirectory(tabId, path).then(
       (value) => { if (active) setEntries(value) },
-      (e) => { if (active) setError(cleanError(e)) }
+      (e) => { if (active) setError(errorText(e)) }
     )
     return () => { active = false }
   }, [tabId, path])

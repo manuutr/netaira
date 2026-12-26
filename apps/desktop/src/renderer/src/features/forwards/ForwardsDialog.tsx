@@ -7,7 +7,8 @@ import { describeForward, isAnyAddressBind, isExposedBind } from '@shared/files'
 import { Badge, Button, cn, Dialog, Tooltip } from '../../design'
 import { useUi } from '../../store'
 import { sentence } from '../../lib/sentence'
-import { cleanError, formatBytes } from '../files/store'
+import { formatBytes } from '../files/store'
+import { errorText } from '../../lib/errors'
 import { forwardErrors, ForwardFields, type ForwardDraft, type ForwardErrors } from './ForwardFields'
 import { orSay } from '../../lib/report'
 
@@ -27,7 +28,7 @@ export function openForwards(tabId: string): void {
   useForwards.setState({ tabId })
   void window.netaira.forward.list(tabId).then(
     (list) => useForwards.setState((s) => ({ byTab: { ...s.byTab, [tabId]: list } })),
-    (e: unknown) => toast.error('Port forwarding is not available', { description: cleanError(e) })
+    (e: unknown) => toast.error('Port forwarding is not available', { description: errorText(e) })
   )
 }
 
@@ -52,7 +53,7 @@ const browserHost = (h: string) => (isAnyAddressBind(h) ? '127.0.0.1' : h.includ
 function ForwardRow({ tabId, f }: { tabId: string; f: ForwardStatus }): React.JSX.Element {
   const api = window.netaira.forward
   const running = f.state === 'listening' || f.state === 'waiting' || f.state === 'starting'
-  const act = (p: Promise<unknown>) => void p.catch((e: unknown) => toast.error('Port forwarding', { description: sentence(cleanError(e)) })).then(() => openForwards(tabId))
+  const act = (p: Promise<unknown>) => void p.catch((e: unknown) => toast.error('Port forwarding', { description: sentence(errorText(e)) })).then(() => openForwards(tabId))
   return (
     <li className="flex items-start gap-3 border-b border-line px-1 py-2.5 last:border-b-0">
       <span role="img" aria-label={STATE_TEXT[f.state]} className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', TONE[f.state])} />
@@ -149,7 +150,7 @@ export function ForwardsDialog(): React.JSX.Element {
       setFailed(st.state === 'error' ? `The forward did not start: ${st.error ?? 'unknown error'}` : null)
       openForwards(tabId)
     } catch (err) {
-      setFailed(`Could not add the forward: ${cleanError(err)}`)
+      setFailed(`Could not add the forward: ${errorText(err)}`)
     } finally {
       setBusy(false)
     }

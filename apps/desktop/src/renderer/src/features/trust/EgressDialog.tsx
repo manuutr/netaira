@@ -6,12 +6,12 @@ import type { EgressDetail, EgressRow, EgressStats } from '@shared/egress'
 import { Badge, Button, cn, Dialog, Input, useRovingList, uiNum } from '../../design'
 import { useTrust } from './store'
 import { fmtWhen } from '../../lib/time'
+import { errorText } from '../../lib/errors'
 
 /** The egress log is an audit trail: every row keeps its seconds. */
 const fmtStamp = (ts: number) => fmtWhen(ts, { seconds: true })
 const kb = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 const tokens = (r: EgressRow) => (r.inputTokens === null && r.outputTokens === null ? '—' : `${(r.inputTokens ?? 0).toLocaleString('en-US')} / ${(r.outputTokens ?? 0).toLocaleString('en-US')}`)
-const errText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
 const STATUS_TONE: Record<EgressRow['status'], 'ok' | 'warn' | 'danger' | 'neutral'> = { ok: 'ok', sending: 'neutral', error: 'danger', cancelled: 'warn', unknown: 'warn' }
 const STATUS_HINT: Partial<Record<EgressRow['status'], string>> = {
@@ -79,7 +79,7 @@ export function EgressDialog(): React.JSX.Element {
       setSel((cur) => (r.rows.some((x) => x.id === cur) ? cur : (r.rows[0]?.id ?? null)))
     } catch (e) {
       if (n !== seq.current) return
-      setLoad({ state: 'error', message: errText(e) })
+      setLoad({ state: 'error', message: errorText(e) })
     }
   }
 
@@ -98,7 +98,7 @@ export function EgressDialog(): React.JSX.Element {
     window.netaira.egress
       .get(sel)
       .then((d) => live && setDetail(d))
-      .catch((e) => live && setDetailError(errText(e)))
+      .catch((e) => live && setDetailError(errorText(e)))
     return () => {
       live = false
     }
@@ -112,7 +112,7 @@ export function EgressDialog(): React.JSX.Element {
       const r = await window.netaira.egress.exportTo(q.trim() ? rows.map((x) => x.id) : [])
       if (r.file) toast.success(`Exported ${r.rows} request${r.rows === 1 ? '' : 's'}`, { description: r.file })
     } catch (e) {
-      toast.error('Could not export the requests', { description: errText(e) })
+      toast.error('Could not export the requests', { description: errorText(e) })
     }
   }
 

@@ -3,7 +3,8 @@ import { remoteBase, type FilePreview } from '@shared/files'
 import { isCaptureName } from '@shared/packets'
 import { openTrace } from '../packets/store'
 import { Button, Dialog } from '../../design'
-import { cleanError, formatBytes } from './store'
+import { formatBytes } from './store'
+import { errorText } from '../../lib/errors'
 
 export function FilePreviewDialog({ tabId, path, close }: { tabId: string; path: string; close(): void }): React.JSX.Element {
   const [result, setResult] = useState<FilePreview | null>(null)
@@ -12,7 +13,7 @@ export function FilePreviewDialog({ tabId, path, close }: { tabId: string; path:
     let active = true
     window.netaira.transfer.preview(tabId, path).then(
       (value) => { if (active) setResult(value) },
-      (e) => { if (active) setError(cleanError(e)) }
+      (e) => { if (active) setError(errorText(e)) }
     )
     return () => { active = false }
   }, [tabId, path])

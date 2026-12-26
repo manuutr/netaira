@@ -48,5 +48,4 @@ export function Section({ id, title, children }: { id?: string; title: string; c
 /** The one switch (design/Toggle); re-exported so settings panels keep importing it from here. */
 export { Toggle } from '../../design'
 
-/** Remote errors arrive as "Error invoking remote method 'x': Error: message": keep the message. */
-export const errorText = (e: unknown): string => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
+export { errorText } from '../../lib/errors'
