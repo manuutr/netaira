@@ -55,6 +55,7 @@ export function Dialog({
   onOpenAutoFocus,
   onCloseAutoFocus,
   uninvited,
+  openedFrom,
   onEscapeKeyDown,
   variant = 'default',
   fill = false,
@@ -81,6 +82,8 @@ export function Dialog({
    * to the dialog beneath; from anything else (the tree row of a "Connect") to the terminal.
    */
   uninvited?: boolean
+  /** Where the keyboard was, when the caller knows better: a question that replaces another one keeps the first one's. */
+  openedFrom?: HTMLElement | null
   /** Esc inside the dialog: call `e.preventDefault()` to keep it open (e.g. Esc means something closer to focus). */
   onEscapeKeyDown?: (e: KeyboardEvent) => void
   /**
@@ -118,7 +121,8 @@ export function Dialog({
   // The caller may send it somewhere (and preventDefault); otherwise it goes back.
   const closeAutoFocus = (e: Event) => {
     onCloseAutoFocus?.(e)
-    if (!e.defaultPrevented) restoreFocus(e, uninvited && !busyThere(opener.current) ? null : opener.current)
+    const from = openedFrom === undefined ? opener.current : openedFrom
+    if (!e.defaultPrevented) restoreFocus(e, uninvited && !busyThere(from) ? null : from)
   }
   // Escape works from the moment it opens (design/early-escape.ts).
   // A Liquid Glass list opened from the dialog (GlassSelect) lives outside it in the DOM and is not a

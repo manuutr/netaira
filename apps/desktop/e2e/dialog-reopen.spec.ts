@@ -118,6 +118,20 @@ test('a sign-in question over something being typed gives the keyboard back to i
   await page.keyboard.press('End')
   await page.keyboard.type(' goes on')
   await expect(notes).toHaveValue('a note goes on')
+  // Two connections ask at once: the second question replaces the first.
+  await hop.app.evaluate(({ BrowserWindow }) => {
+    for (const id of ['first', 'second']) {
+      for (const w of BrowserWindow.getAllWindows()) w.webContents.send('prompt:ask', { id, sessionName: id, attempt: 1, prompt: { kind: 'secret', secret: 'password', label: 'Password', host: '10.0.0.1' } })
+    }
+  })
+  for (const id of ['first', 'second']) {
+    const dlg = page.getByRole('dialog', { name: 'Password' }).filter({ hasText: id })
+    await expect(dlg.locator('input')).toBeFocused()
+    await page.keyboard.type('secret')
+    await page.keyboard.press('Enter')
+    await expect(dlg).toHaveCount(0)
+  }
+  await expect(notes).toBeFocused()
   await page.keyboard.press(`${MOD}+M`)
   const field = page.getByRole('dialog', { name: 'Run on many devices' }).getByLabel('Show command')
   await field.fill('show ')
@@ -145,6 +159,10 @@ test('Connect from the menu of a session that asks nothing puts the keyboard on 
     await page.keyboard.type('show clock')
     await expect.poll(hop.termText).toMatch(new RegExp(`${name}[#>] ?show clock`))
   }
+  // In front already: straight to it.
+  await treeRow(page, 'dist-eos1').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
+  await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
   // Open already: the same item goes to it.
   await treeRow(page, 'core-sw1').first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
