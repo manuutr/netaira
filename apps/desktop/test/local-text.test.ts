@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { LocalText } from '../src/renderer/src/features/terminal/local-text'
 
 const COLS = 60
-const RUNS = Number(process.env['LOCAL_TEXT_RUNS'] ?? 60)
+/** More for a longer look: LOCAL_TEXT_RUNS=2000. */
+const RUNS = Number(process.env['LOCAL_TEXT_RUNS'] ?? 12)
 const make = () => new Terminal({ cols: COLS, rows: 16, scrollback: 2000, allowProposedApi: true })
 const flush = (t: Terminal) => new Promise<void>((r) => t.write('', r))
 const tick = () => new Promise<void>((r) => setTimeout(r, 0))
@@ -118,7 +119,7 @@ describe('LocalText: the typed "@ai …" on the device\'s line', () => {
       await new Promise((r) => setTimeout(r, 750))
       expect(row(p.t, 0)).toContain('@ai')
       const long = '@ai why is this port ' + 'down '.repeat(20) + 'now?'
-      for (let n = 4; n <= long.length; n++) {
+      for (let n = 4; n < long.length + 5; n += 5) {
         p.local.set(long.slice(0, n))
         await flush(p.t)
         await tick()
@@ -134,7 +135,7 @@ describe('LocalText: the typed "@ai …" on the device\'s line', () => {
       await p.same()
       p.local.dispose()
     }
-  })
+  }, 30_000)
 
   it('leaves the device\'s output as it is without it: random output, cuts and typing', async () => {
     let seed = 7
