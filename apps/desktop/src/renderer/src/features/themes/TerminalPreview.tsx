@@ -2,17 +2,17 @@ import { hexToOklch, searchL } from '@shared/oklch'
 import { contrast } from '@shared/theme-file'
 import type { Settings } from '@shared/types'
 import type { TermColors } from '@shared/ux'
-import { terminalTheme, TERM_MIN_CONTRAST } from '../terminal/theme'
+import { terminalTheme, termMinContrast } from '../terminal/theme'
 
 export function TermPreview({ s, colors }: { s: Pick<Settings, 'termTheme' | 'termFontFamily' | 'termFontSize' | 'termLineHeight' | 'termCursorStyle'>; colors?: TermColors }): React.JSX.Element {
   const t = colors ?? terminalTheme(s.termTheme)
   const font = [s.termFontFamily.trim(), '"JetBrains Mono Variable"', 'monospace'].filter(Boolean).join(', ')
   // xterm enforces minimum text contrast. Keep preview text readable and the colour strip literal.
   const ink = (color: string) => {
-    if (contrast(color, t.background) >= TERM_MIN_CONTRAST) return color
+    if (contrast(color, t.background) >= termMinContrast()) return color
     const { L, C, h } = hexToOklch(color)
     const lighter = contrast('#ffffff', t.background) > contrast('#000000', t.background)
-    return searchL(L, C, h, [t.background], TERM_MIN_CONTRAST, lighter ? 1 : -1)
+    return searchL(L, C, h, [t.background], termMinContrast(), lighter ? 1 : -1)
   }
   const token = (text: string, color = t.foreground) => <span style={{ color: ink(color) }}>{text}</span>
   return (

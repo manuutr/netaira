@@ -137,13 +137,16 @@ export function isLightBg(color: string | undefined): boolean {
  * theme, dim (SGR 2) text and device-chosen colours stay at WCAG AA (Phase 6; dark themes were 3).
  */
 export const TERM_MIN_CONTRAST = 4.5
+/** The high-contrast theme asks for more: WCAG AAA. */
+export const TERM_HIGH_CONTRAST = 7
+export const termMinContrast = (): number => (document.documentElement.classList.contains('contrast') ? TERM_HIGH_CONTRAST : TERM_MIN_CONTRAST)
 
 export function terminalOptions(s: Partial<Settings> | null | undefined): ITerminalOptions {
   const family = s?.termFontFamily?.trim()
   const theme = terminalTheme(s?.termTheme)
   return {
     // P2-17: dim ANSI colours and SGR 2 lines stay readable (xterm defaults to 1, i.e. off).
-    minimumContrastRatio: TERM_MIN_CONTRAST,
+    minimumContrastRatio: termMinContrast(),
     // Screen reader mode: xterm keeps an accessible row tree (its live region is silenced in TerminalView).
     screenReaderMode: !!s?.termScreenReader,
     fontFamily: [family, BUNDLED_FONT, 'monospace'].filter(Boolean).join(', '),

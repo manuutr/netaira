@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { TERM_MIN_CONTRAST } from '../src/renderer/src/features/terminal/theme'
+import { TERM_HIGH_CONTRAST, TERM_MIN_CONTRAST } from '../src/renderer/src/features/terminal/theme'
 
 /**
  * Phase 6 accessibility pack: WCAG AA (4.5:1) for every text/background pair the UI draws, in both
@@ -156,10 +156,11 @@ describe('every text/background pair meets WCAG AA (4.5:1)', () => {
     // A static palette check cannot cover what devices paint (SGR 2, 256 colours, the selection
     // blend), so the terminal enforces it: minimumContrastRatio is applied per cell, on its real background.
     expect(TERM_MIN_CONTRAST).toBeGreaterThanOrEqual(4.5)
-    // Every place that sets it uses the one constant, whatever the theme.
+    expect(TERM_HIGH_CONTRAST).toBeGreaterThanOrEqual(7)
+    // Every place that sets it asks the one function: 4.5, or 7 in the high-contrast theme.
     const sets = ['features/terminal/theme.ts', 'features/terminal/TerminalView.tsx'].flatMap((f) => [...readFileSync(join(root, f), 'utf8').matchAll(/minimumContrastRatio\s*[:=]\s*([^,\n]+)/g)].map((m) => m[1]!.trim()))
     expect(sets.length).toBeGreaterThanOrEqual(2)
-    for (const v of sets) expect(v).toBe('TERM_MIN_CONTRAST')
+    for (const v of sets) expect(v).toBe('termMinContrast()')
   })
 })
 

@@ -60,7 +60,7 @@ import { BlockController } from '../blocks/controller'
 import { TableView } from '../blocks/TableView'
 import { ErrorChip } from '../inline/ErrorChip'
 import { SelectionChip } from '../inline/SelectionChip'
-import { applyOptions, BUNDLED_FONT, TERM_MIN_CONTRAST, terminalOptions, terminalTheme } from './theme'
+import { applyOptions, BUNDLED_FONT, terminalOptions, terminalTheme, termMinContrast } from './theme'
 import { useShortcutMap } from '../../lib/actions'
 import { visibleSelection } from '../../lib/selection-lines'
 import { AnnounceQueue, AnnounceScheduler, visibleText } from '../../lib/announce'
@@ -877,7 +877,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     const onTheme = () => {
       const theme = terminalTheme(sessionSettings(tab.sessionId)?.termTheme)
       term.options.theme = theme
-      term.options.minimumContrastRatio = TERM_MIN_CONTRAST
+      term.options.minimumContrastRatio = termMinContrast()
       paintBg()
     }
     // Font, cursor, scrollback and theme apply live when settings change.
