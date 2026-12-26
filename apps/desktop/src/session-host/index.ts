@@ -136,7 +136,7 @@ async function handle(m: MainToHost, ports: MessagePortMain[]): Promise<void> {
       asks.delete(m.id)
       return
     case 'open': {
-      if (tabs.has(m.spec.tabId)) return err(m.id, new Error('tab already open'))
+      if (tabs.has(m.spec.tabId)) return err(m.id, new Error('This tab is already open.'))
       const tab = new HostTab(m.spec, { state: (info) => send({ t: 'state', info }), makeTransport, post: send, refreshAuth })
       tabs.set(m.spec.tabId, tab)
       if (m.spec.deferConnect) {

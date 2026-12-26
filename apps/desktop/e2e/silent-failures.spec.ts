@@ -60,22 +60,63 @@ test('a copy the system refuses is said, from the terminal and the text view', a
   await expect.poll(() => page.evaluate(() => (window as unknown as Hook).__netairaTest.clipboard.get())).toContain('Version')
 })
 
-test('Controllers: a list that cannot be read says so and can be read again', async ({ hop }) => {
+test('Settings: a list that cannot be read says so and can be read again', async ({ hop }) => {
   const { page } = hop
   await hop.app.evaluate(({ ipcMain }) => {
-    let first = true
-    ipcMain.removeHandler('controllers:list')
-    ipcMain.handle('controllers:list', () => {
-      if (!first) return []
-      first = false
-      throw new Error('The database is busy.')
-    })
+    for (const channel of ['controllers:list', 'documents:list', 'mcpClient:list']) {
+      let first = true
+      ipcMain.removeHandler(channel)
+      ipcMain.handle(channel, () => {
+        if (!first) return []
+        first = false
+        throw new Error('The database is busy.')
+      })
+    }
   })
   await waitForWorkspace(page)
   await page.keyboard.press(`${MOD}+Comma`)
   await page.getByRole('tab', { name: 'Assistant' }).click()
-  const alert = page.getByRole('alert').filter({ hasText: 'Could not read the controllers: The database is busy.' })
-  await expect(alert).toBeVisible()
-  await alert.getByRole('button', { name: 'Try again' }).click()
-  await expect(alert).toHaveCount(0)
+  for (const what of ['controllers', 'documents', 'servers']) {
+    const alert = page.getByRole('alert').filter({ hasText: `Could not read the ${what}: The database is busy.` })
+    await expect(alert).toBeVisible()
+    await alert.getByRole('button', { name: 'Try again' }).click()
+    await expect(alert).toHaveCount(0)
+  }
+})
+
+test('a session deleted before its tab opens is said in plain words', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await hop.app.evaluate(({ ipcMain }) => {
+    const map = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
+    const real = map.get('term:open')!
+    map.set('term:open', async (e, req) => real(e, { ...(req as object), sessionId: 'deleted-meanwhile' }))
+  })
+  await page.getByText('core-sw1', { exact: true }).first().dblclick()
+  const strip = page.locator('[data-connection-strip]')
+  await expect(strip).toContainText('This session no longer exists.')
+  await expect(strip).toHaveAttribute('role', 'status')
+  // Said once: no notice repeats what the strip shows. Asked again, Reconnect does answer.
+  const notices = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem')
+  await page.waitForTimeout(500)
+  await expect(notices).toHaveCount(0)
+  await page.getByRole('button', { name: /^Reconnect/ }).first().click()
+  await expect(notices.filter({ hasText: 'Could not reconnect to core-sw1' })).toBeVisible()
+})
+
+test('a tab that cannot open while a dialog covers it is said in a notice', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await hop.app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('term:open')
+    ipcMain.handle('term:open', async () => {
+      await new Promise((r) => setTimeout(r, 1500))
+      throw new Error('The vault did not answer.')
+    })
+  })
+  await page.getByText('core-sw1', { exact: true }).first().dblclick()
+  await expect(page.locator('.xterm:visible').first()).toBeVisible()
+  await page.keyboard.press(`${MOD}+Comma`)
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Could not open core-sw1' })).toHaveCount(1)
 })

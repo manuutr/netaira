@@ -270,7 +270,7 @@ export class SessionHostClient implements TabControl {
   private onExit(proc: UtilityProcess, code: number): void {
     if (proc !== this.proc) return
     this.proc = null
-    for (const p of this.pending.values()) p.reject(new Error('session host stopped'))
+    for (const p of this.pending.values()) p.reject(new Error('The session host stopped'))
     this.pending.clear()
     // Questions asked by the dead process can't be answered any more.
     for (const id of this.tabs.keys()) this.prompts.cancelTab(id)
@@ -422,7 +422,7 @@ export class SessionHostClient implements TabControl {
     await this.ready
     const spec = { ...(await this.spec(tab)), deferConnect }
     // The tab may have closed while credentials were being resolved: don't open an orphan.
-    if (this.tabs.get(tab.tabId) !== tab) throw new Error('tab closed')
+    if (this.tabs.get(tab.tabId) !== tab) throw new Error('This tab was closed.')
     tab.generation = this.generation
     const result = this.rpc<TabInfo>((id) => ({ t: 'open', id, spec }))
     // A background connection has no screen: the host keeps a bounded tail of its output.
@@ -434,9 +434,9 @@ export class SessionHostClient implements TabControl {
   }
 
   async open(wc: WebContents, tabId: string, sessionId: string, cols: number, rows: number, password?: string): Promise<TabInfo> {
-    if (this.tabs.has(tabId)) throw new Error('tab already open')
+    if (this.tabs.has(tabId)) throw new Error('This tab is already open.')
     const session = this.repo.getSession(sessionId) ?? this.ephemeral.get(sessionId)
-    if (!session) throw new Error('unknown session')
+    if (!session) throw new Error('This session no longer exists.')
     // Review L1: once "Restart and install" is accepted, no new connection may start under the installer.
     if (this.installingUpdate) throw new Error('Netaira is restarting to install an update')
     this.remember(session)
@@ -451,7 +451,7 @@ export class SessionHostClient implements TabControl {
    */
   async openBackground(sessionId: string, signal?: AbortSignal): Promise<AgentTab> {
     const session = this.repo.getSession(sessionId)
-    if (!session) throw new Error('unknown session')
+    if (!session) throw new Error('the session no longer exists')
     if (this.installingUpdate) throw new Error('Netaira is restarting to install an update')
     const tabId = `bg-${Date.now().toString(36)}-${++bgSeq}`
     const tab: OpenTab = { tabId, session, cols: 200, rows: 50, wc: null, generation: 0 }

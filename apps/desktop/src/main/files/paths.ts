@@ -69,9 +69,9 @@ export function numbered(name: string, n: number): string {
 
 /** `dir/name`, refusing anything that would not be a direct child of `dir`. */
 export function childPath(dir: string, name: string): string {
-  if (name !== basename(name) || name === '.' || name === '..' || name.includes('/') || name.includes('\\')) throw new Error('unsafe file name')
+  if (name !== basename(name) || name === '.' || name === '..' || name.includes('/') || name.includes('\\')) throw new Error('That file name is not safe to use.')
   const p = join(dir, name)
-  if (resolve(p) !== resolve(dir) + (resolve(dir).endsWith(sep) ? '' : sep) + name) throw new Error('unsafe file name')
+  if (resolve(p) !== resolve(dir) + (resolve(dir).endsWith(sep) ? '' : sep) + name) throw new Error('That file name is not safe to use.')
   return p
 }
 
