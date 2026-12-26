@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, launchNetaira, test } from './fixtures'
@@ -87,7 +87,7 @@ test('Clear scrollback while scrolled back: the view follows new output again', 
   }
 })
 
-test('history left by a session that no longer exists is deleted at launch, the rest stays', async () => {
+test('old history left by a session that no longer exists is deleted at launch, the rest stays', async () => {
   test.setTimeout(120_000)
   const dir = mkdtempSync(join(tmpdir(), 'netaira-e2e-'))
   const file = (id: string) => join(dir, 'scrollback', `${id}.hsb`)
@@ -99,11 +99,16 @@ test('history left by a session that no longer exists is deleted at launch, the 
     })
     await first.app.close()
     mkdirSync(join(dir, 'scrollback'), { recursive: true })
-    for (const f of [id, 'no-such-session']) writeFileSync(file(f), 'x')
+    const old = Date.now() / 1000 - 31 * 24 * 3600
+    for (const f of [id, 'recent-no-session', 'no-such-session']) {
+      writeFileSync(file(f), 'x')
+      if (f !== 'recent-no-session') utimesSync(file(f), old, old)
+    }
     const again = await launchNetaira({ dir })
     try {
       await expect.poll(() => existsSync(file('no-such-session'))).toBe(false)
-      expect(existsSync(file(id))).toBe(true)
+      await again.page.waitForTimeout(300)
+      expect([id, 'recent-no-session'].map((f) => existsSync(file(f)))).toEqual([true, true])
     } finally {
       await again.app.close()
     }

@@ -8,7 +8,7 @@
 - **Clear scrollback** under a long `@ai` question keeps the prompt.
 - **Clear scrollback** also clears for good while the vault is locked or a full-screen program is open, and says so if the saved history could not be deleted.
 - After **Clear scrollback** while scrolled up, the terminal follows new output again.
-- Sessions removed by folder sync or a "replace" import leave no saved history behind; what earlier versions left is deleted at launch.
+- Sessions removed by folder sync or a "replace" import leave no saved history behind; what earlier versions left is deleted at launch once it is 30 days old.
 - In an `@ai` question, emoji and accents leave nothing at the prompt, and Backspace takes a whole character.
 - `@ai` works in a tab whose session has ended, instead of Enter reconnecting it.
 - Files dragged closed opens again at the height it had.

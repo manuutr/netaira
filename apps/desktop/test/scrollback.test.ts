@@ -2,7 +2,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { ScrollbackStore } from '../src/main/store/scrollback'
+import { PRUNE_AFTER_MS, ScrollbackStore } from '../src/main/store/scrollback'
 import { DataKey, type KeyStore } from '../src/main/vault/datakey'
 
 /** Test keystore: "seals" with XOR so we can check the key is never stored in clear. */
@@ -36,14 +36,18 @@ describe('DataKey', () => {
 })
 
 describe('ScrollbackStore', () => {
-  it('prune deletes the files of sessions that are gone, and nothing else', async () => {
+  it('prune deletes what sessions that are gone left over 30 days ago, and nothing else', async () => {
     const at = join(dir, 'prune')
     const store = new ScrollbackStore(at, new DataKey(memStore()))
     await store.prune(() => false) // no folder yet
     await store.save('kept', 'a')
     await store.save('gone', 'b')
     writeFileSync(join(at, 'notes.txt'), 'not ours')
+    writeFileSync(join(at, 'kept.hsb.12.3.tmp'), 'cut short')
+    const all = readdirSync(at).sort()
     await store.prune((id) => id === 'kept')
+    expect(readdirSync(at).sort()).toEqual(all)
+    await store.prune((id) => id === 'kept', Date.now() + PRUNE_AFTER_MS + 60_000)
     expect(readdirSync(at).sort()).toEqual(['kept.hsb', 'notes.txt'])
     expect((await store.load('kept'))?.data).toBe('a')
     rmSync(at, { recursive: true })
