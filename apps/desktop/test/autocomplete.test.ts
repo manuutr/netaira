@@ -200,6 +200,12 @@ describe('the device’s own ? answer wins (ENGINEER-NATIVE P1-3)', () => {
     h.settle('', { mode: 'exec', pending: '' })
     expect(h.lookup('exec', '')?.words.has('clear')).toBe(true)
     expect(h.lookup('config', '')).toBeUndefined()
+    // The same when the line is known (empty after Ctrl+Z).
+    const known = new DeviceHelp(() => 'iosxe')
+    known.asked('', 'config')
+    known.output('?\r\n  clear  Reset functions\r\n\r\ncore-sw1#')
+    expect(known.lookup('config', '')).toBeUndefined()
+    expect(known.lookup('exec', '')?.words.has('clear')).toBe(true)
   })
 
   it('never takes a log line or the output of a command for the help', () => {

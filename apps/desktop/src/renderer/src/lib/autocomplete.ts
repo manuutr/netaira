@@ -152,7 +152,8 @@ export class DeviceHelp {
     }
     this.capture = null
     if (!words.size) return
-    if (c.line !== null) return this.file(c.mode, c.line, words)
+    // The mode of the redrawn prompt: a Ctrl+Z just before the `?` was still on its way when it was pressed.
+    if (c.line !== null) return this.file(st.detected?.mode ?? c.mode, c.line, words)
     this.unfiled = words
   }
 

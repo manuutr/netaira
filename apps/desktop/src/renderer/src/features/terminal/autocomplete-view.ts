@@ -189,8 +189,10 @@ export class TermAutocomplete {
     const row = b.baseY + b.cursorY
     for (let i = row - 1; i >= Math.max(0, row - HELP_ROWS); i--) {
       const text = b.getLine(i)?.translateToString(true).trimEnd()
-      const asked = text?.endsWith('?') ? screenMode(p, text)?.pending : undefined
-      if (asked) return this.help.settle(asked.slice(0, -1), now)
+      if (!text?.endsWith('?')) continue
+      // The nearest one, or none: the row of an earlier `?` is not the line of this listing.
+      const asked = screenMode(p, text)?.pending
+      return asked ? this.help.settle(asked.slice(0, -1), now) : undefined
     }
   }
 
