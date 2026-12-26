@@ -25,7 +25,7 @@ import { askConfirm, requestClosePane } from '../../lib/confirm'
 import { paneOfTab } from '../../lib/layout'
 import { isLinkClick, openTerminalLink } from '../../lib/links'
 import { cssVar } from '../../design/theme'
-import { deviceKeyFor } from '../../lib/keys'
+import { deviceKeyFor, modalOpen } from '../../lib/keys'
 import { installCaret } from './caret'
 import { ConnectionStrip } from './ConnectionStrip'
 import { ModemStrip } from '../files/modem'
@@ -766,8 +766,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           throw e
         }
       }
-      // On screen, the strip over the terminal says it already.
-      await open().catch((e) => { if (!activeRef.current) notifyError(`Could not open ${tab.title}`, e) })
+      // The strip over the terminal says it already, if it can be seen and has room for a sentence.
+      const said = () => activeRef.current && !modalOpen() && el.clientWidth >= 520
+      await open().catch((e) => { if (!said()) notifyError(`Could not open ${tab.title}`, e) })
     })
 
     const paste = (text: string, o?: { confirm?: boolean }) => {

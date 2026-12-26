@@ -270,7 +270,7 @@ export class SessionHostClient implements TabControl {
   private onExit(proc: UtilityProcess, code: number): void {
     if (proc !== this.proc) return
     this.proc = null
-    for (const p of this.pending.values()) p.reject(new Error('The session host stopped. Reconnect to try again.'))
+    for (const p of this.pending.values()) p.reject(new Error('The session host stopped'))
     this.pending.clear()
     // Questions asked by the dead process can't be answered any more.
     for (const id of this.tabs.keys()) this.prompts.cancelTab(id)

@@ -103,3 +103,20 @@ test('a session deleted before its tab opens is said in plain words', async ({ h
   await page.getByRole('button', { name: /^Reconnect/ }).first().click()
   await expect(notices.filter({ hasText: 'Could not reconnect to core-sw1' })).toBeVisible()
 })
+
+test('a tab that cannot open while a dialog covers it is said in a notice', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await hop.app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('term:open')
+    ipcMain.handle('term:open', async () => {
+      await new Promise((r) => setTimeout(r, 1500))
+      throw new Error('The vault did not answer.')
+    })
+  })
+  await page.getByText('core-sw1', { exact: true }).first().dblclick()
+  await expect(page.locator('.xterm:visible').first()).toBeVisible()
+  await page.keyboard.press(`${MOD}+Comma`)
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Could not open core-sw1' })).toHaveCount(1)
+})
