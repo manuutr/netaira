@@ -286,7 +286,9 @@ const sending = new Map<string, string>()
 export async function saveNotes(sessionId: string, notes: string, from: string): Promise<boolean> {
   const call = window.netaira.sessions.setNotes(sessionId, notes, sending.get(sessionId) ?? from)
   sending.set(sessionId, notes)
-  const saved = await call.finally(() => sending.get(sessionId) === notes && sending.delete(sessionId))
+  let saved = await call.finally(() => sending.get(sessionId) === notes && sending.delete(sessionId))
+  // Built on a save that failed after all: what is stored is still what this text was edited from.
+  if (saved.notes !== notes && saved.notes === from) saved = await window.netaira.sessions.setNotes(sessionId, notes, from)
   useUi.setState((s) => ({ sessions: s.sessions.map((x) => (x.id === saved.id ? saved : x)) }))
   return saved.notes === notes
 }

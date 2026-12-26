@@ -1,5 +1,5 @@
 # Technical follow-ups
-- **Device notes whose save failed (2026-12-26).** The text is kept while the app runs (the panel says "Not saved") and lost when it quits. The same for a text typed in the last moment before a window closes when another window saved other notes meanwhile: the stored ones win.
+- **Device notes whose save failed (2026-12-26).** The text is kept while the app runs (the panel says "Not saved") and lost when it quits. The same for a text typed in the last moment before a window closes when another window saved other notes meanwhile: the stored ones win. Notes changed in the session dialog replace others saved meanwhile. Notes saved in the last two seconds before quitting reach the sync file at the next change.
 - **Liquid Glass follow-ups (2026-12-10, 1.9.4).**
   - **Glass is limited to hardware GPUs (`design/glass-gpu.ts`), so most CI runs the plain look.** The glass specs opt in with `allowSoftwareGlass`, and Windows skips them (WARP). Glass on a real Windows or Mac GPU is checked by hand only; look at the title bar next to the window controls.
   - **The kit's engine copies its WebGL canvas into each surface every frame.** It is cheap on a GPU, but nobody has benchmarked it on a low-end one. Run `npm run bench` with glass on and off.

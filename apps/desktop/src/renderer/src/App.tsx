@@ -63,7 +63,14 @@ export function App(): React.JSX.Element {
     const offLink = window.netaira.ux.onDeepLink((link) => openSettings(link.key ? `${link.section}/${link.key}` : link.section, { via: 'link' }))
     const offVault = wireVault()
     const offSync = wireSync()
-    const offChanges = window.netaira.sessions.onChange(() => void useUi.getState().load())
+    const offChanges = window.netaira.sessions.onChange(() => {
+      const was = useUi.getState().settings
+      void useUi.getState().load(true).then(() => {
+        const s = useUi.getState().settings
+        if (s && s.theme !== was?.theme) applyTheme(s.theme, false)
+        if (s && s.reduceMotion !== was?.reduceMotion) applyMotion(s.reduceMotion)
+      })
+    })
     const offPrivacy = wirePrivacy()
     const offMenu = wireMenu()
     const offPackets = window.netaira.packets.onStage((stage, canFinish) => usePackets.setState({ stage, canFinish }))

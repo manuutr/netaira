@@ -110,7 +110,8 @@ interface UiState {
   /** The first load of sessions, credentials and settings has finished (or failed: `loadError`). */
   loaded: boolean
   loadError: string | null
-  load: () => Promise<void>
+  /** `again`: another window changed something. A list already shown stays when the reading fails. */
+  load: (again?: boolean) => Promise<void>
   setSettings: (s: Settings) => void
   /** Open a terminal in a new tab. */
   addTab: (t: Tab) => void
@@ -248,7 +249,8 @@ export const useUi = create<UiState>((set, get) => {
 
     loaded: false,
     loadError: null,
-    load: async () => {
+    load: async (again = false) => {
+      const before = get().sessions
       try {
         const [{ folders, sessions }, credentials, settings, vault] = await Promise.all([
           window.netaira.sessions.list(),
@@ -256,11 +258,14 @@ export const useUi = create<UiState>((set, get) => {
           window.netaira.settings.get(),
           window.netaira.vault.status()
         ])
+        // Something was saved here while this was read: the answer may be from before it. Read again.
+        if (again && get().sessions !== before) return void get().load(true)
         // Sorted once, here: the switcher, the palette and the device pickers list them as they come.
         folders.sort((a, b) => a.sort - b.sort || byName(a, b))
         sessions.sort(byName)
         set({ folders, sessions, credentials, settings, vault, loaded: true, loadError: null })
       } catch (e) {
+        if (again && get().loaded && !get().loadError) return
         // Shown in the sidebar and the launcher instead of "No sessions yet", which would be a lie.
         set({ loaded: true, loadError: errorText(e) })
       }

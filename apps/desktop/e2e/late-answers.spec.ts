@@ -259,12 +259,47 @@ test('two windows: each sees what the other changed, and notes typed in both are
   expect(await notesOf(hop, 'core-sw1')).toBe('newer, from the other window')
   await panel.getByRole('button', { name: 'Save this text' }).click()
   await expect.poll(() => notesOf(hop, 'core-sw1')).toBe('typed here')
+  // The session dialog, its notes not touched, keeps those the other window saves meanwhile.
+  await treeRow(page, 'core-sw1').and(page.locator('[data-row-key^="tree:"]')).click({ button: 'right' })
+  await (await sessionMenuItem(page, 'Edit…')).click()
+  const dlg = page.getByRole('dialog').last()
+  await dlg.getByLabel(/^Name/).first().fill('core-renamed')
+  await save('while the dialog was open')
+  await expect(page.locator('#device-notes')).toHaveValue('while the dialog was open')
+  await dlg.getByRole('button', { name: /^Save/ }).first().click()
+  await expect.poll(() => notesOf(hop, 'core-renamed').catch(() => '')).toBe('while the dialog was open')
+  // A reading that fails keeps the list on screen; a theme chosen in one window shows in both.
+  await slow(hop, 'credentials:list', 0, undefined, 'Busy')
+  await page.evaluate(async () => {
+    const s = (await window.netaira.sessions.list()).sessions.find((x) => x.name === 'dist-eos1')!
+    await window.netaira.sessions.setNotes(s.id, 'changed')
+  })
+  await page.waitForTimeout(600)
+  await expect(treeRow(page, 'dist-eos1').first()).toBeVisible()
+  await expect(page.getByText('Could not read your sessions')).toHaveCount(0)
+  await slow(hop, 'credentials:list', 0)
+  const theme = () => page.evaluate(() => document.documentElement.dataset['theme'])
+  const was = await theme()
+  await other.evaluate((t) => window.netaira.settings.update({ theme: t } as never), was === 'light' ? 'dark' : 'light')
+  await expect.poll(theme).not.toBe(was)
   // A new session shows in the other window's list.
   await page.evaluate(async () => {
     const s = (await window.netaira.sessions.list()).sessions.find((x) => x.name === 'dist-eos1')!
     await window.netaira.sessions.save({ ...s, id: undefined, name: 'added-here' } as never)
   })
   await expect(other.getByText('added-here').first()).toBeVisible()
+})
+
+test('notes: more typed while a save is on its way that then fails is no conflict', async ({ hop }) => {
+  const { panel, box } = await twoTabsWithNotes(hop)
+  await slow(hop, 'sessions:setNotes', 1500, undefined, 'Disk full')
+  await box.fill('one')
+  await hop.page.waitForTimeout(800)
+  await slow(hop, 'sessions:setNotes', 1500)
+  await box.fill('one two')
+  await expect.poll(() => notesOf(hop, 'core-sw1')).toBe('one two')
+  await expect(panel.getByRole('status').filter({ hasText: /^Saved/ })).toBeVisible()
+  await expect(panel.getByRole('alert')).toHaveCount(0)
 })
 
 test('notes: more typed while a slow save is on its way is no conflict', async ({ hop }) => {
