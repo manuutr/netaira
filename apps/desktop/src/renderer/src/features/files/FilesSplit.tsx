@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { Group, Panel, type GroupImperativeHandle, type PanelImperativeHandle } from 'react-resizable-panels'
 import { Divider } from '../../design/Divider'
-import { onPanelSizesReset, panelSize, savePanelSize } from '../../lib/panel-sizes'
+import { onPanelSizesReset, panelSize, savePanelSize, whenMoved } from '../../lib/panel-sizes'
 import { activeTab, sessionById, useUi } from '../../store'
 import { FilesPanel } from './FilesPanel'
 import { closeFiles, focusTerminal, useFiles } from './store'
@@ -27,16 +27,16 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
     if (Math.abs(p.getSize().inPixels - want) > 1) p.resize(want)
   }, [])
   /** Keys whose new height cannot be read yet, and a fit that waits for them: it would undo them. */
-  const keyed = useRef({ now: 0, fit: false })
+  const keyed = useRef<{ now: number; fit: boolean; from: number | null }>({ now: 0, fit: false, from: null })
   // Only a height someone sets is remembered: not what a small window leaves, nor a key that had no room.
-  const saveKeyed = () => {
+  const saveKeyed = (from: number) => {
     const k = keyed.current
-    const before = ref.current?.getSize().inPixels ?? 0
     k.now++
-    requestAnimationFrame(() => {
-      k.now--
-      const px = ref.current?.getSize().inPixels ?? 0
-      if (Math.abs(px - before) > 1) savePanelSize('files', px, 180)
+    const px = () => ref.current?.getSize().inPixels ?? 0
+    k.from ??= from
+    whenMoved(px, from, () => box.current?.clientHeight ?? 0, (moved) => {
+      if (!--k.now) k.from = null
+      if (moved) savePanelSize('files', px(), 180)
       if (k.now || !k.fit) return
       k.fit = false
       fit()
@@ -107,7 +107,12 @@ export function FilesSplit({ children }: { children: ReactNode }): React.JSX.Ele
         panelSide="after"
         className={open ? handle : 'pointer-events-none h-0'}
         disabled={!open}
-        onKeyed={(toggled) => { if (!toggled) saveKeyed() }}
+        onKeyed={(toggled, from) => {
+          if (!toggled) return saveKeyed(from)
+          // Closed before the key ahead of it was saved: the height it left is `from`.
+          const start = keyed.current.from
+          if (start !== null && Math.abs(from - start) > 1) savePanelSize('files', from, 180)
+        }}
         onCollapsedChange={() => {
           syncCollapse()
           if (!useFiles.getState().open) focusTerminal()

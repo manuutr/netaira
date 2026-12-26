@@ -390,3 +390,53 @@ test('a key on a divider right after the window changed keeps its new width', as
     expect(Math.abs((await saved(page)).sidebar! - (await px(page, 'sidebar')))).toBeLessThanOrEqual(1)
   }
 })
+
+test('keys on a divider in quick succession all count: opened then sized, sized then closed', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1700, {}, { sidebar: 330 })
+  const keys = (list: (string | number)[]) => page.evaluate(async ({ list, label }) => {
+    const sep = document.querySelector(`[role=separator][aria-label="${label}"]`)!
+    for (const k of list) {
+      // 0: later, but before the next frame.
+      if (k === 0) await new Promise((r) => setTimeout(r))
+      else if (typeof k === 'number') for (let i = 0; i < k; i++) await new Promise((r) => requestAnimationFrame(r))
+      else sep.dispatchEvent(new KeyboardEvent('keydown', { key: k, shiftKey: k.startsWith('Arrow'), bubbles: true, cancelable: true }))
+    }
+  }, { list, label: DIVIDER.sidebar })
+  let want = 330
+  // Steps are 96 px; reopening rounds by a pixel each time.
+  for (const frames of [0, 1, 2, 3]) {
+    await keys(['Enter', 6])
+    await near(page, 'sidebar', 0)
+    const wider = frames % 2 === 0
+    want += wider ? 96 : -96
+    await keys(['Enter', frames >> 1, wider ? 'ArrowRight' : 'ArrowLeft'])
+    await page.waitForTimeout(300)
+    await near(page, 'sidebar', want, 12)
+    expect(Math.abs((await saved(page)).sidebar! - want)).toBeLessThanOrEqual(12)
+    // Sized, closed `frames` later, opened again.
+    want += wider ? -96 : 96
+    await keys([wider ? 'ArrowLeft' : 'ArrowRight', frames >> 1, 'Enter', 6, 'Enter'])
+    await page.waitForTimeout(300)
+    await near(page, 'sidebar', want, 12)
+  }
+})
+
+test('a key with no room, then a smaller window: the chosen width stays', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1700, {}, { sidebar: 480 })
+  await near(page, 'sidebar', 480, 12)
+  for (const frames of [1, 2]) {
+    await page.evaluate(async ({ frames, label }) => {
+      const main = document.querySelector<HTMLElement>('[role=main]')!
+      document.querySelector(`[role=separator][aria-label="${label}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+      for (let i = 0; i < frames; i++) await new Promise((r) => requestAnimationFrame(r))
+      main.style.width = '700px'
+      await new Promise((r) => setTimeout(r, 400))
+      main.style.width = ''
+    }, { frames, label: DIVIDER.sidebar })
+    await page.waitForTimeout(400)
+    await near(page, 'sidebar', 480, 12)
+    expect((await saved(page)).sidebar).toBeGreaterThan(468)
+  }
+})

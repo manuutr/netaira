@@ -469,6 +469,19 @@ test('the Files panel keeps the height chosen for it when the window changes', a
   await page.getByRole('separator', { name: 'Resize files panel' }).press('Shift+ArrowDown')
   await near(404)
   await expect.poll(async () => Math.abs((await saved())! - 404)).toBeLessThanOrEqual(3)
+  // Sized, then closed with Enter before the next frame or just after it: it opens again at the new height.
+  for (const [frames, key, next] of [[0, 'ArrowUp', 500], [1, 'ArrowDown', 404]] as const) {
+    await page.evaluate(async ({ frames, key }) => {
+      const sep = document.querySelector<HTMLElement>('[aria-label="Resize files panel"]')!
+      const press = (key: string, shiftKey: boolean) => sep.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }))
+      press(key, true)
+      await new Promise((r) => (frames ? requestAnimationFrame(r) : setTimeout(r)))
+      press('Enter', false)
+    }, { frames, key })
+    await expect.poll(height).toBe(0)
+    await page.getByRole('button', { name: 'Browse remote files' }).click()
+    await near(next)
+  }
   // A key in the first frames after the window changed still counts. It moves from the height of that
   // moment, which the window's change has shifted a little.
   for (const [frames, now, next] of [[0, 960, 500], [1, 1000, 404], [2, 960, 500], [3, 1000, 404]] as const) {
