@@ -692,8 +692,12 @@ export function SessionTree(): React.JSX.Element {
    * Radix would refocus the row when a menu closes, which steals focus from an inline rename that
    * just mounted. A second context menu or a dialog can also take focus before the next frame.
    */
+  /** The menu item chosen connects: the keyboard goes to the device, not back to the row. */
+  const toDevice = useRef(false)
   const afterMenu = (r: Row) => (e: Event) => {
     e.preventDefault()
+    // The new terminal takes it when it is there; until then it is nowhere, not in another device's.
+    if (toDevice.current) return void (toDevice.current = false)
     requestAnimationFrame(() => {
       if (renamingRef.current || modalOpen() || document.querySelector('[role="menu"][data-state="open"]')) return
       treeRef.current?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(r.key)}"]`)?.focus()
@@ -742,18 +746,18 @@ export function SessionTree(): React.JSX.Element {
     const allFav = list.every((x) => x.favorite)
     return (
       <CM.Content {...menuSurface} className={menuContent} onCloseAutoFocus={afterMenu(r)}>
-        <CM.Item className={menuItem} onSelect={() => void connectAll(many ? list : [s])}>
+        <CM.Item className={menuItem} onSelect={() => (toDevice.current = true, void connectAll(many ? list : [s]))}>
           <span className="flex-1">{many ? `Connect ${list.length} sessions` : 'Connect'}</span>
           <MenuShortcut keys="Enter" />
         </CM.Item>
         {!many && (
-          <CM.Item className={menuItem} onSelect={() => openInSplit(s)}>
+          <CM.Item className={menuItem} onSelect={() => (toDevice.current = true, openInSplit(s))}>
             <span className="flex-1">Connect in split</span>
             <MenuShortcut keys="Alt+Enter" />
           </CM.Item>
         )}
         {!many && isOpen(s.id) && (
-          <CM.Item className={menuItem} onSelect={() => openAnother(s)}>
+          <CM.Item className={menuItem} onSelect={() => (toDevice.current = true, openAnother(s))}>
             <span className="flex-1">Open another connection</span>
             <MenuShortcut keys="Shift+Enter" />
           </CM.Item>

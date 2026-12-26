@@ -61,12 +61,18 @@ export function UnlockDialog(): React.JSX.Element | null {
   const input = useRef<HTMLInputElement>(null)
   const focusField = () => (glass ? field.focus() : input.current?.focus())
   const unlockButton = useRef<HTMLButtonElement>(null)
+  /** Asked for by a connection, also still true while the dialog leaves (`requested` is not). */
+  const forConnection = useRef(false)
 
   useEffect(() => {
-    const show = () => setOpen(true)
+    const show = () => {
+      forConnection.current = false
+      setOpen(true)
+    }
     window.addEventListener('netaira:unlock', show)
     const off = window.netaira.vault.onUnlockRequest(() => {
       if (Date.now() < quietUntil) return void window.netaira.vault.skipUnlock()
+      forConnection.current = true
       setRequested(true)
       setOpen(true)
     })
@@ -136,6 +142,7 @@ export function UnlockDialog(): React.JSX.Element | null {
         e.preventDefault()
         focusField()
       }}
+      uninvited={forConnection.current}
       title="Unlock Netaira"
       // The glass field draws its shadow, and its message pill, past its own box.
       bodyClassName="overflow-visible px-4 py-3.5"

@@ -1,4 +1,4 @@
-import { expect, MOD, showSessions, test, treeRow, waitForWorkspace } from './fixtures'
+import { expect, MOD, showSessions, test, treeRow, waitForWorkspace, type Netaira } from './fixtures'
 
 /**
  * The backdrop leaves the page before the dialog does. Reopened in between, the dialog was kept and
@@ -89,5 +89,65 @@ test('after unlocking for a connection the keys go to the device', async ({ hop 
   await dlg.getByLabel('Master password').press('Enter')
   await expect(dlg).toHaveCount(0)
   await expect.poll(hop.termText).toMatch(/core-sw1[#>]\s*$/)
+  await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
+})
+
+/** A sign-in question, as a dropped session or a slow device sends it: at a moment nobody chose. */
+async function asked(hop: Netaira) {
+  await hop.app.evaluate(({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send('prompt:ask', { id: 'late', sessionName: 'core-sw1', attempt: 1, prompt: { kind: 'secret', secret: 'password', label: 'Password', host: '10.0.0.1' } })
+  })
+  const pw = hop.page.locator('[role=dialog] input[type=password]')
+  await expect(pw).toBeFocused()
+  await hop.page.keyboard.type('secret')
+  await hop.page.keyboard.press('Enter')
+  await expect(pw).toHaveCount(0)
+}
+
+test('a sign-in question over something being typed gives the keyboard back to it', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Notes' }).click()
+  const notes = panel.getByRole('textbox', { name: /Notes for this session/ })
+  await notes.fill('a note')
+  await asked(hop)
+  await expect(notes).toBeFocused()
+  await page.keyboard.press('End')
+  await page.keyboard.type(' goes on')
+  await expect(notes).toHaveValue('a note goes on')
+  await page.keyboard.press(`${MOD}+M`)
+  const field = page.getByRole('dialog', { name: 'Run on many devices' }).getByLabel('Show command')
+  await field.fill('show ')
+  await asked(hop)
+  await expect(field).toBeFocused()
+  await page.keyboard.press('Escape')
+  // From the terminal, back to the terminal.
+  await page.locator('.xterm:visible').first().click()
+  await asked(hop)
+  await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
+  expect(await hop.termText()).not.toMatch(/goes on|secret/)
+})
+
+test('Connect from the menu of a session that asks nothing puts the keyboard on the device', async ({ hop }) => {
+  const { page } = hop
+  await waitForWorkspace(page)
+  await page.evaluate(() => window.netaira.vault.setMode({ mode: 'master', password: 'correct-horse-battery' } as never))
+  await showSessions(page)
+  for (const name of ['core-sw1', 'dist-eos1']) {
+    await treeRow(page, name).first().click({ button: 'right' })
+    await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
+    await expect.poll(hop.termText).toMatch(new RegExp(`${name}[#>]\\s*$`))
+    await expect(page.locator('[role=dialog]')).toHaveCount(0)
+    await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
+    await page.keyboard.type('show clock')
+    await expect.poll(hop.termText).toMatch(new RegExp(`${name}[#>] ?show clock`))
+  }
+  // Open already: the same item goes to it.
+  await treeRow(page, 'core-sw1').first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Connect', exact: true }).click()
+  await expect.poll(hop.termText).toMatch(/core-sw1/)
   await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
 })

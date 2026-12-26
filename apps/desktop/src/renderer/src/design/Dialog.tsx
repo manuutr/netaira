@@ -40,6 +40,10 @@ export function restoreFocus(e: Event, opener: HTMLElement | null): void {
   })
 }
 
+/** Someone was at work there: typing in a field (not a terminal), or in another dialog. */
+const busyThere = (el: HTMLElement | null): boolean =>
+  !!el && !el.classList.contains('xterm-helper-textarea') && (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName) || !!el.closest('[role=dialog], [role=alertdialog]'))
+
 export function Dialog({
   open,
   onOpenChange,
@@ -50,6 +54,7 @@ export function Dialog({
   className,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  uninvited,
   onEscapeKeyDown,
   variant = 'default',
   fill = false,
@@ -71,6 +76,11 @@ export function Dialog({
   onOpenAutoFocus?: (e: Event) => void
   /** Where focus goes when it closes. Default (Radix): back to the element focused before it opened. */
   onCloseAutoFocus?: (e: Event) => void
+  /**
+   * It opens by itself (a sign-in question). The keyboard goes back to a field someone was typing in, or
+   * to the dialog beneath; from anything else (the tree row of a "Connect") to the terminal.
+   */
+  uninvited?: boolean
   /** Esc inside the dialog: call `e.preventDefault()` to keep it open (e.g. Esc means something closer to focus). */
   onEscapeKeyDown?: (e: KeyboardEvent) => void
   /**
@@ -108,7 +118,7 @@ export function Dialog({
   // The caller may send it somewhere (and preventDefault); otherwise it goes back.
   const closeAutoFocus = (e: Event) => {
     onCloseAutoFocus?.(e)
-    if (!e.defaultPrevented) restoreFocus(e, opener.current)
+    if (!e.defaultPrevented) restoreFocus(e, uninvited && !busyThere(opener.current) ? null : opener.current)
   }
   // Escape works from the moment it opens (design/early-escape.ts).
   // A Liquid Glass list opened from the dialog (GlassSelect) lives outside it in the DOM and is not a
