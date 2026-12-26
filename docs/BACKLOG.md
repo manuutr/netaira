@@ -218,6 +218,21 @@
   - **P2, fixed.** The session, credential and persona forms lost everything typed on one Esc or a stray click. They now ask "Discard changes to …?" with Keep editing as the default (`lib/unsaved.ts`, shared with the snippet editor). The change plan already keeps its draft per tab.
   - **P3, fixed.** Bulk edit and overrides ask too, and only when a value changed. So do the controller and outside tool forms in Settings, which also went when you changed section, searched, followed a link or pressed Done; and a typed API token in the session form (`useInnerDraft`).
   - **P2, fixed.** Removing FortiOS or PAN-OS API access deleted its token and trusted certificate on one click; it asks (missed by the deletes round).
+- **Alignment sweep (2026-12-25, unreleased).** `consistency.capture.shots.ts` now lists columns that shift from row to row (`uneven`) and one-line items whose middles differ (`offCenter`).
+  - **P3.** Session overview's folder and state columns, dialog footers with text, the open connections in Go to session (2 px), the button bar switch in Snippets.
+  - Left on purpose: in Go to session the address and folder follow the name.
+- **Side panels and the window (2026-12-25, unreleased).**
+  - **P2.** Side panels held a share of the window: maximized on a 2560 px screen the sidebar went from 260 to 463 px and Aira from 380 to 677, and those widths were saved. Now the sessions, Aira and the device panel keep the width you chose, and a wider window goes to the terminals (`lib/panel-sizes.ts`).
+  - Below 520 px of terminal they give way evenly to their minimums, as before, and come back with the room. The same when a panel opens or closes. Only a divider you move, by mouse or keys, is saved.
+  - An independent review, run twice, found fifteen cases the first versions missed (a drag with the device panel open was not saved, a reset skipped the device panel, Aira saved wide closed the sessions in a narrow window, others); `e2e/side-panels.spec.ts` holds all but one (panes in a grid, whose rule was removed). A double click on a divider puts its panel back to the default width.
+  - Compared with the version before over 228 combinations of window width, panes, chosen widths and order. Which panels stay open no longer depends on the order they were opened in, and the one asked for always opens. Accepted: at 900 to 1000 px the sidebar keeps its width, so a third pane side by side is refused ("Not enough room") where the sidebar used to shrink for it.
+  - A window snapped narrow never closes a side panel; with all three open the terminal gets what their minimums leave (about 240 px at 1000), since make-room acts only when you open a panel.
+  - Open, rare (no width is lost): a right panel asked for by shortcut while a divider is held for half a second or more opens after make-room has looked, so both right panels stay in a narrow window; a panel squeezed for a split keeps its minimum in another tab until it is reopened or the window grows.
+  - Left as they are: the files panel's height and the fleet answer column, which share their space on purpose.
+- **First CI run of #186 to #206 (2026-12-25, unreleased).** Linux passed; Windows and macOS found:
+  - **P2.** Reset panel sizes skipped a closed panel, and one still opening: it came back at its old width. It now opens at its default.
+  - Tests only: Run on many is ⌘⇧M on macOS; two layout tests depended on the runner's screen; the packed-history comparison needs more than 5 s on the Windows runner.
+  - `semver` pinned to 7.8.6 for GHSA-rfgr-cjwv-66j6 (electron-updater and app-builder-lib ask for ~7.7.3). Drop the pin once they move.
 - **Review of #202 to #205 (2026-12-25, unreleased).** Independent review: nothing weakens the guard, approvals, read-only or redaction. Fixed:
   - **P2.** Esc while a form was saving closed it, and a save that then failed lost the text. It stays open until the save ends.
   - **P3.** Two refused shortcut saves at once left one looking changed; a fleet Stop that failed early kept its button off; Save in the session form dropped a typed API token; a device that connected during a cleared chat waited after Undo; a link to the page already open asked to discard for nothing; the snapshot questions sent the keyboard to the terminal.

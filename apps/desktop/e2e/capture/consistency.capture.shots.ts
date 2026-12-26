@@ -45,7 +45,38 @@ async function measure(page: Page, name: string) {
       }
       return b.left < l - 2 || b.right > rt + 2 || b.top < t - 2 || b.bottom > bt + 2
     }).map(label)
-    return { sideways, lost, box: `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`, focus: a ? `${a.tagName}:${nm(a)}` : 'none', ctl, cut, small }
+    // Columns that start and end somewhere else from one row to the next, and one-line items in a row whose middles differ.
+    const uneven: string[] = [], offCenter: string[] = []
+    for (const p of root.querySelectorAll<HTMLElement>('*')) {
+      if (!vis(p)) continue
+      const kids = [...p.children].filter(vis).map((e) => ({ e, r: e.getBoundingClientRect() }))
+      const byLeft = kids.filter((k) => Math.abs(k.r.left - kids[0]!.r.left) < 1 && Math.abs(k.r.width - kids[0]!.r.width) < 1)
+      if (byLeft.length > 1 && byLeft.length === kids.length) {
+        const cols = new Map<string, { l: number; r: number; n: string }[]>()
+        for (const k of kids) {
+          const row = k.e.children.length === 1 ? k.e.firstElementChild! : k.e
+          const seen = new Set<string>()
+          for (const c of row.children) {
+            const key = `${c.tagName}.${c.getAttribute('class') ?? ''}`
+            if (!vis(c) || seen.has(key)) continue
+            seen.add(key)
+            const b = c.getBoundingClientRect()
+            cols.set(key, [...(cols.get(key) ?? []), { l: b.left, r: b.right, n: nm(c) }])
+          }
+        }
+        for (const c of cols.values()) {
+          const spread = (k: 'l' | 'r') => Math.max(...c.map((x) => x[k])) - Math.min(...c.map((x) => x[k]))
+          const mid = Math.max(...c.map((x) => x.l + x.r)) - Math.min(...c.map((x) => x.l + x.r))
+          if (c.length > 1 && spread('l') > 1.5 && spread('r') > 1.5 && mid > 3) uneven.push(`${Math.round(spread('l'))}px ${c.slice(0, 4).map((x) => `${x.n}@${Math.round(x.l)}`).join(' | ')}`)
+        }
+      }
+      if (/flex/.test(getComputedStyle(p).display) && getComputedStyle(p).flexDirection === 'row' && getComputedStyle(p).alignItems !== 'baseline') {
+        const line = kids.filter((k) => k.r.height <= 40 && nm(k.e) && Math.abs(k.r.top - kids[0]!.r.top) < 20)
+        const mids = line.map((k) => (k.r.top + k.r.bottom) / 2)
+        if (line.length > 1 && line.length === kids.length && Math.max(...mids) - Math.min(...mids) > 2) offCenter.push(`${Math.round(Math.max(...mids) - Math.min(...mids))}px ${line.slice(0, 4).map((k) => nm(k.e)).join(' | ')}`)
+      }
+    }
+    return { uneven, offCenter, sideways, lost, box: `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}`, focus: a ? `${a.tagName}:${nm(a)}` : 'none', ctl, cut, small }
   })
   rows.push({ name, ...m })
   writeFileSync(`${OUT}/metrics.json`, JSON.stringify(rows, null, 1))

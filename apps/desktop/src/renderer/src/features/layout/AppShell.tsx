@@ -29,7 +29,7 @@ import { useUi } from '../../store'
 import { cn } from '../../design'
 import { useToastObstacle } from '../../lib/toast-avoid'
 import { Divider } from '../../design/Divider'
-import { onPanelSizesReset, panelSize, savePanelSize } from '../../lib/panel-sizes'
+import { closeSidePanel, closedByWindow, fitSidePanels, openSidePanel, panelSize, resetSidePanel, sidePanel, sidePanelKeyed, squeezeSidePanel, watchSidePanels } from '../../lib/panel-sizes'
 import { installBuiltinActions } from '../actions/builtin'
 import { ShortcutSheet } from '../actions/ShortcutSheet'
 import { ButtonBar } from '../snippets/ButtonBar'
@@ -106,31 +106,38 @@ export function AppShell(): React.JSX.Element {
     const open = !p.isCollapsed()
     const key = which === 'sidebar' ? 'sidebarOpen' : 'aiOpen'
     if (open === shown.current[which] || open === useUi.getState()[key]) return
-    shown.current[which] = open
-    useUi.getState().set({ [key]: open })
+    const store = () => {
+      shown.current[which] = open
+      useUi.getState().set({ [key]: open })
+    }
+    if (open || !closedByWindow(which, store)) store()
   }
   useLayoutEffect(() => {
     if (sidebarOpen === shownSidebar) return
     // A divider already collapsed or expanded the panel: nothing left to animate.
-    if (left.current && left.current.isCollapsed() === !sidebarOpen) return showSidebar(sidebarOpen)
+    if (left.current && left.current.isCollapsed() === !sidebarOpen) {
+      if (!sidebarOpen) closeSidePanel('sidebar')
+      return showSidebar(sidebarOpen)
+    }
     viewTransition('panels', () => {
       const open = useUi.getState().sidebarOpen
       showSidebar(open)
-      const p = left.current
-      if (open && p?.isCollapsed()) p.expand()
-      if (!open && p && !p.isCollapsed()) p.collapse()
+      if (open) openSidePanel('sidebar')
+      else closeSidePanel('sidebar')
     })
   }, [sidebarOpen, shownSidebar])
   useLayoutEffect(() => {
     if (aiOpen === shownAi) return
     // A divider already collapsed or expanded the panel: nothing left to animate.
-    if (right.current && right.current.isCollapsed() === !aiOpen) return showAi(aiOpen)
+    if (right.current && right.current.isCollapsed() === !aiOpen) {
+      if (!aiOpen) closeSidePanel('ai')
+      return showAi(aiOpen)
+    }
     viewTransition('panels', () => {
       const open = useUi.getState().aiOpen
       showAi(open)
-      const p = right.current
-      if (open && p?.isCollapsed()) p.expand()
-      if (!open && p && !p.isCollapsed()) p.collapse()
+      if (open) openSidePanel('ai')
+      else closeSidePanel('ai')
     })
   }, [aiOpen, shownAi])
   // Closed with the keyboard inside (Mod+I from Aira's box, Mod+B from the search): the next command
@@ -155,35 +162,22 @@ export function AppShell(): React.JSX.Element {
   // A panel opened on a narrow window: the sidebar makes room for the terminals (C11).
   useEffect(() => {
     // Like the device panel's: the saved width survives the squeeze (make-room.ts).
-    shrinkToMin.ai = () => {
-      if (!right.current || right.current.isCollapsed()) return
-      const keep = panelSize('ai', 380, 300, 720)
-      right.current.resize(300)
-      setTimeout(() => savePanelSize('ai', keep, 300), 400)
-    }
-    keepWidth.ai = () => {
+    shrinkToMin.ai = () => squeezeSidePanel('ai')
+    keepWidth.ai = () => () => {
       // As the device panel's (DeviceSplit): a panel that had no room to open opens once it has.
-      const px = right.current && !right.current.isCollapsed() ? right.current.getSize().inPixels : panelSize('ai', 380, 300, 720)
-      return () => {
-        const p = right.current
-        if (!p || !useUi.getState().aiOpen) return
-        if (p.isCollapsed()) p.expand()
-        if (Math.abs(p.getSize().inPixels - px) > 1) p.resize(px)
-      }
+      if (right.current?.isCollapsed() && useUi.getState().aiOpen) openSidePanel('ai')
+      else fitSidePanels()
     }
     const off = installMakeRoom(narrowestPane)
     return () => { off(); shrinkToMin.ai = undefined; keepWidth.ai = undefined }
   }, [])
-  // Settings → Appearance → Panel sizes → Reset: open side panels go back to their defaults.
-  useEffect(
-    () =>
-      onPanelSizesReset(() => {
-        if (left.current && !left.current.isCollapsed()) left.current.resize(260)
-        if (right.current && !right.current.isCollapsed()) right.current.resize(380)
-      }),
-    []
-  )
-
+  // The window changed: side panels keep their width, or give way until the terminals have room.
+  useEffect(() => {
+    const el = document.querySelector<HTMLElement>('[role="main"]')
+    if (!el) return
+    const off = [sidePanel('sidebar', left, 260, 180, 480), sidePanel('ai', right, 380, 300, 720), watchSidePanels(el)]
+    return () => off.forEach((f) => f())
+  }, [])
   // Launch: on the first paint after app start the chrome settles in, staggered (styles/motion.css).
   // Once per launch: not on reload, never in e2e runs (specs expect everything visible at once),
   // never under reduced motion. A timer ends it; nothing waits for animationend.
@@ -232,6 +226,8 @@ export function AppShell(): React.JSX.Element {
       <Group role="main" aria-label="Device workspace" orientation="horizontal" className="h-full" groupRef={group}>
         <Panel
           id="sidebar"
+          // A side panel keeps its width when the window changes: the room goes to the terminals.
+          groupResizeBehavior="preserve-pixel-size"
           panelRef={left}
           defaultSize={panelSize('sidebar', 260, 180, 480)}
           minSize={180}
@@ -240,8 +236,7 @@ export function AppShell(): React.JSX.Element {
           collapsedSize={0}
           // The panel clips; its own contents scroll (a scrollable wrapper with nothing to focus fails axe).
           style={{ overflow: 'hidden' }}
-          onResize={(size) => {
-            savePanelSize('sidebar', size.inPixels, 180)
+          onResize={() => {
             syncFromPanel('sidebar')
           }}
         >
@@ -259,7 +254,7 @@ export function AppShell(): React.JSX.Element {
           </aside>
         </Panel>
         {/* A collapsed panel leaves no hairline at the window edge. */}
-        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} onCollapsedChange={() => syncFromPanel('sidebar')} className={cn(handle, !shownSidebar && 'w-0')} />
+        <Divider label="Resize session sidebar" group={group} before="sidebar" after="main" horizontal collapsible={left} panel={left} onCollapsedChange={() => syncFromPanel('sidebar')} side="sidebar" onKeyed={(t) => sidePanelKeyed('sidebar', t)} onReset={() => resetSidePanel('sidebar')} className={cn(handle, !shownSidebar && 'w-0')} />
         <Panel id="main" minSize={360} style={{ overflow: 'hidden' }}>
           <section aria-label="Terminals" data-vt-main="" className="panel-card flex h-full flex-col bg-term">
             <h1 className="sr-only">Netaira</h1>
@@ -274,9 +269,10 @@ export function AppShell(): React.JSX.Element {
             </div>
           </section>
         </Panel>
-        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} onCollapsedChange={() => syncFromPanel('ai')} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
+        <Divider label="Resize assistant panel" group={group} before="main" after="ai" horizontal collapsible={right} panel={right} onCollapsedChange={() => syncFromPanel('ai')} side="ai" onKeyed={(t) => sidePanelKeyed('ai', t)} onReset={() => resetSidePanel('ai')} panelSide="after" className={cn(handle, !shownAi && 'w-0')} />
         <Panel
           id="ai"
+          groupResizeBehavior="preserve-pixel-size"
           panelRef={right}
           defaultSize={panelSize('ai', 380, 300, 720)}
           minSize={300}
@@ -284,8 +280,7 @@ export function AppShell(): React.JSX.Element {
           collapsible
           collapsedSize={0}
           style={{ overflow: 'hidden' }}
-          onResize={(size) => {
-            savePanelSize('ai', size.inPixels, 300)
+          onResize={() => {
             syncFromPanel('ai')
           }}
         >

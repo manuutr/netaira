@@ -67,7 +67,7 @@ describe('packed history', () => {
       cold.dispose()
     }
     expect(packs).toBeGreaterThan(10_000) // the comparison is not vacuous
-  })
+  }, 60_000) // much work, not a speed check: about 5 s on the Windows runner
 
   it('packs all history but not the screen, a slice at a time', async () => {
     const t = new Terminal({ cols: 80, rows: 10, scrollback: 1000, allowProposedApi: true })

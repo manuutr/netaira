@@ -10,7 +10,7 @@ test('connects to the simulator and runs a command', async ({ hop }) => {
 test('@ai in the terminal asks the assistant (no provider → connect card, question kept)', async ({ hop }) => {
   await hop.connect('core-sw1')
   await hop.page.keyboard.type('@ai why is bgp down?\r')
-  await expect(hop.page.getByText('why is bgp down?')).toBeVisible()
+  await expect(hop.page.getByTestId('ai').getByText('why is bgp down?')).toBeVisible()
   await expect(hop.page.getByTestId('ai-waiting')).toHaveText(/Waiting for a model/)
   // P1-7 / F2: one place to connect, in place of the composer; nothing that can only fail stays active.
   await expect(hop.page.getByRole('form', { name: 'Connect a model' })).toBeVisible()

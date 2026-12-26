@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+**Faster during an incident**
+
+- **Typing stays fast while another tab floods.** With 20 tabs open on a Windows PC, a key now shows in 19 ms instead of 74, and memory drops from 1,588 to 1,193 MB. A flood in a hidden tab prints at about 5 MB/s; nothing is dropped, and the tab catches up when you open it.
+- **Large inventories.** The sidebar draws only the rows in view, so 800 sessions no longer slow down selecting, folding or searching. Names sort as you expect (rack-2 before rack-10), and dragging scrolls at the edges and has Undo.
+- **No output is lost when a paused SSH session closes.**
+
+**Panels keep your width**
+
+- The sessions, Aira and the device panel keep the width you gave them when the window changes, give way to the terminal in a narrow one, and come back. Double-click a divider for the default width. **Reset panel sizes** also reaches closed panels.
+- In a window of about 900 to 1,000 px, a third pane side by side can be refused, because the sidebar no longer shrinks for it. Hide or narrow the sidebar to make room.
+
+**Nothing lost by accident**
+
+- Forms ask before they drop what you typed, and deletes that are hard to rebuild ask first or offer Undo.
+- **Quitting asks about open sessions before it closes them.** Cancel used to leave a window whose sessions no longer answered.
+- **Ctrl+Shift+V pastes once.** It could paste twice in the terminal.
+- A password question no longer opens while you type in another field.
+
+**Clearer messages**
+
+- A failed connection leads with the reason: "Could not connect · Connection refused".
+- An action that fails says "Could not …" and why. Many said nothing.
+- Pressing Enter while Aira is answering queues your question.
+- `@ai` typed quickly no longer leaves a character at the prompt.
+
+**Look and accessibility**
+
+- One style for checkboxes, dialog buttons and footers, and a dialog over a dialog dims the one beneath.
+- Switches, their knobs and the keyboard focus ring stand out in every theme.
+- Long device names stay readable in the sidebar, the session picker and Aira's panel.
+
 ## 1.9.8 · 2026-12-12
 
 - **Window dragging works again on Windows.** Invisible popover backdrops no longer intercept the draggable area of the title bar.

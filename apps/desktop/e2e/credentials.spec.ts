@@ -46,7 +46,7 @@ async function addPasswordProfile(page: Page, name: string) {
 }
 
 async function addSession(page: Page, name: string, profile: string, kind = 'password', port = sim.port) {
-  await page.getByRole('button', { name: 'New session' }).click()
+  await page.getByRole('button', { name: 'New session', exact: true }).click()
   const dlg = page.getByRole('dialog', { name: 'New session' })
   await dlg.getByPlaceholder('core-sw1').fill(name)
   await dlg.getByPlaceholder('10.0.0.1 or hostname').fill('127.0.0.1')

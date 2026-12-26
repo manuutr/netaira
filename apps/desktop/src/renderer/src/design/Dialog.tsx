@@ -151,7 +151,7 @@ export function Dialog({
               <D.Description asChild>
                 <div className="mt-1 text-sm text-fg-muted">{children}</div>
               </D.Description>
-              {footer && <div className="mt-4 flex justify-end gap-2">{footer}</div>}
+              {footer && <div className="mt-4 flex items-center justify-end gap-2">{footer}</div>}
             </div>
           ) : (
             <>
@@ -167,7 +167,7 @@ export function Dialog({
                 {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
               </div>
               <div className={cn(fill ? 'flex min-h-0 flex-1 flex-col' : 'max-h-[65vh] overflow-auto', bodyClassName ?? (fill ? 'px-4 py-3' : 'px-4 py-3.5'))}>{children}</div>
-              {footer && <div className="flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-4 py-2.5">{footer}</div>}
+              {footer && <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-surface px-4 py-2.5">{footer}</div>}
               {/* Last in tab order (Esc closes too); drawn in the header's corner. */}
               <D.Close
                 className="absolute right-3 top-2.5 rounded-md p-1 text-fg-subtle transition-colors duration-[var(--dur-fast)] hover:bg-hover hover:text-fg active:bg-active"

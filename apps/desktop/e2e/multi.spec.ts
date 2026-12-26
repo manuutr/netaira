@@ -197,7 +197,7 @@ test('the session tree context menu runs on a folder or the selected sessions', 
 
 test('the Preview shortcut works right after picking a folder, not only in the command box', async ({ hop }) => {
   const { page } = hop
-  await page.keyboard.press(`${MOD}+M`)
+  await page.keyboard.press(`${MOD}+Shift+M`)
   const dialog = page.getByRole('dialog', { name: 'Run on many devices' })
   await dialog.getByLabel('Show command').fill('show version')
   await dialog.getByRole('option', { name: 'Lab (simulator)' }).click()
@@ -214,7 +214,7 @@ test('opened again, typing replaces the last command', async ({ hop }) => {
   const box = page.getByRole('dialog').getByLabel('Show command')
   await hop.connect('core-sw1')
   for (const command of ['show version', 'show clock']) {
-    await page.keyboard.press(`${MOD}+M`)
+    await page.keyboard.press(`${MOD}+Shift+M`)
     await expect(box).toBeFocused()
     if (command === 'show clock') await expect.poll(() => box.evaluate((b: HTMLTextAreaElement) => b.selectionEnd - b.selectionStart)).toBe('show version'.length)
     await page.keyboard.type(command)

@@ -72,7 +72,12 @@ async function step(page: Page, name: string, fn: () => Promise<void>, cleanup =
 
 async function prep(hop: Netaira): Promise<void> {
   await neutralUser(hop.app)
-  await sizeTo(hop.app, hop.page, 1440, 900)
+  // Setup finished: no welcome card over the sidebar in every picture (the first-run test shows it).
+  await hop.page.evaluate(async () => {
+    const o = (window as unknown as { netaira: { ux: { onboarding: { get(): Promise<object>; set(s: object): Promise<unknown> } } } }).netaira.ux.onboarding
+    await o.set({ ...(await o.get()), stepsDone: true, checklistDismissed: true })
+  })
+  await reload(hop)
 }
 
 async function login(hop: Netaira, re: RegExp): Promise<void> {

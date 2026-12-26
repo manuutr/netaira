@@ -59,6 +59,9 @@ test('compare OSPF exchange state and interface MTUs on both ends of a link', as
     await snap('02-adjacency-log', 460)
     await command(page, 'show interfaces GigabitEthernet1/0/1 | include MTU', /MTU 1500 bytes[\s\S]*core-sw1#\s*$/)
     await snap('03-core-mtu', 565)
+    // Room for both tables: 1600 px and no sidebar.
+    await page.setViewportSize({ width: 1600, height: 850 })
+    await page.keyboard.press(MOD + '+B')
     await page.keyboard.press(MOD + '+D')
     const launcher = page.locator('[data-launcher] input')
     await launcher.fill('Edge router')

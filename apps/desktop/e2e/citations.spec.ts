@@ -78,7 +78,8 @@ test('a line of a fenced code block that is in the terminal links back to it', a
   // Windows runner left one from the click into the terminal: "·\nGig", not a whole cited row).
   await page.evaluate(() => (window as unknown as { __netairaTest: { raw(): { clearSelection(): void } | null } }).__netairaTest.raw()?.clearSelection())
   const box = (await link.boundingBox())!
-  await page.mouse.move(box.x + 4, box.y + box.height / 2)
+  // From a whole pixel, as a mouse: between a letter's middle and the next pixel Chromium selects nothing.
+  await page.mouse.move(Math.floor(box.x) + 4, box.y + box.height / 2)
   await page.mouse.down()
   await page.mouse.move(box.x + box.width - 4, box.y + box.height / 2, { steps: 5 })
   await page.mouse.up()

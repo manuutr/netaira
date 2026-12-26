@@ -4,7 +4,7 @@
 
 [Download 1.9.8](https://github.com/manuutr/netaira/releases/tag/v1.9.8) · [Try an example](#try-an-example) · [Build it yourself](#build-it-yourself) · [Operator guide](docs/guide/) · [Contribute](CONTRIBUTING.md)
 
-[![Netaira workspace showing the saved border switch, its live IOS XE terminal, and a local assistant checking two BGP peers](docs/examples/circuit-rollback/01-investigation.png)](docs/examples/circuit-rollback/README.md)
+[![Netaira showing a border switch's interface and BGP tables beside the assistant's answer about an idle peer](docs/examples/circuit-rollback/01-investigation.png)](docs/examples/circuit-rollback/README.md)
 
 *One BGP peer is idle and its uplink is administratively down. Follow the circuit investigation by opening the screenshot.*
 
@@ -14,9 +14,11 @@
 | --- | --- |
 | **Terminal workspace** | Keep two devices visible in split panes, search across connections, and reopen saved sessions. Import inventories from OpenSSH, PuTTY, SecureCRT, MobaXterm, CSV or NetBox. [Sessions and imports](docs/guide/sessions.md) |
 | **Network CLI tables** | Parse supported show commands into rows. Run one check across platforms, preview the native commands, compare results by device and copy matching rows into a ticket. [Productivity guide](docs/guide/productivity.md) |
+| **Device panel** | See neighbors as a diagram, compare interfaces, BGP, OSPF and routes before and after your change, watch a command for changes, or follow an IP or MAC address to its switch port. [Device panel](docs/guide/device-panel.md) |
 | **Packet analysis** | Open a PCAP or PCAPNG, apply Wireshark display filters and inspect individual frames. The decoder runs locally. [Packet capture](docs/guide/packet-capture.md) |
 | **Optional assistant** | Start a workspace conversation, choose a saved device, and bring its findings back for a follow-up. Use Ollama, an Anthropic, OpenAI or Gemini API key, or sign in with ChatGPT or GitHub Copilot. [Assistant guide](docs/guide/ai-assistant.md) |
-| **Change review** | Inspect the exact commands, rollback plan and verification checks before approving an assistant-proposed change. Look up what ran and what was refused in the audit log. [Safety and audit](docs/guide/safety-and-audit.md) |
+| **More evidence for the assistant** | Let it cite your own runbooks and standards, or ask Catalyst Center, APIC and Meraki a point question. Coding agents can use your open sessions through a local MCP server, under the same approvals. [Documents](docs/guide/ai-assistant.md#your-documents) · [Controllers](docs/guide/ai-assistant.md#network-controllers) · [Agent access](docs/guide/ai-assistant.md#agent-access-mcp) |
+| **Change review** | Inspect the exact commands, rollback plan and verification checks before approving a change, whether the assistant proposed it or you planned it yourself. Look up what ran and what was refused in the audit log. [Safety and audit](docs/guide/safety-and-audit.md) |
 
 ## Try an example
 

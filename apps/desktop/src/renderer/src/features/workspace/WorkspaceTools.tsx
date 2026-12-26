@@ -60,7 +60,7 @@ function SessionOverview(): React.JSX.Element {
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium text-fg">{tab?.title ?? session.name}</span>
               <span className="block truncate font-mono text-2xs text-fg-muted">{session.host}{session.protocol !== 'serial' && ' · ' + session.port}</span></span>
             {folder && <span title={folder} className="hidden w-[24%] min-w-0 items-center gap-1.5 text-xs text-fg-muted @[570px]:flex"><Folder aria-hidden className="size-3.5 shrink-0" /><span className="truncate">{folder}</span></span>}
-            <span className="flex items-center gap-1.5 text-xs text-fg-muted">{tab && <StatusDot state={tab.state} />}{tab ? STATE_LABEL[tab.state] : 'Closed'}</span>
+            <span className="flex w-24 shrink-0 items-center justify-end gap-1.5 text-xs text-fg-muted">{tab && <StatusDot state={tab.state} />}{tab ? STATE_LABEL[tab.state] : 'Closed'}</span>
             {tab ? <ChevronRight aria-hidden className="size-3.5 text-fg-muted" /> : <ArrowUpRight aria-hidden className="size-3.5 text-fg-muted" />}
           </button>
         </li>
