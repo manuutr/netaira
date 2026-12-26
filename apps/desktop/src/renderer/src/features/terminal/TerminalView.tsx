@@ -149,6 +149,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     let localText: LocalText | null = null
     /** An "@ai" question is being typed. */
     let asking = () => false
+    const ended = () => useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state === 'down'
     // Scrollback persistence: save when something changed, every 30 s and when the tab closes.
     let dirty = false
     /** The 30 s save: through the shared queue once the terminal is live (lib/save-queue). */
@@ -500,7 +501,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const ai = new AiPrefix()
       const local = new LocalText(term, (s) => aiColor() + s + '\x1b[0m', () => showMention())
       localText = local
-      asking = () => ai.busy
+      asking = () => ai.capture !== null
       term.onWriteParsed(() => local.parsed())
       /** Text before the cursor on its line. */
       const beforeCursor = () => {
@@ -556,8 +557,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const input = (d: string) => {
         const before = beforeCursor()
         // Ended: what stands there is Netaira's own "Press Enter to reconnect", nothing typed.
-        const state = useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state
-        if (!ai.busy && state === 'down') ai.line = ''
+        if (!ai.busy && ended()) ai.line = ''
         const lineBefore = ai.busy ? null : ai.line
         const o = ai.input(d, {
           mayHold: !isSecretPrompt(before),
@@ -761,10 +761,14 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
 
     const paste = (text: string, o?: { confirm?: boolean }) => {
       if (!text) return
-      // Ended: there is no device to take it. An "@ai" question is Netaira's own and still can.
-      if (!asking() && !/^\s*@ai /.test(text) && useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state === 'down')
-        return void toast('Nothing was pasted', { description: 'This session has ended. Reconnect, then paste again.' })
       const lines = pasteLines(text)
+      // Ended: there is no device to take it. An "@ai" question, one line, is Netaira's own and still can.
+      const lost = () => {
+        if (!ended() || (lines.length < 2 && (asking() || /^ *@ai /.test(text)))) return false
+        toast('Nothing was pasted', { description: 'This session has ended. Reconnect, then paste again.' })
+        return true
+      }
+      if (lost()) return
       // Edit › Paste to device… always shows what is about to be sent, even one line.
       if (lines.length < 2 && !o?.confirm) return void term.paste(text)
       // Several lines run as several commands on a device: ask first, in-app (Enter pastes, Esc cancels).
@@ -796,7 +800,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         // A disruptive or deny-listed line: Enter does not paste by accident.
         defaultCancel: risky
       }).then((ok) => {
-        if (!ok || disposed) return
+        // It can end while the question is open.
+        if (!ok || disposed || lost()) return
         // xterm hands the paste to onData synchronously; the host paces it when pacing is on.
         pasteInFlight = true
         try {
@@ -1130,8 +1135,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           useUi.getState().set({ aiOpen: true })
         }}>Attach</button>}
       {target && termRef.current && (target.kind === 'interface'
-        ? <InterfacePopover term={termRef.current} target={target} at={target.at} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />
-        : <TargetDialog term={termRef.current} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />)}
+        ? <InterfacePopover term={termRef.current} insert={(c) => terminals.get(tab.tabId)?.paste?.(c)} target={target} at={target.at} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />
+        : <TargetDialog insert={(c) => terminals.get(tab.tabId)?.paste?.(c)} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />)}
       {historyOpen && blocks && <CommandHistory ctl={blocks} close={() => setHistoryOpen(false)} />}
       {pendingLines !== null && <button className="terminal-pill absolute bottom-3 right-3" onClick={() => { termRef.current?.scrollToBottom(); termRef.current?.focus() }}>
         Jump to bottom{pendingLines > 0 && ' · ' + pendingLines + ' new'}

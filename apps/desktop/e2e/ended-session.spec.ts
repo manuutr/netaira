@@ -29,7 +29,7 @@ test('an ended session: the menu offers only what works, and a paste says why it
 
   // Several lines: no question about sending them, and no new connection.
   await paste('show clock\nshow version\n')
-  await expect(page.getByText('Nothing was pasted')).toBeVisible()
+  await expect(page.getByText('Nothing was pasted').first()).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   // Into a question it still goes: that is Netaira's own text.
   await page.locator('.xterm:visible').first().click()
@@ -39,9 +39,39 @@ test('an ended session: the menu offers only what works, and a paste says why it
   await page.keyboard.press('Escape')
   expect((await hop.termText()).match(/authenticated/g)).toHaveLength(1)
 
+  // A question with more lines after it would reconnect and lose them.
+  await paste('@ai why\nshow clock\n')
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('dialog').or(page.getByRole('alertdialog'))).toHaveCount(0)
+  expect((await hop.termText()).match(/authenticated/g)).toHaveLength(1)
+
   // Connected again, a paste reaches the device.
   await page.keyboard.press('r')
   await expect.poll(hop.termText).toMatch(/authenticated[\s\S]*authenticated[\s\S]*core-sw1#\s*$/)
   await paste('show clock')
   await expect.poll(hop.termText).toMatch(/core-sw1#show clock\s*$/)
+})
+
+test('a session that ends while the paste question is open does not reconnect and lose the lines', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.locator('.xterm:visible').first().click()
+  // The device hangs up a moment after the question opens.
+  await page.evaluate(() => {
+    const w = window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }
+    w.__netairaTest.clipboard.set('show clock\nshow version\n')
+  })
+  await page.locator('.xterm:visible').first().click({ button: 'right', position: { x: 300, y: 200 } })
+  await page.getByRole('menuitem', { name: 'Paste', exact: true }).click()
+  const ask = page.getByRole('alertdialog').or(page.getByRole('dialog'))
+  await expect(ask.getByRole('button', { name: 'Paste', exact: true })).toBeVisible()
+  await page.evaluate(() => {
+    const id = document.querySelector<HTMLElement>('[data-tab-id]')?.dataset['tabId']
+    if (!id) throw new Error('no tab id')
+    window.netaira.term.write(id, 'exit\r')
+  })
+  await expect.poll(hop.termText).toMatch(/Press Enter to reconnect\.\s*$/)
+  await ask.getByRole('button', { name: 'Paste', exact: true }).click()
+  await expect(page.getByText('Nothing was pasted').first()).toBeVisible()
+  expect((await hop.termText()).match(/authenticated/g)).toHaveLength(1)
 })
