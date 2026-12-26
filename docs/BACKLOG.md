@@ -230,6 +230,7 @@
   - Open, rare (no width is lost): a right panel asked for by shortcut while a divider is held for half a second or more opens after make-room has looked, so both right panels stay in a narrow window; a panel squeezed for a split keeps its minimum in another tab until it is reopened or the window grows.
   - Left as they are: the files panel's height and the fleet answer column, which share their space on purpose.
   - **P3, fixed after 1.9.9.** A divider key pressed 2 to 4 frames after the window changed was undone by the fit still running; the fit now waits for the key's width.
+- **Uneven window sizes (2026-12-26, unreleased).** Sweeps used round sizes only, which is how the cut terminal row got past them. **P2, fixed.** On an SCP device the Files panel opened with just enough room for its form; in a window made smaller, Choose file and copy… and Download were cut off. The hint and Browse device directory now share a row.
 - **Cut last terminal row (2026-12-25, 1.9.9; owner report).** **P2, fixed.** xterm's fit addon counts the host's padding as room, so at about one window height in three the prompt's row lost up to 6 px. `wholeRows` in `TerminalView.tsx` counts what is inside the padding; `terminal-rows.spec.ts` covers heights, zoom, font sizes and splits.
 - **First CI run of #186 to #206 (2026-12-25, 1.9.9).** Linux passed; Windows and macOS found:
   - **P2.** Reset panel sizes skipped a closed panel, and one still opening: it came back at its old width. It now opens at its default.

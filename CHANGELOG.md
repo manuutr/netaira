@@ -3,6 +3,7 @@
 ## Unreleased
 
 - A side panel resized with the keyboard right after the window changed size keeps its new width.
+- The copy buttons in Files stay in view on SCP devices when the window gets smaller.
 
 ## 1.9.9 · 2026-12-25
 

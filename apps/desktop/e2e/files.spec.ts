@@ -4,7 +4,7 @@ import { createServer, connect as netConnect, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deviceFs, makeEosDevice, makeIosDevice, resolvePath, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import { expect, showSessions, stubDialogs, test, type Netaira } from './fixtures'
+import { expect, showSessions, sizeWindow, stubDialogs, test, type Netaira } from './fixtures'
 
 // Own simulators on port 0 (never the user's 2201/2202/2301/2302): EOS with SFTP, direct-tcpip and
 // remote forwarding; IOS with SCP only (no SFTP subsystem), like a real `ip scp server enable` box.
@@ -389,4 +389,18 @@ test('Files can open automatically on an SSH connection while the terminal keeps
   await expect(hop.page.locator('.xterm-helper-textarea').first()).toBeFocused()
   await hop.page.getByRole('button', { name: 'Browse remote files' }).click()
   await expect(hop.page.getByRole('region', { name: 'Files' })).toBeHidden()
+})
+
+test('SCP device: the copy buttons are in view, also after the window got smaller', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1687, 933)
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  const panel = page.getByRole('region', { name: 'Files' })
+  const copy = panel.getByRole('button', { name: 'Choose file and copy…' })
+  await expect(copy).toBeInViewport({ ratio: 1 })
+  await sizeWindow(app, page, 1373, 811)
+  await expect(copy).toBeInViewport({ ratio: 1 })
+  await expect(panel.getByRole('button', { name: 'Download', exact: true })).toBeInViewport({ ratio: 1 })
+  if (process.env['NETAIRA_SHOTS']) await page.waitForTimeout(600).then(() => page.screenshot({ path: join(process.env['NETAIRA_SHOTS']!, 'scp-form.png') }))
 })
