@@ -78,9 +78,10 @@ function SideLabel({ role, text, tone }: { role: string; text: string; tone?: 'a
 }
 
 const NO_VERSIONS: BackupVersion[] = []
+type BackupsWork = { what: 'backup' | 'live'; visit: object } | undefined
 
 function HistoryView(): React.JSX.Element {
-  const { sessionId, rev, set } = useBackups()
+  const { sessionId, rev, work, set } = useBackups()
   const sessions = useUi((s) => s.sessions)
   const tabs = useUi((s) => s.tabs)
   /** What was read, and for which session: an answer for another one is never shown as this one's. */
@@ -91,8 +92,7 @@ function HistoryView(): React.JSX.Element {
   // A version that failed to open: shown in the diff pane, not left on "Loading…".
   const [textErr, setTextErr] = useState<Record<string, string>>({})
   const [live, setLive] = useState<BackupText | null>(null)
-  /** What runs, per session; `visit` is the stay on that session it was started in. */
-  const [work, setWork] = useState<Record<string, { what: 'backup' | 'live'; visit: object } | undefined>>({})
+  const setWork = (id: string, what: BackupsWork) => useBackups.setState((s) => ({ work: { ...s.work, [id]: what } }))
   const [sideBySide, setSideBySide] = useState(true)
   const [hideNoise, setHideNoise] = useState(true)
   const [collapse, setCollapse] = useState(true)
@@ -170,7 +170,7 @@ function HistoryView(): React.JSX.Element {
   const takeNow = async () => {
     if (!sid) return
     const mine = visit.current ?? {}
-    setWork((w) => ({ ...w, [sid]: { what: 'backup', visit: mine } }))
+    setWork(sid, { what: 'backup', visit: mine })
     try {
       const [r] = await backupNow([sid], { quiet: true })
       // The button that would say so is gone: the dialog closed, or another session was chosen.
@@ -182,12 +182,12 @@ function HistoryView(): React.JSX.Element {
       }
       if (!r || r.outcome === 'failed' || r.outcome === 'skipped') throw new Error(r?.reason ?? 'Backup failed')
     } finally {
-      setWork((w) => ({ ...w, [sid]: undefined }))
+      setWork(sid, undefined)
     }
   }
   const compareLive = async () => {
     if (!sid) return
-    setWork((w) => ({ ...w, [sid]: { what: 'live', visit: visit.current ?? {} } }))
+    setWork(sid, { what: 'live', visit: visit.current ?? {} })
     try {
       const text = await window.netaira.backups.live(sid)
       if (current.current !== sid) return
@@ -196,7 +196,7 @@ function HistoryView(): React.JSX.Element {
     } catch (e) {
       toast.error('Could not read the running config', { description: errorText(e) })
     } finally {
-      setWork((w) => ({ ...w, [sid]: undefined }))
+      setWork(sid, undefined)
     }
   }
   const exportVersion = async (includeSecrets: boolean) => {

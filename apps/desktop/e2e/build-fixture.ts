@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import pkg from '../package.json'
+import testTemp from '../../../scripts/test-temp'
 
 /** Fixtures own a separate Electron app. Packaging only ever consumes out/. */
 export default function buildFixture(): () => void {
@@ -17,5 +18,9 @@ export default function buildFixture(): () => void {
   writeFileSync(join(out, 'package.json'), JSON.stringify({ name: pkg.name, version: pkg.version, main: 'main/index.js' }))
   copyFileSync(join(desktop, 'dev-app-update.yml'), join(out, 'dev-app-update.yml'))
   process.env.NETAIRA_TEST_APP = out
-  return () => rmSync(out, { recursive: true, force: true })
+  const removeTemp = testTemp()
+  return () => {
+    removeTemp()
+    rmSync(out, { recursive: true, force: true })
+  }
 }

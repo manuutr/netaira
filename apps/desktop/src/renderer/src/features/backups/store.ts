@@ -14,11 +14,13 @@ interface BackupsUi {
   rev: number
   /** "Schedule backups…" from a folder: the schedules view adds or shows a schedule for this target. */
   scheduleFor: { kind: 'folder' | 'tag'; target: string } | null
+  /** What runs, per session; `visit` is the stay on that session it was started in. Here, so it outlives the dialog. */
+  work: Record<string, { what: 'backup' | 'live'; visit: object } | undefined>
   set: (p: Partial<Omit<BackupsUi, 'set'>>) => void
 }
 
 /** The backups dialog has its own small store, so it stays out of the app-wide one. */
-export const useBackups = create<BackupsUi>((set) => ({ open: false, view: 'history', sessionId: null, rev: 0, scheduleFor: null, set: (p) => set(p) }))
+export const useBackups = create<BackupsUi>((set) => ({ open: false, view: 'history', sessionId: null, rev: 0, scheduleFor: null, work: {}, set: (p) => set(p) }))
 
 export function openBackups(sessionId?: string | null, view: View = 'history', scheduleFor: BackupsUi['scheduleFor'] = null): void {
   useBackups.getState().set({ open: true, view, scheduleFor, ...(sessionId !== undefined && sessionId !== null ? { sessionId } : {}) })

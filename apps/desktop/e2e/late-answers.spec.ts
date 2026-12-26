@@ -179,6 +179,7 @@ test('notes: text left from a failed save never replaces newer notes without ask
   await failThen('older', 'newer')
   await expect(panel.getByRole('alert')).toContainText('changed elsewhere')
   await expect(box).toHaveValue('older')
+  await expect(panel.getByTestId('newer-notes')).toHaveText('newer')
   await close()
   await open()
   await page.waitForTimeout(800)
@@ -206,7 +207,7 @@ test('config backups: one that ends after leaving says so, and is not started tw
   const { page } = hop
   await waitForWorkspace(page)
   await hop.connect('core-sw1')
-  await slow(hop, 'backups:take', 2500)
+  await slow(hop, 'backups:take', 6000)
   const openIt = async () => {
     await page.keyboard.press(`${MOD}+K`)
     await page.getByRole('combobox', { name: 'Command palette' }).fill('>Config backups')
@@ -221,6 +222,10 @@ test('config backups: one that ends after leaving says so, and is not started tw
   await dlg.getByRole('button', { name: 'Back up now' }).click()
   await pick('dist-eos1')
   await pick('core-sw1')
+  await expect(dlg.getByRole('button', { name: 'Backing up' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(dlg).toHaveCount(0)
+  await openIt()
   await expect(dlg.getByRole('button', { name: 'Backing up' })).toBeDisabled()
   const notices = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem').filter({ hasText: 'Backed up core-sw1' })
   await expect(notices).toHaveCount(1)

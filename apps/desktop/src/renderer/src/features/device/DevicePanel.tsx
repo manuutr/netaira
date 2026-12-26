@@ -769,7 +769,7 @@ function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: str
   const [text, setText] = useState(() => unsaved.get(sessionId)?.text ?? notes)
   const [state, setState] = useState<'saved' | 'editing' | 'saving' | 'failed' | 'conflict'>(() => (unsaved.has(sessionId) ? 'editing' : 'saved'))
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  // Another window or the session dialog changed them: follow, unless this one is being edited.
+  // The session dialog changed them: follow, unless this one is being edited. (Another window's change is not seen here: BACKLOG.)
   useEffect(() => {
     if (state === 'saved') setText(notes)
   }, [notes, state])
@@ -841,7 +841,8 @@ function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: str
       />
       {state === 'conflict' && (
         <div role="alert" className="space-y-2 text-xs text-warn">
-          <p>Not saved: these notes were changed elsewhere since.</p>
+          <p>Not saved: these notes were changed elsewhere since. They now say:</p>
+          <p data-testid="newer-notes" className="selectable max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md border border-line px-2.5 py-1.5 text-sm text-fg [overflow-wrap:anywhere]">{notes || 'Nothing: they were cleared.'}</p>
           <div className="flex gap-2">
             <Button size="sm" onClick={() => settle(true)}>Save this text</Button>
             <Button size="sm" onClick={() => settle(false)}>Use the newer notes</Button>
