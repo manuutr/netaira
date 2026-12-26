@@ -24,6 +24,7 @@ import { askText } from '../../lib/prompt'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
 import { COLOR_CLASS } from './colors'
+import { DeviceName, Marked } from './DeviceName'
 import {
   allTags,
   movesBack,
@@ -91,22 +92,6 @@ function openRowMenu(button: HTMLElement): void {
   const row = button.closest<HTMLElement>('[data-row-key]')
   const box = button.getBoundingClientRect()
   row?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: box.left, clientY: box.bottom + 2 }))
-}
-
-function Marked({ parts, className }: { parts: Segment[]; className?: string }): React.JSX.Element {
-  return (
-    <span className={className}>
-      {parts.map((p, i) =>
-        p.hit ? (
-          <mark key={i} className="rounded-[2px] bg-accent-soft text-fg [box-decoration-break:clone]">
-            {p.text}
-          </mark>
-        ) : (
-          <Fragment key={i}>{p.text}</Fragment>
-        )
-      )}
-    </span>
-  )
 }
 
 /**
@@ -1060,8 +1045,8 @@ export function SessionTree(): React.JSX.Element {
               {label ?? (
                 <span className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
                   <span aria-hidden className="contents">
-                    {/* Review F22: cut at the end; the row's tooltip has the whole name. */}
-                    {words.length ? <Marked className="truncate" parts={highlight(s.name, words)} /> : <span className="truncate">{s.name}</span>}
+                    {/* The row's tooltip has the whole name. */}
+                    <DeviceName name={s.name} words={words} />
                   </span>
                   <span data-tree-label className="sr-only">{s.name}</span>
                   {why && <Marked className={cn('truncate text-2xs text-fg-subtle', why.mono && 'font-mono')} parts={why.parts} />}

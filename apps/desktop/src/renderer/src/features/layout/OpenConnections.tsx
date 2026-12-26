@@ -26,6 +26,7 @@ import { useShortcutMap } from '../../lib/actions'
 import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
 import { useChangeWindow } from '../terminal/change-window'
+import { DeviceName } from '../sessions/DeviceName'
 
 const DRAG_THRESHOLD = 4
 
@@ -129,8 +130,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
         {aira ? <AiraMark activity={aira} tooltip={false} /> : glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
-      {/* Review F22: cut at the end (the tooltip has the whole name), never in the middle. */}
-      <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>
+      {/* The tooltip has the whole name. */}
+      <span aria-hidden className="flex min-w-0 flex-1"><DeviceName name={title} /></span>
       <span className="sr-only">{title}</span>
       {/* Running ≠ startup on one of its sessions: a quiet warn ring, named in the row's tooltip. */}
       {unsaved && <UnsavedMark tip={false} />}

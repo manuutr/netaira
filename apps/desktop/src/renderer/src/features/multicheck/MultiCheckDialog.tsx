@@ -16,6 +16,7 @@ import { toggleCheck, useDevice } from '../device/store'
 import { TargetPicker } from '../multi/MultiDialog'
 import { subscribeMultiCheck, useMultiCheck } from './store'
 import { orSay } from '../../lib/report'
+import { DeviceName } from '../sessions/DeviceName'
 
 const time = (at: number) => fmtTime(at, true)
 const total = (p: { tabs: string[]; sessions: string[]; folders: string[]; tags: string[] }) => p.tabs.length + p.sessions.length + p.folders.length + p.tags.length
@@ -68,7 +69,7 @@ function Pick(): React.JSX.Element {
           <ul aria-label="Picked devices">
             {devices.map((d) => (
               <li key={d.sessionId} data-device={d.name} className="flex h-7 items-center gap-2 px-2.5 text-xs">
-                <span className={cn('min-w-0 flex-1 truncate', d.excluded ? 'text-fg-subtle' : 'text-fg')}>{d.name}</span>
+                <DeviceName className={cn('min-w-0 flex-1', d.excluded ? 'text-fg-subtle' : 'text-fg')} name={d.name} />
                 <PlatformChip>{PLATFORM_SHORT[d.platform as keyof typeof PLATFORM_SHORT] ?? d.platform}</PlatformChip>
                 {d.excluded && <span className="max-w-[60%] truncate text-2xs text-warn-ink" title={sentence(d.excluded)}>Left out: {d.excluded}</span>}
               </li>
@@ -109,7 +110,7 @@ function DeviceRow({ d }: { d: MultiCheckDevice }): React.JSX.Element {
   return (
     <li data-device={d.name} data-status={d.status} className="flex min-h-7 items-center gap-2 px-2.5 py-1 text-xs">
       <span className="flex w-3.5 shrink-0 justify-center"><StatusIcon d={d} /></span>
-      <span className="w-40 shrink-0 truncate text-fg" title={d.name}>{d.name}</span>
+      <DeviceName className="w-40 shrink-0 text-fg" name={d.name} title={d.name} />
       <PlatformChip>{PLATFORM_SHORT[d.platform as keyof typeof PLATFORM_SHORT] ?? d.platform}</PlatformChip>
       <span className={cn('min-w-0 flex-1 break-words', d.status === 'failed' ? 'text-danger' : d.status === 'done' && d.retry ? 'text-warn-ink' : 'text-fg-muted')}>{statusText(d)}</span>
     </li>
@@ -135,7 +136,7 @@ function DeviceFindings({ d }: { d: MultiCheckDevice }): React.JSX.Element {
   return (
     <article aria-label={`Findings on ${d.name}`} data-device={d.name} className="space-y-2 rounded-md border border-line px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{d.name}</span>
+        <DeviceName className="min-w-0 flex-1 text-sm font-medium text-fg" name={d.name} />
         <span className={cn(dataText, 'text-2xs text-fg-subtle')} title="The hostname the prompt showed">{r.after.device}</span>
         <PlatformChip>{PLATFORM_SHORT[d.platform as keyof typeof PLATFORM_SHORT] ?? d.platform}</PlatformChip>
       </div>
@@ -153,7 +154,7 @@ function DeviceFindings({ d }: { d: MultiCheckDevice }): React.JSX.Element {
 function SameRow({ d }: { d: MultiCheckDevice }): React.JSX.Element {
   return (
     <li data-device={d.name} className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 text-xs">
-      <span className="w-40 shrink-0 truncate text-fg" title={d.name}>{d.name}</span>
+      <DeviceName className="w-40 shrink-0 text-fg" name={d.name} title={d.name} />
       {d.report!.checks.map((c) => (
         <span key={c.id} className="inline-flex items-center gap-1 text-fg-muted">
           {c.label} <Badge tone={OUTCOME[c.outcome].tone}>{OUTCOME[c.outcome].text}</Badge>
@@ -224,7 +225,7 @@ function CheckView(): React.JSX.Element {
             <ul>
               {left.map((d) => (
                 <li key={d.sessionId} data-device={d.name} className="flex min-h-7 items-center gap-2 px-2.5 py-1 text-xs">
-                  <span className="w-40 shrink-0 truncate text-fg-muted" title={d.name}>{d.name}</span>
+                  <DeviceName className="w-40 shrink-0 text-fg-muted" name={d.name} title={d.name} />
                   <span className="min-w-0 flex-1 break-words text-fg-subtle">{sentence(d.excluded!)}</span>
                 </li>
               ))}

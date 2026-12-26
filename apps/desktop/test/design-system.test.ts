@@ -58,7 +58,7 @@ const RADIUS_ALLOWED: Record<string, number> = {
   'features/inline/chip.tsx': 1,
   'features/layout/TabCycler.tsx': 1,
   'features/overrides/OverridesDialog.tsx': 1,
-  'features/sessions/SessionTree.tsx': 3,
+  'features/sessions/SessionTree.tsx': 2,
   'features/terminal/ConnectionStrip.tsx': 2,
   'features/terminal/TranscriptTools.tsx': 1,
   'features/themes/PaletteBrowser.tsx': 1,
