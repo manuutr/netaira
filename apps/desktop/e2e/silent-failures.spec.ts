@@ -7,8 +7,11 @@ test('Reconnect opens a tab whose first open was refused', async ({ hop }) => {
     const map = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers
     const real = map.get('term:open')!
     let first = true
-    map.set('term:open', (...a) => {
-      if (!first) return real(...a)
+    map.set('term:open', async (...a) => {
+      if (!first) {
+        await new Promise((r) => setTimeout(r, 1500)) // the credentials take a moment
+        return real(...a)
+      }
       first = false
       throw new Error('Netaira is restarting to install an update')
     })
@@ -17,6 +20,8 @@ test('Reconnect opens a tab whose first open was refused', async ({ hop }) => {
   const again = page.getByRole('button', { name: /^Reconnect/ }).first()
   await expect(again).toBeVisible()
   await again.click()
+  // Nothing left to click a second time while it opens.
+  await expect(again).toBeHidden({ timeout: 1000 })
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
 })
 

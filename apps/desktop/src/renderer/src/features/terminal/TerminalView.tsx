@@ -751,7 +751,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       dirty = false
       periodicSave = () => queueSave(tab.tabId, slicedSave, () => performance.now() - lastOutputAt < 1000)
       const open = async () => {
-        reopeners.delete(tab.tabId)
+        // Opened again: said at once, since main may first wait for the credentials (1Password).
+        if (reopeners.delete(tab.tabId)) useUi.getState().updateTab({ tabId: tab.tabId, state: 'connecting', detail: undefined })
         try {
           const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
           // Closed while opening: the close went out before the open landed, so close again.
