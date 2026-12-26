@@ -16,10 +16,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, cn, Input, Tooltip } from '../../design'
 import { ContextItem, MenuCheckboxItem, MenuChevron, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
 import { trySplit } from '../actions/builtin'
-import { notConnected, notifyError, reconnectTab } from '../../lib/connect'
+import { notConnected, notifyError, reconnectTab, reopeners } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
 import { AiPrefix, characterCount, isBarePrompt, isSecretPrompt } from '../../lib/aiprefix'
-import { readClipboard, writeClipboard } from '../../lib/clipboard'
+import { readClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { askConfirm, requestClosePane } from '../../lib/confirm'
 import { paneOfTab } from '../../lib/layout'
 import { isLinkClick, openTerminalLink } from '../../lib/links'
@@ -622,7 +623,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             top: Math.max(4, Math.min(pane.height - 28, grid.top - pane.top + (y + 1) * grid.height / term.rows))
           })
         } else setAttachmentAt(null)
-        if (sel) void writeClipboard(sel) // copy-on-select
+        if (sel) void copyText(sel) // copy-on-select
       })
       // Shortcuts that belong to the app, not the device.
       term.attachCustomKeyEventHandler((e) => {
@@ -691,7 +692,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         if (ac?.keydown(e)) return false
         const mod = e.ctrlKey && e.shiftKey
         if (mod && e.code === 'KeyC') {
-          void writeClipboard(term.getSelection())
+          void copyText(term.getSelection())
           return false
         }
         if (mod && e.code === 'KeyV') {
@@ -749,17 +750,23 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       ctl.live = true
       dirty = false
       periodicSave = () => queueSave(tab.tabId, slicedSave, () => performance.now() - lastOutputAt < 1000)
-      try {
-        const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
-        // Closed while opening: the close went out before the open landed, so close again.
-        if (disposed) return void window.netaira.term.close(tab.tabId).catch(() => {})
-        syncTabState(info)
-      } catch (e) {
-        // Some failures happen before the host can emit a connection-state event.
-        if (disposed) return
-        useUi.getState().updateTab({ tabId: tab.tabId, state: 'down', detail: errorText(e) })
-        notifyError(`Could not open ${tab.title}`, e)
+      const open = async () => {
+        // Opened again: said at once, since main may first wait for the credentials (1Password).
+        if (reopeners.delete(tab.tabId)) useUi.getState().updateTab({ tabId: tab.tabId, state: 'connecting', detail: undefined })
+        try {
+          const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
+          // Closed while opening: the close went out before the open landed, so close again.
+          if (disposed) return void window.netaira.term.close(tab.tabId).catch(() => {})
+          syncTabState(info)
+        } catch (e) {
+          // Some failures happen before the host can emit a connection-state event.
+          if (disposed) return
+          useUi.getState().updateTab({ tabId: tab.tabId, state: 'down', detail: errorText(e) })
+          reopeners.set(tab.tabId, open)
+          throw e
+        }
       }
+      await open().catch((e) => notifyError(`Could not open ${tab.title}`, e))
     })
 
     const paste = (text: string, o?: { confirm?: boolean }) => {
@@ -912,6 +919,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       clearInterval(saveTimer)
       cancelSave(tab.tabId)
       offFlush()
+      reopeners.delete(tab.tabId)
       offPacked()
       // Output still waiting (a hidden tab that floods) is the newest history: parse it, then save and go.
       const owed = outputFeed.waiting(tab.tabId) > 0
@@ -1042,8 +1050,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 config (the selection's when there is one, else the block's); rare items under More. */}
             {hasSelection && (
               <>
-                <ContextItem label="Copy" keys="Mod+C" onSelect={() => void writeClipboard(termRef.current?.getSelection() ?? '')} />
-                <ContextItem label="Copy as config" onSelect={() => void writeClipboard(asConfig(termRef.current?.getSelection() ?? ''))} />
+                <ContextItem label="Copy" keys="Mod+C" onSelect={() => void copyText(termRef.current?.getSelection() ?? '')} />
+                <ContextItem label="Copy as config" onSelect={() => void copyText(asConfig(termRef.current?.getSelection() ?? ''))} />
                 <ContextItem label="Explain selection" onSelect={() => explainSelection(tab.tabId, termRef.current ? visibleSelection(termRef.current) : '')} />
               </>
             )}
@@ -1074,8 +1082,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
                   {hasSelection && (
                     <>
-                      <ContextItem label="Copy as table" onSelect={() => void writeClipboard(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
-                      <ContextItem label="Copy as Markdown" onSelect={() => void writeClipboard(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
+                      <ContextItem label="Copy as table" onSelect={() => void copyText(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
+                      <ContextItem label="Copy as Markdown" onSelect={() => void copyText(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
                       <ContextItem label="Add selection to scratchpad" onSelect={() => appendTerminalSelection(tab.tabId)} />
                     </>
                   )}

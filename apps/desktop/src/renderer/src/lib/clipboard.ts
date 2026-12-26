@@ -4,6 +4,7 @@
  * shared with Windows). Tests set and read it through `__netairaTest.clipboard`.
  */
 let mem: string | null = null
+let refuse = false
 const testMode = (): boolean => !!(window as { netaira?: { testMode?: boolean } }).netaira?.testMode
 
 export function readClipboard(): Promise<string> {
@@ -13,6 +14,7 @@ export function readClipboard(): Promise<string> {
 
 export function writeClipboard(text: string): Promise<void> {
   if (testMode()) {
+    if (refuse) return Promise.reject(new Error('Write permission denied.'))
     mem = text
     return Promise.resolve()
   }
@@ -24,5 +26,7 @@ export const testClipboard = {
   get: (): string => mem ?? '',
   set: (text: string): void => {
     if (testMode()) mem = text
-  }
+  },
+  /** Refuse writes, as the system can. */
+  refuse: (on: boolean): void => void (refuse = on)
 }

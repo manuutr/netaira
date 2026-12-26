@@ -1,6 +1,6 @@
 import { ChevronDown, Copy, Download, Loader2, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react'
 import { DropdownMenu as DM } from 'radix-ui'
-import { writeClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from '../../lib/notify'
 import type { AuditExportFormat, AuditRow, AuditVerifyResult } from '@shared/types'
@@ -104,7 +104,7 @@ function VerifyLine({ state }: { state: { busy: true } | { busy: false; result: 
         variant="ghost"
         size="sm"
         className="h-5 shrink-0 px-1.5"
-        onClick={() => void writeClipboard(r.head).then(() => toast.success('Head hash copied', { description: 'Keep it outside this machine, for example in a ticket.' }))}
+        onClick={() => void copyText(r.head).then((ok) => ok && toast.success('Head hash copied', { description: 'Keep it outside this machine, for example in a ticket.' }))}
       >
         <Copy /> Copy
       </Button>
@@ -192,7 +192,7 @@ export function AuditDialog(): React.JSX.Element {
           <Button
             variant="secondary"
             disabled={!shown.length}
-            onClick={() => void writeClipboard(toCsv(shown)).then(() => toast.success('Copied as CSV'))}
+            onClick={() => void copyText(toCsv(shown)).then((ok) => ok && toast.success('Copied as CSV'))}
           >
             <Copy /> Copy CSV
           </Button>

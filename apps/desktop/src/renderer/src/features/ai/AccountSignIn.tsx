@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ACCOUNTS, type AccountAction, type AccountProvider, type AccountState } from '@shared/providers'
 import { Button } from '../../design'
-import { writeClipboard } from '../../lib/clipboard'
-import { orSay } from '../../lib/report'
+import { copyText, orSay } from '../../lib/report'
 
 /**
  * The verification page as text with a Copy button: opening a browser can fail (WSL without a
@@ -18,7 +17,7 @@ function VerificationLink({ url }: { url: string }): React.JSX.Element {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span data-testid="verification-url" className="selectable min-w-0 truncate font-mono text-fg-muted" title={url}>{url}</span>
-      <Button size="sm" variant="ghost" aria-label="Copy verification link" onClick={() => void writeClipboard(url).then(() => setCopied(true), () => {})}>
+      <Button size="sm" variant="ghost" aria-label="Copy verification link" onClick={() => void copyText(url).then((ok) => ok && setCopied(true))}>
         {copied ? 'Copied' : 'Copy'}
       </Button>
     </div>

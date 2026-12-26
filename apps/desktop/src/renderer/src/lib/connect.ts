@@ -64,9 +64,17 @@ export function notifyError(title: string, e: unknown): void {
   toast.error(title, { description: errorText(e) })
 }
 
+/** By tab id: how to open a tab that main refused to open (an update about to install, say) and so does not know. */
+export const reopeners = new Map<string, () => Promise<void>>()
+
+/** Rejects when it fails. A tab that never opened is opened now. */
+export async function reconnect(tabId: string): Promise<void> {
+  if (!(await window.netaira.term.reconnect(tabId))) await reopeners.get(tabId)?.()
+}
+
 /** Reconnect, wherever it is chosen. */
 export function reconnectTab(tab: Pick<Tab, 'tabId' | 'title'>): void {
-  void window.netaira.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
+  void reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
 }
 
 /**

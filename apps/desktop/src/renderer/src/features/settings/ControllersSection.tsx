@@ -6,7 +6,7 @@ import { useInnerDraft } from '../../lib/unsaved'
 import { askConfirm } from '../../lib/confirm'
 import { useUi } from '../../store'
 import type { CredentialInfo } from '@shared/types'
-import { Row } from './parts'
+import { errorText, Row } from './parts'
 
 /**
  * Settings › Assistant › Controllers: Catalyst Center and APIC that Aira may ask read-only point
@@ -21,7 +21,15 @@ import { Row } from './parts'
 export function ControllersSection(): React.JSX.Element {
   const [list, setList] = useState<ControllerInfo[] | null>(null)
   const [adding, setAdding] = useState(false)
-  const reload = () => window.netaira.controllers.list().then(setList, () => setList([]))
+  const [error, setError] = useState('')
+  const reload = () =>
+    window.netaira.controllers.list().then(
+      (l) => {
+        setList(l)
+        setError('')
+      },
+      (e: unknown) => setError(errorText(e))
+    )
   useEffect(() => void reload(), [])
 
   const remove = async (c: ControllerInfo) => {
@@ -37,6 +45,14 @@ export function ControllersSection(): React.JSX.Element {
   return (
     <Row k="controllers" label="Controllers" hint="Aira asks them read-only questions during an investigation: path trace, where a client or endpoint is attached, faults, a Meraki device or client. Nothing is polled or synced.">
       <div className="space-y-2">
+        {error && (
+          <div role="alert" className="flex items-center justify-between gap-3 text-sm text-danger">
+            <span>Could not read the controllers: {error}</span>
+            <Button size="sm" variant="secondary" onClick={() => void reload()}>
+              Try again
+            </Button>
+          </div>
+        )}
         {list?.map((c) => (
           <div key={c.id} data-controller={c.name} className="flex items-center justify-between gap-3 rounded-md border border-line px-2.5 py-1.5 text-sm">
             <div className="min-w-0">

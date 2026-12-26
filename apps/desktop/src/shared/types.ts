@@ -1285,7 +1285,7 @@ export interface NetairaApi {
     onVitals(cb: (tabId: string, sample: SessionVitals) => void): () => void
     onSignals(cb: (tabId: string, lines: SerialLines) => void): () => void
     close(tabId: string): Promise<void>
-    reconnect(tabId: string, password?: string): Promise<void>
+    reconnect(tabId: string, password?: string): Promise<TabInfo | undefined>
     onData(cb: (tabId: string, data: string) => void): () => void
     onState(cb: (info: TabInfo) => void): () => void
     /** Auto-detect progress and results. */

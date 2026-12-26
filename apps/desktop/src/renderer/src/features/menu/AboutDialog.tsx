@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { AppInfo } from '@shared/types'
 import { Button, Dialog } from '../../design'
-import { writeClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { toast } from '../../lib/notify'
 
 export const useAbout = create<{ open: boolean }>(() => ({ open: false }))
@@ -42,7 +42,7 @@ export function AboutDialog(): React.JSX.Element {
             disabled={!info}
             onClick={() => {
               if (!info) return
-              void writeClipboard(versionText(info)).then(() => toast.success('Version info copied'))
+              void copyText(versionText(info)).then((ok) => ok && toast.success('Version info copied'))
             }}
           >
             Copy version info

@@ -19,3 +19,16 @@ describe('errorText', () => {
     expect(own.map((f) => f.replaceAll('\\', '/'))).toEqual(['lib/errors.ts'])
   })
 })
+
+describe('copying', () => {
+  it('goes through copyText, or says its own failure', () => {
+    const src = join(__dirname, '../src/renderer/src')
+    const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f) && !/lib[\\/](clipboard|report|command-evidence)\.ts$/.test(f))
+    // A bare `void writeClipboard(x)` or `.then(done)` with nothing for the failure.
+    const bare = files.flatMap((f) => {
+      const text = readFileSync(join(src, f), 'utf8')
+      return /\bwriteClipboard\(/.test(text) && !/Could not copy/.test(text) ? [f.replaceAll('\\', '/')] : []
+    })
+    expect(bare).toEqual([])
+  })
+})
