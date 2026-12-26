@@ -114,9 +114,13 @@ test('after a session has ended, "@ai" asks and Enter does not reconnect', async
   await page.keyboard.type('exit\r')
   // At once: Netaira's own closing line may still be on its way to the screen.
   await expect(page.getByRole('button', { name: 'Reconnect' }).first()).toBeVisible()
-  await page.keyboard.type('@ai why did it end?')
-  await expect.poll(hop.termText).toMatch(/reconnect\.\s*\n@ai why did it end\?\s*$/)
+  await page.keyboard.type('@ai which Router port is down?')
+  await expect.poll(hop.termText).toMatch(/reconnect\.\s*\n@ai which Router port is down\?\s*$/)
   await page.keyboard.press('Enter')
-  await expect(page.getByTestId('ai').getByText('why did it end?')).toBeVisible()
+  await expect(page.getByTestId('ai').getByText('which Router port is down?')).toBeVisible()
   expect((await hop.termText()).match(/authenticated/g)).toHaveLength(1)
+  // With no question typed, R still reconnects.
+  await page.locator('.xterm:visible').first().click()
+  await page.keyboard.press('r')
+  await expect.poll(async () => (await hop.termText()).match(/authenticated/g)?.length).toBe(2)
 })
