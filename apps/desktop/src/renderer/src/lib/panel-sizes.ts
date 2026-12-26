@@ -181,14 +181,18 @@ const settled = (f: () => void) => requestAnimationFrame(f)
 
 /**
  * Runs once a panel sized by a key reads other than `from`: mostly the next frame, on a busy machine
- * a few later. `moved` is false when it never does (no room).
+ * a few later. `moved` is false when it never does (no room), or when only the window did it: past
+ * the first frame, a change of `room` (the size of what holds the panel) is taken for the cause.
  */
-export function whenMoved(size: () => number, from: number, done: (moved: boolean) => void, frames = 4): void {
-  settled(() => {
+export function whenMoved(size: () => number, from: number, room: () => number, done: (moved: boolean) => void): void {
+  const was = room()
+  const look = (frame: number) => settled(() => {
+    if (frame > 1 && room() !== was) return done(false)
     const moved = Math.abs(size() - from) > 1
-    if (moved || frames <= 1) done(moved)
-    else whenMoved(size, from, done, frames - 1)
+    if (moved || frame === 4) done(moved)
+    else look(frame + 1)
   })
+  look(1)
 }
 
 /** A key was used on this panel's divider; it was `from` wide before. */
@@ -212,7 +216,7 @@ export function sidePanelKeyed(id: Side, toggled: boolean, from: number): void {
   })
   keyed++
   if (!moving.has(id)) moving.set(id, from)
-  whenMoved(() => width(id), from, (moved) => {
+  whenMoved(() => width(id), from, () => box?.clientWidth ?? 0, (moved) => {
     if (!--keyed) moving.clear()
     if (moved) save(id)
     if (keyed || !fitAfterKey) return

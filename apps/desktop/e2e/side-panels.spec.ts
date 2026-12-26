@@ -421,3 +421,22 @@ test('keys on a divider in quick succession all count: opened then sized, sized 
     await near(page, 'sidebar', want, 12)
   }
 })
+
+test('a key with no room, then a smaller window: the chosen width stays', async ({ hop }) => {
+  const { page } = hop
+  await start(hop, 1700, {}, { sidebar: 480 })
+  await near(page, 'sidebar', 480, 12)
+  for (const frames of [1, 2]) {
+    await page.evaluate(async ({ frames, label }) => {
+      const main = document.querySelector<HTMLElement>('[role=main]')!
+      document.querySelector(`[role=separator][aria-label="${label}"]`)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+      for (let i = 0; i < frames; i++) await new Promise((r) => requestAnimationFrame(r))
+      main.style.width = '700px'
+      await new Promise((r) => setTimeout(r, 400))
+      main.style.width = ''
+    }, { frames, label: DIVIDER.sidebar })
+    await page.waitForTimeout(400)
+    await near(page, 'sidebar', 480, 12)
+    expect((await saved(page)).sidebar).toBeGreaterThan(468)
+  }
+})
