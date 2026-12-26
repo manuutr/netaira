@@ -105,22 +105,25 @@ export function parseHelp(body: string): Map<string, string> {
  */
 export class DeviceHelp {
   private said = new Map<string, { partial: string; words: Map<string, string> }>()
-  private capture: { mode: ModeId; line: string | null; text: string } | null = null
+  private capture: { mode: ModeId; line: string | null; text: string; waited: boolean } | null = null
+  /** A listing whose line is not known yet: `settle` files it. */
+  private unfiled: Map<string, string> | null = null
 
   constructor(private readonly platform: () => PlatformId | null) {}
 
   /**
    * The user pressed `?` after `line` (the line before the `?`) at a prompt in `mode`. Null: not known
-   * here (after Tab or history recall); the line the device redraws below its listing says it.
+   * here (after Tab or history recall, with keys perhaps not echoed yet); `settle` says it later.
    */
   asked(line: string | null, mode: ModeId | null): void {
-    this.capture = null
-    if (mode && (line?.length ?? 0) <= MAX_LINE) this.capture = { mode, line, text: '' }
+    this.capture = mode && (line?.length ?? 0) <= MAX_LINE ? { mode, line, text: '', waited: false } : null
+    this.unfiled = null
   }
 
-  /** The line was sent or given up: what comes next is not the listing. */
-  stop(): void {
-    this.capture = null
+  /** The user sent `data`: a line sent or given up ends the wait (Enter in a listing only pages it). */
+  sent(data: string): void {
+    if (/[\r\x03\x15\x1a]/.test(data)) this.unfiled = null
+    if (/[\x03\x15\x1a]/.test(data) || (data.includes('\r') && !this.capture?.text.includes('?'))) this.capture = null
   }
 
   /** Device output (raw). The listing ends at the redrawn prompt. */
@@ -137,17 +140,40 @@ export class DeviceHelp {
     // Drop the echoed `?` line and the redrawn prompt: what is left is the listing.
     const at = c.text.lastIndexOf(st.prompt)
     const full = at >= 0 ? c.text.slice(0, at) : c.text
-    const nl = full.indexOf('\n')
-    const words = parseHelp(nl >= 0 ? full.slice(nl + 1) : '')
-    // No list, and the `?` itself not echoed yet: a redraw for a key before it (Tab). The list is still to come.
-    if (!words.size && !full.includes('?')) return void (c.text = '')
-    // The prompt is back, the line after it not yet.
-    if (words.size && c.line === null && !st.pending) return
+    // The `?` itself not echoed before this prompt: a redraw for a key before it (Tab), the listing is
+    // still to come. A device that never echoes it can only answer at once.
+    const echoed = /\?[^\S\n]*\n/.exec(full)
+    const from = echoed ? echoed.index + echoed[0].length : full.indexOf('\n') + 1 || full.length
+    const words = parseHelp(full.slice(from))
+    if (!echoed && (!words.size || c.waited)) {
+      c.text = at >= 0 ? c.text.slice(at) : ''
+      c.waited = true
+      return
+    }
     this.capture = null
-    const line = c.line ?? st.pending
-    if (!words.size || line.length > MAX_LINE) return
+    if (!words.size) return
+    if (c.line !== null) return this.file(c.mode, c.line, words)
+    this.unfiled = words
+  }
+
+  /** Whether a listing waits for `settle`. */
+  get waiting(): boolean {
+    return !!this.unfiled
+  }
+
+  /**
+   * The screen, while a listing waits: `asked` is the line that ends in `?` above it, `now` the redrawn
+   * one below. Filed only when the redrawn line is whole; half a line would put the words at another point.
+   */
+  settle(asked: string, now: { mode: ModeId; pending: string }): void {
+    if (!this.unfiled || asked.length > MAX_LINE || !now.pending.startsWith(asked)) return
+    this.file(now.mode, asked, this.unfiled)
+    this.unfiled = null
+  }
+
+  private file(mode: ModeId, line: string, words: Map<string, string>): void {
     const { context, partial } = helpPoint(line)
-    const key = c.mode + '\u0000' + context
+    const key = mode + '\u0000' + context
     if (this.said.size >= MAX_HELP_KEYS && !this.said.has(key)) this.said.delete(this.said.keys().next().value!)
     this.said.set(key, { partial: partial.toLowerCase(), words })
   }

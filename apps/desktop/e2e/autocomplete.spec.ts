@@ -1,5 +1,6 @@
+import { createServer, connect as dial, type Socket } from 'node:net'
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, showSessions, test, treeRow } from './fixtures'
 
 const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
@@ -275,4 +276,55 @@ test('Tab and ? pressed before the line is echoed still teach the hints the word
   await echoed(hop.termText, /core-sw1#\s*$/)
   await page.keyboard.type('show ip ')
   await expect(page.locator('.hop-hints')).toHaveAttribute('data-source', 'device')
+})
+
+test('a slow console link, one character at a time: the words go to the point that was asked', async ({ hop }) => {
+  const { page } = hop
+  const open = new Set<Socket>()
+  const port = await page.evaluate(async () => (await window.netaira.sessions.list()).sessions.find((s) => s.protocol === 'telnet')!.port)
+  const slow = createServer((c) => {
+    const d = dial(port, '127.0.0.1')
+    let out = Buffer.alloc(0)
+    const drip = setInterval(() => {
+      if (out.length) c.write(out.subarray(0, 6))
+      out = out.subarray(6)
+    }, 6)
+    d.on('data', (b) => (out = Buffer.concat([out, b])))
+    c.on('data', (b) => setTimeout(() => d.write(b), 80))
+    for (const s of [c, d]) {
+      open.add(s)
+      s.setNoDelay(true)
+      s.on('error', () => {})
+      s.on('close', () => (clearInterval(drip), c.destroy(), d.destroy()))
+    }
+  })
+  await new Promise<void>((r) => slow.listen(0, '127.0.0.1', r))
+  try {
+    await page.evaluate(async (port) => {
+      const t = (await window.netaira.sessions.list()).sessions.find((s) => s.protocol === 'telnet')!
+      await window.netaira.sessions.save({ ...t, id: undefined, name: 'console', port } as never)
+    }, (slow.address() as { port: number }).port)
+    await page.reload()
+    await showSessions(page)
+    await treeRow(page, 'console').first().dblclick()
+    // A Telnet login is typed at the device's own prompt.
+    for (const [ask, answer] of [[/Username:\s*$/, 'admin'], [/Password:\s*$/, 'admin']] as const) {
+      await expect.poll(hop.termText, { timeout: 20_000 }).toMatch(ask)
+      await page.keyboard.type(`${answer}\r`)
+    }
+    await expect.poll(hop.termText, { timeout: 20_000 }).toMatch(/core-sw1#\s*$/)
+    const hints = page.locator('.hop-hints')
+    await page.keyboard.type('show ip interface')
+    for (const key of ['Space', 'Tab', '?']) await page.keyboard.press(key)
+    await expect.poll(hop.termText, { timeout: 20_000 }).toMatch(/interface \?[\s\S]*core-sw1#show ip interface\s*$/)
+    await page.keyboard.press('Control+C')
+    await echoed(hop.termText, /core-sw1#\s*$/)
+    await page.keyboard.type('show ip interfa')
+    await expect.poll(ghostText(page)).toBe('ce')
+    await page.keyboard.type('ce ')
+    await expect(hints).toHaveAttribute('data-source', 'device')
+  } finally {
+    for (const s of open) s.destroy()
+    slow.close()
+  }
 })
