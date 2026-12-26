@@ -1,4 +1,4 @@
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -564,6 +564,21 @@ describe('IPC never returns secrets', () => {
     // The decrypted payload is gone too.
     await expect(call('data:applyImport', { token: f.token, mode: 'merge' })).rejects.toThrow(/expired/)
     await call('vault:unlock', 'CANARY-MASTER-PW-c4d8')
+  })
+
+  it('an import that removes a session deletes its saved history, and only its', async () => {
+    const input = { folderId: null, host: '10.6.0.9', port: 22, protocol: 'ssh', platform: 'iosxe', username: '', credentialId: null, logToFile: false, notes: '', options: {} }
+    const kept = await call<{ id: string }>('sessions:save', { ...input, name: 'history-kept' })
+    await call('data:export', { passphrase: 'CANARY-EXPORT-PASS-0b9e', includeSecrets: true })
+    const gone = await call<{ id: string }>('sessions:save', { ...input, name: 'history-gone' })
+    for (const s of [kept, gone]) await call('scrollback:save', { sessionId: s.id, data: 'show run' })
+    const files = () => [kept, gone].map((s) => existsSync(join(dir, 'sb', `${s.id}.hsb`)))
+    expect(files()).toEqual([true, true])
+    const f = await call<{ token: string }>('data:pickImport')
+    await call('data:previewImport', { token: f.token, passphrase: 'CANARY-EXPORT-PASS-0b9e' })
+    await call('data:applyImport', { token: f.token, mode: 'replace' })
+    expect(files()).toEqual([true, false])
+    await call('sessions:remove', kept.id)
   })
 
   it('multi-delete is one call and one transaction (#18)', async () => {

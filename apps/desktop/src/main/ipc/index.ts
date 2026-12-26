@@ -579,7 +579,10 @@ export function coreHandlers(svc: Services): Record<string, Handler> {
       )
         throw new Error('Not imported: the sync file is older than the newest one seen here.')
       // A folder-sync file applies tombstones (deletions from the other machine); a picked file doesn't.
+      const before = repo.listSessions()
       const result = await applyPayload(repo, p.payload, mode, { sync: !!p.syncHash })
+      // A removed session leaves no history behind.
+      for (const { id } of before) if (!repo.getSession(id)) await scrollback.clear(id).catch(() => {})
       imports.drop(token)
       if (p.syncHash) sync.imported(p.syncHash, p.payload, p.createdAt)
       return result
