@@ -55,6 +55,32 @@ test('disruptive: a red card that runs only after the device hostname is typed',
   expect(row.approver).toBeTruthy()
 })
 
+test('disruptive: Enter after a list or dialog closes never runs it, with the hostname typed', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'run_show_command', arguments: { command: 'clear ip bgp *', reason: 'reset the BGP sessions' } }] }, { text: 'Not run.' })
+  const composer = await connectModel(hop, false)
+  await composer.fill('reset bgp')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="disruptive"]')
+  const run = card.getByRole('button', { name: 'Run disruptive' })
+  const confirm = card.getByRole('textbox', { name: 'Type core-sw1 to confirm' })
+  await confirm.fill('core-sw1')
+  await expect(run).toBeEnabled()
+  for (const from of [confirm, run])
+    for (const [open, wait] of [['K', 0], ['P', 0], [',', 0], ['K', 400], ['P', 400], [',', 400]] as const) {
+      await from.focus()
+      await page.keyboard.press(`${MOD}+${open}`)
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await page.waitForTimeout(300)
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(wait)
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(400)
+      await expect(run, `${open} ${wait}`).toBeEnabled()
+    }
+  expect(await hop.termText()).not.toMatch(/clear ip bgp/)
+})
+
 test('disruptive: read-only mode refuses it without a card', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push({ tools: [{ name: 'run_show_command', arguments: { command: 'clear ip bgp *', reason: 'reset' } }] }, { text: 'Refused, as expected.' })
