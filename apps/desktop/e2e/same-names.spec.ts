@@ -38,4 +38,16 @@ test('folders and devices with the same name say which site they are in, where t
   await expect(dlg.locator('[data-target="sw1"][data-status="ok"]')).toHaveCount(2, { timeout: 30_000 })
   await expect(dlg.locator('[data-target="sw1"] [data-place]')).toHaveText(['FRA1 / Access', 'PAR1 / Access'])
   await page.screenshot({ path: test.info().outputPath('same-names-results.png') })
+  await dlg.getByRole('button', { name: 'Done' }).click()
+
+  // Fleet scope: with a folder ticked the row says "via …" too, and the device's own name still shows whole.
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('>investigate across')
+  await page.getByRole('option', { name: /Investigate/ }).first().click()
+  const scope = page.getByRole('group', { name: 'Scope' })
+  await scope.locator('[data-kind="folders"]').filter({ hasText: 'FRA1 / Access' }).click()
+  const via = scope.locator('[data-kind="sessions"][data-via]')
+  await expect(via).toHaveText(/sw1.*via FRA1 \/ Access/)
+  expect(await via.getByText('sw1', { exact: true }).evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.clientWidth > 20)).toBe(true)
+  await page.screenshot({ path: test.info().outputPath('same-names-fleet.png') })
 })

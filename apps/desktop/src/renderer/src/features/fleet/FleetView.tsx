@@ -134,8 +134,8 @@ function ScopePicker(): React.JSX.Element {
         </span>
         <span aria-hidden className="shrink-0 text-fg-subtle">{icon}</span>
         {kind === 'sessions' ? <DeviceName className="min-w-0 flex-1" name={label} title={label} /> : <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>}
-        {place && <span className="min-w-0 max-w-[50%] truncate text-2xs text-fg-subtle" title={place}>{place}</span>}
-        {by && <span className="shrink-0 text-2xs text-fg-subtle">via {by}</span>}
+        {place && !by && <span className="min-w-0 max-w-[55%] truncate text-2xs text-fg-subtle" title={place}>{place}</span>}
+        {by && <span className="min-w-0 max-w-[55%] truncate text-2xs text-fg-subtle">via {by}</span>}
         {hint && <span className="shrink-0 text-2xs text-fg-subtle">{hint}</span>}
       </button>
     )

@@ -9,7 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
-import { focusOrOpen, quickConnect } from '../../lib/connect'
+import { focusOrOpen, folderPath, quickConnect } from '../../lib/connect'
 import { asAddress, parseQuickConnect } from '../../lib/quickconnect'
 import { runNow, allActions, inPalette, keysOf, titleOf, useActionsVersion, useKeymap, CATEGORY_ORDER } from '../../lib/actions'
 import { parsePalette, PLACEHOLDER, PREFIXES, takePaletteStart } from '../../lib/palette-mode'
@@ -340,7 +340,7 @@ function Palette(): React.JSX.Element | null {
                       // Two folders with one name ("Core" under two sites) show where they live.
                       const path = folderLabel(f, folders)
                       return (
-                        <Item key={f.id} value={`folder ${path} ${f.id}`} icon={<FolderIcon />} onSelect={() => pick({ kind: 'folder', id: f.id, name: path, sessions: list })}>
+                        <Item key={f.id} value={`folder ${path} ${f.id}`} keywords={[folderPath(folders, f.id)]} icon={<FolderIcon />} onSelect={() => pick({ kind: 'folder', id: f.id, name: path, sessions: list })}>
                           {path} <span className="ml-1 text-xs text-fg-subtle">{list.length}</span>
                         </Item>
                       )
