@@ -19,7 +19,7 @@ import { attachRun, isFinal, subscribeMulti, useMulti, type TargetResult } from 
 import { parserSource } from '@netaira/parsers/match'
 import { natural } from '../../lib/natural'
 import { folderOptions, placeOf } from '../../lib/places'
-import { Place } from '../sessions/Place'
+import { Place, RowName } from '../sessions/Place'
 import { orSay } from '../../lib/report'
 import { DeviceName } from '../sessions/DeviceName'
 
@@ -57,7 +57,7 @@ function PickRow({ item, on, props }: { item: PickItem; on: boolean; props: Opti
         {on && <CheckMark />}
       </span>
       <span aria-hidden className="shrink-0 text-fg-subtle">{item.icon}</span>
-      <DeviceName className="min-w-0 flex-1" name={item.label} title={item.label} />
+      <RowName name={item.label} />
       {item.place && <span className="min-w-0 max-w-[50%] truncate text-2xs text-fg-subtle" title={item.place}>{item.place}</span>}
       {item.hint && <span className="shrink-0 text-2xs text-fg-subtle">{item.hint}</span>}
     </div>
@@ -351,7 +351,7 @@ export function defaultBaseline(ok: { key: string; platform: string }[]): string
   return ok.find((o) => o.platform === best)?.key
 }
 
-function ResultRow({ name, sessionId, tabId, status, active, props, badge, background, ms: dur }: { name: string; sessionId?: string; tabId?: string; status?: string; active: boolean; props: OptionProps; badge?: React.ReactNode; background?: boolean; ms: string }): React.JSX.Element {
+function ResultRow({ name, sessionId, tabId, host, status, active, props, badge, background, ms: dur }: { name: string; sessionId?: string; tabId?: string; host?: string; status?: string; active: boolean; props: OptionProps; badge?: React.ReactNode; background?: boolean; ms: string }): React.JSX.Element {
   return (
     <div
       {...props}
@@ -366,8 +366,8 @@ function ResultRow({ name, sessionId, tabId, status, active, props, badge, backg
       <span className="flex w-3.5 shrink-0 justify-center">
         <StatusIcon s={status} />
       </span>
-      <DeviceName className="min-w-0 flex-1" name={name} title={name} />
-      <Place sessionId={sessionId} tabId={tabId} />
+      <RowName name={name} />
+      <Place sessionId={sessionId} tabId={tabId} host={host} />
       {badge}
       {background && (
         <Tooltip label="Background connection">
@@ -467,6 +467,7 @@ function Results(): React.JSX.Element {
                 name={r.target.name}
                 sessionId={r.target.sessionId}
                 tabId={r.target.tabId}
+                host={r.target.host}
                 status={x?.status}
                 active={r.target.key === selected}
                 badge={badge}

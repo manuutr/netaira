@@ -1,6 +1,7 @@
 import type { Session } from '@shared/types'
 import { endpointOf } from '@shared/endpoint'
 import { editedSince, viaJump } from './endpoint'
+import { endpoint } from './quickconnect'
 
 type FolderLike = { id: string; name: string; parentId: string | null }
 
@@ -90,8 +91,8 @@ function placesOf(sessions: readonly Session[], folders: readonly FolderLike[]):
   const steps: ((s: Session) => string)[] = [
     (s) => { const f = s.folderId ? byId.get(s.folderId) : undefined; return f ? folderLabel(f, folders) : 'top level' },
     (s) => s.host,
-    (s) => `${s.host}:${s.port}`,
-    (s) => `${s.host}:${s.port}${viaJump(s, sessions)}`
+    (s) => endpoint({ ...s, username: '' }),
+    (s) => endpoint(s) + viaJump(s, sessions)
   ]
   const tell = (same: Session[], step: number): void => {
     for (const [text, still] of groupBy(same, steps[step]!)) {
@@ -106,7 +107,7 @@ function placesOf(sessions: readonly Session[], folders: readonly FolderLike[]):
 
 /**
  * Where a session is, when another has the same name: its folder; its address when they share that, with
- * the port or jump host when only those differ. `tab`: the open tab that is used, which may still be on the
+ * the port, user or jump host when only those differ. `tab`: the open tab that is used, which may still be on the
  * address from before an edit; then that address, whatever the name. Else undefined.
  */
 export function placeOf(id: string, sessions: readonly Session[], folders: readonly FolderLike[], tab?: { endpoint?: string }): string | undefined {

@@ -46,7 +46,7 @@ describe('placeOf: only for a name two sessions have', () => {
   })
   it('one console server: the port tells them apart, or the jump host', () => {
     const lines = [s('1', 'con', 'a', '10.0.0.5', 2001), s('2', 'con', 'a', '10.0.0.5', 2002), s('b', 'bastion', null), s('3', 'fw', 'a', '10.0.0.9'), s('4', 'fw', 'a', '10.0.0.9', 22, ['b'])]
-    expect(lines.map((x) => placeOf(x.id, lines, folders))).toEqual(['10.0.0.5:2001', '10.0.0.5:2002', undefined, '10.0.0.9:22', '10.0.0.9:22 via bastion'])
+    expect(lines.map((x) => placeOf(x.id, lines, folders))).toEqual(['10.0.0.5:2001', '10.0.0.5:2002', undefined, 'admin@10.0.0.9:22', 'admin@10.0.0.9:22 via bastion'])
   })
   it('two folders with the same path: the address', () => {
     const twins = [f('a', 'FRA1'), f('b', 'FRA1')]

@@ -23,7 +23,7 @@ import { fixMention } from './mentions'
 import { fleetSummary } from './summary'
 import { natural } from '../../lib/natural'
 import { DeviceName } from '../sessions/DeviceName'
-import { Place } from '../sessions/Place'
+import { Place, RowName } from '../sessions/Place'
 import { folderOptions, placeOf } from '../../lib/places'
 
 /**
@@ -133,7 +133,7 @@ function ScopePicker(): React.JSX.Element {
           {on && <CheckMark />}
         </span>
         <span aria-hidden className="shrink-0 text-fg-subtle">{icon}</span>
-        {kind === 'sessions' ? <DeviceName className="min-w-0 flex-1" name={label} title={label} /> : <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>}
+        {kind === 'sessions' ? <RowName name={label} /> : <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>}
         {place && !by && <span className="min-w-0 max-w-[55%] truncate text-2xs text-fg-subtle" title={place}>{place}</span>}
         {by && <span className="min-w-0 max-w-[55%] truncate text-2xs text-fg-subtle">via {by}</span>}
         {hint && <span className="shrink-0 text-2xs text-fg-subtle">{hint}</span>}
