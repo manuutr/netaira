@@ -75,6 +75,15 @@ describe('finding a session by name', () => {
       [at('sw10', { host: 'sw10.lima.example.net' }), at('x', { host: 'sw1.lima.example.net' })]
     ] as const)
       for (const q of ['lima sw1', 'sw1 lima', 'LIMA  sw1 ']) expect(sessionScore(q, right), `${q}: ${right.names[0]}`).toBeGreaterThan(sessionScore(q, wrong))
+    // The closer name first; a bare number is never a word of the address or its port.
+    for (const [q, wrong, right, verb] of [
+      ['connect sw1', at('core-sw1'), at('sw1'), 'connect '],
+      ['sw1 lima', at('core-sw1', { tags: ['lima'] }), at('sw1', { tags: ['lima'] }), ''],
+      ['sw 10', at('sw-3', { host: '10.0.0.3' }), at('sw 100'), ''],
+      ['sw 10', at('sw-3', { host: '10.0.0.3' }), at('sw-10'), ''],
+      ['core 22', at('core-1'), at('core-22'), '']
+    ] as const)
+      expect(sessionScore(q, right, verb), `${q}: ${right.names[0]}`).toBeGreaterThan(sessionScore(q, wrong, verb))
     // The exact name and the exact address stay first.
     expect(sessionScore('lima sw1', at('lima sw1'))).toBe(1)
     expect(sessionScore('lima sw1', at('sw1 Lima'))).toBeLessThan(0.97)

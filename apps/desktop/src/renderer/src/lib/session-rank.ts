@@ -37,7 +37,9 @@ const whole = (w: string, text: string): boolean => nameScore(text, w) >= 0.9
 export function wordsScore(typed: string, names: readonly string[], rest: readonly string[] = []): number {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length < 2 || !words.every((w) => [...names, ...rest].some((t) => whole(w, t)))) return 0
-  return 0.95 + 0.01 * Math.max(0, ...names.map((n) => nameScore(n, typed)))
+  // Among those, the closer names: "connect sw1" is sw1 before core-sw1.
+  const all = [...names, ...rest]
+  return 0.95 + (0.01 * words.reduce((sum, w) => sum + Math.max(...all.map((t) => nameScore(t, w))), 0)) / words.length
 }
 
 /** What words in another order score: below every match in the order typed. */
@@ -78,8 +80,8 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
   const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
   if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return EXACT
   const words = q.split(/\s+/)
-  // Part of an address is not a word: it counts by where it is in the host (below).
-  const plain = words.filter((w) => !ADDRESS.test(w) || [...f.names, ...f.rest].some((t) => whole(w, t)))
+  // Part of an address, or a bare number (every address ends in ":22"), is not a word: it counts by where it is in the host (below).
+  const plain = words.filter((w) => !(ADDRESS.test(w) || /^\d+$/.test(w)) || [...f.names, ...f.rest].some((t) => whole(w, t)))
   const every = named < 1 && plain.length === words.length ? wordsScore(q, f.names, [verb, ...f.rest, ...f.hosts]) : 0
   if (every || named) return Math.max(every, named)
   // An address matches only as it is written, never digit by digit: one that isn't saved finds nothing,
