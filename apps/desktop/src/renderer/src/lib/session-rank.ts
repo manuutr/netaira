@@ -22,10 +22,23 @@ export interface Findable {
 }
 
 export const findable = (s: Session | undefined, title?: string): Findable => ({
-  names: [title, s?.name].filter((x): x is string => !!x),
+  names: [...new Set([title, s?.name])].filter((x): x is string => !!x),
   hosts: s ? [...new Set([s.host, `${s.username}@${s.host}`, endpoint(s), endpoint({ ...s, username: '' })])] : [],
   rest: s ? [s.platform, s.protocol, ...(s.tags ?? [])] : []
 })
+
+/** `w` stands in `text` as a whole word (nameScore's own edges): "sw1" in "sw1-lima", not in "sw10". */
+const whole = (w: string, text: string): boolean => nameScore(text, w) >= 0.9
+
+/**
+ * Several words, each of them whole somewhere, in any order: below the exact name, above every part
+ * of one, so "lima sw1" is "sw1 Lima" and never "lima-sw10". 0 when a word is missing or only begins one.
+ */
+export function wordsScore(typed: string, names: readonly string[], rest: readonly string[] = []): number {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length < 2 || !words.every((w) => [...names, ...rest].some((t) => whole(w, t)))) return 0
+  return 0.95 + 0.01 * Math.max(0, ...names.map((n) => nameScore(n, typed)))
+}
 
 /** What words in another order score: below every match in the order typed. */
 const ANY_ORDER = 0.01
@@ -36,7 +49,7 @@ export const loose = (text: string, typed: string, rest: readonly string[] = [])
   if (inOrder) return inOrder
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length < 2) return 0
-  // Each word as it answers a name, so a whole word goes before the start of a longer one: "lima sw1" is sw1, never sw10.
+  // Each word as it answers a name: a whole word before the start of a longer one.
   const found = words.map((w) => Math.max(...[text, ...rest].map((t) => nameScore(t, w))))
   return found.every(Boolean) ? (ANY_ORDER * found.reduce((a, b) => a + b)) / found.length : 0
 }
@@ -56,19 +69,22 @@ function hostScore(host: string, q: string): number {
 }
 
 /**
- * How well a session answers what was typed, 0 to 1: its exact name, its exact address, a partial
- * name (nameScore), then a loose match on everything. Used by every list Enter opens a device from.
+ * How well a session answers what was typed, 0 to 1: its exact name, its exact address, every word
+ * typed as a whole word (wordsScore), a partial name (nameScore), then a loose match on everything. Used by every list Enter opens a device from.
  */
 export function sessionScore(typed: string, f: Findable, verb = ''): number {
   const q = typed.trim().toLowerCase()
   if (!q) return 1
   const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
   if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return EXACT
-  if (named) return named
+  const words = q.split(/\s+/)
+  // Part of an address is not a word: it counts by where it is in the host (below).
+  const plain = words.filter((w) => !ADDRESS.test(w) || [...f.names, ...f.rest].some((t) => whole(w, t)))
+  const every = named < 1 && plain.length === words.length ? wordsScore(q, f.names, [verb, ...f.rest, ...f.hosts]) : 0
+  if (every || named) return Math.max(every, named)
   // An address matches only as it is written, never digit by digit: one that isn't saved finds nothing,
   // so Enter can't open an unrelated device for it. Other words match loosely ("lima 10.20").
   const inHost = (w: string) => Math.max(0, ...f.hosts.map((h) => hostScore(h.toLowerCase(), w)))
-  const words = q.split(/\s+/)
   const others = words.filter((w) => !inHost(w))
   const host = Math.max(...words.map(inHost))
   if (!others.length) return Math.min(...words.map(inHost))

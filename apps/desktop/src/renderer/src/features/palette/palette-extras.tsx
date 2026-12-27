@@ -3,7 +3,7 @@ import { Archive, Braces, ListChecks, Network, Play, Plus, Send, TextCursorInput
 import { useEffect } from 'react'
 import { commandGroup, commandRow } from '../../design'
 import { nameScore } from '../../lib/name-score'
-import { loose, ranked } from '../../lib/session-rank'
+import { loose, ranked, wordsScore } from '../../lib/session-rank'
 import { useUi } from '../../store'
 import { applySnippet, snippetsFor, useSnippets } from '../snippets/store'
 import { useMultiCheck } from '../multicheck/store'
@@ -20,7 +20,7 @@ export function PaletteSnippets({ onDone, query }: { onDone: () => void; query: 
     if (!loaded) void useSnippets.getState().load().catch(() => {})
   }, [loaded])
   const usable = ranked(
-    snippetsFor(tabId, list).map((s) => ({ row: s, score: query.trim() ? nameScore(s.name, query) || 0.5 * loose(`${s.name} ${s.body}`, query) : 1 }))
+    snippetsFor(tabId, list).map((s) => ({ row: s, score: query.trim() ? Math.max(nameScore(s.name, query), wordsScore(query, [s.name])) || 0.5 * loose(`${s.name} ${s.body}`, query) : 1 }))
   ).map((r) => r.row)
   return (
     <Command.Group heading={tabId ? 'Snippets for this session' : 'Snippets'} className={commandGroup}>

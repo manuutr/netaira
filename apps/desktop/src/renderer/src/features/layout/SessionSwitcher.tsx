@@ -23,7 +23,7 @@ import { closedSessions } from '../palette/rank'
 import { useListTop } from '../../lib/use-list-top'
 import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
-import { findable, loose, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
+import { findable, loose, MAX_ROWS, ranked, sessionScore, wordsScore, type Ranked } from '../../lib/session-rank'
 import { nameScore } from '../../lib/name-score'
 
 const row = commandRow
@@ -113,14 +113,14 @@ function Switcher(): React.JSX.Element {
   }
 
   // A name that isn't a device's: just below the same name on a session.
-  const other = (name: string, ...rest: string[]) => (query.trim() ? 0.98 * nameScore(name, query) || 0.44 * loose(name, query, rest) : 1)
+  const other = (name: string, ...rest: string[]) => (query.trim() ? 0.98 * Math.max(nameScore(name, query), wordsScore(query, [name], rest)) || 0.44 * loose(name, query, rest) : 1)
   // The group with the best match comes first, so Enter opens it; equals keep this order.
   const groups = (
     [
       {
         heading: 'Needs you',
         rows: needs.map((n) => ({
-          score: query.trim() ? nameScore(n.name, query) || 0.5 * loose(n.name, query, [n.verb, 'needs you']) : 1,
+          score: query.trim() ? Math.max(nameScore(n.name, query), wordsScore(query, [n.name])) || 0.44 * loose(n.name, query, [n.verb, 'needs you']) : 1,
           row: (
             <Command.Item key={n.id} value={`need:${n.id}`} onSelect={() => pick(`need:${n.id}`, false)} className={row}>
               <span className="flex w-3.5 shrink-0 justify-center">

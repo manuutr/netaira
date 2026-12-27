@@ -12,6 +12,7 @@ test('a search says how much it found to screen readers, and finds words in any 
   })
   await page.reload()
   await waitForWorkspace(page)
+  await hop.connect('r10 Quito')
   const said = page.getByRole('dialog').getByTestId('found-status')
 
   await page.keyboard.press(`${MOD}+P`)
@@ -22,7 +23,7 @@ test('a search says how much it found to screen readers, and finds words in any 
   await expect(said).toHaveText('First 200 of 205. Type more to narrow the list.')
   await go.fill('only-one')
   await expect(said).toHaveText('1 result')
-  // Words in another order: the whole word goes first, so Enter opens r1 and not r10.
+  // Words in another order: the whole word goes first, so Enter opens r1, and not r10, which is open.
   await go.fill('quito r1')
   await expect(page.getByRole('dialog').locator('[cmdk-item][data-selected=true]')).toHaveText(/^r1 Quito/)
   await expect(said).toHaveText('2 results')

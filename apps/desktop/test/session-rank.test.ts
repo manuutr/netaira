@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quickMatches } from '../src/renderer/src/lib/quickconnect'
 import { nameScore } from '../src/renderer/src/lib/name-score'
-import { findable, loose, NAMED, ranked, sessionScore } from '../src/renderer/src/lib/session-rank'
+import { findable, loose, NAMED, ranked, sessionScore, wordsScore } from '../src/renderer/src/lib/session-rank'
 
 const session = (name: string, host = '192.0.2.7') => ({ id: 'sw1sw1', name, host, port: 22, username: 'admin', protocol: 'ssh', platform: 'iosxe', tags: ['campus'] }) as unknown as NonNullable<Parameters<typeof findable>[0]>
 const best = (q: string, names: string[]) => [...names].sort((a, b) => nameScore(b, q) - nameScore(a, q))
@@ -46,10 +46,10 @@ describe('finding a session by name', () => {
     for (const q of ['17.9', 'aa:bb', '10.30', '10.30 lima']) expect(sessionScore(q, f), q).toBeGreaterThan(0)
     expect(sessionScore('17.8', f)).toBe(0)
   })
-  it('words are found in any order, as written, below every match in the order typed', () => {
+  it('words are found in any order, as written', () => {
     const f = { ...findable(session('x')), rest: ['10.30 Lima'] }
     expect(sessionScore('lima 10.30', f)).toBeGreaterThan(0)
-    expect(sessionScore('lima 10.30', f)).toBeLessThan(sessionScore('10.30 lima', f))
+    expect(sessionScore('lima 10.30', f)).toBe(sessionScore('10.30 lima', f))
     expect(sessionScore('lima 10.31', f)).toBe(0)
     expect(loose('folder 10.30 Lima', 'lima 10.30')).toBeGreaterThan(0)
     // The reviewer's case: the whole word first, so Enter never opens sw10 for sw1, whatever the list's order.
@@ -60,6 +60,28 @@ describe('finding a session by name', () => {
     }
     expect(loose('core-sw1', 'sw1 core')).toBeLessThan(loose('core-sw1', 'cs1'))
     for (const q of ['sw1 cre', 'sw1 sw2', 'eroc']) expect(loose('core-sw1', q), q).toBe(0)
+  })
+  it('every word typed as a whole word goes before any longer one, whatever the order, the place or the list', () => {
+    const at = (name: string, more: Partial<{ host: string; tags: string[] }> = {}, title?: string) => findable({ ...session(name), tags: [], ...more } as ReturnType<typeof session>, title)
+    // Wrong device, right device. The first is an open tab, with its session's name as its title.
+    for (const [wrong, right] of [
+      [at('sw10 Lima', {}, 'sw10 Lima'), at('sw1 Lima')],
+      [at('lima-sw10'), at('sw1 Lima')],
+      [at('lima-sw10'), at('sw1', { tags: ['lima'] })],
+      [at('sw10 Lima', { host: 'sw10.example.net' }), at('sw1 Lima')],
+      [at('lima-sw10'), at('lima-sw1')],
+      [at('sw10', { tags: ['lima'] }), at('sw1-lima-dc2')],
+      [at('Lima sw10'), at('sw1 Lima')],
+      [at('sw10', { host: 'sw10.lima.example.net' }), at('x', { host: 'sw1.lima.example.net' })]
+    ] as const)
+      for (const q of ['lima sw1', 'sw1 lima', 'LIMA  sw1 ']) expect(sessionScore(q, right), `${q}: ${right.names[0]}`).toBeGreaterThan(sessionScore(q, wrong))
+    // The exact name and the exact address stay first.
+    expect(sessionScore('lima sw1', at('lima sw1'))).toBe(1)
+    expect(sessionScore('lima sw1', at('sw1 Lima'))).toBeLessThan(0.97)
+    // Snippets and layouts, by name.
+    expect(wordsScore('lima vlan 1', ['vlan 1 Lima'])).toBeGreaterThan(nameScore('Lima vlan 100', 'lima vlan 1'))
+    expect(wordsScore('lima vlan 1', ['vlan 100 Lima'])).toBe(0)
+    expect(wordsScore('sw1', ['sw1 Lima'])).toBe(0)
   })
   it('a renamed tab is found by its session name too', () => {
     expect(sessionScore('stack-1', findable(session('stack-1'), 'uplink work'))).toBe(1)
