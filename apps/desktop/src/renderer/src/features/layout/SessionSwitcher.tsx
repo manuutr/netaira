@@ -5,7 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { Session } from '@shared/types'
 import { Button, EmptyState, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow } from '../../design'
 import { focusOrOpen, folderPath, openInSplit } from '../../lib/connect'
-import { pointsAt } from '../../lib/endpoint'
+import { pointsAt, viaJump } from '../../lib/endpoint'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { lastOutput } from '../terminal/TerminalHost'
@@ -35,6 +35,7 @@ const nameCls = 'max-w-[65%] shrink-0 truncate text-fg'
 
 function Secondary({ s }: { s: Session | undefined }): React.JSX.Element | null {
   const folders = useUi((x) => x.folders)
+  const sessions = useUi((x) => x.sessions)
   if (!s) return null
   const path = folderPath(folders, s.folderId)
   return (
@@ -42,6 +43,7 @@ function Secondary({ s }: { s: Session | undefined }): React.JSX.Element | null 
       <span className="truncate font-mono text-xs text-fg-subtle">
         {s.username ? `${s.username}@` : ''}
         {s.host}
+        {viaJump(s, sessions)}
       </span>
       {path && <span className="truncate text-2xs text-fg-subtle">{path}</span>}
     </>
@@ -105,7 +107,8 @@ function Switcher(): React.JSX.Element {
     } else if (kind === 'open') {
       const tab = useUi.getState().tabs.find((t) => t.tabId === id)
       const s = tab && sessionById(useUi.getState(), tab.sessionId)
-      if (split && s) openInSplit(s)
+      // A split opens the session again: not for a tab still on the address from before an edit.
+      if (split && s && pointsAt(tab, s)) openInSplit(s)
       else if (tab) useUi.getState().activate(tab.tabId)
     } else {
       const s = useUi.getState().sessions.find((x) => x.id === id)

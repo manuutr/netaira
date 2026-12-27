@@ -19,7 +19,7 @@ import { openSummon, useSummon } from '../summon/store'
 import { nameScore } from '../../lib/name-score'
 import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
-import { behindJump } from '../../lib/endpoint'
+import { behindJump, viaJump } from '../../lib/endpoint'
 import { EXACT, findable, loose, MAX_ROWS, ranked, sessionScore, tabScore, type Ranked } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
@@ -217,7 +217,7 @@ function Palette(): React.JSX.Element | null {
   const sessionRows = (list: Session[]): Ranked<Row>[] =>
     list.map((s) => ({ score: sessionScore(wanted, findable(s), 'connect '), row: (
       <Item key={s.id} value={`connect ${s.id}`} icon={<Server />} onSelect={run(() => focusOrOpen(s))}>
-        {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}</span>
+        {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}{viaJump(s, sessions)}</span>
       </Item>
     ) }))
   const best = (rows: Ranked<Row>[]) => ranked(rows).map((r) => r.row)

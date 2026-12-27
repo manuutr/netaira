@@ -6,6 +6,7 @@ import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from '../../
 import { allActions, inPalette, runAction, titleOf, useActionsVersion } from '../../lib/actions'
 import { createQuickSession, folderPath } from '../../lib/connect'
 import { asAddress, endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { viaJump } from '../../lib/endpoint'
 import { findable, sessionsForWords } from '../../lib/session-rank'
 import { describeTarget } from '../palette/QuickConnect'
 import { useSnippets } from '../snippets/store'
@@ -47,7 +48,7 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
         // Equal matches keep this order: the shorter name is the closer one, so "sw1" comes before "sw10".
         items: (words ?? [...sessions].sort((a, b) => a.name.length - b.name.length)).map((s) => {
           const address = endpoint(s)
-          return { value: s.id, label: s.name, description: address, keywords: [address, ...rest(s), ...(words ? [typed.trim()] : [])] }
+          return { value: s.id, label: s.name, description: address + viaJump(s, sessions), keywords: [address, ...rest(s), ...(words ? [typed.trim()] : [])] }
         })
       },
       {

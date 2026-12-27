@@ -1,4 +1,4 @@
-import { endpointOf } from '../src/renderer/src/lib/endpoint'
+import { endpointOf, viaJump } from '../src/renderer/src/lib/endpoint'
 import { describe, expect, it } from 'vitest'
 import { quickMatches } from '../src/renderer/src/lib/quickconnect'
 import { nameScore } from '../src/renderer/src/lib/name-score'
@@ -159,6 +159,15 @@ describe('finding a session by name', () => {
     expect(tabScore('sw1', old, s)).toBeLessThan(sessionScore('sw1', findable(s)))
     expect(tabScore('sw1', old, s)).toBeGreaterThan(0.6)
     expect(tabScore('', old, s)).toBe(1)
+  })
+  it('an address behind jump hosts says which, and thousands of them are quick to say', () => {
+    const all = Array.from({ length: 10_000 }, (_, i) => ({ ...session(`s${i}`), id: `i${i}`, options: { ssh: { jump: ['i9998', 'i9999'] } } })) as unknown as ReturnType<typeof session>[]
+    expect(viaJump(all[0]!, all)).toBe(' via s9998 → s9999')
+    expect(viaJump({ ...all[0]!, protocol: 'telnet' }, all)).toBe('')
+    expect(viaJump({ ...all[0]!, options: { ssh: { jump: ['gone'] } } } as never, all)).toBe(' via a jump host')
+    const from = performance.now()
+    for (const s of all) viaJump(s, all)
+    expect(performance.now() - from).toBeLessThan(100)
   })
   it('accents do not matter, and the name typed with them stays first', () => {
     const f = (name: string, tags: string[] = []) => findable({ ...session(name), tags } as ReturnType<typeof session>)

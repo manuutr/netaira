@@ -83,6 +83,8 @@ test('a pasted command goes to the open connection of a saved session, until the
 
   // The tab is still on the old address: the new one is not open.
   await showSessions(page)
+  const live = treeRow(page, 'core-sw1').getByRole('img', { name: /connected/i })
+  await expect(live).toHaveCount(1)
   await treeRow(page, 'core-sw1').click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Edit…', exact: true }).click()
   const form = page.getByRole('dialog', { name: /Edit core-sw1/ })
@@ -92,6 +94,8 @@ test('a pasted command goes to the open connection of a saved session, until the
   await expect(host).toHaveValue('10.9.9.9')
   await form.getByRole('button', { name: /^Save/ }).first().click()
   await expect(form).toHaveCount(0)
+  // Its row no longer looks connected: that tab is on the old address.
+  await expect(live).toHaveCount(0)
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('ssh 10.9.9.9')
   await expect(first).toHaveText(/^Connect to /)
@@ -123,7 +127,7 @@ test('a device behind a jump host gives neither its connection nor its name to t
   await page.keyboard.press(`${MOD}+K`)
   // It is there by name.
   await palette.fill('customer-a')
-  await expect(first).toHaveText(/^customer-a/)
+  await expect(first).toHaveText(/^customer-a.* via core-sw1$/)
   await palette.fill(`ssh -p ${port} admin@127.0.0.1`)
   await expect(first).toHaveText(/^Connect to /)
   await expect(first).not.toHaveText(/customer-a/)

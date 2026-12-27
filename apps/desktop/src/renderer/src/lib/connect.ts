@@ -36,7 +36,7 @@ export function openAnother(s: Session): void {
 export const focusOrOpen = openSession
 
 /** Whether the session has an open tab (for "Open another connection" entries). */
-export const isOpen = (sessionId: string): boolean => useUi.getState().tabs.some((t) => t.sessionId === sessionId)
+export const isOpen = (s: Session): boolean => useUi.getState().tabs.some((t) => t.sessionId === s.id && pointsAt(t, s))
 
 /** Open a session in a new pane split to the right of the focused one (or a new tab if none). */
 export function openInSplit(s: Session): void {

@@ -8,6 +8,7 @@ import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
 import { asAddress, endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { viaJump } from '../../lib/endpoint'
 import { describeTarget } from '../palette/QuickConnect'
 import { useUi } from '../../store'
 import { openImport } from '../import/store'
@@ -83,7 +84,7 @@ export function Launcher({
     <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
       {listed.map((s) => {
         const path = folderPath(folders, s.folderId)
-        const address = endpoint(s)
+        const address = endpoint(s) + viaJump(s, sessions)
         return (
           <Command.Item
             key={s.id}
@@ -167,7 +168,7 @@ export function Launcher({
                 <RestGroup heading="Recent">
                   {listed.map((s) => {
                     const path = folderPath(folders, s.folderId)
-                    const address = endpoint(s)
+                    const address = endpoint(s) + viaJump(s, sessions)
                     return (
                       <RestRow key={s.id} onClick={() => onPick(s)} className="grid h-auto min-h-10 grid-cols-1 @[400px]/launcher:grid-cols-[minmax(0,1fr)_minmax(0,32%)] gap-x-3 gap-y-0 py-1 text-left">
                         <SessionLine s={s} path={path} address={address} />

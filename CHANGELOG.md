@@ -7,6 +7,8 @@
 - Search ignores accents: `mexico` finds "México".
 - After a session's address is edited while its tab is open, multi-device runs and config backups reach the new address. They used the open tab, still on the old device. When that tab reconnects it is not given the new device's 1Password password, and outside agents (MCP) no longer see it as the edited session.
 - After a session's address is edited, search opens the new address, not the tab still connected to the old one.
+- An edited session's row in the sidebar no longer looks connected through the tab still on its old address.
+- A session behind a jump host says so beside its address (`10.0.0.1:22 via bastion`) in the palette, Go to session and an empty pane.
 - Right after leaving a zoom, what you type goes where you moved to (a divider, another pane, the sidebar search), never to the device you left.
 - Going back to the terminal right after opening a split keeps the keyboard there.
 - Screen readers hear how many results the palette, Go to session and an empty pane found.
