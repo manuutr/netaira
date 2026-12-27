@@ -72,6 +72,13 @@ const editTarget = (): { kind: 'terminal' } | { kind: 'field'; el: HTMLInputElem
 
 const selectedText = (el: HTMLInputElement | HTMLTextAreaElement) => (el.type === 'password' ? '' : el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0))
 
+/** Into the field that was meant, or nowhere: the clipboard can answer after the keyboard has moved, to the terminal for one. */
+function insertInto(el: HTMLInputElement | HTMLTextAreaElement, text: string): void {
+  if (el.readOnly || !el.isConnected) return
+  el.focus({ preventScroll: true })
+  if (document.activeElement === el) document.execCommand('insertText', false, text)
+}
+
 async function editCopy(cut: boolean): Promise<void> {
   const t = editTarget()
   if (t?.kind === 'terminal') {
@@ -84,7 +91,7 @@ async function editCopy(cut: boolean): Promise<void> {
     if (!text) return
     // Through lib/clipboard (e2e keeps it in memory), never document.execCommand('copy').
     if (!(await copyText(text))) return
-    if (cut && !t.el.readOnly) document.execCommand('insertText', false, '')
+    if (cut) insertInto(t.el, '')
   }
 }
 
@@ -93,7 +100,7 @@ async function editPaste(confirm: boolean): Promise<void> {
   const text = await readClipboard()
   if (!text) return
   if (t?.kind === 'field' && !confirm) {
-    if (!t.el.readOnly) document.execCommand('insertText', false, text)
+    insertInto(t.el, text)
     return
   }
   // The terminal's own paste path: several lines ask first, and Paste to device… always does.
