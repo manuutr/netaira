@@ -16,7 +16,9 @@ import { openSetPlatform } from '../sessions/PlatformDetect'
 import { openFiles } from '../files/store'
 import { openForwards } from '../forwards/ForwardsDialog'
 import { MODEM_ENTRIES, startModem } from '../files/modem'
-import { backupNow, openBackups } from '../backups/store'
+import { backupTab } from '../backups/actions'
+import { openBackups } from '../backups/store'
+import { pointsAt } from '../../lib/endpoint'
 import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
 import { airaMarkWins, GLYPH_LABEL, StatusGlyph, UNSAVED_LABEL, UnsavedMark, useWorkspaceSummary } from './StatusGlyph'
@@ -232,7 +234,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
               <ContextItem label="Send to many devices…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
               {!quick && (
                 <>
-                  <ContextItem label="Back up config" onSelect={() => void backupNow([focused.sessionId])} />
+                  <ContextItem label={session && !pointsAt(focused, session) ? 'Back up config at the new address' : 'Back up config'} onSelect={() => backupTab(focused.tabId)} />
                   <ContextItem label="Config backups…" onSelect={() => openBackups(focused.sessionId)} />
                 </>
               )}

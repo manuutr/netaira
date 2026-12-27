@@ -60,3 +60,37 @@ test('a session tagged Production: marked in the tree, and Aira only reads there
   expect(rows.find((r) => r.command === 'description PROD-TEST')).toMatchObject({ decision: 'refused' })
   expect(await hop.termText()).not.toContain('PROD-TEST')
 })
+
+test('a tab still on the Production device after an edit says so, and Back up config names the new address', async ({ hop }) => {
+  const { page } = hop
+  const edit = async (change: (form: import('@playwright/test').Locator) => Promise<void>): Promise<void> => {
+    await showSessions(page)
+    await page.getByRole('treeitem', { name: /core-sw1/ }).first().click({ button: 'right' })
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Edit…', exact: true }).click()
+    const form = page.getByRole('dialog', { name: /Edit core-sw1/ })
+    await change(form)
+    await form.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(form).toBeHidden()
+  }
+  const environment = async (form: import('@playwright/test').Locator, name: RegExp): Promise<void> => {
+    await form.getByRole('combobox', { name: 'Environment' }).click()
+    await page.getByRole('option', { name }).click()
+  }
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+  await page.reload()
+  await edit((form) => environment(form, /Production/))
+  await hop.connect('core-sw1')
+  const badge = page.getByTestId('env-status')
+  await expect(badge).toHaveText('Production')
+
+  // Another device now, without the tag: this tab is still on the Production one.
+  await edit(async (form) => {
+    await environment(form, /None|No environment|Not set/)
+    await form.getByLabel('Host', { exact: true }).fill('10.9.9.9')
+  })
+  await expect(page.locator('[data-edited-since]')).toBeVisible()
+  await expect(badge).toHaveText('Production')
+  await page.getByRole('tab', { name: /core-sw1/ }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Back up config at the new address' }).click()
+  await expect(page.getByText(/Backing up the running config at .*10\.9\.9\.9/)).toBeVisible()
+})

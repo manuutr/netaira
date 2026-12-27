@@ -1,7 +1,7 @@
-import { isProduction } from '@shared/environment'
 import { CircleAlert, Clock, FileUp, SquarePen, Terminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../../design/theme'
+import { productionTab } from '../../lib/endpoint'
 import { missingOllamaModel } from '@shared/ollama'
 import { silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
 import { AiField, Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
@@ -273,7 +273,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
                 case 'proposal':
                   return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} platform={session.platform} />
                 case 'suggestions':
-                  return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly || isProduction(session)} />
+                  return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly || productionTab(tab, session)} />
                 case 'error': {
                   const missing = missingOllamaModel(e.text)
                   if (missing) return <MissingModel key={e.id} model={missing} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { isProduction } from '@shared/environment'
 import { Button, Dialog, Label } from '../../design'
+import { productionTab } from '../../lib/endpoint'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
 import { useAi } from './store'
@@ -63,7 +64,7 @@ export function ChangePlanDialog(): React.JSX.Element {
   }, [tabId, commands, rollback, verify, rationale])
 
   const close = () => useUi.getState().set({ planFor: null })
-  const blocked = readOnly ? 'Read-only mode is on, so Netaira sends no changes.' : isProduction(session) ? 'This session is tagged Production, so Netaira sends only show commands to it.' : null
+  const blocked = readOnly ? 'Read-only mode is on, so Netaira sends no changes.' : isProduction(session) ? 'This session is tagged Production, so Netaira sends only show commands to it.' : productionTab(tab, session) ? 'This tab is still on the device that was tagged Production, so Netaira sends only show commands to it.' : null
   const ready = !!tab && linesOf(commands).length > 0 && !blocked && !busy
 
   const submit = async () => {

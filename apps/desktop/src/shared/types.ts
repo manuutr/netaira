@@ -229,6 +229,8 @@ export interface TabInfo {
   logPath?: string
   /** Where the tab connects to (shared/endpoint), as main knows it: a session edited since points elsewhere. */
   endpoint?: string
+  /** The device was tagged Production when the tab connected. Counts only once the session was edited to point elsewhere. */
+  production?: boolean
   /** Set on the state change where an established connection ended on its own (desktop notification). */
   dropped?: boolean
 }

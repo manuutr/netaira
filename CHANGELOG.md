@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A change check whose before and after were read at different addresses says so, in the panel, across devices and in the ticket.
+- A tab still on a Production device after its session was edited to another one shows **Production**, and Aira's field says it only reads. It was already read-only, without saying so.
+- **Back up config** on a tab still on its old address says the backup is read at the new one.
 
 ## 1.9.11 · 2026-12-27
 

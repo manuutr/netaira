@@ -204,7 +204,7 @@ export class SessionHostClient implements TabControl {
         // Recent sessions: stamped in main, the moment a tab reaches the device. Quick connects are not stored.
         if (tab) tab.down = m.info.state === 'down'
         if (tab?.wc && m.info.state === 'connected' && !tab.session.ephemeral) this.repo.touchConnected(tab.session.id)
-        if (tab?.wc && !tab.wc.isDestroyed()) tab.wc.send('term:state', { ...m.info, ...(tab.endpoint !== undefined ? { endpoint: tab.endpoint } : {}) } satisfies TabInfo)
+        if (tab?.wc && !tab.wc.isDestroyed()) tab.wc.send('term:state', { ...m.info, ...(tab.endpoint !== undefined ? { endpoint: tab.endpoint, production: !!tab.production } : {}) } satisfies TabInfo)
         if (tab?.wc && m.info.dropped) this.onDropped?.({ tabId: tab.tabId, session: this.asOpen(tab) }, m.info)
         if (tab && !tab.wc && (m.info.state === 'connected' || m.info.state === 'down')) this.bgWaiters.get(tab.tabId)?.(m.info)
         if (tab && m.info.state === 'connected') {
