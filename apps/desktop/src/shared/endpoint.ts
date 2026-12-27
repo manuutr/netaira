@@ -8,6 +8,9 @@ import type { Session } from './types'
 export const endpointOf = (s: Pick<Session, 'protocol' | 'host' | 'port' | 'username' | 'options'>): string =>
   JSON.stringify([s.protocol, s.host, s.port ?? null, s.username ?? '', s.options?.ssh?.jump ?? []])
 
+/** Which device that is: the endpoint without the user. What was approved for one is not run on another, even one with the same hostname. */
+export const deviceAt = (s: Parameters<typeof endpointOf>[0]): string => endpointOf({ ...s, username: '' })
+
 /**
  * A session as a tab opened at `endpoint` has it: everything as saved now, but the address, user and jump
  * hosts the tab really uses. For what is said or recorded of an open tab; never to decide whether it moved.

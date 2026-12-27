@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type { AgentEventBody, ChangeNet } from '@shared/types'
 import type { ExecResultMsg as ExecResult } from '@shared/host-protocol'
 import { policyBlocked } from '@shared/policy-deny'
+import { deviceAt } from '@shared/endpoint'
 import { changesMode, hostBound, hostnamesSetBy, isModelled, promptUser, sameHost } from '@shared/cli'
 import type { AuditLog } from '../db/audit'
 import type { AgentTab as TermTab, TabControl } from '../host/client'
@@ -190,6 +191,15 @@ export class Proposals implements ChangeProposer {
   /** The tab's session as it is now is tagged Production (a tag set mid-run applies at once). */
   private production(tab: TermTab): boolean {
     return isProduction(this.d.term.get(tab.tabId)?.session ?? tab.session)
+  }
+
+  /**
+   * The tab reconnected to another address (its session was edited) since the card was made. The
+   * hostname alone does not tell: two sites can have a core-sw1.
+   */
+  private elsewhere(tab: TermTab): string | undefined {
+    const now = this.d.term.get(tab.tabId)?.session
+    return now && deviceAt(now) !== deviceAt(tab.session) ? `the tab was reconnected to another address (${now.host}) before the approval` : undefined
   }
 
   private ev(e: AgentEventBody): void {
@@ -479,7 +489,14 @@ export class Proposals implements ChangeProposer {
       return { text: `REFUSED: ${why}. Nothing was applied.`, isError: true }
     }
 
-    // The device must still be the one the card was approved for.
+    // The device must still be the one the card was approved for: the same address, and the same hostname at its prompt.
+    const other = this.elsewhere(tab)
+    if (other) {
+      for (const [i, c] of commands.entries())
+        this.d.audit.append({ ...base, command: c, kind: kindOf(i), decision: 'refused', reason: other, approver, durationMs: null, bytes: null, redactions: null })
+      this.ev({ type: 'step', runId, stepId, command: commands.join(' ⏎ ').slice(0, 200), status: 'refused', kind: 'config', reason: other })
+      return { text: `REFUSED: ${other}. Nothing was applied.`, isError: true }
+    }
     const now = await this.d.term.prompt(tab)
     if (!hostBound([host], now.hostname)) {
       const reason = `the device changed since the proposal: the prompt showed "${host || '(no hostname)'}" and now shows "${now.hostname || '(no hostname)'}" (a nested ssh/telnet session?). Nothing was applied`
@@ -646,6 +663,8 @@ export class Proposals implements ChangeProposer {
     const settings = this.d.settings.get()
     if (settings.aiReadOnly) return refuse(`${why}; read-only mode was turned on before the approval`)
     if (this.production(tab)) return refuse(`${why}; the session was tagged Production before the approval`)
+    const other = this.elsewhere(tab)
+    if (other) return refuse(`${why}; ${other}`)
     this.ev({ type: 'step', runId, stepId, command, status: 'running', kind: 'read' })
     const r = await this.d.term.exec(tab, command, 'read', { timeoutMs: settings.commandTimeoutMs, capBytes: settings.outputCapBytes, signal })
     return ctx.report(stepId, command, 'read', r, approver)
@@ -690,6 +709,8 @@ export class Proposals implements ChangeProposer {
     const settings = this.d.settings.get()
     if (settings.aiReadOnly) return refuse(`${why}; read-only mode was turned on before the approval`)
     if (this.production(tab)) return refuse(`${why}; the session was tagged Production before the approval`)
+    const other = this.elsewhere(tab)
+    if (other) return refuse(`${why}; ${other}`)
     this.ev({ type: 'step', runId, stepId, command, status: 'running', kind: 'disruptive' })
     const r = await this.d.term.exec(tab, command, 'disruptive', { timeoutMs: settings.commandTimeoutMs, capBytes: settings.outputCapBytes, signal, ack, hosts: [p.hostname] })
     return ctx.report(stepId, command, 'disruptive', r, approver)

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { CommandPlan, CommandRunResult } from '@shared/productivity'
+import { deviceAt } from '@shared/endpoint'
 import { fillSnippet, snippetApplies } from '@shared/snippets'
 import type { Repo } from '../db/repo'
 import type { AgentTab } from '../host/client'
@@ -87,7 +88,7 @@ export class SnippetService {
     const p = this.plans.get(req.planId)
     if (!p || p.owner !== owner) throw new Error('This preview expired. Run the snippet again.')
     this.plans.delete(req.planId)
-    const opts = { source: 'snippet' as const, approved: req.approve, ack: req.ack, hostname: p.hostname, note: `snippet “${p.snippetName}”`, session: p.tab.session }
+    const opts = { source: 'snippet' as const, approved: req.approve, ack: req.ack, hostname: p.hostname, note: `snippet “${p.snippetName}”`, session: p.tab.session, at: deviceAt(p.tab.session) }
     if (owns && !owns(p.tabId)) return this.runner.refuse(p.tab, p.analysis, opts, 'refused', 'the tab is no longer open in this window')
     const tab = this.runner.term.get(p.tabId)
     if (!tab) return this.runner.refuse(p.tab, p.analysis, opts, 'refused', 'the tab is closed')

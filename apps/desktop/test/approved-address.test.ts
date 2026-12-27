@@ -1,0 +1,88 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { makeIosDevice, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
+import type { AgentEventBody, Session, Settings } from '@shared/types'
+import { deviceAt } from '@shared/endpoint'
+import { Proposals, type ChangeContext } from '../src/main/agent/proposals'
+import { AuditLog } from '../src/main/db/audit'
+import { openDb } from '../src/main/db'
+import type { AgentTab, TabControl } from '../src/main/host/client'
+import { analyze, GuardedRunner } from '../src/main/productivity/runner'
+import { fakeTab, localControl } from './helpers'
+
+/**
+ * A card or a preview waits while its tab's session is edited to another address and reconnected. Two
+ * sites can both have a core-sw1: what was approved for one never runs on the other.
+ */
+let sim: RunningSim
+beforeAll(async () => {
+  sim = await startSim({ device: makeIosDevice(), port: 0 })
+})
+afterAll(() => sim.close())
+
+const settings = { get: () => ({ aiReadOnly: false, commandTimeoutMs: 5000, outputCapBytes: 512 * 1024 }) as Settings }
+
+async function setup() {
+  const { tab, client } = await fakeTab(sim.port)
+  const audit = new AuditLog(openDb(':memory:'))
+  const real = localControl(tab)
+  let now: AgentTab = tab
+  const ran: string[] = []
+  const term = {
+    ...real,
+    get: () => now,
+    prompt: (t: AgentTab) => real.prompt(t),
+    mode: (t: AgentTab) => real.mode(t),
+    exec: (...a: Parameters<TabControl['exec']>) => (ran.push(`${a[2]} ${a[1]}`), real.exec(...a))
+  } as unknown as TabControl
+  const edit = (s: Partial<Session>) => void (now = { ...tab, session: { ...tab.session, ...s } })
+  return { tab, term, audit, edit, changes: () => ran.filter((r) => !r.startsWith('read ')), end: () => client.end() }
+}
+
+function proposals(t: Awaited<ReturnType<typeof setup>>, whileWaiting: () => void) {
+  const p: Proposals = new Proposals({ term: t.term, settings, audit: t.audit, emit: (e: AgentEventBody) => {
+    if (e.type === 'proposal') setTimeout(() => { whileWaiting(); p.decide(e.proposalId, true, 'user', 'core-sw1') })
+  } })
+  const ctx: ChangeContext = { runId: 'r1', tab: t.tab, signal: new AbortController().signal, report: () => ({ text: 'ran' }) }
+  return { p, ctx }
+}
+const change = { commands: ['interface GigabitEthernet1/0/2', 'description x'], rationale: 'r', rollback: ['interface GigabitEthernet1/0/2', 'no description'], verify: [{ command: 'show clock', expect: 'x' }] }
+
+describe('approved for one device, never run on another with its hostname', () => {
+  it("Aira's change is refused once the tab is on another address, and says why", async () => {
+    const t = await setup()
+    const { p, ctx } = proposals(t, () => t.edit({ host: '10.9.9.9' }))
+    const r = await p.proposeConfig(ctx, change)
+    expect(r.text).toMatch(/^REFUSED: the tab was reconnected to another address \(10\.9\.9\.9\) before the approval/)
+    expect(t.changes()).toEqual([])
+    expect(t.audit.list().filter((x) => x.decision === 'refused')).toHaveLength(2)
+    t.end()
+  })
+  it('a disruptive command too, though the typed hostname matches', async () => {
+    const t = await setup()
+    const { p, ctx } = proposals(t, () => t.edit({ port: 2222 }))
+    const r = await p.proposeDisruptive(ctx, 'clear ip bgp *', 'resets BGP', {})
+    expect(r.text).toMatch(/reconnected to another address/)
+    expect(t.changes()).toEqual([])
+    t.end()
+  })
+  it('another username is the same device: the change goes in', async () => {
+    const t = await setup()
+    const { p, ctx } = proposals(t, () => t.edit({ username: 'other' }))
+    const r = await p.proposeConfig(ctx, change)
+    expect(r.text).not.toMatch(/REFUSED/)
+    expect(t.changes().length).toBeGreaterThan(0)
+    t.end()
+  })
+  it('a snippet or a capture: the preview is for the address it was made at', async () => {
+    const t = await setup()
+    const runner = new GuardedRunner({ term: t.term, settings, audit: t.audit } as never)
+    const a = analyze('iosxe', ['interface GigabitEthernet1/0/2', 'description x'])
+    const at = deviceAt(t.tab.session)
+    t.edit({ host: '10.9.9.9' })
+    expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address \(10\.9\.9\.9\) since the preview/) })
+    expect(t.changes()).toEqual([])
+    t.edit({})
+    expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'ok' })
+    t.end()
+  })
+})

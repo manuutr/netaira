@@ -1,3 +1,4 @@
+import { deviceAt } from '@shared/endpoint'
 import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { CONFIG_SESSIONS, getPlatform, resolve, type ModeId } from '@netaira/cli-model'
 import { policyBlocked, type BlockRules } from '@shared/policy-deny'
@@ -239,6 +240,8 @@ export interface RunOpts {
   onLine?: (line: string) => void
   /** The session as previewed, for the audit rows when the tab is gone at run time (review A2). */
   session?: { id: string; name: string; host: string; ephemeral?: boolean }
+  /** The device previewed (deviceAt): a tab reconnected to another address since then runs nothing, whatever its hostname. */
+  at?: string
   /** Fold read output on the user's tab (G12): it never reaches their terminal. Reads only. */
   fold?: 'read'
 }
@@ -309,6 +312,7 @@ export class GuardedRunner {
     if (a.kind === 'blocked') return this.refuse(tab, a, o, 'blocked', a.reason)
     if (a.kind === 'refused' || !a.shape) return this.refuse(tab, a, o, 'refused', a.reason)
     if (a.shape !== 'read' && !o.approved) return this.refuse(tab, a, o, 'rejected', 'not confirmed')
+    if (o.at !== undefined && o.at !== deviceAt(tab.session)) return this.refuse(tab, a, o, 'refused', `the tab was reconnected to another address (${tab.session.host}) since the preview`)
     // The device must still be the one the preview was made for (a nested ssh/telnet hop changes the
     // prompt). Reads too: their output is shown and stored as this device's.
     if (o.hostname !== undefined && !hostBound([o.hostname], hostname))
