@@ -324,7 +324,8 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
           <PlatformNotice tab={tab} />
           <PendingDeviceCheck tab={tab} platformKnown={session.platform !== 'auto'} busy={running || waiting} />
           <DeviceFindings tabId={tab.tabId} sessionName={session.name} />
-          <div className={cn('pb-3 pt-1', AI_INSET)}>
+          {/* The setup scrolls in a short window (or zoomed in), as in the Workspace chat: Connect was below the edge. */}
+          <div className={cn('pb-3 pt-1', notConfigured && 'max-h-[68%] shrink-0 overflow-y-auto', AI_INSET)}>
             {notConfigured ? (
               <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
             ) : (

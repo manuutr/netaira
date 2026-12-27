@@ -177,13 +177,14 @@ export function Dialog({
             // Grows from its centre (scale 0.97); the panel is opaque in 100 ms and its words follow
             // (styles.css .hop-dialog); the edge is the shadow ring.
             'fixed left-1/2 z-[var(--z-dialog)] w-[min(520px,92vw)] -translate-x-1/2 overflow-hidden hop-fade hop-dialog rounded-xl bg-overlay shadow-e4 animate-dialog-in focus:outline-none data-[state=closed]:pointer-events-none data-[state=closed]:animate-dialog-out',
-            offset === 'tall' ? 'top-[var(--overlay-top-tall)]' : 'top-[var(--overlay-top)]',
-            fill && variant === 'default' && 'flex max-h-[88vh] flex-col',
+            // Never past the bottom of the window, zoomed in or not: the content scrolls, the buttons stay in view.
+            'flex flex-col',
+            offset === 'tall' ? 'top-[var(--overlay-top-tall)] max-h-[min(88vh,calc(100vh-var(--overlay-top-tall)-12px))]' : 'top-[var(--overlay-top)] max-h-[calc(100vh-var(--overlay-top)-12px)]',
             className
           )}
         >
           {variant === 'alert' ? (
-            <div className="px-4 pb-3 pt-4">
+            <div className="min-h-0 overflow-auto px-4 pb-3 pt-4">
               <D.Title className="text-base font-semibold">{title}</D.Title>
               <D.Description asChild>
                 <div className="mt-1 text-sm text-fg-muted">{children}</div>
@@ -203,7 +204,7 @@ export function Dialog({
                 </div>
                 {actions && <div className="flex shrink-0 items-center gap-1">{actions}</div>}
               </div>
-              <div className={cn(fill ? 'flex min-h-0 flex-1 flex-col' : 'max-h-[65vh] overflow-auto', bodyClassName ?? (fill ? 'px-4 py-3' : 'px-4 py-3.5'))}>{children}</div>
+              <div className={cn(fill ? 'flex min-h-0 flex-1 flex-col' : 'max-h-[65vh] min-h-0 overflow-auto', bodyClassName ?? (fill ? 'px-4 py-3' : 'px-4 py-3.5'))}>{children}</div>
               {footer && <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-surface px-4 py-2.5">{footer}</div>}
               {/* Last in tab order (Esc closes too); drawn in the header's corner. */}
               <D.Close

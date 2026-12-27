@@ -18,7 +18,7 @@ export function AiraIntro({ onDone, size = 48 }: { onDone: () => void; size?: nu
       {/* Idle: she blinks and waits. Decorative here; the line beside her names her. */}
       <div data-intro-face className="float-left mr-2 shrink-0 @min-[220px]/intro:mr-0"><Aira state="idle" size={size} /></div>
       <div className="space-y-2 @min-[220px]/intro:min-w-0 @min-[220px]/intro:flex-1">
-        <p className="text-xs leading-relaxed text-fg-muted">{AIRA_INTRO}</p>
+        <p data-intro-line className="text-xs leading-relaxed text-fg-muted">{AIRA_INTRO}</p>
         <div className="clear-both flex flex-wrap items-center gap-2 @min-[220px]/intro:clear-none">
           <Button
             size="sm"
@@ -60,8 +60,9 @@ export function MeetAiraCard(): React.JSX.Element | null {
     <section
       aria-label="Meet Aira"
       data-meet-aira-card
-      // In a short window (or zoomed in) her picture gives its lines back to the session list.
-      className="relative m-2 mb-0 shrink-0 animate-evidence-in overflow-hidden rounded-xl bg-[image:var(--ai-gradient-linear)] p-1 [@media(max-height:640px)]:[&_[data-intro-face]]:hidden"
+      // In a short window (or zoomed in) her picture gives its lines back to the session list; in a very
+      // short one (200 % zoom) the text does too: the card covered every session.
+      className="relative m-2 mb-0 shrink-0 animate-evidence-in overflow-hidden rounded-xl bg-[image:var(--ai-gradient-linear)] p-1 [@media(max-height:640px)]:[&_[data-intro-face]]:hidden [@media(max-height:520px)]:[&_[data-intro-line]]:hidden"
     >
       <GlassCard tint={0.8} blur={8} className="rounded-lg p-2.5">
         <div className="mb-2 flex items-center gap-2">
