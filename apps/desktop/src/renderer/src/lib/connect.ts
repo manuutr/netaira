@@ -5,7 +5,7 @@ import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
 import { baseTitle, markAddressNamed, uniqueTitle } from './tab-title'
-import { endpointOf, pointsAt } from './endpoint'
+import { behindJump, endpointOf, pointsAt } from './endpoint'
 import { errorText } from './errors'
 
 /**
@@ -114,11 +114,11 @@ export async function createQuickSession(target: QuickTarget): Promise<Session |
 
 const DEFAULT_PORT: Partial<Record<Session['protocol'], number>> = { ssh: 22, telnet: 23 }
 
-/** The saved session a quick connect goes to: same protocol, host (any case) and port. */
+/** The saved session a quick connect goes to: same protocol, host (any case) and port, and no jump host. */
 export function savedFor(sessions: Session[], q: Pick<Session, 'protocol' | 'host' | 'port'>): Session | undefined {
   if (q.protocol === 'serial') return undefined
   const port = (s: Pick<Session, 'protocol' | 'port'>) => s.port || DEFAULT_PORT[s.protocol] || 0
-  return sessions.find((s) => s.protocol === q.protocol && s.host.toLowerCase() === q.host.toLowerCase() && port(s) === port(q))
+  return sessions.find((s) => !behindJump(s) && s.protocol === q.protocol && s.host.toLowerCase() === q.host.toLowerCase() && port(s) === port(q))
 }
 
 /** Tab context menu: keep a quick-connect session. The tab stays connected; it now points at the saved one. */

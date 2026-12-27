@@ -46,6 +46,10 @@ describe('G6: quick-connect names', () => {
     expect(savedFor([saved], { protocol: 'ssh', host: '10.0.0.1', port: 22 })?.id).toBe('core')
     expect(savedFor([{ ...saved, host: 'Core-SW1.lab' }], { protocol: 'ssh', host: 'core-sw1.LAB', port: null as never })?.id).toBe('core')
     expect(savedFor([saved], { protocol: 'ssh', host: '10.0.0.1', port: 2222 })).toBeUndefined()
+    // Behind a jump host it is another network's 10.0.0.1: its name is not given to the one here.
+    const far = { ...saved, id: 'far', options: { ssh: { jump: ['j1'] } } } as unknown as typeof saved
+    expect(savedFor([far], { protocol: 'ssh', host: '10.0.0.1', port: 22 })).toBeUndefined()
+    expect(savedFor([far, saved], { protocol: 'ssh', host: '10.0.0.1', port: 22 })?.id).toBe('core')
     expect(savedFor([saved], { protocol: 'telnet', host: '10.0.0.1', port: 22 })).toBeUndefined()
     expect(savedFor([{ ...saved, protocol: 'serial' }], { protocol: 'serial', host: '10.0.0.1', port: 22 })).toBeUndefined()
   })

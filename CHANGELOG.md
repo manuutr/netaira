@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Search finds words in any order: `lima 10.30` finds the folder "10.30 Lima". A device with every word you typed goes before one that only begins with them: with "sw10 Lima" open, `lima sw1` selected it, and "sw1 Lima" was not found.
-- A pasted `ssh -p 2222 admin@10.0.0.1` or `telnet 10.0.0.5 2003` connects to that address, in the palette, an empty pane and Quick connect. In a session's Host field it fills in the protocol, port and username. In the palette it goes to that connection when it is already open. A device behind a jump host is never taken for it.
+- A pasted `ssh -p 2222 admin@10.0.0.1` or `telnet 10.0.0.5 2003` connects to that address, in the palette, an empty pane and Quick connect. In a session's Host field it fills in the protocol, port and username. In the palette it goes to that connection when it is already open. A device behind a jump host is never taken for it, and never gives it its name.
 - Search ignores accents: `mexico` finds "México".
 - After a session's address is edited, search opens the new address, not the tab still connected to the old one.
 - Right after leaving a zoom, what you type goes where you moved to (a divider, another pane, the sidebar search), never to the device you left.

@@ -144,6 +144,8 @@ describe('finding a session by name', () => {
     const s = { ...session('customer-a', '10.0.0.1'), options: { ssh: { jump: ['j1'] } } } as unknown as ReturnType<typeof session>
     expect(sessionScore('ssh admin@10.0.0.1', findable(s))).toBe(0.9)
     expect(sessionsForWords('ssh admin@10.0.0.1', [findable(s)], (x) => x)).toEqual([])
+    // Telnet ignores a jump host left from when the session was SSH.
+    expect(sessionScore('telnet 10.0.0.1', findable({ ...s, protocol: 'telnet', port: 23 }))).toBe(0.97)
     // Typed as a plain address it is the saved one, as always.
     expect(sessionScore('10.0.0.1', findable(s))).toBe(0.97)
   })

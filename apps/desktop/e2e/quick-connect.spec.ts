@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:net'
-import { MOD, expect, showSessions, test, treeRow } from './fixtures'
+import { MOD, expect, showSessions, test, treeRow, waitForWorkspace } from './fixtures'
 
 /** A quick connect that fails says why, keeps the address editable, and Enter tries it again in the same tab. */
 test('a failed quick connect gives the reason; Enter tries again, editing starts over', async ({ hop }) => {
@@ -103,4 +103,31 @@ test('a pasted command goes to the open connection of a saved session, until the
   await page.keyboard.press(`${MOD}+P`)
   await page.getByPlaceholder('Go to session…').fill('10.9.9.9')
   await expect(page.locator('[cmdk-item][data-selected=true]')).toHaveAttribute('data-value', /^host:/)
+})
+
+test('a device behind a jump host gives neither its connection nor its name to the same address here', async ({ hop }) => {
+  const { page } = hop
+  const srv: Server = createServer().listen(0, '127.0.0.1')
+  await new Promise((r) => srv.once('listening', r))
+  const { port } = srv.address() as { port: number }
+  await new Promise((r) => srv.close(r))
+  await page.evaluate(async (port) => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id, ...rest } = sessions.find((s) => s.name === 'core-sw1')!
+    await window.netaira.sessions.save({ ...rest, name: 'customer-a', username: 'admin', port, options: { ssh: { jump: [id] } } } as never)
+  }, port)
+  await page.reload()
+  await waitForWorkspace(page)
+  const palette = page.getByRole('combobox', { name: 'Command palette' })
+  const first = page.getByRole('dialog').locator('[cmdk-item][data-selected=true]')
+  await page.keyboard.press(`${MOD}+K`)
+  // It is there by name.
+  await palette.fill('customer-a')
+  await expect(first).toHaveText(/^customer-a/)
+  await palette.fill(`ssh -p ${port} admin@127.0.0.1`)
+  await expect(first).toHaveText(/^Connect to /)
+  await expect(first).not.toHaveText(/customer-a/)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tab', { name: new RegExp(`admin@127\\.0\\.0\\.1:${port}`) })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /customer-a/ })).toHaveCount(0)
 })

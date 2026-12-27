@@ -19,6 +19,7 @@ import { openSummon, useSummon } from '../summon/store'
 import { nameScore } from '../../lib/name-score'
 import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
+import { behindJump } from '../../lib/endpoint'
 import { EXACT, findable, loose, MAX_ROWS, ranked, sessionScore, tabScore, type Ranked } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
@@ -148,7 +149,7 @@ function Palette(): React.JSX.Element | null {
   // Typed targets connect as typed (no stored credential); say so when a saved session is the same device.
   const saved =
     quick?.ok
-      ? sessions.find((s) => s.host.toLowerCase() === quick.target.host.toLowerCase() && s.port === quick.target.port && (!quick.target.username || s.username === quick.target.username))
+      ? sessions.find((s) => !behindJump(s) && s.protocol === quick.target.protocol && s.host.toLowerCase() === quick.target.host.toLowerCase() && s.port === quick.target.port && (!quick.target.username || s.username === quick.target.username))
       : undefined
   const close = () => {
     fadeOutCopy(document.querySelector('[data-command-surface]'))

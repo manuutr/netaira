@@ -1,6 +1,6 @@
 import { defaultFilter } from 'cmdk'
 import type { Session } from '@shared/types'
-import { pointsAt } from './endpoint'
+import { behindJump, pointsAt } from './endpoint'
 import { endpoint, parseQuickConnect } from './quickconnect'
 import { fold, nameScore } from './name-score'
 
@@ -31,7 +31,7 @@ export const findable = (s: Session | undefined, title?: string): Findable => ({
   names: [...new Set([title, s?.name])].filter((x): x is string => !!x),
   hosts: s ? [...new Set([s.host, `${s.username}@${s.host}`, endpoint(s), endpoint({ ...s, username: '' })])] : [],
   rest: s ? [s.platform, s.protocol, ...(s.tags ?? [])] : [],
-  jump: !!s?.options?.ssh?.jump?.length
+  jump: !!s && behindJump(s)
 })
 
 /** Every word typed is a whole word, one at least in the name: at least this. */
