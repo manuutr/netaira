@@ -129,6 +129,15 @@ describe.skipIf(process.platform === 'win32')('connecting with a 1Password profi
     const ask = (c as unknown as { answerAsk: (m: unknown) => Promise<unknown> }).answerAsk.bind(c)
     expect(await ask({ t: 'ask', id: 1, tabId: 't', q: { kind: 'auth' } })).toMatchObject({ auth: { password: VALUE, transient: true }, jump: [] })
     expect(runs()).toBe(1)
+    // Edited to another device since it connected: that device's password is not read, nor sent to the old one.
+    const { endpointOf } = await import('../src/shared/endpoint')
+    const at = endpointOf(session({}) as never)
+    tabs.set('old', { tabId: 'old', session: session({ host: '10.9.9.9' }), cols: 80, rows: 24, wc: null, generation: 0, endpoint: at, hops: '' })
+    expect(await ask({ t: 'ask', id: 3, tabId: 'old', q: { kind: 'auth' } })).toEqual({ error: expect.stringMatching(/edited/) })
+    expect(runs()).toBe(1)
+    // The same address through a jump host that moved: refused too.
+    tabs.set('hop', { tabId: 'hop', session: session({}), cols: 80, rows: 24, wc: null, generation: 0, endpoint: at, hops: '10.0.0.250:22', password: 'typed' })
+    expect(await ask({ t: 'ask', id: 4, tabId: 'hop', q: { kind: 'auth' } })).toEqual({ error: expect.stringMatching(/edited/) })
     tabs.set('t2', { tabId: 't2', session: session({}), cols: 80, rows: 24, wc: null, generation: 0, password: 'typed' })
     expect(await ask({ t: 'ask', id: 2, tabId: 't2', q: { kind: 'auth' } })).toMatchObject({ auth: { password: 'typed' } })
     expect(runs()).toBe(1)

@@ -64,9 +64,15 @@ interface OpenTab {
   generation: number
   /** Where it last connected to (shared/endpoint): the session may have been edited since. */
   endpoint?: string
+  /** The jump hosts it went through, by address. */
+  hops?: string
   /** Failed or ended, and not trying again: nothing is left to close. */
   down?: boolean
 }
+
+const EDITED = 'The session was edited since. Open it again to connect to the new address.'
+
+const hopsOf = (spec: Pick<OpenSpec, 'jump'>): string => (spec.jump ?? []).map((j) => `${j.host}:${j.port}`).join(' ')
 
 /** Background connections: how long connecting and reaching an idle prompt may take. */
 const BACKGROUND_CONNECT_MS = 30_000
@@ -252,8 +258,11 @@ export class SessionHostClient implements TabControl {
       case 'auth': {
         // The host dropped a 1Password password after the last attempt: read it again for this one.
         if (!tab) return { error: 'The tab was closed.' }
+        // It reconnects to the address it had: a session edited since may now hold another device's password.
+        if (this.moved(tab)) return { error: EDITED }
         try {
           const spec = await this.spec(tab)
+          if (tab.hops !== undefined && tab.hops !== hopsOf(spec)) return { error: EDITED }
           return { auth: spec.auth, jump: (spec.jump ?? []).map((j) => j.auth) }
         } catch (e) {
           return { error: e instanceof Error ? e.message : 'The credential could not be read.' }
@@ -428,6 +437,7 @@ export class SessionHostClient implements TabControl {
     if (this.tabs.get(tab.tabId) !== tab) throw new Error('This tab was closed.')
     tab.generation = this.generation
     tab.endpoint = endpointOf(spec.session)
+    tab.hops = hopsOf(spec)
     const result = this.rpc<TabInfo>((id) => ({ t: 'open', id, spec }))
     // A background connection has no screen: the host keeps a bounded tail of its output.
     if (!tab.wc) return result
@@ -583,9 +593,14 @@ export class SessionHostClient implements TabControl {
     return { session: this.fresh(t), wc: t.wc }
   }
 
-  /** Tabs shown in a window (not background connections), with their sessions as stored now: the local MCP server's list. */
+  /** Whether the session was edited to point elsewhere since this tab connected: the tab is still on the old device. */
+  private moved(t: OpenTab): boolean {
+    return t.endpoint !== undefined && t.endpoint !== endpointOf(this.fresh(t))
+  }
+
+  /** Tabs shown in a window (not background connections), with their sessions as stored now: the local MCP server's list. Not one on another device than its session. */
   windowTabs(): AgentTab[] {
-    return [...this.tabs.values()].filter((t) => t.wc).map((t) => ({ tabId: t.tabId, session: this.fresh(t) }))
+    return [...this.tabs.values()].filter((t) => t.wc && !this.moved(t)).map((t) => ({ tabId: t.tabId, session: this.fresh(t) }))
   }
 
   /** The session of a background connection (no window), or undefined for window tabs and unknown ids. */
@@ -644,10 +659,8 @@ export class SessionHostClient implements TabControl {
    */
   tabsOf(sessionId: string): AgentTab[] {
     return [...this.tabs.values()]
-      .filter((t) => t.wc && t.session.id === sessionId)
-      .map((t) => ({ t, session: this.fresh(t) }))
-      .filter(({ t, session }) => t.endpoint === undefined || t.endpoint === endpointOf(session))
-      .map(({ t, session }) => ({ tabId: t.tabId, session }))
+      .filter((t) => t.wc && t.session.id === sessionId && !this.moved(t))
+      .map((t) => ({ tabId: t.tabId, session: this.fresh(t) }))
   }
 
   /** Auto-detect: wait until the device is idle at a prompt and report what was observed. Sends nothing. */

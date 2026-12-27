@@ -76,6 +76,16 @@ test('agent access: on with a confirmation, a token copied, an outside agent run
   expect(rows.find((r) => r.command === 'show clock')).toMatchObject({ source: 'mcp', decision: 'executed' })
   expect(rows.find((r) => r.command === 'reload')).toMatchObject({ source: 'mcp' })
 
+  // The session now points to another device: the open tab is not offered as it, nor used by the id given before.
+  await page.evaluate(async () => {
+    const s = (await window.netaira.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!
+    await window.netaira.sessions.save({ ...s, host: '10.9.9.9' })
+  })
+  const after = (await rpc(port, token, 'tools/call', { name: 'list_sessions', arguments: {} })).json.result.content[0].text
+  expect(after).not.toContain(session)
+  const gone = await rpc(port, token, 'tools/call', { name: 'run_show_command', arguments: { session, command: 'show clock', reason: 'e2e' } })
+  expect(gone.json.result.isError).toBe(true)
+
   // Off again: nothing listens.
   await page.evaluate(() => window.netaira.settings.update({ mcpServer: false }))
   await expect(page.getByTestId('mcp-status')).toHaveCount(0)
