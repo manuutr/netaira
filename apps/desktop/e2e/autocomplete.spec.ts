@@ -281,13 +281,17 @@ test('Tab and ? pressed before the line is echoed still teach the hints the word
 test('a slow console link, one character at a time: the words go to the point that was asked', async ({ hop }) => {
   const { page } = hop
   const open = new Set<Socket>()
+  /** How many more characters the link lets through. */
+  let room = Infinity
   const port = await page.evaluate(async () => (await window.netaira.sessions.list()).sessions.find((s) => s.protocol === 'telnet')!.port)
   const slow = createServer((c) => {
     const d = dial(port, '127.0.0.1')
     let out = Buffer.alloc(0)
     const drip = setInterval(() => {
-      if (out.length) c.write(out.subarray(0, 6))
-      out = out.subarray(6)
+      const n = Math.min(6, room, out.length)
+      if (n) c.write(out.subarray(0, n))
+      out = out.subarray(n)
+      room -= n
     }, 6)
     d.on('data', (b) => (out = Buffer.concat([out, b])))
     c.on('data', (b) => setTimeout(() => d.write(b), 80))
@@ -322,6 +326,23 @@ test('a slow console link, one character at a time: the words go to the point th
     await page.keyboard.type('show ip interfa')
     await expect.poll(ghostText(page)).toBe('ce')
     await page.keyboard.type('ce ')
+    await expect(hints).toHaveAttribute('data-source', 'device')
+    // The same with half of the line on screen when `?` is pressed: the half is not the point asked.
+    await page.keyboard.press('Control+C')
+    await echoed(hop.termText, /core-sw1#\s*$/)
+    room = 'show mac a'.length
+    await page.keyboard.type('show mac address-table')
+    for (const key of ['Space', 'Tab']) await page.keyboard.press(key)
+    await echoed(hop.termText, /core-sw1#show mac a$/)
+    await page.keyboard.press('?')
+    await page.waitForTimeout(200)
+    room = Infinity
+    await expect.poll(hop.termText, { timeout: 20_000 }).toMatch(/address-table \?[\s\S]*core-sw1#show mac address-table\s*$/)
+    await page.keyboard.press('Control+C')
+    await echoed(hop.termText, /core-sw1#\s*$/)
+    await page.keyboard.type('show mac address-tab')
+    await expect.poll(ghostText(page)).toBe('le')
+    await page.keyboard.type('le ')
     await expect(hints).toHaveAttribute('data-source', 'device')
   } finally {
     for (const s of open) s.destroy()
