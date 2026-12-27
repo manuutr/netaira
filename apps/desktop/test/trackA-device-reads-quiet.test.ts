@@ -44,6 +44,7 @@ describe('device-panel reads on a simulated switch', () => {
   })
 
   /** The simulated host with every exec and note recorded per tab, and the session's credential set as asked. */
+  let moved = ''
   const setup = async (credential: boolean, promptOf?: (tabId: string, real: Awaited<ReturnType<TabControl['prompt']>>) => Awaited<ReturnType<TabControl['prompt']>>) => {
     const s = host.sessions.find((x) => x.name === 'core-sw1')!
     s.credentialId = credential ? 'cred-1' : null
@@ -51,7 +52,7 @@ describe('device-panel reads on a simulated switch', () => {
     const execs: { tabId: string; command: string; fold?: string }[] = []
     const notes: { tabId: string; text: string }[] = []
     const term: TabControl = {
-      get: (id) => host.get(id),
+      get: (id) => { const t = host.get(id); return t && id === moved ? { ...t, moved: true } : t },
       exec: (tab: AgentTab, command, kind, o: ExecOpts) => {
         execs.push({ tabId: tab.tabId, command, ...(o.fold ? { fold: o.fold } : {}) })
         return host.exec(tab, command, kind, o)
@@ -94,6 +95,20 @@ describe('device-panel reads on a simulated switch', () => {
     // Still guarded and on record, saying where it ran.
     expect(audit.list().every((r) => r.source === 'neighbors' && r.kind === 'read' && r.decision === 'executed' && /background connection/.test(r.reason))).toBe(true)
     host.close(tabId)
+  })
+
+  it('a tab on the address from before an edit: read on the tab, though the session could sign in by itself and the hostname matches', async () => {
+    const { tabId, reads, execs, opened } = await setup(true)
+    moved = tabId
+    try {
+      expect((await reads.neighbors(tabId)).links.length).toBeGreaterThan(0)
+      expect(opened).toEqual([])
+      expect(execs.length).toBeGreaterThan(0)
+      expect(execs.every((e) => e.tabId === tabId && e.fold === 'read')).toBe(true)
+    } finally {
+      moved = ''
+      host.close(tabId)
+    }
   })
 
   it('a session that needs a typed sign-in: reads on the tab, folded, and one line for the batch', async () => {

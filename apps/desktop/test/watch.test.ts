@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { WatchEvent } from '@shared/device-reads'
+import { WATCH_IN_TAB, type WatchEvent } from '@shared/device-reads'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
 import { GuardedRunner } from '../src/main/productivity/runner'
@@ -43,7 +43,7 @@ describe('watch a show command', () => {
     try {
       const opened = host.opened.length
       const req = { tabId, command: 'show interfaces status', intervalSec: 5 }
-      await expect(watch.start(req, owner)).rejects.toThrow(/would read another device/)
+      await expect(watch.start(req, owner)).rejects.toThrow(WATCH_IN_TAB)
       expect(host.opened.length).toBe(opened)
       expect(await watch.start({ ...req, inTab: true }, owner)).toMatchObject({ background: false })
       await first()

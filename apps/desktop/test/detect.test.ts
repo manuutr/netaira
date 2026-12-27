@@ -131,6 +131,29 @@ describe('re-arming', () => {
     expect(probes).toEqual(['show version'])
   })
 
+  it('saves nothing for a session edited to another device while it was being identified', async () => {
+    const tab = { tabId: 't', session: { id: 's', name: 'x', host: 'h', platform: 'auto' } as Session }
+    const told: { tabId: string; e: PlatformEvent }[] = []
+    let saves = 0
+    let moved = false
+    const d = new PlatformDetector({
+      host: {
+        evidence: async () => ({ atPrompt: true, connected: true, prompt: 'r1#', sshServerVersion: 'SSH-2.0-Cisco-1.25' }),
+        probe: async () => ((moved = true), { status: 'ok', output: 'Cisco IOS XE Software, Version 17.09.04a\nCisco IOS Software [Cupertino], Catalyst L3 Switch Software (CAT9K_IOSXE), Version 17.9.4a', durationMs: 1, bytes: 1 }),
+        notify: (id, _c, e) => told.push({ tabId: id, e: e as PlatformEvent }),
+        tabsOf: () => [{ ...tab, tabId: 'new' }],
+        get: () => ({ ...tab, ...(moved ? { moved } : {}) })
+      },
+      audit: { append: () => {} } as never,
+      settings: () => ({ commandTimeoutMs: 1000, outputCapBytes: 1024 }),
+      save: (s, p) => (saves++, { ...s, platform: p })
+    })
+    expect((await d.detect(tab)).platform).toBe('unknown')
+    expect(saves).toBe(0)
+    // Only this tab hears of it, and it stops saying "detecting".
+    expect(told.map((x) => [x.tabId, x.e.state])).toEqual([['t', 'detecting'], ['t', 'unknown']])
+  })
+
   it('stops watching when the connection drops or the user sets the platform', async () => {
     const tab = { tabId: 't', session: { id: 's', name: 'x', host: 'h', platform: 'auto' } as Session }
     for (const [connected, now] of [[false, tab], [true, { ...tab, session: { ...tab.session, platform: 'eos' } }], [true, undefined]] as const) {

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
 import { Check, ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
-import { hostPath, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
+import { hostPath, WATCH_IN_TAB, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
 import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
 import { Checkbox, Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
@@ -444,7 +444,7 @@ function Watch({ tabId, session }: { tabId: string; session: string }) {
         ) : (
           <Button type="submit" variant="primary" size="sm" disabled disabledReason={starting ? 'Connecting for the first read' : busy ? 'Wait for the current read to finish' : 'Enter a show command to watch'}>{starting ? 'Starting…' : 'Start watching'}</Button>
         )}
-        {error && /background connection/.test(error) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
+        {error && error.includes(WATCH_IN_TAB) && <Button size="sm" disabled={!canStart} onClick={() => start(true)}>Watch in this tab</Button>}
       </div>
       <Status tabId={tabId} />
     </form>

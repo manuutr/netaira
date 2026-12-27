@@ -111,6 +111,11 @@ export class PlatformDetector {
   }
 
   private finish(tab: AgentTab, fp: Fingerprint, why: string): Fingerprint {
+    // Edited to another device meanwhile: what this one is must not be saved for that one.
+    if (this.d.host.get(tab.tabId)?.moved) {
+      this.d.host.notify(tab.tabId, 'term:platform', { state: 'unknown', reason: 'the session was edited since this tab connected', tabId: tab.tabId, sessionId: tab.session.id } satisfies PlatformEvent)
+      return { ...fp, platform: 'unknown' }
+    }
     if (fp.platform === 'unknown') {
       this.emit(tab, { state: 'unknown', reason: why })
       return fp

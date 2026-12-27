@@ -576,6 +576,9 @@ export interface MultiCheckApi {
 
 // ------------------------------------------------------------------ watch
 
+/** Ends every refusal that watching in the tab gets around: the panel offers that when it sees it. */
+export const WATCH_IN_TAB = 'You can watch in this tab instead.'
+
 export interface WatchStart {
   tabId: string
   command: string

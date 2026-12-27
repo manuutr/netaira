@@ -11,7 +11,7 @@
 - **Edit session…** in the palette edits the session in front.
 - The bar above a lost connection fits the narrowest pane: its buttons stay in view and the countdown keeps its seconds.
 - After a session is edited, everything about its still-open tab names the device it is on: the status bar, the audit log, and what Aira is told. Aira no longer asks the new address's FortiOS or PAN-OS API from it, and workspace chat no longer uses it when only the jump host changed.
-- A background watch is no longer started from such a tab, which would read the new device, and a tab opened on a Production device stays read-only when the edit takes the tag off.
+- The device panel reads such a tab's own device: a watch or a check no longer opens a second connection to the new address. A tab opened on a Production device stays read-only when the edit takes the tag off.
 - An edited session's row in the sidebar no longer looks connected through the tab still on its old address.
 - A session behind a jump host says so beside its address (`10.0.0.1:22 via bastion`) in the palette, Go to session and an empty pane.
 - Right after leaving a zoom, what you type goes where you moved to (a divider, another pane, the sidebar search), never to the device you left.
