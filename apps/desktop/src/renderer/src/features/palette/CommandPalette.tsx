@@ -9,11 +9,11 @@ import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
 import { focusOrOpen, quickConnect } from '../../lib/connect'
-import { parseQuickConnect } from '../../lib/quickconnect'
+import { asAddress, parseQuickConnect } from '../../lib/quickconnect'
 import { runNow, allActions, inPalette, keysOf, titleOf, useActionsVersion, useKeymap, CATEGORY_ORDER } from '../../lib/actions'
 import { parsePalette, PLACEHOLDER, PREFIXES, takePaletteStart } from '../../lib/palette-mode'
 import { describeTarget } from './QuickConnect'
-import { useUi } from '../../store'
+import { sessionById, useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
 import { nameScore } from '../../lib/name-score'
@@ -111,7 +111,7 @@ export function CommandPalette(): React.JSX.Element | null {
 }
 
 function Palette(): React.JSX.Element | null {
-  const { paletteOpen, sessions, tabs, folders } = useUi()
+  const { paletteOpen, sessions, quick: unsaved, tabs, folders } = useUi()
   const overrides = useKeymap((s) => s.overrides)
   useActionsVersion()
   const [search, setSearch] = useState('')
@@ -196,7 +196,7 @@ function Palette(): React.JSX.Element | null {
   }
   const wanted = picked ? search : parsePalette(search).query
   const tabRows: Ranked<Row>[] = tabs.map((t) => {
-    const s = sessions.find((x) => x.id === t.sessionId)
+    const s = sessionById({ sessions, quick: unsaved }, t.sessionId)
     return { score: sessionScore(wanted, findable(s, t.title), 'tab '), row: (
       <Item key={t.tabId} value={`tab ${t.tabId}`} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
         {t.title} <span className="ml-1 text-xs text-fg-subtle">Open</span>
@@ -227,7 +227,9 @@ function Palette(): React.JSX.Element | null {
   }
 
   // A typed target goes first, so Enter connects; a saved session of exactly that name goes before it.
-  const exact = [...tabs.map((t) => t.title), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1)
+  // So does the connection it already opened: a pasted "ssh admin@10.0.0.1" goes there, not to a second one.
+  const target = quick?.ok && asAddress(typed) !== typed ? quick.target.label : wanted
+  const exact = [...tabs.flatMap((t) => [t.title, sessionById({ sessions, quick: unsaved }, t.sessionId)?.name ?? '']), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1 || nameScore(n, target) === 1)
   const quickRow = show.quick && quick && (
     <Command.Group heading="Quick connect" data-offer="" className={group}>
       {quick.ok ? (

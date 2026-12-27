@@ -33,3 +33,33 @@ test('a failed quick connect gives the reason; Enter tries again, editing starts
   await box.press('Enter')
   await expect(dlg.locator('#quick-failed')).toBeVisible()
 })
+
+test('a pasted ssh command goes to the unsaved connection it already opened, not to a second one', async ({ hop }) => {
+  const { page } = hop
+  // A port nothing listens on: the tab stays, which is all this needs.
+  const srv: Server = createServer().listen(0, '127.0.0.1')
+  await new Promise((r) => srv.once('listening', r))
+  const { port } = srv.address() as { port: number }
+  await new Promise((r) => srv.close(r))
+  const palette = page.getByRole('combobox', { name: 'Command palette' })
+  const first = page.getByRole('dialog').locator('[cmdk-item][data-selected=true]')
+  const command = `ssh -p ${port} admin@127.0.0.1`
+  await page.keyboard.press(`${MOD}+K`)
+  await palette.fill(command)
+  await expect(first).toHaveText(/^Connect to /)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.xterm')).toHaveCount(1)
+  await expect(palette).toHaveCount(0)
+
+  await page.keyboard.press(`${MOD}+K`)
+  await palette.fill(command)
+  await expect(first).toHaveText(/Open$/)
+  // Another port is another device.
+  await palette.fill(`ssh -p ${port === 65535 ? 1024 : port + 1} admin@127.0.0.1`)
+  await expect(first).toHaveText(/^Connect to /)
+  await palette.fill(command)
+  await expect(first).toHaveText(/Open$/)
+  await page.keyboard.press('Enter')
+  await expect(palette).toHaveCount(0)
+  await expect(page.locator('.xterm')).toHaveCount(1)
+})
