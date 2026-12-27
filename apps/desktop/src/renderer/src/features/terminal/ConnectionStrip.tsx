@@ -116,7 +116,7 @@ function EditedChip({ tab, session }: { tab: Tab; session: Session }) {
   const hint = `This tab still uses ${old.from}. ${session.name} is now ${old.to}. Open it there`
   return <Tooltip label={hint} side="bottom">
     <button type="button" data-edited-since aria-label={`${words}: ${hint}`} onClick={() => openSession(session)}
-      className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40 transition-colors duration-[var(--dur-fast)] hover:bg-hover">
+      className="inline-flex h-4 shrink-0 items-center rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40 transition-colors @max-[420px]/strip:h-5 @max-[420px]/strip:px-1.5 duration-[var(--dur-fast)] hover:bg-hover">
       {/* Below 420 px the words push the buttons out: an icon, same name and tooltip. */}
       <History aria-hidden className="hidden size-3 @max-[420px]/strip:block" />
       <span className="@max-[420px]/strip:hidden">{words}</span>
@@ -228,9 +228,9 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       {/* One key for the whole outage (countdown and attempts alike): its words change in place
           instead of blanking and fading back at each tick of the reconnect loop. */}
       <span key={reconnecting ? 'reconnecting' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
-        <strong data-retry={retry !== null || undefined} className="shrink-0 whitespace-nowrap font-medium text-fg">{headline}</strong>
+        <strong data-retry={retry !== null || undefined} className="min-w-0 truncate font-medium text-fg">{headline}</strong>
         {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
-        {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
+        {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 flex-1 basis-0 truncate">{detail}</span></Tooltip>}
       </span>
       {/* Reconnect goes to the address it had. */}
       {session && <EditedChip tab={tab} session={session} />}
