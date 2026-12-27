@@ -56,9 +56,9 @@ export function AlertJump({ tab }: { tab: Tab }) {
 /** A strip action: its words in a wide strip, its icon (with the same name and a tooltip) below 500 px. */
 function StripAction({ label, icon, onClick, children }: { label: string; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
   return <>
-    <Button size="sm" variant="ghost" className="shrink-0 @max-[500px]/strip:hidden" onClick={onClick}>{children}</Button>
+    <Button size="sm" variant="ghost" className="shrink-0 @max-[560px]/strip:hidden" onClick={onClick}>{children}</Button>
     <Tooltip label={label}>
-      <button type="button" aria-label={label} className="hidden size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg active:bg-active @max-[500px]/strip:flex" onClick={onClick}>{icon}</button>
+      <button type="button" aria-label={label} className="hidden size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg active:bg-active @max-[560px]/strip:flex" onClick={onClick}>{icon}</button>
     </Tooltip>
   </>
 }
@@ -146,7 +146,7 @@ export function DecideBy({ tabId }: { tabId: string }) {
     <button type="button" data-decide-by data-tone={tone} aria-label={`Decide by ${at}. ${hint} Change or clear the window`} onClick={() => useChangeWindow.getState().edit(tabId)}
       className={cn('inline-flex h-4 shrink-0 items-center gap-1 rounded-sm px-1 text-2xs font-medium leading-4 transition-colors duration-[var(--dur-fast)]', uiNum,
         tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'warn' ? 'bg-warn-soft text-warn-ink' : 'text-fg-muted hover:bg-hover hover:text-fg')}>
-      <Clock aria-hidden className="size-3" />
+      <Clock aria-hidden className="size-3 @max-[260px]/strip:hidden" />
       <span className="@max-[420px]/strip:hidden">Decide by</span> {at}
     </button>
   </Tooltip>
@@ -220,7 +220,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const indicator = retry !== null
     ? <svg aria-hidden data-retry-ring width="14" height="14" viewBox="0 0 16 16" className="-mx-0.5 shrink-0"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>
     : <StatusDot state={tab.state} />
-  const headline = retry !== null ? `Reconnecting in ${retry}s` : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : steps.length && !wasConnected(steps) ? 'Could not connect' : 'Disconnected'
+  // Cut at its end in a narrow pane, the countdown would lose its seconds first: fewer words there.
+  const headline = retry !== null ? <><span className="hidden @max-[420px]/strip:inline">Retry</span><span className="@max-[420px]/strip:hidden">Reconnecting</span> in {retry}s</> : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : steps.length && !wasConnected(steps) ? 'Could not connect' : 'Disconnected'
   return <>
   <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     {indicator}
@@ -238,9 +239,10 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       <DecideBy tabId={tab.tabId} />
       {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
       {!gaveUp && <>
-        {/* P2-16: below 500 px of strip the three actions fold to icons (same names, tooltips), so the headline keeps its room. */}
+        {/* P2-16: below 560 px of strip the three actions fold to icons (same names, tooltips), so the headline keeps its room. */}
         <StripAction label="Reconnect" icon={<RotateCw aria-hidden className="size-3.5" />} onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</StripAction>
-        {session && !session.ephemeral && <StripAction label="Edit session" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</StripAction>}
+        {/* The narrowest pane keeps Reconnect and Close; the session's own menu has Edit. */}
+        {session && !session.ephemeral && <span className="contents @max-[230px]/strip:hidden"><StripAction label="Edit session" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</StripAction></span>}
         <StripAction label="Close" icon={<X aria-hidden className="size-3.5" />} onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</StripAction>
       </>}
     </> : <>
