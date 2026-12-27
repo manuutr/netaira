@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quickMatches } from '../src/renderer/src/lib/quickconnect'
 import { nameScore } from '../src/renderer/src/lib/name-score'
-import { findable, loose, NAMED, ranked, sessionScore, wordsScore } from '../src/renderer/src/lib/session-rank'
+import { findable, loose, NAMED, ranked, sessionScore, sessionsForWords, wordsScore } from '../src/renderer/src/lib/session-rank'
 
 const session = (name: string, host = '192.0.2.7') => ({ id: 'sw1sw1', name, host, port: 22, username: 'admin', protocol: 'ssh', platform: 'iosxe', tags: ['campus'] }) as unknown as NonNullable<Parameters<typeof findable>[0]>
 const best = (q: string, names: string[]) => [...names].sort((a, b) => nameScore(b, q) - nameScore(a, q))
@@ -91,6 +91,14 @@ describe('finding a session by name', () => {
     expect(wordsScore('lima vlan 1', ['vlan 1 Lima'])).toBeGreaterThan(nameScore('Lima vlan 100', 'lima vlan 1'))
     expect(wordsScore('lima vlan 1', ['vlan 100 Lima'])).toBe(0)
     expect(wordsScore('sw1', ['sw1 Lima'])).toBe(0)
+  })
+  it('several words for a list with its own ranking: every word whole, else every word somewhere', () => {
+    const list = (q: string, names: string[]) => sessionsForWords(q, names, (n) => findable(session(n)))
+    expect(list('sw1', ['sw1'])).toBeNull()
+    expect(list('lima sw1', ['Lima sw10', 'sw10 Lima', 'core-sw1 Lima', 'sw1 Lima', 'quito'])).toEqual(['sw1 Lima', 'core-sw1 Lima'])
+    expect(list('lima sw1', ['quito', 'Lima sw10', 'sw12 Lima'])).toHaveLength(2)
+    expect(list('sw1 Lima', ['sw1 Lima', 'sw10 Lima'])).toEqual(['sw1 Lima'])
+    expect(list('lima zz', ['Lima sw10'])).toEqual([])
   })
   it('a renamed tab is found by its session name too', () => {
     expect(sessionScore('stack-1', findable(session('stack-1'), 'uplink work'))).toBe(1)

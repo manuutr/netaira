@@ -95,6 +95,23 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
   return loose(verb + f.names.join(' '), others.join(' '), f.rest) * (0.45 + host / 20)
 }
 
+/**
+ * The sessions for several words in any order, for a list with its own ranking (the glass field), best
+ * first. When some have every word whole ("sw1 Lima" for "lima sw1") only those are listed: that list
+ * would put "Lima sw10", which only begins with them, above. Null for a single word: the list's own rule.
+ */
+export function sessionsForWords<T>(typed: string, rows: readonly T[], find: (row: T) => Findable): T[] | null {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length < 2) return null
+  const has = (f: Findable): boolean => {
+    const all = [...f.names, ...f.hosts, ...f.rest].join('\n').toLowerCase()
+    return words.every((w) => all.includes(w))
+  }
+  const found = ranked(rows.map((row) => ({ row, f: find(row) })).filter(({ f }) => has(f)).map(({ row, f }) => ({ row, score: sessionScore(typed, f) })))
+  const sure = found.filter((r) => r.score >= 0.95)
+  return (sure.length ? sure : found).map((r) => r.row)
+}
+
 export interface Ranked<T> {
   score: number
   row: T
