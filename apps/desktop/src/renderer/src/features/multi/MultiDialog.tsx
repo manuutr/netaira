@@ -147,10 +147,17 @@ export function TargetPicker({ picked, onPick }: { picked: Required<TargetSpec>;
   )
 }
 
-function Compose(): React.JSX.Element {
+function Compose({ fresh }: { fresh: React.RefObject<boolean> }): React.JSX.Element {
   const { mode, command, perPlatform, concurrency, picked, resolved, info } = useMulti()
   const input = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => input.current?.focus(), [mode])
+  // The last command comes back selected, so that typing replaces it: a new one was added to its end.
+  // Only on opening (coming Back from the preview is for editing it), and together with the focus: a
+  // frame later it took what was typed in between.
+  useEffect(() => {
+    input.current?.focus()
+    if (fresh.current) input.current?.select()
+    fresh.current = false
+  }, [mode, fresh])
   const [refused, setRefused] = useState('')
   // Resolve the picked groups to devices (in main) whenever the picks change. A refusal (too many devices)
   // stays on screen until the picks change, and the devices of the last picks go.
@@ -665,16 +672,12 @@ export function MultiDialog(): React.JSX.Element {
   // The preview takes the place of what had the focus. When all it sends is read-only, the next key is
   // on Run; configuration never gets that: its tick and button are walked to.
   const runButton = useRef<HTMLButtonElement>(null)
-  // The last command comes back selected, so that typing replaces it: a new one was added to its end.
-  // Only on opening; coming Back from the preview is for editing it.
+  /** Opened, and the command not shown yet (Compose). */
+  const fresh = useRef(true)
   useEffect(() => {
-    if (!open) return
-    const id = requestAnimationFrame(() => {
-      const box = document.activeElement
-      if (box instanceof HTMLTextAreaElement && box.closest('[data-testid=multi-dialog]')) box.select()
-    })
-    return () => cancelAnimationFrame(id)
-  }, [open])
+    if (!open) fresh.current = true
+    else if (step !== 'compose') fresh.current = false
+  }, [open, step])
   const readsOnly = step === 'preview' && !busy && !!preview?.counts.read && !preview.counts.config && !preview.needsConfirm
   useEffect(() => {
     if (readsOnly) runButton.current?.focus()
@@ -757,7 +760,7 @@ export function MultiDialog(): React.JSX.Element {
           e.stopPropagation()
           if (!busy && command.trim() && runnable) void doPreview()
         }}>
-        {step === 'compose' && <Compose />}
+        {step === 'compose' && <Compose fresh={fresh} />}
         {step === 'preview' && preview && <PreviewTable confirm={confirm} setConfirm={setConfirm} />}
         {step === 'results' && <Results />}
       </div>

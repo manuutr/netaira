@@ -999,7 +999,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const now = document.activeElement
       const movedToDivider = now !== before && now?.getAttribute('role') === 'separator'
       const inDialog = !!now?.closest('[role=dialog]:not([data-state=closed]):not([data-ending-style]), [role=alertdialog]:not([data-state=closed])')
-      if (focused && !movedToDivider && !inDialog) termRef.current?.focus()
+      // Find was opened before the frame came (a busy machine): the rest of the word, and its Escape, are its own.
+      const inFind = !!now?.matches('[data-find-field]')
+      if (focused && !movedToDivider && !inDialog && !inFind) termRef.current?.focus()
     })
   }, [active, focused])
 
