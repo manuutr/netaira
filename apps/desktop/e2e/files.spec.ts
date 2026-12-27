@@ -4,7 +4,7 @@ import { createServer, connect as netConnect, type Server } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { deviceFs, makeEosDevice, makeIosDevice, resolvePath, startSim, type RunningSim } from '../../../packages/simulator/src/index.ts'
-import { expect, showSessions, stubDialogs, test, type Netaira } from './fixtures'
+import { expect, showSessions, sizeWindow, stubDialogs, test, type Netaira } from './fixtures'
 
 // Own simulators on port 0 (never the user's 2201/2202/2301/2302): EOS with SFTP, direct-tcpip and
 // remote forwarding; IOS with SCP only (no SFTP subsystem), like a real `ip scp server enable` box.
@@ -389,4 +389,149 @@ test('Files can open automatically on an SSH connection while the terminal keeps
   await expect(hop.page.locator('.xterm-helper-textarea').first()).toBeFocused()
   await hop.page.getByRole('button', { name: 'Browse remote files' }).click()
   await expect(hop.page.getByRole('region', { name: 'Files' })).toBeHidden()
+})
+
+test('SCP device: the copy buttons are in view, also after the window got smaller', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1687, 933)
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  const panel = page.getByRole('region', { name: 'Files' })
+  const copy = panel.getByRole('button', { name: 'Choose file and copy…' })
+  await expect(copy).toBeInViewport({ ratio: 1 })
+  await sizeWindow(app, page, 1373, 811)
+  await expect(copy).toBeInViewport({ ratio: 1 })
+  await expect(panel.getByRole('button', { name: 'Download', exact: true })).toBeInViewport({ ratio: 1 })
+  // Much smaller: Files keeps its height, the terminal gives way.
+  await sizeWindow(app, page, 1009, 667)
+  await expect(copy).toBeInViewport({ ratio: 1 })
+})
+
+test('the Files panel keeps the height chosen for it when the window changes', async ({ hop }) => {
+  const { app, page } = hop
+  const height = () => page.locator('#files').evaluate((e) => Math.round(e.getBoundingClientRect().height))
+  const near = (want: number) => expect.poll(async () => Math.abs((await height()) - want)).toBeLessThanOrEqual(3)
+  const saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('hopline.panelSizes') ?? '{}') as Record<string, number>).files)
+  await sizeWindow(app, page, 1400, 1000)
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await near(300)
+  const b = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(b.x + 200, b.y)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 200, b.y - 200, { steps: 6 })
+  await page.mouse.up()
+  await near(500)
+  // A small window leaves less; the terminal keeps its least, and the chosen height stays saved.
+  await sizeWindow(app, page, 1400, 600)
+  await expect.poll(height).toBeLessThan(400)
+  expect(Math.abs((await saved())! - 500)).toBeLessThanOrEqual(3)
+  await sizeWindow(app, page, 1400, 1000)
+  await near(500)
+  // A key with no room to move into is not a choice either.
+  await sizeWindow(app, page, 1400, 600)
+  await expect.poll(height).toBeLessThan(400)
+  await page.getByRole('separator', { name: 'Resize files panel' }).press('ArrowUp')
+  await page.waitForTimeout(100)
+  await sizeWindow(app, page, 1400, 1000)
+  await near(500)
+  // Dragged closed, it opens again as it was.
+  const c = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(c.x + 200, c.y)
+  await page.mouse.down()
+  await page.mouse.move(c.x + 200, c.y + 490, { steps: 12 })
+  await page.mouse.up()
+  await expect.poll(height).toBe(0)
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await near(500)
+  // Closed and out again in one drag: open, with its content, at the height where it was let go.
+  const d = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(d.x + 200, d.y)
+  await page.mouse.down()
+  await page.mouse.move(d.x + 200, d.y + 490, { steps: 12 })
+  await expect.poll(height).toBe(0)
+  await page.mouse.move(d.x + 200, d.y + 100, { steps: 12 })
+  await page.mouse.up()
+  await near(400)
+  await expect(page.locator('#files').getByRole('button').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Browse remote files' })).toHaveAttribute('aria-pressed', 'true')
+  await expect.poll(async () => Math.abs((await saved())! - 400)).toBeLessThanOrEqual(3)
+  const e = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(e.x + 200, e.y)
+  await page.mouse.down()
+  await page.mouse.move(e.x + 200, e.y - 100, { steps: 6 })
+  await page.mouse.up()
+  await near(500)
+  // Closed and opened again, then a key: that height is remembered too.
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await near(500)
+  await page.getByRole('separator', { name: 'Resize files panel' }).press('Shift+ArrowDown')
+  await near(404)
+  await expect.poll(async () => Math.abs((await saved())! - 404)).toBeLessThanOrEqual(3)
+  // Sized, then closed with Enter before the next frame or just after it: it opens again at the new height.
+  for (const [frames, key, next] of [[0, 'ArrowUp', 500], [1, 'ArrowDown', 404]] as const) {
+    await page.evaluate(async ({ frames, key }) => {
+      const sep = document.querySelector<HTMLElement>('[aria-label="Resize files panel"]')!
+      const press = (key: string, shiftKey: boolean) => sep.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey, bubbles: true, cancelable: true }))
+      press(key, true)
+      await new Promise((r) => (frames ? requestAnimationFrame(r) : setTimeout(r)))
+      press('Enter', false)
+    }, { frames, key })
+    await expect.poll(height).toBe(0)
+    await page.getByRole('button', { name: 'Browse remote files' }).click()
+    await near(next)
+  }
+  // A key in the first frames after the window changed still counts. It moves from the height of that
+  // moment, which the window's change has shifted a little.
+  for (const [frames, now, next] of [[0, 960, 500], [1, 1000, 404], [2, 960, 500], [3, 1000, 404]] as const) {
+    await page.evaluate(({ frames, key }) => {
+      const sep = document.querySelector<HTMLElement>('[aria-label="Resize files panel"]')!
+      sep.focus()
+      window.addEventListener('resize', async () => {
+        for (let i = 0; i < frames; i++) await new Promise((r) => requestAnimationFrame(r))
+        sep.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true, cancelable: true }))
+      }, { once: true })
+    }, { frames, key: frames % 2 ? 'ArrowDown' : 'ArrowUp' })
+    await sizeWindow(app, page, 1400, now)
+    await page.waitForTimeout(300)
+    expect(Math.abs((await height()) - next)).toBeLessThanOrEqual(45)
+    expect(Math.abs((await saved())! - (await height()))).toBeLessThanOrEqual(1)
+  }
+  await page.evaluate(() => { localStorage.removeItem('hopline.panelSizes'); window.dispatchEvent(new Event('netaira:panel-sizes-reset')) })
+  await near(300)
+})
+
+test('closed, the Files panel never leaves an empty strip: closed in the middle of a drag, or by a very short window', async ({ hop }) => {
+  const { app, page } = hop
+  const height = () => page.locator('#files').evaluate((e) => Math.round(e.getBoundingClientRect().height))
+  const button = page.getByRole('button', { name: 'Browse remote files' })
+  await sizeWindow(app, page, 1400, 1000)
+  await hop.connect('core-sw1')
+  await button.click()
+  await expect.poll(height).toBeGreaterThan(290)
+
+  const b = (await page.getByRole('separator', { name: 'Resize files panel' }).boundingBox())!
+  await page.mouse.move(b.x + 200, b.y)
+  await page.mouse.down()
+  await page.mouse.move(b.x + 200, b.y - 60, { steps: 4 })
+  await button.evaluate((e) => (e as HTMLElement).click())
+  await expect.poll(height).toBe(0)
+  await page.mouse.move(b.x + 200, b.y - 140, { steps: 6 })
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  expect(await height()).toBe(0)
+  await expect(button).toHaveAttribute('aria-pressed', 'false')
+
+  await button.click()
+  await expect.poll(height).toBeGreaterThan(290)
+  await sizeWindow(app, page, 1400, 300)
+  await page.waitForTimeout(300)
+  await sizeWindow(app, page, 1400, 1000)
+  await page.waitForTimeout(300)
+  const open = (await button.getAttribute('aria-pressed')) === 'true'
+  expect((await height()) > 0).toBe(open)
+  if (!open) await button.click()
+  await expect.poll(height).toBeGreaterThan(290)
+  await expect(page.locator('#files').getByRole('button').first()).toBeVisible()
 })

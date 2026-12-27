@@ -255,6 +255,44 @@ test('a dropped connection wins the row over a waiting approval (C08, round 5)',
   await expect(page.getByText(/needs you/)).toBeVisible()
 })
 
+test('proposal: typing after a list or dialog closes never approves, also when Approve had the keyboard', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: change('E2E-NOT-TYPED') }] }, { text: 'Not applied.' })
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled({ timeout: 20_000 })
+  const dialog = page.getByRole('dialog')
+  for (const [open, wait] of [['K', 0], ['P', 0], ['O', 0], ['Alt+F', 0], [',', 0], ['K', 400], ['P', 400], [',', 400]] as const) {
+    await approve.focus()
+    await page.keyboard.press(`${MOD}+${open}`)
+    await expect(dialog).toBeVisible()
+    await page.waitForTimeout(300)
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(wait)
+    await page.keyboard.type(' x')
+    await page.waitForTimeout(400)
+    await expect(approve, `${open} ${wait}`).toBeVisible()
+    await expect(approve, `${open} ${wait}`).not.toBeFocused()
+    await expect(dialog).toHaveCount(0)
+  }
+  // The menu bar (Windows, Linux), by Esc and by a second Alt; and a menu opened from it.
+  if (process.platform !== 'darwin')
+    for (const keys of [['Alt', 'Escape'], ['Alt', 'Alt'], ['Alt', 'Enter', 'Escape', 'Escape']]) {
+      await approve.focus()
+      for (const k of keys) await page.keyboard.press(k)
+      await page.waitForTimeout(300)
+      await page.keyboard.type(' x')
+      await page.waitForTimeout(300)
+      await expect(approve, keys.join()).toBeVisible()
+      await expect(approve, keys.join()).not.toBeFocused()
+    }
+  expect((await audit(page)).filter((r) => r.kind === 'config')).toHaveLength(0)
+  expect(await hop.termText()).not.toMatch(/E2E-NOT-TYPED/)
+})
+
 test('proposal: a line copied from recent device output is flagged', async ({ hop }) => {
   const { page } = hop
   // The device carries a planted description; the model "relays" it into a proposal.
@@ -274,8 +312,12 @@ test('proposal: a line copied from recent device output is flagged', async ({ ho
   const flag = card.getByTestId('copied-flag')
   await expect(flag.first()).toBeVisible()
   // The explanation is the themed tooltip (no native title as well).
-  await flag.first().hover()
-  await expect(page.getByRole('tooltip')).toContainText(/show interfaces description/)
+  // "Before and after" loads above it and moves it from under the pointer: point at it again.
+  await expect(async () => {
+    await page.mouse.move(0, 0)
+    await flag.first().hover()
+    await expect(page.getByRole('tooltip')).toContainText(/show interfaces description/, { timeout: 2_000 })
+  }).toPass({ timeout: 15_000 })
   await page.mouse.move(0, 0)
   // At 1280x800 the panel is narrow. Every character of the line stays in view: the line wraps
   // inside the well (no sideways scroll), and the flag sits on its own line below it, never over it.

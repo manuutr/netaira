@@ -1,5 +1,5 @@
 /**
- * OKLCH colour maths and the theme generator (Settings → Themes and fonts). Pure: no DOM.
+ * OKLCH colour maths and the theme generator (Settings → Themes & fonts). Pure: no DOM.
  *
  * - Conversions: #hex ↔ linear sRGB ↔ OKLab ↔ OKLCH (Björn Ottosson's OKLab).
  * - Gamut mapping: a colour outside sRGB keeps its lightness and hue and loses chroma (binary

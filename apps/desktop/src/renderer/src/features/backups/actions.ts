@@ -15,15 +15,15 @@ const activeSession = (): { sessionId: string; connected: boolean } | null => {
 export const BACKUP_ACTIONS: { id: string; title: string; keywords: string; when: () => boolean; run: () => void }[] = [
   {
     id: 'backups.takeActive',
-    title: 'Back up this session’s running config',
-    keywords: 'backup config running-config save snapshot',
+    title: 'Back up config',
+    keywords: 'running-config save snapshot now this session',
     when: () => !!activeSession()?.connected,
     run: () => void backupNow([activeSession()!.sessionId])
   },
   {
     id: 'backups.open',
-    title: 'Config backups and diff…',
-    keywords: 'backup config history diff compare versions',
+    title: 'Config backups…',
+    keywords: 'history and diff compare versions running-config',
     when: () => true,
     run: () => openBackups(activeSession()?.sessionId ?? undefined)
   },

@@ -30,6 +30,9 @@ export interface AutocompleteHost {
 const HINT_ROWS = 6
 const LAT_KEEP = 400
 
+/** How far above the prompt the line that ends in `?` is looked for. */
+const HELP_ROWS = 1000
+
 export class TermAutocomplete {
   private mode: ModeId | null = null
 
@@ -106,13 +109,14 @@ export class TermAutocomplete {
 
   /** The user sent `data` (after the caller's line tracking ran); `before` is the line before it. */
   sent(data: string, before: string | null): void {
+    this.help.sent(data)
     this.lastKey = performance.now()
-    if (data === '\r' && before !== null) this.harvest.ran(before, this.mode, this.shownLine())
+    if (data === '\r' && before !== null) this.harvest.ran(before, this.mode, this.onScreen()?.pending)
     if (data === '?') {
       // The device answers with its own help: learn its words, and keep the hints off it.
-      // After Tab or history recall the local line is unknown: the screen's copy is the device's.
-      const line = before ?? this.shownLine()
-      if (line !== undefined) this.help.asked(line, this.mode)
+      // After Tab or history recall the line is not known here, and the screen may still miss the
+      // last keys: read once the device has answered (settleHelp).
+      this.help.asked(before, this.mode)
       this.helpOnLine = true
       this.helpPrinting = true
     } else this.helpPrinting = false
@@ -135,6 +139,7 @@ export class TermAutocomplete {
 
   /** xterm parsed output: re-read the prompt and the typed text when the screen is current. */
   parsed(): void {
+    if (this.help.waiting) this.settleHelp()
     if (this.lastOutput <= this.lastKey) return this.render()
     const p = this.host.platform()
     const b = this.term.buffer.active
@@ -164,15 +169,31 @@ export class TermAutocomplete {
     this.render()
   }
 
-  /** The typed text after the prompt as the screen shows it, or undefined off a prompt. */
-  private shownLine(): string | undefined {
+  /** The mode and the typed text after the prompt as the screen shows them, or undefined off a prompt. */
+  private onScreen(): { mode: ModeId; pending: string } | undefined {
     const p = this.host.platform()
     const b = this.term.buffer.active
     if (!p || b.type === 'alternate') return undefined
     const row = b.baseY + b.cursorY
     const lines: string[] = []
     for (let i = Math.max(0, row - 2); i <= row; i++) lines.push(b.getLine(i)?.translateToString(true) ?? '')
-    return screenMode(p, lines.join('\n'))?.pending
+    return screenMode(p, lines.join('\n')) ?? undefined
+  }
+
+  /** The device listed its words for a line not known here: the line that ends in `?` above them says it. */
+  private settleHelp(): void {
+    const p = this.host.platform()
+    const now = this.onScreen()
+    if (!p || !now) return
+    const b = this.term.buffer.active
+    const row = b.baseY + b.cursorY
+    for (let i = row - 1; i >= Math.max(0, row - HELP_ROWS); i--) {
+      const text = b.getLine(i)?.translateToString(true).trimEnd()
+      if (!text?.endsWith('?')) continue
+      // The nearest one, or none: the row of an earlier `?` is not the line of this listing.
+      const asked = screenMode(p, text)?.pending
+      return asked ? this.help.settle(asked.slice(0, -1), now) : undefined
+    }
   }
 
   hide(): void {

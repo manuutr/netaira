@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, writeFile, rename } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip as gunzipCb, gzip as gzipCb } from 'node:zlib'
@@ -10,6 +10,9 @@ const gunzip = promisify(gunzipCb)
 
 /** Serialized terminal contents larger than this are trimmed from the top before saving. */
 export const MAX_SCROLLBACK_CHARS = 8 * 1024 * 1024
+
+/** How long the history of a session that is gone is kept. */
+export const PRUNE_AFTER_MS = 30 * 24 * 60 * 60 * 1000
 
 export interface SavedScrollback {
   data: string
@@ -91,6 +94,22 @@ export class ScrollbackStore {
       return typeof v.data === 'string' ? v : null
     } catch {
       return null
+    }
+  }
+
+  /**
+   * Delete what sessions that are gone left behind (sync and "replace" imports used to), and saves a
+   * crash cut short. Only files untouched for 30 days: the database may have been swapped for an
+   * older one, and with the right one back their sessions exist again.
+   */
+  async prune(exists: (sessionId: string) => boolean, now = Date.now()): Promise<void> {
+    for (const name of await readdir(this.dir).catch(() => [])) {
+      const m = /^([\w-]{1,64})\.hsb(\.\d+\.\d+\.tmp)?$/.exec(name)
+      if (!m || (!m[2] && exists(m[1]!))) continue
+      const f = join(this.dir, name)
+      const at = await stat(f).then((s) => s.mtimeMs, () => now)
+      if (now - at < PRUNE_AFTER_MS || (!m[2] && exists(m[1]!))) continue
+      await rm(f, { force: true }).catch(() => undefined)
     }
   }
 

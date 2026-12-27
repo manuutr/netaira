@@ -19,6 +19,7 @@ import { attachRun, isFinal, subscribeMulti, useMulti, type TargetResult } from 
 import { parserSource } from '@netaira/parsers/match'
 import { natural } from '../../lib/natural'
 import { orSay } from '../../lib/report'
+import { DeviceName } from '../sessions/DeviceName'
 
 type Kind = keyof Required<TargetSpec>
 
@@ -52,7 +53,7 @@ function PickRow({ item, on, props }: { item: PickItem; on: boolean; props: Opti
         {on && <CheckMark />}
       </span>
       <span aria-hidden className="shrink-0 text-fg-subtle">{item.icon}</span>
-      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      <DeviceName className="min-w-0 flex-1" name={item.label} />
       {item.hint && <span className="shrink-0 text-2xs text-fg-subtle">{item.hint}</span>}
     </div>
   )
@@ -221,7 +222,7 @@ function Compose(): React.JSX.Element {
           {refused && <p role="alert" className="px-2.5 py-2 text-xs text-warn-ink">{sentence(refused)}</p>}
           {resolved.map((t) => (
             <div key={t.key} className="flex h-7 items-center gap-2 px-2.5 text-xs">
-              <span className={cn('min-w-0 flex-1 truncate', t.excluded ? 'text-fg-subtle line-through' : 'text-fg')}>{t.name}</span>
+              <DeviceName className={cn('min-w-0 flex-1', t.excluded ? 'text-fg-subtle line-through' : 'text-fg')} name={t.name} />
               <PlatformChip>{PLATFORM_SHORT[t.platform]}</PlatformChip>
               {t.excluded ? <span className="max-w-[55%] truncate text-2xs text-warn" title={t.excluded}>{t.excluded}</span> : t.tabId ? <Badge>open tab</Badge> : <Badge tone="neutral"><Cloud className="size-3" />background</Badge>}
             </div>
@@ -273,7 +274,7 @@ function PreviewTable({ confirm, setConfirm }: { confirm: boolean; setConfirm: (
             {preview.rows.map((r) => (
               <tr key={r.target.key} data-target={r.target.name} data-kind={r.kind} className="border-b border-line align-top last:border-0">
                 <td className="px-2.5 py-2">
-                  <div className="truncate text-fg">{r.target.name}</div>
+                  <DeviceName className="text-fg" name={r.target.name} title={r.target.name} />
                   <div className="text-2xs text-fg-subtle">
                     <span className="whitespace-nowrap">{platformLabel(r.target.platform)}</span>
                     {r.target.tabId ? (
@@ -351,7 +352,7 @@ function ResultRow({ name, status, active, props, badge, background, ms: dur }: 
       <span className="flex w-3.5 shrink-0 justify-center">
         <StatusIcon s={status} />
       </span>
-      <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+      <DeviceName className="min-w-0 flex-1" name={name} title={name} />
       {badge}
       {background && (
         <Tooltip label="Background connection">
@@ -597,17 +598,25 @@ export function MultiDialog(): React.JSX.Element {
     dropPreview()
     useMulti.getState().close()
   }
+  /** Which opening of the dialog this is: a preview that arrives after it was closed belongs to none. */
+  const opening = useRef(0)
+  useEffect(() => {
+    opening.current++
+    setBusy(false)
+  }, [open])
   const runnable = resolved.some((t) => !t.excluded)
   const doPreview = async () => {
     if (!command.trim() || !runnable) return
+    const mine = opening.current
     setBusy(true)
     try {
       const p = await window.netaira.multi.preview({ mode, targets: picked, command, ...(mode === 'run' ? { perPlatform } : {}) })
+      if (mine !== opening.current) return void window.netaira.multi.decline(p.previewId).catch(() => {})
       useMulti.setState({ preview: p, step: 'preview' })
     } catch (e) {
       notifyError('Could not preview the run', e)
     } finally {
-      setBusy(false)
+      if (mine === opening.current) setBusy(false)
     }
   }
   const start = async () => {

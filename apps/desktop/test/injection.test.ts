@@ -367,7 +367,7 @@ describe('the AI and fleet panels cannot turn device text into a link or a clipb
       const src = readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1')
       expect(src, f).not.toMatch(/\bhref\s*=|dangerouslySetInnerHTML|innerHTML|navigator\.clipboard|clipboard\.write|openExternal|window\.open\(/)
       // Nor do they pull in the app's clipboard helper or the copyable data table.
-      expect(src, f).not.toMatch(/lib\/clipboard|writeClipboard|\bDataTable\b/)
+      expect(src, f).not.toMatch(/lib\/clipboard|writeClipboard|copyText|\bDataTable\b/)
     }
   })
 })

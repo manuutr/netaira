@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { MOD, allowSoftwareGlass, expect, showSessions, sizeWindow, test, treeRow } from './fixtures'
 
 /** Real inventories have FQDNs: the name is what tells two devices apart, so it gives way last. */
@@ -184,4 +184,58 @@ test('dragging to the edge of a long list scrolls it, and the move can be undone
   await expect.poll(where).toBe('Zurich')
   await page.getByRole('button', { name: 'Undo' }).click()
   await expect.poll(where).toBe(home)
+})
+
+test('names that start the same: what tells them apart stays visible', async ({ hop }) => {
+  const { app, page } = hop
+  await sizeWindow(app, page, 1000, 660)
+  // Two numbers at two sites: they differ in two places.
+  const names = ['001.lima', '001.quito', '002.lima', '002.quito'].map((n) => `scl-dc4-access-stack-${n}.corp.example.net`)
+  await page.evaluate(async (names) => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id: _id, ...rest } = sessions.find((s) => s.name === 'core-sw1')!
+    for (const name of names) await window.netaira.sessions.save({ ...rest, name })
+  }, names)
+  /** The text of the pieces, with "…" for one that is cut and nothing for one that is gone. */
+  const drawn = (row: Locator) =>
+    row.locator('[data-telling]').evaluate((e) => {
+      const box = e.getBoundingClientRect()
+      return [...e.firstElementChild!.children].map((p) => {
+        const r = p.getBoundingClientRect()
+        return r.width < 1 ? '' : r.right > box.right + 1 ? '!' : p.scrollWidth > p.clientWidth + 1 ? '…' : p.textContent
+      }).join('')
+    })
+  for (const px of [200, 230, 280]) {
+    await sidebarWidth(page, px)
+    await page.reload()
+    await showSessions(page)
+    const seen: string[] = []
+    for (const name of names) seen.push(await drawn(treeRow(page, name)))
+    for (const [i, n] of ['001', '001', '002', '002'].entries()) {
+      expect(seen[i], `${px} px`).toContain(n)
+      expect(seen[i], `${px} px`).toContain(i % 2 ? '.quito' : '.lima')
+    }
+  }
+  await treeRow(page, names[2]!).dblclick()
+  const tab = page.locator('#sidebar').getByRole('tab', { name: names[2]! })
+  await expect(tab).toBeVisible()
+  expect(await drawn(tab)).toContain('-002.lima')
+  // A cut always shows its "…": "Switch 10" must not read as "Switch 1".
+  await page.evaluate(async () => {
+    const { sessions } = await window.netaira.sessions.list()
+    const { id: _id, ...rest } = sessions.find((s) => s.name === 'core-sw1')!
+    for (const what of ['Core Switch 1', 'Core Switch 2', 'Core Switch 10', 'Core Router 1', 'Dist Switch 1']) await window.netaira.sessions.save({ ...rest, name: `Santiago ${what}` })
+  })
+  await sidebarWidth(page, 180)
+  await page.reload()
+  await showSessions(page)
+  for (const n of [1, 2, 10]) {
+    const clipped = await treeRow(page, `Santiago Core Switch ${n}`).locator('[data-telling]').evaluate((e) => {
+      const box = e.getBoundingClientRect()
+      return [...e.firstElementChild!.children].some((p) => p.getBoundingClientRect().right > box.right + 1)
+    })
+    expect(clipped).toBe(false)
+  }
+  // Names nothing else resembles are cut at the end, as always.
+  await expect(treeRow(page, 'core-sw1').locator('[data-telling]')).toHaveCount(0)
 })

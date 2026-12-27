@@ -2,6 +2,8 @@ import { Command } from 'cmdk'
 import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useListTop } from '../../lib/use-list-top'
+import { MoreRows } from '../../design/MoreRows'
+import { EXACT, findable, MAX_ROWS, ranked, sessionScore } from '../../lib/session-rank'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
@@ -68,7 +70,73 @@ export function Launcher({
   const quick = parsed?.ok && !parsed.target.bare ? parsed.target : null
   // Typing searches every saved session; at rest only the recent ones show (none behind the
   // first-run steps, P2-10).
-  const listed = q.trim() ? sessions : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
+  const found = q.trim() ? ranked(sessions.map((s) => ({ row: s, score: sessionScore(q, { ...findable(s), rest: [s.platform, s.protocol, folderPath(folders, s.folderId), ...(s.tags ?? [])] }) }))) : null
+  const listed = found ? found.slice(0, MAX_ROWS).map((r) => r.row) : privacyFirst ? [] : recentSessions(sessions, clearedAt).slice(0, LAUNCHER_RECENTS)
+  // A whole address connects as typed, unless it is a saved one's, or the first labels of its name
+  // ("r1.lima" of r1.lima.example.net): 10.0.0.1 must not open 10.0.0.10.
+  const top = found?.[0]
+  const savedFirst = !!top && (top.score >= EXACT || !/^[\d.]+$/.test(quick?.host ?? '') && [top.row.name, top.row.host].some((n) => n.toLowerCase().startsWith(`${q.trim().toLowerCase()}.`)))
+  const sessionRows = listed.length > 0 && (
+    <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
+      {listed.map((s) => {
+        const path = folderPath(folders, s.folderId)
+        const address = endpoint(s)
+        return (
+          <Command.Item
+            key={s.id}
+            value={s.id}
+            onSelect={() => onPick(s)}
+            className={cn(commandRow, 'grid h-auto min-h-10 grid-cols-1 @[400px]/launcher:grid-cols-[minmax(0,1fr)_minmax(0,32%)] gap-x-3 gap-y-0 py-1')}
+          >
+            <SessionLine s={s} path={path} address={address} />
+          </Command.Item>
+        )
+      })}
+      <MoreRows found={found?.length ?? 0} />
+    </Command.Group>
+  )
+  const connectRows = (quick || (!q && (loaded || loadError))) && (
+    <Command.Group heading="Connection actions" className={commandGroup}>
+      {quick && (
+        <Command.Item
+          value={`quick connect ${q}`}
+          onSelect={() => void createQuickSession(quick).then((s) => s && onPick(s))}
+          className={commandRow}
+        >
+          <Zap />
+          <span className="truncate">
+            Connect to <span className="font-mono text-xs text-fg-subtle">{describeTarget(quick)}</span>
+          </span>
+        </Command.Item>
+      )}
+      <Command.Item
+        value={`new host ${q}`}
+        onSelect={() =>
+          useUi.getState().set({
+            editing: {
+              open: true,
+              session: quick
+                ? { name: quick.host, host: quick.host, username: quick.username, port: quick.port, protocol: quick.protocol, platform: quick.platform, options: quick.serial ? { serial: quick.serial } : {} }
+                : undefined
+            }
+          })
+        }
+        className={commandRow}
+      >
+        {quick ? <><Plus /><span className="truncate">Add host {q.trim()}…</span></> : <ConnectionAction kind="new" />}
+      </Command.Item>
+      {!q && (
+        <>
+          <Command.Item value="quick connect" onSelect={() => useUi.getState().set({ quickOpen: true })} className={commandRow}>
+            <ConnectionAction kind="quick" />
+          </Command.Item>
+          <Command.Item value="import sessions" keywords={['securecrt', 'mobaxterm', 'putty', 'ssh_config', 'csv', 'netbox']} onSelect={() => openImport()} className={commandRow}>
+            <ConnectionAction kind="import" />
+          </Command.Item>
+        </>
+      )}
+    </Command.Group>
+  )
   // Drawn like the terminal it stands in for: top-left, on the terminal's own background, no card.
   return (
     <div className="@container/launcher flex h-full w-full overflow-y-auto overflow-x-hidden bg-term" data-launcher="">
@@ -124,6 +192,7 @@ export function Launcher({
         ) : (
         <Command
           loop
+          shouldFilter={false}
           onKeyDown={(e) => {
             if (e.key === 'Escape' && (q || onDismiss)) {
               e.preventDefault()
@@ -159,67 +228,8 @@ export function Launcher({
             <Command.Empty className="px-2 py-2 text-sm text-fg-subtle">
               {!loaded && !loadError ? <Loading what="sessions" /> : <EmptyState title="No saved session matches." hint="Type user@host to connect, or add a session" shortcut="session.new" />}
             </Command.Empty>
-            {listed.length > 0 && (
-              <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
-                {listed.map((s) => {
-                  const path = folderPath(folders, s.folderId)
-                  const address = endpoint(s)
-                  return (
-                    <Command.Item
-                      key={s.id}
-                      value={s.id}
-                      keywords={[s.name, address, s.platform, s.protocol, path, ...(s.tags ?? [])]}
-                      onSelect={() => onPick(s)}
-                      className={cn(commandRow, 'grid h-auto min-h-10 grid-cols-1 @[400px]/launcher:grid-cols-[minmax(0,1fr)_minmax(0,32%)] gap-x-3 gap-y-0 py-1')}
-                    >
-                      <SessionLine s={s} path={path} address={address} />
-                    </Command.Item>
-                  )
-                })}
-              </Command.Group>
-            )}
-            {(quick || (!q && (loaded || loadError))) && (
-              <Command.Group heading="Connection actions" className={commandGroup}>
-                {quick && (
-                  <Command.Item
-                    value={`quick connect ${q}`}
-                    onSelect={() => void createQuickSession(quick).then((s) => s && onPick(s))}
-                    className={commandRow}
-                  >
-                    <Zap />
-                    <span className="truncate">
-                      Connect to <span className="font-mono text-xs text-fg-subtle">{describeTarget(quick)}</span>
-                    </span>
-                  </Command.Item>
-                )}
-                <Command.Item
-                  value={`new host ${q}`}
-                  onSelect={() =>
-                    useUi.getState().set({
-                      editing: {
-                        open: true,
-                        session: quick
-                          ? { name: quick.host, host: quick.host, username: quick.username, port: quick.port, protocol: quick.protocol, platform: quick.platform, options: quick.serial ? { serial: quick.serial } : {} }
-                          : undefined
-                      }
-                    })
-                  }
-                  className={commandRow}
-                >
-                  {quick ? <><Plus /><span className="truncate">Add host {q.trim()}…</span></> : <ConnectionAction kind="new" />}
-                </Command.Item>
-                {!q && (
-                  <>
-                    <Command.Item value="quick connect" onSelect={() => useUi.getState().set({ quickOpen: true })} className={commandRow}>
-                      <ConnectionAction kind="quick" />
-                    </Command.Item>
-                    <Command.Item value="import sessions" keywords={['securecrt', 'mobaxterm', 'putty', 'ssh_config', 'csv', 'netbox']} onSelect={() => openImport()} className={commandRow}>
-                      <ConnectionAction kind="import" />
-                    </Command.Item>
-                  </>
-                )}
-              </Command.Group>
-            )}
+            {/* An address that only looks like a saved one ("10.0.0.1", saved: 10.0.0.10) connects as typed: that row goes first. */}
+            {quick && !savedFirst ? <>{connectRows}{sessionRows}</> : <>{sessionRows}{connectRows}</>}
           </Command.List>
         </Command>
         )}

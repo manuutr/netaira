@@ -43,7 +43,7 @@ export function CredentialsPanel(): React.JSX.Element {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-xs text-fg-subtle">Reusable sign-in details. Passwords and keys stay in the main process; this window only sees their names.</p>
+        <p className="text-xs text-fg-subtle">Sign-in details that several sessions can share. Saved passwords and keys are never shown again.</p>
         <Button
           onClick={() => {
             setEditing(null)

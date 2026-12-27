@@ -22,6 +22,7 @@ import { reducedMotion } from '../terminal/theme'
 import { fixMention } from './mentions'
 import { fleetSummary } from './summary'
 import { natural } from '../../lib/natural'
+import { DeviceName } from '../sessions/DeviceName'
 
 /**
  * Fleet run (F10, read-only): pick a scope, ask one question, watch one lane per device and the
@@ -130,7 +131,7 @@ function ScopePicker(): React.JSX.Element {
           {on && <CheckMark />}
         </span>
         <span aria-hidden className="shrink-0 text-fg-subtle">{icon}</span>
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        {kind === 'sessions' ? <DeviceName className="min-w-0 flex-1" name={label} /> : <span className="min-w-0 flex-1 truncate">{label}</span>}
         {by && <span className="shrink-0 text-2xs text-fg-subtle">via {by}</span>}
         {hint && <span className="shrink-0 text-2xs text-fg-subtle">{hint}</span>}
       </button>
@@ -467,7 +468,7 @@ function LaneColumn({ lane }: { lane: Lane }): React.JSX.Element {
     <section tabIndex={-1} data-lane={lane.name} data-status={lane.status} aria-label={`${lane.name}: ${STATUS_TEXT[lane.status]}`} style={{ flex: `1 0 ${LANE_W}px`, maxWidth: LANE_W * 1.75 }} className="flex min-h-0 flex-col border-r border-line outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring">
       <header className="flex h-8 shrink-0 items-center gap-2 border-b border-line px-2.5">
         <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[lane.status])} />
-        <span className="min-w-0 truncate text-sm text-fg">{lane.name}</span>
+        <DeviceName className="min-w-0 text-sm text-fg" name={lane.name} />
         {PLATFORM_SHORT[lane.platform] && <PlatformChip>{PLATFORM_SHORT[lane.platform]}</PlatformChip>}
         <span className={cn('ml-auto shrink-0 text-2xs', STATUS_TONE[lane.status])}>{STATUS_TEXT[lane.status]}</span>
         {lane.since !== undefined && <Elapsed since={lane.since} until={lane.until ?? (runLive ? undefined : runEnded)} live={lane.until === undefined && runLive} className="shrink-0 text-2xs text-fg-subtle" />}
@@ -560,7 +561,7 @@ function StatusGrid({ lanes }: { lanes: Lane[] }): React.JSX.Element {
             <Tooltip label={`${l.name}: ${STATUS_TEXT[l.status]}`}>
               <button data-grid-lane={l.name} data-status={l.status} onClick={() => go(l.name)} className="flex h-6 w-full items-center gap-1.5 rounded px-1 text-left text-2xs outline-none hover:bg-hover focus-visible:ring-1 focus-visible:ring-ring">
                 <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', DOT[l.status])} />
-                <span className="min-w-0 flex-1 truncate text-fg-muted">{l.name}</span>
+                <DeviceName className="min-w-0 flex-1 text-fg-muted" name={l.name} />
                 <span className={cn('shrink-0', STATUS_TONE[l.status])}>{STATUS_TEXT[l.status]}</span>
               </button>
             </Tooltip>

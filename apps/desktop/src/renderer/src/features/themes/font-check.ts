@@ -1,5 +1,5 @@
 /**
- * What a font can do, decided by comparing pixels (Settings → Themes and fonts → Font preview).
+ * What a font can do, decided by comparing pixels (Settings → Themes & fonts → Font preview).
  *
  * Monospace ligatures keep the advance width of the characters they replace, so measuring text
  * cannot see them; drawing can. The pure part takes an injected `render` so it is unit-tested

@@ -4,12 +4,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { INSECURE_ENDPOINT_WARNING, isInsecureEndpoint, isLoopbackEndpoint, normalizeEndpoint, ollamaHostLabel } from '@shared/ollama'
 import { ANTHROPIC_MODELS, type AiTestResult, type OllamaModel, type OllamaModelsResult, type Settings } from '@shared/types'
 import { Checkbox, cn, type SelectOption } from '../../design'
+import { errorText } from '../../lib/errors'
 
 /** Shared by the panel's connect card and Settings → Assistant. */
 
 export type TestState = { kind: 'idle' } | { kind: 'testing'; label: string } | { kind: 'done'; result: AiTestResult }
 
-const errText = (e: unknown) => friendly(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
+const errText = (e: unknown) => friendly(errorText(e))
 
 /**
  * IPC validation failures arrive as zod's JSON issue list: show what to fix instead (Low 3).

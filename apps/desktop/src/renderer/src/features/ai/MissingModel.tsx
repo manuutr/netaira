@@ -2,7 +2,7 @@ import { CircleAlert } from 'lucide-react'
 import { isModelId } from '@shared/providers'
 import { ollamaPullCommand } from '@shared/ollama'
 import { Button } from '../../design'
-import { writeClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
 import { useModelMenu } from './ModelMenu'
@@ -25,7 +25,7 @@ export function MissingModel({ model }: { model: string }): React.JSX.Element {
       </p>
       <div className="flex flex-wrap gap-1.5 pl-5.5">
         {command && (
-          <Button size="sm" onClick={() => void writeClipboard(command).then(() => toast('Copied ' + command))}>
+          <Button size="sm" onClick={() => void copyText(command).then((ok) => ok && toast('Copied ' + command))}>
             Copy “{command}”
           </Button>
         )}

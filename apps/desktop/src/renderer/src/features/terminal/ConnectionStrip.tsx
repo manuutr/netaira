@@ -4,7 +4,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
 import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
-import { notifyError } from '../../lib/connect'
+import { notifyError, reconnectTab } from '../../lib/connect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
@@ -131,10 +131,6 @@ export function DecideBy({ tabId }: { tabId: string }) {
       <span className="@max-[420px]/strip:hidden">Decide by</span> {at}
     </button>
   </Tooltip>
-}
-
-export function reconnectTab(tab: Tab) {
-  void window.netaira.term.reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
 }
 
 /**

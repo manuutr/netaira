@@ -3,8 +3,8 @@ import { ShieldAlert } from 'lucide-react'
 import { toast } from '../../lib/notify'
 import { Button, Dialog, Input, Label } from '@/design'
 import { useUi } from '@/store'
+import { errorText } from '../../lib/errors'
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
 /**
  * The OS keychain sealed the data key but won't unseal it now (keyring locked or reset, daemon

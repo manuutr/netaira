@@ -258,7 +258,7 @@ function Toolbar({
       {/* P2-7: every button says what it does (an icon alone only in a narrow pane). Copy command and
           Copy for ticket live in the block's right-click menu and the palette; the time is on hover. */}
       <Tooltip label="Copy output" shortcut={keys.copyOutput}>
-        <button type="button" aria-label={copied ? 'Output copied' : 'Copy output'} className={toolBtn} onClick={() => void ctl.copyOutput(block, { inPlace: true }).then(() => (setCopiedId(block.id), markCopied()))}>
+        <button type="button" aria-label={copied ? 'Output copied' : 'Copy output'} className={toolBtn} onClick={() => void ctl.copyOutput(block, { inPlace: true }).then((ok) => ok && (setCopiedId(block.id), markCopied()))}>
           <span key={copied ? 'done' : 'copy'} className={cn('hop-swap inline-flex', copied && 'text-ok')}>{copied ? <Check /> : <Copy />}</span>{showLabels && <span>Copy output</span>}
         </button>
       </Tooltip>

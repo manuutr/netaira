@@ -12,23 +12,27 @@ import { WebglAddon } from '@xterm/addon-webgl'
 import { Terminal } from '@xterm/xterm'
 import { ChevronDown, ChevronUp, X } from 'lucide-react'
 import { ContextMenu as CM } from 'radix-ui'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Button, cn, Input, Tooltip } from '../../design'
 import { ContextItem, MenuCheckboxItem, MenuChevron, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design/Menu'
 import { trySplit } from '../actions/builtin'
-import { notifyError } from '../../lib/connect'
+import { notConnected, notifyError, reconnectTab, reopeners } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
-import { AiPrefix, isBarePrompt, isSecretPrompt } from '../../lib/aiprefix'
-import { readClipboard, writeClipboard } from '../../lib/clipboard'
+import { AiPrefix, characterCount, isBarePrompt, isSecretPrompt } from '../../lib/aiprefix'
+import { readClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { askConfirm, requestClosePane } from '../../lib/confirm'
 import { paneOfTab } from '../../lib/layout'
 import { isLinkClick, openTerminalLink } from '../../lib/links'
 import { cssVar } from '../../design/theme'
-import { deviceKeyFor } from '../../lib/keys'
+import { deviceKeyFor, modalOpen } from '../../lib/keys'
 import { installCaret } from './caret'
-import { ConnectionStrip, reconnectTab } from './ConnectionStrip'
+import { ConnectionStrip } from './ConnectionStrip'
 import { ModemStrip } from '../files/modem'
 import { dropSignals, useSignals, writeWithAlerts } from './liveness'
+import { toast } from '../../lib/notify'
+import { LocalText } from './local-text'
+import { clearTerminal } from '../../lib/clear-terminal'
 import { CommandHistory, InterfacePopover, TargetDialog } from './TranscriptTools'
 import { installTargetLinks, selectionAsMarkdown, selectionAsTable, tableWidth } from './output-view'
 import { preservedCols } from './wide'
@@ -56,7 +60,7 @@ import { BlockController } from '../blocks/controller'
 import { TableView } from '../blocks/TableView'
 import { ErrorChip } from '../inline/ErrorChip'
 import { SelectionChip } from '../inline/SelectionChip'
-import { applyOptions, BUNDLED_FONT, TERM_MIN_CONTRAST, terminalOptions, terminalTheme } from './theme'
+import { applyOptions, BUNDLED_FONT, terminalOptions, terminalTheme, termMinContrast } from './theme'
 import { useShortcutMap } from '../../lib/actions'
 import { visibleSelection } from '../../lib/selection-lines'
 import { AnnounceQueue, AnnounceScheduler, visibleText } from '../../lib/announce'
@@ -75,8 +79,6 @@ function accentHex(): string {
 
 /** How long a hidden terminal keeps its WebGL renderer before falling back to idle DOM rendering. */
 const GL_RELEASE_MS = 5_000
-/** Local "@ai" echo waits at most this long for a device that does not echo. */
-const ECHO_WAIT_MS = 500
 /** Pasted lines the pre-flight classifies (a long paste is still shown, the rest unchecked). */
 const MAX_PREFLIGHT = 500
 
@@ -126,6 +128,12 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     if (active) outputFeed.drain(tab.tabId)
   }, [active, tab.tabId])
   const [findOpen, setFindOpen] = useState(false)
+  // Opened, or asked for again: the keyboard in the field, the last search selected.
+  const findField = useRef<HTMLInputElement | null>(null)
+  const findRef = useCallback((el: HTMLInputElement | null) => {
+    findField.current = el
+    el?.select()
+  }, [])
   const [query, setQuery] = useState('')
   const [caseSensitive, setCaseSensitive] = useState(false)
   const [regex, setRegex] = useState(false)
@@ -146,6 +154,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
   useEffect(() => {
     let disposed = false
     let removeCaret = () => {}
+    let localText: LocalText | null = null
+    /** `text` goes into an "@ai" question, typed already or its own. */
+    let asking = (_text: string) => false
+    /** Nothing typed or pasted reaches a device now: the host drops it. */
+    const offline = () => useUi.getState().tabs.find((t) => t.tabId === tab.tabId)?.state !== 'connected'
     // Scrollback persistence: save when something changed, every 30 s and when the tab closes.
     let dirty = false
     /** The 30 s save: through the shared queue once the terminal is live (lib/save-queue). */
@@ -261,7 +274,16 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     })
     term.onResize(() => changes++)
     let slicing: { at: number; text: SlicedSerializer } | null = null
+    /** "Clear scrollback" was chosen and waits for xterm: nothing may be saved before it is done. */
+    let clearDue = false
+    const clearBuffer = () => {
+      clearDue = false
+      clearTerminal(term) // fires no write, so the buffer is marked changed by hand
+      changes++
+      dirty = true
+    }
     const saveScrollback = () => {
+      if (clearDue) clearBuffer()
       if (slicing) {
         slicing = null
         dirty = true
@@ -290,6 +312,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           slicing = null
           return 'done'
         }
+        if (clearDue) return 'changed'
         if (!slicing) {
           dirty = false
           slicing = { at: changes, text: new SlicedSerializer(term, 5000) }
@@ -308,17 +331,21 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       }
     }
     // "Clear scrollback" also clears what is saved, so old history does not come back on reconnect.
-    // term.clear() fires no write, so mark the buffer changed by hand.
-    clearRef.current = () => {
-      term.clear()
-      changes++
+    const clear = () => {
+      clearBuffer()
       tableCols = 0
       historyCols = 0
-      fitRef.current?.()
-      if (useUi.getState().settings?.termRestoreScrollback) {
-        dirty = true
-        saveScrollback()
-      } else void window.netaira.scrollback.clear(tab.sessionId).catch(() => {})
+      if (!disposed) fitRef.current?.()
+      saveScrollback()
+    }
+    clearRef.current = () => {
+      if (clearDue) return
+      // Deleted, not only saved over with the empty screen: a locked vault takes no saves.
+      void window.netaira.scrollback.clear(tab.sessionId).catch((e) => notifyError('Could not delete the saved history', e))
+      if (!localText?.showing) return clear()
+      // A typed "@ai" comes off first: what it wrapped onto would stay.
+      clearDue = true
+      localText.output(() => term.write('', () => { if (clearDue) clear() }))
     }
     const el = host.current!
     /** A confirmed paste is going through xterm right now: its text goes to the host as a paste (paced there). */
@@ -447,7 +474,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       term.onWriteParsed(() => ctl.written())
       setBlocks(ctl)
       const hl = new StreamHighlighter(
-        (s) => writeWithAlerts(term, tab.tabId, s),
+        (s) => local.output(() => writeWithAlerts(term, tab.tabId, s)),
         () => !raw.current && (sessionSettings(tab.sessionId)?.termHighlight ?? true),
         undefined,
         () => paintRules(sessionSettings(tab.sessionId)?.termHighlightSets)
@@ -456,34 +483,15 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // When the device last wrote, and when we last sent it a key (for the fresh-prompt check below).
       let lastKeyAt = 0
       let lastOutputAt = 0
-      // "@ai" is drawn here, not by the device. Drawn before the device has echoed the key sent just
-      // before it (a leading space, Ctrl+U), that echo lands on top and erasing leaves a stray character:
-      // it waits for the device's next output, or ECHO_WAIT_MS from one that stays silent.
-      let owedEcho = ''
-      let echoTimer: number | undefined
-      let silentSince = -1
-      const drawEcho = () => {
-        clearTimeout(echoTimer)
-        echoTimer = undefined
-        if (!owedEcho || disposed) return
-        const text = owedEcho
-        owedEcho = ''
-        term.write(text, () => showMention())
-      }
-      const echoLocally = (text: string) => {
-        const awaiting = lastKeyAt > lastOutputAt && silentSince !== lastKeyAt
-        owedEcho += text
-        if (!awaiting) return drawEcho()
-        echoTimer ??= window.setTimeout(() => {
-          silentSince = lastKeyAt
-          drawEcho()
-        }, ECHO_WAIT_MS)
-      }
       let ac: TermAutocomplete | null = null
       terminals.set(tab.tabId, {
         term,
         focus: () => term.focus(),
-        openFind: () => setFindOpen(true),
+        openFind: () => {
+          setFindOpen(true)
+          findField.current?.focus()
+          findField.current?.select()
+        },
         findStep: (dir) => findStepRef.current(dir),
         clear: () => clearRef.current(),
         paste: (text, o) => paste(text, o),
@@ -491,7 +499,6 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           lastOutputAt = performance.now()
           ac?.output(d)
           hl.push(d)
-          drawEcho()
         },
         visible: () => activeRef.current,
         ghost: () => ({ text: ac?.ghost ?? '', latencies: ac?.latencies ?? [], work: ac?.work ?? [], live: ac?.harvest.values ?? {} }),
@@ -505,7 +512,11 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16))
         return Number.isNaN(r) ? '\x1b[36m' : `\x1b[38;2;${r};${g};${b}m`
       }
-      const ai = new AiPrefix((s) => aiColor() + s + '\x1b[0m')
+      const ai = new AiPrefix()
+      const local = new LocalText(term, (s) => aiColor() + s + '\x1b[0m', () => showMention())
+      localText = local
+      asking = (text) => ai.capture !== null || /^ *@ai /.test(ai.held + text)
+      term.onWriteParsed(() => local.parsed())
       /** Text before the cursor on its line. */
       const beforeCursor = () => {
         const b = term.buffer.active
@@ -525,7 +536,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         }
         const st = useUi.getState()
         const items = suggestMentions(a.query, { sessions: st.sessions, folders: st.folders })
-        mention = { start: a.start, query: a.query, items, index: 0 }
+        // Moved by output, not typed: the choice stays.
+        const index = mention?.start === a.start && mention.query === a.query ? mention.index : 0
+        mention = { start: a.start, query: a.query, items, index }
         const screen = term.element?.querySelector<HTMLElement>('.xterm-screen')
         const outer = host.current?.parentElement
         if (!screen || !outer || !term.cols || !term.rows) return
@@ -540,7 +553,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         const listHeight = Math.max(1, Math.min(items.length, 8)) * 28 + 36
         const below = sr.top - or.top + (b.cursorY + 1) * ch + 2 + listHeight <= or.height
         const pos: React.CSSProperties = below ? { position: 'absolute', left, top: sr.top - or.top + (b.cursorY + 1) * ch + 2 } : { position: 'absolute', left, bottom: or.bottom - (sr.top + b.cursorY * ch) + 2 }
-        setMentionView({ items, index: 0, pos })
+        setMentionView({ items, index, pos })
       }
       const moveMention = (index: number) => {
         if (!mention) return
@@ -550,20 +563,22 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       pickMentionRef.current = (i: number) => {
         const item = mention?.items[i]
         if (!mention || !item || ai.capture === null) return
-        const typed = ai.capture.length - mention.start - 1
+        const typed = characterCount(ai.capture.slice(mention.start + 1))
         input('\x7f'.repeat(typed) + item.insert.slice(1))
       }
       /** A key the list used on keydown: its keypress (Enter's "\r") must not reach xterm either. */
       let swallow: string | null = null
       const input = (d: string) => {
         const before = beforeCursor()
+        // Not connected: what stands there is Netaira's own ("Press Enter to reconnect"), nothing typed.
+        if (!ai.busy && offline()) ai.line = ''
         const lineBefore = ai.busy ? null : ai.line
         const o = ai.input(d, {
           mayHold: !isSecretPrompt(before),
           // Only trusted when the screen is current: device output after our last keystroke.
           atLineStart: () => lastOutputAt > lastKeyAt && isBarePrompt(before)
         })
-        if (o.echo) echoLocally(o.echo)
+        if (o.echo) local.set(ai.held + (ai.capture ?? ''))
         else if (mention && ai.capture === null) showMention()
         if (o.send) {
           lastKeyAt = performance.now()
@@ -618,11 +633,12 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
             top: Math.max(4, Math.min(pane.height - 28, grid.top - pane.top + (y + 1) * grid.height / term.rows))
           })
         } else setAttachmentAt(null)
-        if (sel) void writeClipboard(sel) // copy-on-select
+        if (sel) void copyText(sel) // copy-on-select
       })
       // Shortcuts that belong to the app, not the device.
       term.attachCustomKeyEventHandler((e) => {
-        if (e.type === 'keydown' && e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // R reconnects an ended session, but not inside a typed "@ai" question.
+        if (!ai.busy && e.type === 'keydown' && e.key.toLowerCase() === 'r' && !e.ctrlKey && !e.altKey && !e.metaKey) {
           const live = useUi.getState().tabs.find((t) => t.tabId === tab.tabId)
           if (live && (live.state === 'down' || (live.state === 'reconnecting' && useSignals.getState()[tab.tabId]?.vitals?.retryAt))) {
             e.preventDefault()
@@ -686,7 +702,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         if (ac?.keydown(e)) return false
         const mod = e.ctrlKey && e.shiftKey
         if (mod && e.code === 'KeyC') {
-          void writeClipboard(term.getSelection())
+          void copyText(term.getSelection())
           return false
         }
         if (mod && e.code === 'KeyV') {
@@ -708,13 +724,15 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       // other connection's (both save under the session), and showing it here would read as this one's.
       const sibling = useUi.getState().tabs.some((t) => t.tabId !== tab.tabId && t.sessionId === tab.sessionId)
       if (useUi.getState().settings?.termRestoreScrollback && !sibling) {
+        // Around an "@ai" typed already, as the device's output.
+        const restore = (data: string) => new Promise<void>((r) => localText ? localText.output(() => term.write(data, r)) : term.write(data, r))
         const saved = await window.netaira.scrollback.load(tab.sessionId).catch(() => null)
         if (disposed) return
         if (saved?.data) {
-          await new Promise<void>((r) => term.write(saved.data, r))
+          await restore(saved.data)
           if (disposed) return
           const when = fmtWhen(saved.savedAt)
-          await new Promise<void>((r) => term.write(`\x1b[0m\r\n\x1b[90mrestored history from ${when}\x1b[0m\r\n`, r))
+          await restore(`\x1b[0m\r\n\x1b[90mrestored history from ${when}\x1b[0m\r\n`)
           if (disposed) return
           const marker = term.registerMarker(-1)
           if (marker) {
@@ -742,22 +760,37 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       ctl.live = true
       dirty = false
       periodicSave = () => queueSave(tab.tabId, slicedSave, () => performance.now() - lastOutputAt < 1000)
-      try {
-        const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
-        // Closed while opening: the close went out before the open landed, so close again.
-        if (disposed) return void window.netaira.term.close(tab.tabId).catch(() => {})
-        syncTabState(info)
-      } catch (e) {
-        // Some failures happen before the host can emit a connection-state event.
-        if (disposed) return
-        useUi.getState().updateTab({ tabId: tab.tabId, state: 'down', detail: errorText(e) })
-        notifyError(`Could not open ${tab.title}`, e)
+      const open = async () => {
+        // Opened again: said at once, since main may first wait for the credentials (1Password).
+        if (reopeners.delete(tab.tabId)) useUi.getState().updateTab({ tabId: tab.tabId, state: 'connecting', detail: undefined })
+        try {
+          const info = await window.netaira.term.open(tab.tabId, tab.sessionId, term.cols, term.rows)
+          // Closed while opening: the close went out before the open landed, so close again.
+          if (disposed) return void window.netaira.term.close(tab.tabId).catch(() => {})
+          syncTabState(info)
+        } catch (e) {
+          // Some failures happen before the host can emit a connection-state event.
+          if (disposed) return
+          useUi.getState().updateTab({ tabId: tab.tabId, state: 'down', detail: errorText(e) })
+          reopeners.set(tab.tabId, open)
+          throw e
+        }
       }
+      // The strip over the terminal says it already, if it can be seen and has room for a sentence.
+      const said = () => activeRef.current && !modalOpen() && el.clientWidth >= 650
+      await open().catch((e) => { if (!said()) notifyError(`Could not open ${tab.title}`, e) })
     })
 
     const paste = (text: string, o?: { confirm?: boolean }) => {
       if (!text) return
       const lines = pasteLines(text)
+      // No device to take it. An "@ai" question, one line, is Netaira's own and still can.
+      const lost = () => {
+        if (!offline() || (lines.length < 2 && asking(text))) return false
+        toast('Nothing was pasted', { description: notConnected(tab.tabId, 'paste') })
+        return true
+      }
+      if (lost()) return
       // Edit › Paste to device… always shows what is about to be sent, even one line.
       if (lines.length < 2 && !o?.confirm) return void term.paste(text)
       // Several lines run as several commands on a device: ask first, in-app (Enter pastes, Esc cancels).
@@ -789,7 +822,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         // A disruptive or deny-listed line: Enter does not paste by accident.
         defaultCancel: risky
       }).then((ok) => {
-        if (!ok || disposed) return
+        // It can end while the question is open.
+        if (!ok || disposed || lost()) return
         // xterm hands the paste to onData synchronously; the host paces it when pacing is on.
         pasteInFlight = true
         try {
@@ -853,7 +887,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     const onTheme = () => {
       const theme = terminalTheme(sessionSettings(tab.sessionId)?.termTheme)
       term.options.theme = theme
-      term.options.minimumContrastRatio = TERM_MIN_CONTRAST
+      term.options.minimumContrastRatio = termMinContrast()
       paintBg()
     }
     // Font, cursor, scrollback and theme apply live when settings change.
@@ -890,12 +924,14 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     return () => {
       disposed = true
       removeCaret()
+      localText?.dispose()
       autocomplete?.dispose()
       blockCtl?.dispose()
       srScheduler?.dispose()
       clearInterval(saveTimer)
       cancelSave(tab.tabId)
       offFlush()
+      reopeners.delete(tab.tabId)
       offPacked()
       // Output still waiting (a hidden tab that floods) is the newest history: parse it, then save and go.
       const owed = outputFeed.waiting(tab.tabId) > 0
@@ -1026,13 +1062,14 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 config (the selection's when there is one, else the block's); rare items under More. */}
             {hasSelection && (
               <>
-                <ContextItem label="Copy" keys="Mod+C" onSelect={() => void writeClipboard(termRef.current?.getSelection() ?? '')} />
-                <ContextItem label="Copy as config" onSelect={() => void writeClipboard(asConfig(termRef.current?.getSelection() ?? ''))} />
+                <ContextItem label="Copy" keys="Mod+C" onSelect={() => void copyText(termRef.current?.getSelection() ?? '')} />
+                <ContextItem label="Copy as config" onSelect={() => void copyText(asConfig(termRef.current?.getSelection() ?? ''))} />
                 <ContextItem label="Explain selection" onSelect={() => explainSelection(tab.tabId, termRef.current ? visibleSelection(termRef.current) : '')} />
               </>
             )}
             <ContextItem label="Paste" keys="Mod+V" onSelect={() => void pasteFromMenu()} />
-            <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />
+            {/* Nothing to send to while not connected. */}
+            {tab.state === 'connected' && <ContextItem label="Paste to device…" keys={sc('edit.pasteToDevice')} onSelect={() => void readClipboard().then((t) => terminals.get(tab.tabId)?.paste?.(t, { confirm: true }))} />}
             <ContextItem label="Select all" keys={sc('edit.selectAll')} onSelect={() => termRef.current?.selectAll()} />
             <ContextItem label="Find…" keys={sc('terminal.find') ?? 'Mod+F'} onSelect={() => setFindOpen(true)} />
             {blocks && menuBlock && (
@@ -1043,7 +1080,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <ContextItem label="Copy command" keys={sc('blocks.copyCommand')} onSelect={() => void blocks.copyCommand(menuBlock)} />
                 {!hasSelection && <ContextItem label="Copy as config" keys={sc('blocks.copyConfig')} onSelect={() => void blocks.copyAsConfig(menuBlock)} />}
                 {useBlocks.getState().parsed[tab.tabId]?.[menuBlock.id] && <ContextItem label="Show as table" keys={sc('blocks.table')} onSelect={() => blocks.openTable(menuBlock)} />}
-                <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />
+                {tab.state === 'connected' && <ContextItem label="Re-run" keys={sc('blocks.rerun')} onSelect={() => void blocks.rerun(menuBlock)} />}
                 <ContextItem label="Ask Aira about this block" onSelect={() => blocks.ask(menuBlock)} />
               </>
             )}
@@ -1057,8 +1094,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
                 <CM.SubContent {...menuSurface} className={menuContent} sideOffset={4}>
                   {hasSelection && (
                     <>
-                      <ContextItem label="Copy as table" onSelect={() => void writeClipboard(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
-                      <ContextItem label="Copy as Markdown" onSelect={() => void writeClipboard(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
+                      <ContextItem label="Copy as table" onSelect={() => void copyText(selectionAsTable(termRef.current?.getSelection() ?? ''))} />
+                      <ContextItem label="Copy as Markdown" onSelect={() => void copyText(selectionAsMarkdown(termRef.current?.getSelection() ?? ''))} />
                       <ContextItem label="Add selection to scratchpad" onSelect={() => appendTerminalSelection(tab.tabId)} />
                     </>
                   )}
@@ -1111,7 +1148,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
         </CM.Portal>
       </CM.Root>
 
-      {hasSelection && attachmentAt && !selectionChip && <button className="terminal-pill absolute z-10" style={attachmentAt}
+      {hasSelection && attachmentAt && !selectionChip && !findOpen && <button className="terminal-pill absolute z-10" style={attachmentAt}
         onPointerDown={(e) => e.preventDefault()} onClick={() => {
           const term = termRef.current
           if (!term?.hasSelection()) return
@@ -1121,8 +1158,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           useUi.getState().set({ aiOpen: true })
         }}>Attach</button>}
       {target && termRef.current && (target.kind === 'interface'
-        ? <InterfacePopover term={termRef.current} target={target} at={target.at} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />
-        : <TargetDialog term={termRef.current} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />)}
+        ? <InterfacePopover term={termRef.current} insert={(c) => terminals.get(tab.tabId)?.paste?.(c)} target={target} at={target.at} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />
+        : <TargetDialog insert={(c) => terminals.get(tab.tabId)?.paste?.(c)} target={target} close={() => setTarget(null)} ask={(t) => explainSelection(tab.tabId, t)} />)}
       {historyOpen && blocks && <CommandHistory ctl={blocks} close={() => setHistoryOpen(false)} />}
       {pendingLines !== null && <button className="terminal-pill absolute bottom-3 right-3" onClick={() => { termRef.current?.scrollToBottom(); termRef.current?.focus() }}>
         Jump to bottom{pendingLines > 0 && ' · ' + pendingLines + ' new'}
@@ -1143,15 +1180,18 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           // The popover motion, grown from its top-right corner as if anchored to the pane's edge.
           data-side="bottom"
           style={{ '--radix-popper-transform-origin': 'top right' } as React.CSSProperties}
-          className="hop-pop absolute right-4 top-2 z-10 flex items-center gap-0.5 rounded-lg bg-overlay p-1 shadow-menu"
+          // In a narrow pane the field gives way first; then the buttons take a row of their own.
+          className="hop-pop @container/find absolute right-4 top-2 z-10 flex w-[min(26.75rem,calc(100%-2rem))] flex-wrap items-center gap-0.5 rounded-lg bg-overlay p-1 shadow-menu"
         >
           <Input
+            ref={findRef}
+            data-find-field=""
             autoFocus
             value={query}
             placeholder="Find in scrollback"
             aria-label="Find in scrollback"
             aria-invalid={noMatch || undefined}
-            className="h-6 w-52"
+            className="h-6 w-auto min-w-0 flex-[1_1_6rem]"
             onChange={(e) => {
               setQuery(e.target.value)
               find('next', e.target.value, { caseSensitive, regex, incremental: true })
@@ -1161,39 +1201,41 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
               if (e.key === 'Escape') closeFind()
             }}
           />
-          <span aria-live="polite" className={cn('w-20 shrink-0 px-1.5 text-right text-2xs tabular-nums', noMatch ? 'text-danger' : 'text-fg-subtle')}>
-            {counter}
-          </span>
-          {(
-            [
-              ['Match case', 'Aa', caseSensitive, () => (setCaseSensitive(!caseSensitive), find('next', query, { caseSensitive: !caseSensitive, regex }))],
-              ['Regular expression', '.*', regex, () => (setRegex(!regex), find('next', query, { caseSensitive, regex: !regex }))]
-            ] as const
-          ).map(([label, glyph, on, toggle]) => (
-            <Tooltip key={label} label={label}>
-              <button
-                type="button"
-                aria-label={label}
-                aria-pressed={on}
-                onClick={toggle}
-                className={cn(
-                  'flex size-6 items-center justify-center rounded-md font-mono text-2xs transition-colors duration-[var(--dur-fast)]',
-                  on ? 'bg-accent-soft text-accent' : 'text-fg-subtle hover:bg-hover hover:text-fg'
-                )}
-              >
-                {glyph}
-              </button>
-            </Tooltip>
-          ))}
-          <Button variant="ghost" size="icon-sm" aria-label="Previous match" onClick={() => find('prev')}>
-            <ChevronUp />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Next match" onClick={() => find('next')}>
-            <ChevronDown />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="Close find" onClick={closeFind}>
-            <X />
-          </Button>
+          <div className="ml-auto flex min-w-0 items-center gap-0.5 [&>button]:shrink-0">
+            <span aria-live="polite" className={cn('w-20 shrink-0 pl-1.5 text-right text-2xs tabular-nums @max-[230px]/find:sr-only', noMatch ? 'text-danger' : 'text-fg-subtle')}>
+              {counter}
+            </span>
+            {(
+              [
+                ['Match case', 'Aa', caseSensitive, () => (setCaseSensitive(!caseSensitive), find('next', query, { caseSensitive: !caseSensitive, regex }))],
+                ['Regular expression', '.*', regex, () => (setRegex(!regex), find('next', query, { caseSensitive, regex: !regex }))]
+              ] as const
+            ).map(([label, glyph, on, toggle]) => (
+              <Tooltip key={label} label={label}>
+                <button
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={on}
+                  onClick={toggle}
+                  className={cn(
+                    'flex size-6 items-center justify-center rounded-md font-mono text-2xs transition-colors duration-[var(--dur-fast)]',
+                    on ? 'bg-accent-soft text-accent' : 'text-fg-subtle hover:bg-hover hover:text-fg'
+                  )}
+                >
+                  {glyph}
+                </button>
+              </Tooltip>
+            ))}
+            <Button variant="ghost" size="icon-sm" aria-label="Previous match" onClick={() => find('prev')}>
+              <ChevronUp />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Next match" onClick={() => find('next')}>
+              <ChevronDown />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Close find" onClick={closeFind}>
+              <X />
+            </Button>
+          </div>
         </div>
       )}
     </div>

@@ -1195,7 +1195,10 @@ export interface NetairaApi {
     saveEphemeral(id: string, patch: { name: string; folderId: string | null }): Promise<Session>
     /** Set (or correct) the platform of a saved or quick-connect session; open tabs use it at once. */
     setPlatform(id: string, platform: SessionPlatform): Promise<Session>
-    setNotes(id: string, notes: string): Promise<Session>
+    /** `from`: the notes this text was edited from. When others were saved since, nothing is written and the session comes back with those. */
+    setNotes(id: string, notes: string, from?: string): Promise<Session>
+    /** Another window changed sessions, folders, credentials or settings. */
+    onChange(cb: () => void): () => void
   }
   credentials: {
     /** Metadata only: never a password, key or passphrase. */
@@ -1285,7 +1288,7 @@ export interface NetairaApi {
     onVitals(cb: (tabId: string, sample: SessionVitals) => void): () => void
     onSignals(cb: (tabId: string, lines: SerialLines) => void): () => void
     close(tabId: string): Promise<void>
-    reconnect(tabId: string, password?: string): Promise<void>
+    reconnect(tabId: string, password?: string): Promise<TabInfo | undefined>
     onData(cb: (tabId: string, data: string) => void): () => void
     onState(cb: (info: TabInfo) => void): () => void
     /** Auto-detect progress and results. */

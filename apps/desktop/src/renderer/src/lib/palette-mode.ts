@@ -36,6 +36,9 @@ export function setPaletteStart(text: string): void {
 }
 export function takePaletteStart(): string {
   const t = pending
-  pending = ''
+  // After this task: in development React runs the opening effect twice.
+  queueMicrotask(() => {
+    if (pending === t) pending = ''
+  })
   return t
 }

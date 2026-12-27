@@ -33,7 +33,8 @@ import { supportsScpDirectory } from '@shared/scp-directory'
 import { ScpDirectory } from './ScpDirectory'
 import { FilePreviewDialog } from './FilePreviewDialog'
 import { ConflictHost } from './ConflictDialog'
-import { cleanError, closeFiles, ensureInfo, focusTerminal, formatBytes, handleQueue, installSecondEsc, refreshers, subscribeTransfers, takeFocus, useFiles } from './store'
+import { closeFiles, ensureInfo, focusTerminal, formatBytes, handleQueue, installSecondEsc, refreshers, subscribeTransfers, takeFocus, useFiles } from './store'
+import { errorText } from '../../lib/errors'
 import { TransferQueue, useQueueItems } from './TransferQueue'
 import { fmtWhen } from '../../lib/time'
 
@@ -299,7 +300,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     } catch (e) {
       if (request !== latestRequest.current) return
       setEntries([])
-      setError(cleanError(e))
+      setError(errorText(e))
     }
   }, [api, tabId, cwd])
   useEffect(() => {
@@ -314,6 +315,8 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     refreshers.set(tabId, () => void load())
     return () => void refreshers.delete(tabId)
   }, [tabId, load])
+  /** After a change: the folder on screen by then, which may no longer be the one that was changed. */
+  const reload = () => refreshers.get(tabId)?.()
   // Opening the panel focuses the list (round 2): keyboard-first, never focus on <body>.
   const wantFocus = useFiles((s) => s.wantFocus)
   useEffect(() => {
@@ -343,14 +346,14 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
       handleQueue(await api.download({ tabId, items: files.map((e) => ({ path: pathOf(e), size: e.size })), policy }))
       useFiles.setState({ downloadDir: await api.downloadDir() })
     } catch (e) {
-      toast.error('Download failed', { description: cleanError(e) })
+      toast.error('Download failed', { description: errorText(e) })
     }
   }
   const upload = async () => {
     try {
       handleQueue(await api.pickUpload({ tabId, remoteDir: cwd, policy }))
     } catch (e) {
-      toast.error('Upload failed', { description: cleanError(e) })
+      toast.error('Upload failed', { description: errorText(e) })
     }
   }
   const mkdir = async () => {
@@ -359,9 +362,9 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     if (/[/\\]/.test(name)) return void toast.error('A folder name cannot contain / or \\')
     try {
       await api.op(tabId, { op: 'mkdir', path: remoteJoin(cwd, name) })
-      await load()
+      reload()
     } catch (e) {
-      toast.error('Could not create the folder', { description: cleanError(e) })
+      toast.error('Could not create the folder', { description: errorText(e) })
     }
   }
   const rename = async (e = cur) => {
@@ -371,9 +374,9 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     if (/[/\\]/.test(name)) return void toast.error('A name cannot contain / or \\')
     try {
       await api.op(tabId, { op: 'rename', from: pathOf(e), to: remoteJoin(cwd, name) })
-      await load()
+      reload()
     } catch (err) {
-      toast.error('Could not rename', { description: cleanError(err) })
+      toast.error('Could not rename', { description: errorText(err) })
     }
   }
   const remove = async () => {
@@ -383,12 +386,13 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     try {
       const r = await api.removeMany(tabId, items.map((e) => ({ path: pathOf(e), dir: e.type === 'dir' })))
       if (!r) return
-      for (const f of r.failed) toast.error(`Could not delete ${remoteBase(f.path)}`, { description: cleanError(f.error) })
+      for (const f of r.failed) toast.error(`Could not delete ${remoteBase(f.path)}`, { description: errorText(f.error) })
     } catch (err) {
-      return void toast.error('Could not delete', { description: cleanError(err) })
+      return void toast.error('Could not delete', { description: errorText(err) })
     }
-    setSelected(new Set())
-    await load()
+    // Another folder may be on screen by now, with its own selection.
+    if ((useFiles.getState().byTab[tabId]?.cwd ?? info.home) === cwd) setSelected(new Set())
+    reload()
   }
   const activate = (e: RemoteEntry | undefined) => {
     if (!e) return
@@ -430,7 +434,7 @@ function RemoteBrowser({ tabId, info, compact, toolbar }: { tabId: string; info:
     try {
       handleQueue(await api.uploadDropped({ tabId, remoteDir: cwd, policy }, files))
     } catch (err) {
-      toast.error('Upload failed', { description: cleanError(err) })
+      toast.error('Upload failed', { description: errorText(err) })
     }
   }
 
@@ -666,7 +670,7 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
     try {
       handleQueue(await api.pickUpload({ tabId, remotePath: path, policy }))
     } catch (e) {
-      toast.error('Upload failed', { description: cleanError(e) })
+      toast.error('Upload failed', { description: errorText(e) })
     }
   }
   const fetch = async () => {
@@ -676,7 +680,7 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
       handleQueue(await api.download({ tabId, items: [{ path }], policy }))
       useFiles.setState({ downloadDir: await api.downloadDir() })
     } catch (e) {
-      toast.error('Download failed', { description: cleanError(e) })
+      toast.error('Download failed', { description: errorText(e) })
     }
   }
   const roots = (set: (v: string) => void, v: string) =>
@@ -695,11 +699,9 @@ function ScpCopy({ tabId, info, platform }: { tabId: string; info: FilesInfo; pl
       </div>
     )
   return (
-    <div className="h-full overflow-auto px-4 py-3">
+    <div className="h-full overflow-auto px-4 py-2.5">
       {/* P2-13: one short line; that SCP can't resume is said on the transfer row, where it matters. */}
-      <p className="max-w-[68ch] text-sm text-fg-muted">
-        {supportsScpDirectory(platform) ? 'Browse the device, or enter a full path.' : 'Enter a full path on the device.'}
-      </p>
+      {!supportsScpDirectory(platform) && <p className="max-w-[68ch] text-sm text-fg-muted">Enter a full path on the device.</p>}
       {supportsScpDirectory(platform) && <ScpDirectory tabId={tabId} roots={info.roots} pick={(path) => { setFrom(path); setPreview(path) }} />}
       <div className="mt-3 grid max-w-3xl gap-3 @[640px]/files:grid-cols-2">
         <form

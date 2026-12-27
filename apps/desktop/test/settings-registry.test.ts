@@ -42,6 +42,7 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(searchSettings('log folder')[0]!.def.key).toBe('logDir')
     expect(searchSettings('notification').map((h) => h.def.key).sort()).toEqual(['notifyApprovals', 'notifyDisconnects', 'notifyFinished'])
     expect(searchSettings('itermcolors')[0]!.def.key).toBe('themeImport')
+    expect(searchSettings('themes and fonts').length).toBe(searchSettings('themes & fonts').length)
     expect(searchSettings('zzzz nothing')).toEqual([])
     expect(searchSettings('   ')).toEqual([])
     // Accents and case do not matter.
@@ -65,7 +66,7 @@ describe('settings registry: search, openSettings and deep links read one list',
     expect(parseDeepLink('netaira://settings')).toEqual({ kind: 'settings' })
     expect(parseDeepLink('netaira://settings/')).toEqual({ kind: 'settings' })
     expect(parseDeepLink('netaira://settings/terminal/termScrollback')).toEqual({ kind: 'settings', section: 'terminal', key: 'termScrollback' })
-    // A row that moved (P1-11: the font now lives in Themes and fonts): an old link still lands on it.
+    // A row that moved (P1-11: the font now lives in Themes & fonts): an old link still lands on it.
     expect(parseDeepLink('netaira://settings/terminal/termFontSize')).toEqual({ kind: 'settings', section: 'themes', key: 'termFontSize' })
     expect(resolveTarget('terminal/termLigatures')).toEqual({ tab: 'themes', section: 'themes', key: 'fontPreview' })
     // The Terminal tab's theme dropdown became the palette list.

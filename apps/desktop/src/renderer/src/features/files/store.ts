@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { terminals } from '../../lib/terminals'
 import { useUi } from '../../store'
 import type { ConflictChoice, FilesInfo, OverwritePolicy, QueueResult, TransferConflict, TransferItem } from '@shared/files'
+import { errorText } from '../../lib/errors'
 
 interface FilesState {
   /** The files panel is open (it follows the active tab). */
@@ -149,13 +150,12 @@ export async function ensureInfo(tabId: string, force = false): Promise<FilesInf
     useFiles.setState((s) => ({ byTab: { ...s.byTab, [tabId]: { ...s.byTab[tabId], info, cwd: s.byTab[tabId]?.cwd ?? info.home, error: undefined } } }))
     return info
   } catch (e) {
-    const error = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)
+    const error = errorText(e)
     useFiles.setState((s) => ({ byTab: { ...s.byTab, [tabId]: { ...s.byTab[tabId], info: undefined, error } } }))
     return undefined
   }
 }
 
-export const cleanError = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
 /** Report a queue result: conflicts go to the conflict dialog, refusals to a toast. */
 export function handleQueue(r: QueueResult | null): void {
@@ -174,7 +174,7 @@ export async function answerConflict(c: TransferConflict, choice: ConflictChoice
     // The user just chose Skip: no toast to say so.
     handleQueue(choice === 'skip' ? { ...r, skipped: [] } : r)
   } catch (e) {
-    toast.error('Could not queue the transfer', { description: cleanError(e) })
+    toast.error('Could not queue the transfer', { description: errorText(e) })
   }
 }
 

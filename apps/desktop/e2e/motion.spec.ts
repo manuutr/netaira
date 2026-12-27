@@ -49,7 +49,7 @@ async function exercise(page: Page): Promise<void> {
   await ov.getByRole('button', { name: 'Cancel' }).click() // Esc would ask: a value changed
   await expect(ov).toBeHidden()
   await page.keyboard.press(`${MOD}+Comma`)
-  await dlg.getByRole('tab', { name: 'Themes and fonts' }).click()
+  await dlg.getByRole('tab', { name: 'Themes & fonts' }).click()
   await expect(dlg.locator('[data-setting-key="themeLibrary"]')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dlg).toBeHidden()

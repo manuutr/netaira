@@ -3,7 +3,7 @@ import { DropdownMenu as DM } from 'radix-ui'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { toast } from '../lib/notify'
 import type { Cell } from '@netaira/parsers'
-import { writeClipboard } from '../lib/clipboard'
+import { copyText } from '../lib/report'
 import { cellText, compareCells, displayOrder, emptyColumns, toDelimited, type TableDiff } from '../lib/table'
 import { RUNG_TEXT, type Rung } from '../lib/status-ladder'
 import { Button } from './Button'
@@ -101,7 +101,7 @@ export function DataTable({ label, headers, rows, title, extra, diff, source, on
       view.map((r) => cols.map((i) => rows[r]![i]!)),
       sep
     )
-    await writeClipboard(text)
+    if (!(await copyText(text))) return
     toast(`Copied ${view.length} row${view.length === 1 ? '' : 's'} as ${sep === ',' ? 'CSV' : 'TSV'}`)
   }
   const toggleCol = (i: number, on: boolean) => {

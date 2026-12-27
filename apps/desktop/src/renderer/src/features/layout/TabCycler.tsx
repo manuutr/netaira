@@ -5,6 +5,7 @@ import { modalOpen } from '../../lib/keys'
 import { sessionById, useUi, type Workspace } from '../../store'
 import { airaMarkWins, StatusGlyph, useWorkspaceSummary } from './StatusGlyph'
 import { AiraMark } from '../ai/AiraMark'
+import { DeviceName } from '../sessions/DeviceName'
 
 /** The overlay only appears if Ctrl is held this long; a quick tap just flips to the previous tab. */
 const SHOW_AFTER_MS = 150
@@ -25,7 +26,7 @@ function Row({ ws, selected }: { ws: Workspace; selected: boolean }): React.JSX.
       className={cn('flex h-7 items-center gap-2.5 rounded px-2 text-sm', selected ? 'bg-active text-fg' : 'text-fg-muted')}
     >
       <span className="flex w-7 shrink-0 justify-center">{airaMarkWins(activity, glyph) ? <AiraMark activity={activity} tooltip={false} /> : glyph && <StatusGlyph glyph={glyph} tooltip={false} />}</span>
-      <span className="truncate">{title}</span>
+      <DeviceName name={title} />
       {session && (
         <span className="ml-auto truncate font-mono text-2xs text-fg-subtle">
           {session.username ? `${session.username}@` : ''}

@@ -36,8 +36,8 @@ export function termHandlers(host: TermHost, prompts: Pick<PromptBroker, 'answer
       return repo.getSession(id)!
     }),
     // Notes of a saved session (quick-connect sessions have none until saved).
-    'sessions:setNotes': h(S.SetNotes, ({ id, notes }) => {
-      if (repo.getSession(id)) return repo.setNotes(id, notes)
+    'sessions:setNotes': h(S.SetNotes, ({ id, notes, from }) => {
+      if (repo.getSession(id)) return repo.setNotes(id, notes, from)
       throw new Error(host.ephemeral.get(id) ? 'Save this session to keep notes' : 'No such session')
     }),
     'prompt:answer': h(S.PromptAnswer, ({ id, value }, e) => prompts.answer(e.sender, id, value)),

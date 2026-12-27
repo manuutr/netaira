@@ -16,7 +16,7 @@ The strip at the top of each pane names the session and, while the device is in 
 - In **Open connections**, Up and Down move between rows, Enter activates the focused tab and Delete closes it. Drag a row to reorder it or drop it onto a terminal to create a split.
 - Closing a tab or the window with live sessions asks first ("Close N sessions?").
 
-The tab menu (right-click a tab) has Save as session, Set a change window…, Files, Port forwarding, Run on…, Send to…, Back up config and Config history….
+The tab menu (right-click a tab) has Save as session, Set a change window…, Files, Port forwarding, Run on many devices…, Send to many devices…, Back up config and Config backups….
 
 ## Splits
 
@@ -112,7 +112,7 @@ The built-in **Network examples** set adds emphasis the built-in colors do not: 
 
 ## Themes and fonts
 
-Open **Settings › Themes and fonts** to compare 20 built-in terminal palettes. Choose **Dark** or **Light** to filter the list. Click a palette or use the arrow keys to preview the same interface table, link status and ANSI colours. **Save** applies it to open terminals that use the global theme. **Cancel** discards the selection. You can override it for a folder or session.
+Open **Settings › Themes & fonts** to compare 20 built-in terminal palettes. Choose **Dark** or **Light** to filter the list. Click a palette or use the arrow keys to preview the same interface table, link status and ANSI colours. **Save** applies it to open terminals that use the global theme. **Cancel** discards the selection. You can override it for a folder or session.
 
 | Appearance | Built-in choices |
 | --- | --- |

@@ -4,7 +4,7 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { AppShell } from './features/layout/AppShell'
 import { warmGlassControls } from './design/glass'
 import { DesignPreview } from './design/DesignPreview'
-import { applyMotion, applyTheme } from './design/theme'
+import { appliedTheme, applyMotion, applyTheme } from './design/theme'
 import { syncTabState, useUi } from './store'
 import { wireVitals } from './features/terminal/liveness'
 import { wireTerminalEvents } from './lib/terminals'
@@ -63,6 +63,14 @@ export function App(): React.JSX.Element {
     const offLink = window.netaira.ux.onDeepLink((link) => openSettings(link.key ? `${link.section}/${link.key}` : link.section, { via: 'link' }))
     const offVault = wireVault()
     const offSync = wireSync()
+    const offChanges = window.netaira.sessions.onChange(() =>
+      void useUi.getState().load(true).then(() => {
+        const s = useUi.getState().settings
+        if (!s) return
+        if (s.theme !== appliedTheme()) applyTheme(s.theme, false)
+        applyMotion(s.reduceMotion)
+      })
+    )
     const offPrivacy = wirePrivacy()
     const offMenu = wireMenu()
     const offPackets = window.netaira.packets.onStage((stage, canFinish) => usePackets.setState({ stage, canFinish }))
@@ -99,6 +107,7 @@ export function App(): React.JSX.Element {
       window.removeEventListener('hashchange', on)
       offVault()
       offSync()
+      offChanges()
       offVitals()
       offLink()
       offPrivacy()

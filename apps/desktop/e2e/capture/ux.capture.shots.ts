@@ -1,6 +1,6 @@
 /**
  * 0.7 UX surfaces (Phase 6): first run, the getting-started checklist, settings search, per-host
- * overrides, the keymap clash list and Themes and fonts. Each at 1440×900 and 1100×700, dark and light:
+ * overrides, the keymap clash list and Themes & fonts. Each at 1440×900 and 1100×700, dark and light:
  *   NETAIRA_SHOTS_OUT=/path npx playwright test -c e2e/capture/playwright.capture.config.ts ux.capture
  */
 import type { ElectronApplication, Page } from '@playwright/test'
@@ -124,14 +124,14 @@ test('0.7 UX surfaces', async ({ hop }) => {
     closeSettings
   )
 
-  // Themes and fonts.
+  // Themes & fonts.
   await both(
     app,
     page,
     '77-themes',
     async () => {
       await page.keyboard.press('Control+Shift+Comma')
-      await settings.getByRole('tab', { name: 'Themes and fonts' }).click()
+      await settings.getByRole('tab', { name: 'Themes & fonts' }).click()
       await expect(settings.locator('[data-setting-key="themeLibrary"]')).toBeVisible()
     },
     closeSettings
@@ -170,7 +170,7 @@ test('0.7 UX surfaces', async ({ hop }) => {
     '78-font-preview',
     async () => {
       await page.keyboard.press('Control+Shift+Comma')
-      await settings.getByRole('tab', { name: 'Themes and fonts' }).click()
+      await settings.getByRole('tab', { name: 'Themes & fonts' }).click()
       await settings.locator('[data-setting-key="fontPreview"]').scrollIntoViewIfNeeded()
     },
     closeSettings

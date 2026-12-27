@@ -34,7 +34,8 @@ describe('network labels and device evidence', () => {
       '192.0.2.0/24   0011.aabb.ccdd   ge-0/0/0.10'
     ].join('\n')
     const out = p.protect(sample)
-    expect(out).not.toMatch(/Carrier Alpha|337|payroll|annex|warehouse|Reserved clinic link|canary-remote|loading dock|clinic-sw|Juniper circuit|Fortinet circuit|pear-42|example\.net/)
+    // Without the labels' own random code, which can hold a "337" by chance.
+    expect(out.replace(/-\d+-[0-9a-f]{6}\b/g, '')).not.toMatch(/Carrier Alpha|337|payroll|annex|warehouse|Reserved clinic link|canary-remote|loading dock|clinic-sw|Juniper circuit|Fortinet circuit|pear-42|example\.net/)
     expect(out).toMatch(/Gi0\/1\s+up\s+up\s+label-/)
     expect(out).toMatch(/Gi0\/3\tlabel-[\w-]+\tup/)
     expect(out).toContain('192.0.2.0/24   0011.aabb.ccdd   ge-0/0/0.10')

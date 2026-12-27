@@ -138,8 +138,8 @@ describe('Repo: tree fields', () => {
       [f.id, ['core', 'dc1'], 'netops', 'iosxe'],
       [f.id, ['dc1'], 'netops', 'eos']
     ])
-    expect(() => repo.bulkUpdate([a.id], { folderId: 'nope' })).toThrow(/unknown folder/)
-    expect(() => repo.bulkUpdate([a.id], { credentialId: 'nope' })).toThrow(/unknown credential/)
+    expect(() => repo.bulkUpdate([a.id], { folderId: 'nope' })).toThrow(/folder no longer exists/)
+    expect(() => repo.bulkUpdate([a.id], { credentialId: 'nope' })).toThrow(/credential profile no longer exists/)
   })
 
   it('moves sessions and folders together, refusing a folder into its own subtree', () => {

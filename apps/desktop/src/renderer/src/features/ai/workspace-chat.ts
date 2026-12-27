@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Session } from '@shared/types'
 import { WORKSPACE_QUESTION_MAX, type WorkspaceChatReply, type WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
-import { notifyError, openSession } from '../../lib/connect'
+import { notifyError, openSession, reconnect } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
 import { markChecklist } from '../../lib/checklist'
 import { activeTab, useUi, type Tab } from '../../store'
@@ -248,7 +248,7 @@ export function openRecommendedDevice(turnId: string, device: WorkspaceDeviceSug
   if (pendingCheck(useWorkspaceChat.getState().turns, tab.tabId)) return
   saveHandoff(turnId, session.id, { tabId: tab.tabId, status: 'waiting' })
   if (tab.state === 'down' || tab.state === 'idle') {
-    void window.netaira.term.reconnect(tab.tabId).catch((err) => {
+    void reconnect(tab.tabId).catch((err) => {
       if (useWorkspaceChat.getState().turns.find((t) => t.id === turnId)?.handoffs[session.id]?.status === 'waiting') {
         saveHandoff(turnId, session.id, { tabId: tab.tabId, status: 'failed', error: errorText(err) })
       }

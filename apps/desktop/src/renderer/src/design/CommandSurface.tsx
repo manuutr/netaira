@@ -1,10 +1,17 @@
 import { Dialog as D } from 'radix-ui'
-import { useRef, type ReactNode } from 'react'
-import { restoreFocus } from './Dialog'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { quietClosingKeys } from './closing-keys'
+import { focusBack, restoreFocus } from './Dialog'
 import { useEarlyEscape } from './early-escape'
 import { reducedMotion } from './theme'
 import { cn } from './cn'
 import { Kbd } from './Kbd'
+
+/**
+ * What the keyboard goes back to: places that are typed in. Never a button or a row: typing goes on
+ * at once after Esc, and a space or Enter there presses it (Approve would send the change).
+ */
+const TYPED_IN = 'textarea, [contenteditable=true], input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=range])'
 
 /**
  * The one shell for keyboard-first overlays: command palette, session switcher, quick connect and
@@ -31,20 +38,51 @@ export function CommandSurface({
   className?: string
   'aria-describedby'?: string
 }): React.JSX.Element {
-  // Focus goes back where it was (or to the terminal) when the surface closes, like every dialog.
+  // Dismissed (Esc, a click outside), the keyboard goes back to the field or terminal it was in; after
+  // Enter it goes to the work. Read while rendering: the field takes the focus before any effect.
   const opener = useRef<HTMLElement | null>(null)
-  const escape = useEarlyEscape(open, () => onOpenChange(false))
+  const content = useRef<HTMLDivElement | null>(null)
+  const dismissed = useRef(false)
+  const [was, setWas] = useState(false)
+  if (open !== was) {
+    setWas(open)
+    // Opened again during the fade: where it was before that still holds.
+    if (open && !content.current) opener.current = document.activeElement instanceof HTMLElement && document.activeElement.matches(TYPED_IN) ? document.activeElement : null
+  }
+  const change = (o: boolean) => {
+    dismissed.current = !o
+    onOpenChange(o)
+  }
+  const opened = useRef(false)
+  useEffect(() => {
+    if (open) {
+      opened.current = true
+      dismissed.current = false
+      // Opened again during the fade: it never left, so nothing else moves the keyboard back into it.
+      const el = content.current
+      if (el && !el.contains(document.activeElement)) el.querySelector<HTMLElement>('input, textarea')?.focus()
+      return
+    }
+    if (!opened.current) return
+    opened.current = false
+    quietClosingKeys(dismissed.current ? opener.current : null)
+    // After Esc at once, not after the fade, which took the first letters typed.
+    if (dismissed.current && content.current?.contains(document.activeElement)) focusBack(opener.current)
+  }, [open])
+  // The palette goes without a fade after a command.
+  useEffect(() => () => {
+    if (opened.current) quietClosingKeys()
+  }, [])
+  const escape = useEarlyEscape(open, () => change(false))
   return (
-    <D.Root open={open} onOpenChange={onOpenChange}>
+    <D.Root open={open} onOpenChange={change}>
       <D.Portal>
         {/* No blur: it muddies rows over busy terminal output. 120 ms, with the palette. */}
         <D.Overlay data-command-backdrop="" className="fixed inset-0 z-[var(--z-scrim)] hop-fade bg-scrim animate-fade-in data-[state=closed]:animate-palette-out" />
         <D.Content
+          ref={content}
           data-command-surface=""
-          onOpenAutoFocus={() => {
-            opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
-          }}
-          onCloseAutoFocus={onCloseAutoFocus ?? ((e) => restoreFocus(e, opener.current))}
+          onCloseAutoFocus={(e) => (dismissed.current || !onCloseAutoFocus ? restoreFocus(e, dismissed.current ? opener.current : null) : onCloseAutoFocus(e))}
           // Escape from the moment it opens (design/early-escape.ts; the palette flake in #147).
           onEscapeKeyDown={escape.onEscapeKeyDown}
           onKeyDown={escape.onKeyDown}

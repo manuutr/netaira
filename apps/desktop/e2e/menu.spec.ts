@@ -238,7 +238,7 @@ test('context menus: terminal (copy, paste, clear), tab (close others, close bel
   for (const name of ['Duplicate', 'Overrides…', 'Back up config']) await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(0)
   expect(await tree.locator('[role=menuitem] svg:not(.lucide-chevron-right)').count()).toBe(0)
   await tree.getByRole('menuitem', { name: 'More', exact: true }).click()
-  for (const name of ['Duplicate', 'Overrides…', 'Back up config', 'Config history…', 'Tags…', 'Color']) await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  for (const name of ['Duplicate', 'Overrides…', 'Back up config', 'Config backups…', 'Tags…', 'Color']) await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
 })
 

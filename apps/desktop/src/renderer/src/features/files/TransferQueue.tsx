@@ -7,7 +7,8 @@ import { isCaptureName } from '@shared/packets'
 import { openTrace } from '../packets/store'
 import { useUi } from '../../store'
 import { writeClipboard } from '../../lib/clipboard'
-import { cleanError, formatBytes, formatDuration, useFiles } from './store'
+import { formatBytes, formatDuration, useFiles } from './store'
+import { errorText } from '../../lib/errors'
 
 const STATE_LABEL: Record<TransferItem['state'], string> = {
   queued: 'Queued',
@@ -74,7 +75,7 @@ function Row({ it }: { it: TransferItem }): React.JSX.Element {
                 variant="ghost"
                 size="icon-sm"
                 aria-label={`Retry ${it.localName}`}
-                onClick={() => void api.retry(it.id).catch((e: unknown) => toast.error('Could not retry', { description: cleanError(e) }))}
+                onClick={() => void api.retry(it.id).catch((e: unknown) => toast.error('Could not retry', { description: errorText(e) }))}
               >
                 <RotateCcw />
               </Button>
@@ -190,7 +191,7 @@ export function TransferQueue({ open, compact }: { open: boolean; compact: boole
     void api
       .chooseDownloadDir()
       .then((d) => d && useFiles.setState({ downloadDir: d }))
-      .catch((e: unknown) => toast.error('Could not use that folder', { description: cleanError(e) }))
+      .catch((e: unknown) => toast.error('Could not use that folder', { description: errorText(e) }))
   return (
     <section
       id="files-transfers"

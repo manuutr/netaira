@@ -3,7 +3,7 @@ import { openSettings } from '../../lib/settings-nav'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
 import { Command, defaultFilter } from 'cmdk'
-import { ArrowLeft, ChevronRight, CircleHelp, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Tag, TriangleAlert, Zap } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Settings2, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
@@ -16,6 +16,10 @@ import { describeTarget } from './QuickConnect'
 import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
+import { nameScore } from '../../lib/name-score'
+import { MoreRows } from '../../design/MoreRows'
+import { useLingering } from '../../lib/use-lingering'
+import { findable, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
 import { useListTop } from '../../lib/use-list-top'
@@ -41,7 +45,7 @@ const SETTING = 'setting '
  * offered for a clear target (looksLikeTarget). Commands and settings match on word prefixes or
  * keywords, never a scattered subsequence (wordScore). A prefix (`>`, `@`, …) is not part of the query.
  */
-const filter = (value: string, search: string, keywords?: string[]) => {
+const filter = (value: string, search: string, keywords?: string[]): number => {
   if (value === QUICK) return 2
   // Ask Aira always stays, last: Enter picks it only when nothing else matches.
   if (value.startsWith(ASK)) return askScore(parsePalette(search).query)
@@ -53,6 +57,15 @@ const filter = (value: string, search: string, keywords?: string[]) => {
   // Keep shortcuts to existing actions ahead of matches in settings keywords.
   if (value.startsWith(SETTING)) return wordScore(rowTitle(value, SETTING), q, keywords) * .45
   return defaultFilter(value, q, keywords)
+}
+
+type Row = React.ReactElement<{ value: string; keywords?: string[] }>
+/** The rows of a group that match what is typed, best first (cmdk only draws them). */
+const matching = (rows: Row[], search: string): Row[] => ranked(rows.map((row) => ({ row, score: filter(row.props.value, search, row.props.keywords) }))).map((r) => r.row)
+
+/** A group with something in it; none is drawn for an empty one. */
+function Rows({ heading, rows }: { heading: string; rows: React.ReactNode[] }): React.JSX.Element | null {
+  return rows.length ? <Command.Group heading={heading} className={group}>{rows.slice(0, MAX_ROWS)}<MoreRows found={rows.length} /></Command.Group> : null
 }
 
 /**
@@ -93,6 +106,10 @@ export function folderLabel(f: FolderLike, folders: readonly FolderLike[]): stri
  * `#` tags and folders, `!` snippets, `?` help). Actions come from the registry (lib/actions).
  */
 export function CommandPalette(): React.JSX.Element | null {
+  return useLingering(useUi((s) => s.paletteOpen)) ? <Palette /> : null
+}
+
+function Palette(): React.JSX.Element | null {
   const { paletteOpen, sessions, tabs, folders } = useUi()
   const overrides = useKeymap((s) => s.overrides)
   useActionsVersion()
@@ -142,6 +159,12 @@ export function CommandPalette(): React.JSX.Element | null {
     if (!useUi.getState().paletteOpen) return
     close()
     f()
+    // A command that opens the palette again ("Run a snippet…"): it never closed, so start over here.
+    if (useUi.getState().paletteOpen) {
+      setCommandChosen(false)
+      setPicked(null)
+      setSearch(takePaletteStart())
+    }
   }
   const set = useUi.getState().set
   const show = { quick: mode === 'all' || mode === 'sessions', sessions: mode === 'all' || mode === 'sessions', actions: mode === 'all' || mode === 'commands' }
@@ -170,17 +193,18 @@ export function CommandPalette(): React.JSX.Element | null {
     openSummon()
     useSummon.setState({ draft: query })
   }
-  const tabRows = tabs.map((t) => {
+  const wanted = picked ? search : parsePalette(search).query
+  const tabRows: Ranked<Row>[] = tabs.map((t) => {
     const s = sessions.find((x) => x.id === t.sessionId)
-    return (
-      <Item key={t.tabId} value={`tab ${t.title} ${t.tabId}`} keywords={s ? [s.name, s.host, s.username ?? '', s.platform, ...s.tags] : undefined} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
+    return { score: sessionScore(wanted, findable(s, t.title), 'tab '), row: (
+      <Item key={t.tabId} value={`tab ${t.tabId}`} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
         {t.title} <span className="ml-1 text-xs text-fg-subtle">Open</span>
       </Item>
-    )
+    ) }
   })
-  const actionRows = (list: typeof actions) =>
+  const actionRows = (list: typeof actions): Row[] =>
     list.map((a) => {
-      const Icon = a.icon ?? CircleHelp
+      const Icon = a.icon ?? ChevronRight
       const t = titleOf(a)
       return (
         <Item key={a.id} value={`${ACTION}${t} ${a.id}`} keywords={a.keywords?.split(' ')} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => runNow(a))}>
@@ -188,24 +212,43 @@ export function CommandPalette(): React.JSX.Element | null {
         </Item>
       )
     })
-  const sessionRows = (list: Session[]) =>
-    list.map((s) => (
-      <Item key={s.id} value={`connect ${s.name} ${s.host} ${s.platform} ${s.tags.join(' ')}`} icon={<Server />} onSelect={run(() => focusOrOpen(s))}>
+  const sessionRows = (list: Session[]): Ranked<Row>[] =>
+    list.map((s) => ({ score: sessionScore(wanted, findable(s), 'connect '), row: (
+      <Item key={s.id} value={`connect ${s.id}`} icon={<Server />} onSelect={run(() => focusOrOpen(s))}>
         {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}</span>
       </Item>
-    ))
+    ) }))
+  const best = (rows: Ranked<Row>[]) => ranked(rows).map((r) => r.row)
 
   const pick = (g: PaletteGroup) => {
     setPicked(g)
     setSearch('')
   }
 
+  // A typed target goes first, so Enter connects; a saved session of exactly that name goes before it.
+  const exact = [...tabs.map((t) => t.title), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1)
+  const quickRow = show.quick && quick && (
+    <Command.Group heading="Quick connect" className={group}>
+      {quick.ok ? (
+        <Item value={QUICK} icon={<Zap />} onSelect={run(() => void quickConnect(quick.target))}>
+          Connect to <span className="ml-1 font-mono text-xs text-fg-subtle">{describeTarget(quick.target)}</span>
+          {saved && <span className="ml-2 text-2xs text-fg-subtle">· also saved as {saved.name}</span>}
+        </Item>
+      ) : (
+        <Command.Item value={QUICK} disabled className={cn(commandRow, 'text-danger [&_svg]:text-danger')}>
+          <TriangleAlert />
+          <span className="truncate">{quick.error}</span>
+        </Command.Item>
+      )}
+    </Command.Group>
+  )
+
   // A selected command can open another dialog in the same render. Release the palette's
   // keyboard handlers immediately so its exit animation cannot consume the next Escape.
   if (!paletteOpen && commandChosen) return null
   return (
     <CommandSurface open={paletteOpen} onOpenChange={(o) => set({ paletteOpen: o })} title="Command palette" description="Search sessions and actions">
-      <Command loop filter={filter} className="flex min-h-0 flex-col">
+      <Command loop shouldFilter={false} className="flex min-h-0 flex-col">
         <CommandInputRow icon={picked ? (picked.kind === 'tag' ? <Hash /> : <FolderIcon />) : <ChevronRight />}>
           {picked && (
             <button
@@ -234,10 +277,10 @@ export function CommandPalette(): React.JSX.Element | null {
           <Command.Empty><EmptyState title="Nothing matches." action={<Button size="sm" onClick={() => setSearch(mode === 'all' ? '' : search.slice(0, 1))}>Clear search</Button>} /></Command.Empty>
           {picked ? (
             <>
-              <PaletteGroupActions group={picked} onDone={close} />
-              <Command.Group heading={`${picked.sessions.length} session${picked.sessions.length === 1 ? '' : 's'}`} className={group}>
-                {sessionRows(picked.sessions)}
-              </Command.Group>
+              {/* With a name typed, Enter opens that session; the actions on all of them follow. */}
+              {!search.trim() && <PaletteGroupActions group={picked} onDone={close} />}
+              <Rows heading={`${picked.sessions.length} session${picked.sessions.length === 1 ? '' : 's'}`} rows={best(sessionRows(picked.sessions))} />
+              {!!search.trim() && <PaletteGroupActions group={picked} onDone={close} />}
             </>
           ) : (
             <>
@@ -259,7 +302,7 @@ export function CommandPalette(): React.JSX.Element | null {
               {suggested.length > 0 && (
                 <Command.Group heading="Suggested" className={group}>
                   {suggested.map((a) => {
-                    const Icon = a.icon ?? CircleHelp
+                    const Icon = a.icon ?? ChevronRight
                     const t = titleOf(a)
                     return (
                       <Item key={a.id} value={`suggest ${t} ${a.id}`} icon={<Icon />} shortcut={keysOf(a, overrides)[0]} onSelect={run(() => runNow(a))}>
@@ -270,59 +313,37 @@ export function CommandPalette(): React.JSX.Element | null {
                   <Item value="browse all commands" icon={<ChevronRight />} onSelect={() => setSearch('>')}>Browse all commands</Item>
                 </Command.Group>
               )}
-              {/* A typed target goes first, so Enter connects. */}
-              {show.quick && quick && (
-                <Command.Group heading="Quick connect" className={group}>
-                  {quick.ok ? (
-                    <Item value={QUICK} icon={<Zap />} onSelect={run(() => void quickConnect(quick.target))}>
-                      Connect to <span className="ml-1 font-mono text-xs text-fg-subtle">{describeTarget(quick.target)}</span>
-                      {saved && <span className="ml-2 text-2xs text-fg-subtle">· also saved as {saved.name}</span>}
-                    </Item>
-                  ) : (
-                    <Command.Item value={QUICK} disabled className={cn(commandRow, 'text-danger [&_svg]:text-danger')}>
-                      <TriangleAlert />
-                      <span className="truncate">{quick.error}</span>
-                    </Command.Item>
-                  )}
-                </Command.Group>
-              )}
-              {searching ? (
+              {!exact && quickRow}
+              {searching || (mode === 'sessions' && !!wanted.trim()) ? (
                 // G13: one ranked list while typing: open connections, devices and commands compete on score.
-                <Command.Group heading="Results" className={group}>
-                  {tabRows}
-                  {sessionRows(devices)}
-                  {actionRows(actions)}
-                </Command.Group>
+                <Rows heading={mode === 'sessions' ? 'Sessions' : 'Results'} rows={best([...tabRows, ...sessionRows(devices), ...(searching ? actionRows(actions).map((row) => ({ row, score: filter(row.props.value, search, row.props.keywords) })) : [])])} />
               ) : (
                 <>
-                  {show.sessions && tabs.length > 0 && (
-                    <Command.Group heading="Open connections" className={group}>
-                      {tabRows}
-                    </Command.Group>
-                  )}
-                  {show.sessions && devices.length > 0 && (
-                    <Command.Group heading="Sessions" className={group}>
-                      {sessionRows(devices)}
-                    </Command.Group>
-                  )}
+                  {show.sessions && <Rows heading="Open connections" rows={best(tabRows)} />}
+                  {show.sessions && <Rows heading="Sessions" rows={best(sessionRows(devices))} />}
                 </>
               )}
+              {exact && quickRow}
               {mode === 'groups' && (
                 <>
-                  {tags.length > 0 && (
-                    <Command.Group heading="Tags" className={group}>
-                      {tags.map((t) => {
+                  <Rows
+                    heading="Tags"
+                    rows={matching(
+                      tags.map((t) => {
                         const list = sessions.filter((s) => s.tags.includes(t))
                         return (
                           <Item key={t} value={`tag ${t}`} icon={<Tag />} onSelect={() => pick({ kind: 'tag', id: t, name: `#${t}`, sessions: list })}>
                             #{t} <span className="ml-1 text-xs text-fg-subtle">{list.length}</span>
                           </Item>
                         )
-                      })}
-                    </Command.Group>
-                  )}
-                  <Command.Group heading="Folders" className={group}>
-                    {folders.map((f) => {
+                      }),
+                      search
+                    )}
+                  />
+                  <Rows
+                    heading="Folders"
+                    rows={matching(
+                      folders.map((f) => {
                       const list = sessionsInFolder(f.id, folders, sessions)
                       // Two folders with one name ("Core" under two sites) show where they live.
                       const path = folderLabel(f, folders)
@@ -331,27 +352,23 @@ export function CommandPalette(): React.JSX.Element | null {
                           {path} <span className="ml-1 text-xs text-fg-subtle">{list.length}</span>
                         </Item>
                       )
-                    })}
-                  </Command.Group>
+                      }),
+                      search
+                    )}
+                  />
                 </>
               )}
-              {mode === 'snippets' && <PaletteSnippets onDone={close} />}
-              {mode === 'all' && history.length > 0 && <Command.Group heading="Recent device commands" className={group}>
-                {history.map((h, i) => <Item key={h.id + i} value={`device command ${h.command} ${h.name} ${i}`} icon={<ChevronRight />} onSelect={run(() => {
+              {mode === 'snippets' && <PaletteSnippets onDone={close} query={wanted} />}
+              {mode === 'all' && history.length > 0 && <Rows heading="Recent device commands" rows={matching(history.map((h, i) => <Item key={h.id + i} value={`device command ${h.command} ${h.name} ${i}`} icon={<ChevronRight />} onSelect={run(() => {
                   useUi.getState().activate(h.id)
-                  terminals.get(h.id)?.term.paste(h.command)
-                })}><span className="font-mono">{h.command}</span> <span className="ml-2 text-xs text-fg-subtle">{h.name} · Insert</span></Item>)}
-              </Command.Group>}
+                  terminals.get(h.id)?.paste?.(h.command)
+                })}><span className="font-mono">{h.command}</span> <span className="ml-2 text-xs text-fg-subtle">{h.name} · Insert</span></Item>), search)} />}
               {mode === 'commands' && (
-                <Command.Group heading="Commands" className={group}>
-                  {actionRows(actions)}
-                </Command.Group>
+                <Rows heading="Commands" rows={matching(actionRows(actions), search)} />
               )}
-              {mode === 'all' && !!search.trim() && <Command.Group heading="Settings" className={group}>
-                {settingRows.map((def) => <Item key={def.key} value={`${SETTING}${def.label} ${def.key}`} keywords={def.keywords?.split(' ')} icon={<Keyboard />} onSelect={run(() => openSettings(def.key))}>
+              {mode === 'all' && !!search.trim() && <Rows heading="Settings" rows={matching(settingRows.map((def) => <Item key={def.key} value={`${SETTING}${def.label} ${def.key}`} keywords={def.keywords?.split(' ')} icon={<Settings2 />} onSelect={run(() => openSettings(def.key))}>
                   {def.label} <span className="ml-2 text-xs text-fg-subtle">{SETTINGS_SECTIONS[def.section].title}</span>
-                </Item>)}
-              </Command.Group>}
+                </Item>), search)} />}
               {searching && query.length > 1 && (
                 <Command.Group heading="Aira" className={group}>
                   <Item value={`${ASK} ${query}`} icon={<MessageSquare />} onSelect={run(ask)}>

@@ -51,6 +51,7 @@ export function PromptDialog(): React.JSX.Element | null {
   const next = queue.find((r) => !waitsForTab(r, tabs, activeTabId))
   // Once open, a dialog stays (also from one question to the next); only opening waits for a pause.
   const open = useRef(false)
+  const openedFrom = useRef<HTMLElement | null>(null)
   const typedAt = useRef({ terminal: -Infinity, field: -Infinity })
   const [, recheck] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
@@ -70,6 +71,8 @@ export function PromptDialog(): React.JSX.Element | null {
     return () => clearTimeout(timer)
   })
   const current = (pause > 0 ? undefined : next) ?? held ?? undefined
+  // Where the keyboard was before the first of several questions: the next one opens from a field that goes.
+  if (current && !open.current) openedFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
   open.current = !!current
   if (!current) return null
   const busy = !next
@@ -81,10 +84,10 @@ export function PromptDialog(): React.JSX.Element | null {
     void window.netaira.prompts.answer(current.id, v)
   }
   // Keyed by tab, so the next question for the same connection replaces this one in place.
-  return <PromptBody key={current.tabId ?? current.id} req={current} busy={busy} reply={reply} />
+  return <PromptBody key={current.tabId ?? current.id} req={current} busy={busy} reply={reply} openedFrom={openedFrom.current} />
 }
 
-function PromptBody({ req, busy, reply }: { req: PromptRequest; busy: boolean; reply: (v: PromptAnswer) => void }): React.JSX.Element {
+function PromptBody({ req, busy, reply, openedFrom }: { req: PromptRequest; busy: boolean; reply: (v: PromptAnswer) => void; openedFrom: HTMLElement | null }): React.JSX.Element {
   const p = req.prompt
   const host = p.host
   // The session, and its host when the name doesn't already say it ("admin@10.0.0.5" is not "admin@10.0.0.5 (10.0.0.5)").
@@ -128,6 +131,8 @@ function PromptBody({ req, busy, reply }: { req: PromptRequest; busy: boolean; r
       open
       onOpenChange={(o) => !o && reply(null)}
       onOpenAutoFocus={focusOnOpen(first)}
+      uninvited
+      openedFrom={openedFrom}
       title={title}
       description={description}
       footer={

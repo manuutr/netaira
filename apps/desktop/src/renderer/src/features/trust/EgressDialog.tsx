@@ -3,15 +3,15 @@ import { Download, Loader2, RefreshCw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from '../../lib/notify'
 import type { EgressDetail, EgressRow, EgressStats } from '@shared/egress'
-import { Badge, Button, cn, Dialog, Input, useRovingList, uiNum } from '../../design'
+import { Badge, Button, cn, Dialog, Input, useRovingList, uiNum, EmptyState } from '../../design'
 import { useTrust } from './store'
 import { fmtWhen } from '../../lib/time'
+import { errorText } from '../../lib/errors'
 
 /** The egress log is an audit trail: every row keeps its seconds. */
 const fmtStamp = (ts: number) => fmtWhen(ts, { seconds: true })
 const kb = (b: number) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 const tokens = (r: EgressRow) => (r.inputTokens === null && r.outputTokens === null ? '—' : `${(r.inputTokens ?? 0).toLocaleString('en-US')} / ${(r.outputTokens ?? 0).toLocaleString('en-US')}`)
-const errText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
 const STATUS_TONE: Record<EgressRow['status'], 'ok' | 'warn' | 'danger' | 'neutral'> = { ok: 'ok', sending: 'neutral', error: 'danger', cancelled: 'warn', unknown: 'warn' }
 const STATUS_HINT: Partial<Record<EgressRow['status'], string>> = {
@@ -62,6 +62,8 @@ export function EgressDialog(): React.JSX.Element {
   const [stats, setStats] = useState<EgressStats | null>(null)
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [q, setQ] = useState('')
+  /** The last read asked for everything and got nothing: said until another answer arrives. */
+  const [emptyLog, setEmptyLog] = useState(false)
   const [sel, setSel] = useState<number | null>(null)
   const [detail, setDetail] = useState<EgressDetail | null>(null)
   const [detailError, setDetailError] = useState<string | null>(null)
@@ -75,11 +77,12 @@ export function EgressDialog(): React.JSX.Element {
       if (n !== seq.current) return
       setRows(r.rows)
       setStats(s)
+      setEmptyLog(!r.rows.length && !search.trim())
       setLoad({ state: 'ready', payloadsSearched: r.payloadsSearched })
       setSel((cur) => (r.rows.some((x) => x.id === cur) ? cur : (r.rows[0]?.id ?? null)))
     } catch (e) {
       if (n !== seq.current) return
-      setLoad({ state: 'error', message: errText(e) })
+      setLoad({ state: 'error', message: errorText(e) })
     }
   }
 
@@ -98,7 +101,7 @@ export function EgressDialog(): React.JSX.Element {
     window.netaira.egress
       .get(sel)
       .then((d) => live && setDetail(d))
-      .catch((e) => live && setDetailError(errText(e)))
+      .catch((e) => live && setDetailError(errorText(e)))
     return () => {
       live = false
     }
@@ -112,7 +115,7 @@ export function EgressDialog(): React.JSX.Element {
       const r = await window.netaira.egress.exportTo(q.trim() ? rows.map((x) => x.id) : [])
       if (r.file) toast.success(`Exported ${r.rows} request${r.rows === 1 ? '' : 's'}`, { description: r.file })
     } catch (e) {
-      toast.error('Could not export the requests', { description: errText(e) })
+      toast.error('Could not export the requests', { description: errorText(e) })
     }
   }
 
@@ -125,7 +128,7 @@ export function EgressDialog(): React.JSX.Element {
         <Loader2 className="size-3.5 animate-spin" /> Loading…
       </span>
     ) : load.state === 'error' ? null : !rows.length ? (
-      searching ? 'No request matches.' : 'Nothing has been sent to a model yet.'
+      'No request matches.'
     ) : null
 
   return (
@@ -168,6 +171,9 @@ export function EgressDialog(): React.JSX.Element {
           The vault is locked: only models, sessions and destinations were searched. Unlock to search payloads.
         </div>
       )}
+      {emptyLog && !searching && load.state !== 'error' ? (
+        <EmptyState title="Nothing has been sent to a model yet." className="min-h-0 flex-1" />
+      ) : (
       <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,5fr)_minmax(0,7fr)] gap-3">
         <div {...list.listProps} aria-label="Requests" aria-busy={load.state === 'loading'} className="min-h-0 space-y-px overflow-y-auto border-r border-line pr-1">
           {empty && <div className="px-2 py-3 text-xs text-fg-subtle">{empty}</div>}
@@ -221,6 +227,7 @@ export function EgressDialog(): React.JSX.Element {
           </pre>
         </div>
       </div>
+      )}
     </Dialog>
   )
 }

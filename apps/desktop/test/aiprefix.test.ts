@@ -204,4 +204,15 @@ describe('prompt shapes', () => {
     for (const l of ['core-sw1#', 'core-sw1(config-if)#', 'admin@r1> ', 'user@host:~$ ', 'RP/0/RSP0/CPU0:pe1#', '[admin@MikroTik] > ']) expect(isBarePrompt(l)).toBe(true)
     for (const l of ['core-sw1#show ver', 'core-sw1#show run | i x>', 'Password:', '', 'Building configuration...']) expect(isBarePrompt(l)).toBe(false)
   })
+
+  it('Backspace takes a whole character of the question: emoji, joined emoji, a letter with its accent', () => {
+    const p = new AiPrefix()
+    type(p, '@ai ok ')
+    for (const c of ['👍', '👩\u200d🚀', 'e\u0301', '端']) {
+      type(p, c)
+      expect(p.capture).toBe('ok ' + c)
+      type(p, '\x7f')
+      expect(p.capture).toBe('ok ')
+    }
+  })
 })

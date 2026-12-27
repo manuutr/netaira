@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { remoteJoin, remoteParent } from '@shared/files'
 import type { ScpDirectoryEntry } from '@shared/scp-directory'
 import { Button } from '../../design'
-import { cleanError, formatBytes } from './store'
+import { formatBytes } from './store'
+import { errorText } from '../../lib/errors'
 
 export function ScpDirectory({ tabId, roots, pick }: { tabId: string; roots: string[]; pick(path: string): void }): React.JSX.Element {
   const [path, setPath] = useState('')
@@ -14,7 +15,7 @@ export function ScpDirectory({ tabId, roots, pick }: { tabId: string; roots: str
     let active = true
     window.netaira.transfer.listScpDirectory(tabId, path).then(
       (value) => { if (active) setEntries(value) },
-      (e) => { if (active) setError(cleanError(e)) }
+      (e) => { if (active) setError(errorText(e)) }
     )
     return () => { active = false }
   }, [tabId, path])
@@ -25,8 +26,12 @@ export function ScpDirectory({ tabId, roots, pick }: { tabId: string; roots: str
     setPath(next)
   }
   return (
-    <div className="mt-2 max-w-3xl">
-      <Button size="sm" aria-expanded={!!path} onClick={() => go(path ? '' : roots[0]!)}><FolderOpen />{path ? 'Close directory' : 'Browse device directory'}</Button>
+    <div className="max-w-3xl">
+      {/* One row: the copy buttons below stay in view when a smaller window shrinks the panel. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <p className="text-sm text-fg-muted">Browse the device, or enter a full path.</p>
+        <Button size="sm" aria-expanded={!!path} onClick={() => go(path ? '' : roots[0]!)}><FolderOpen />{path ? 'Close directory' : 'Browse device directory'}</Button>
+      </div>
       {path && <div className="mt-2 rounded border border-line">
         <div className="flex items-center gap-2 border-b border-line p-1">
           <Button size="icon-sm" variant="ghost" aria-label="Parent directory" disabled={roots.includes(path)} onClick={() => go(remoteParent(path))}><ArrowUp /></Button>

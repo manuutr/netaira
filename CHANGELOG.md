@@ -1,5 +1,69 @@
 # Changelog
 
+## Unreleased
+
+## 1.9.10 · 2026-12-26
+
+**The right device**
+
+- Typing a session's exact name always selects that session, in the palette, Go to session and an empty pane, and its exact address in the last two. With names like `sw1` and `sw10`, Enter could open the other one, above all when that one was already connected. Quick connect always lists the exact name.
+- In an empty pane, a whole address connects as typed. It could open a saved session whose name only begins with it.
+- Opening the palette straight from Go to session keeps the keyboard in the palette. What you typed next went to the device behind it.
+- Esc in the palette, Go to session or Quick connect gives the keyboard back at once, to the field it came from: the first letters typed were lost, and it always went to the terminal. A second Enter, or one held down, no longer reaches the device. Ctrl+F right after closing a list opens Find in the terminal. It could go to the sidebar's search, and what you typed to the device.
+- A sign-in question that opens while you write a note, or over another window, gives the keyboard back there; the rest of the text went to the device.
+- **Config backups** never shows one device's config under another's name, when a list cannot be read or an answer comes late.
+- Sessions whose long names start the same can be told apart in a narrow list: the part that differs stays visible (`scl-dc4-ac…-007`) in the sidebar, the device pickers and the results of a run on many devices.
+
+**Nothing approved, saved or lost by accident**
+
+- Closing a dialog such as Settings, or leaving the menu bar, no longer puts the keyboard back on the card of a change waiting for approval. A space typed there could approve it, and Enter could run a disruptive command.
+- Device notes are never saved over another session's: switching tabs right after typing could do that. What was typed is saved on the way out, and kept if saving fails.
+- With two windows open, each shows what the other changed, and notes typed in the device panel of both are never replaced without asking.
+- Folder sync sends notes edited in the device panel at once; they waited for the next other change.
+- Every **Copy** says so when the system refuses the clipboard, so an older text is not pasted by surprise.
+- Sessions removed by folder sync or a "replace" import leave no saved history behind; what earlier versions left is deleted at launch once it is 30 days old.
+
+**Terminal and `@ai`**
+
+- **Find** in a narrow split pane shows its whole field; it was cut off on the left.
+- Ctrl+F while Find is open goes back to its field and selects the text. From the terminal it did nothing; from Find it jumped to the sidebar's search.
+- `@ai` on a slow link leaves nothing at the prompt, and a log message in the middle of a question no longer runs into it.
+- `@ai` works in a tab whose session has ended, instead of Enter reconnecting it.
+- **Clear scrollback** under a long `@ai` question keeps the prompt.
+- **Clear scrollback** also clears for good while the vault is locked or a full-screen program is open, and says so if the saved history could not be deleted.
+- After **Clear scrollback** while scrolled up, the terminal follows new output again.
+- In an `@ai` question, emoji and accents leave nothing at the prompt, and Backspace takes a whole character.
+- An `@ai` question typed while the link is down stays, and moves to the new prompt when the session is back.
+- In a session that is not connected (ended, connecting or reconnecting), a paste says it went nowhere, and the menu leaves out **Re-run** and **Paste to device…**.
+- After **Tab** then **?** on a slow link, the hints keep the words the device listed.
+- **Reconnect** from the open connections list or a tab's menu says so when it fails, and no error message starts with internal text any more.
+- **Reconnect** works on a tab whose first connection was refused; it did nothing.
+- **Connect** from a session's menu puts the keyboard on the device, also when no password is asked.
+- A tab that cannot open says why once, in plain words.
+
+**Panels and lists**
+
+- The palette, Go to session and an empty pane draw at most 200 sessions at a time and say how many they found, so typing stays quick with thousands.
+- "Run a snippet…" chosen inside the palette lists the snippets.
+- A side panel resized with the keyboard right after the window changed size keeps its new width.
+- A panel sized by key right after it opens, or right before it closes, keeps that size.
+- Files shows the folder you are in, also when a new folder, a rename or a delete in another one finishes late.
+- Files keeps the height you gave it when the window changes, and its copy buttons stay in view on SCP devices.
+- Files dragged closed opens again at the height it had.
+- Files dragged closed and out again in one movement is no longer empty.
+- A closed Files panel no longer leaves an empty strip after a very short window, or when closed in the middle of a drag.
+- Port forwarding stays closed when you close it while a forward is starting.
+- A window opened again while it was still closing is no longer dimmed behind its own backdrop, where nothing in it could be clicked.
+- Closing a window puts the keyboard back where it was. Windows that open with the cursor in a field always sent it to the terminal.
+
+**Clearer and more consistent**
+
+- High-contrast theme: grey text in the terminal is brighter (7:1), the focus frame goes round a whole search field, and windows no longer get one.
+- Settings: **Themes & fonts** is named like its neighbours, and Credentials says in plain words what it holds.
+- Every command in the palette has an icon; a third of them showed a question mark.
+- Files, port forwarding, config backups, the audit log and running on or sending to many devices have one name in every menu and the palette.
+- Settings says when the list of controllers, documents or outside tools cannot be read, instead of showing none.
+
 ## 1.9.9 · 2026-12-25
 
 **Faster during an incident**

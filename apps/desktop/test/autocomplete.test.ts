@@ -152,6 +152,93 @@ describe('the device’s own ? answer wins (ENGINEER-NATIVE P1-3)', () => {
     expect(helpPoint('show ip in')).toEqual({ context: 'show ip', partial: 'in' })
   })
 
+  it('is not cut short by the late answer to a Tab pressed before the ?', () => {
+    for (const late of ['\r\ncore-sw1#show ip ', '\x07\r\ncore-sw1#show ip ']) {
+      const h = new DeviceHelp(() => 'iosxe')
+      h.asked('show ip ', 'exec')
+      h.output(late)
+      expect(h.lookup('exec', 'show ip ')).toBeUndefined()
+      h.output(listing)
+      expect(suggest('iosxe', 'exec', 'show ip ', {}, h).source).toBe('device')
+    }
+  })
+
+  /** After Tab: the line is unknown when `?` is pressed, its last space echoed late. */
+  const afterTab = (out: string, step = out.length) => {
+    const h = new DeviceHelp(() => 'iosxe')
+    h.asked(null, 'exec')
+    for (let i = 0; i < out.length; i += step) h.output(out.slice(i, i + step))
+    return h
+  }
+  const late = ' \x07' + listing.slice(listing.indexOf('?'))
+
+  it('after Tab, files the words under the settled line, however the output is cut', () => {
+    for (const step of [1, 7, 1000]) {
+      const h = afterTab(late, step)
+      expect(h.lookup('exec', 'show ip ')).toBeUndefined()
+      h.settle('show ip ', { mode: 'exec', pending: 'show ip ' })
+      expect(suggest('iosxe', 'exec', 'show ip ', {}, h).source).toBe('device')
+      expect(h.lookup('exec', 'show ip')).toBeUndefined()
+    }
+  })
+
+  it('waits for the whole redrawn line, never files the words at another point', () => {
+    const h = afterTab(late)
+    for (const pending of ['', 'show i', 'show ip']) h.settle('show ip ', { mode: 'exec', pending })
+    expect(h.waiting).toBe(true)
+    expect(h.lookup('exec', 'show i')).toBeUndefined()
+    // Keys typed since are on the line already.
+    h.settle('show ip ', { mode: 'exec', pending: 'show ip ar' })
+    expect(h.lookup('exec', 'show ip ')?.partial).toBe('')
+    expect(h.waiting).toBe(false)
+  })
+
+  it('takes the mode of the redrawn prompt', () => {
+    const h = new DeviceHelp(() => 'iosxe')
+    h.asked(null, 'config')
+    h.output('?\r\n  clear  Reset functions\r\n  show   Show running system information\r\n\r\ncore-sw1#')
+    h.settle('', { mode: 'exec', pending: '' })
+    expect(h.lookup('exec', '')?.words.has('clear')).toBe(true)
+    expect(h.lookup('config', '')).toBeUndefined()
+    // The same when the line is known (empty after Ctrl+Z).
+    const known = new DeviceHelp(() => 'iosxe')
+    known.asked('', 'config')
+    known.output('?\r\n  clear  Reset functions\r\n\r\ncore-sw1#')
+    expect(known.lookup('config', '')).toBeUndefined()
+    expect(known.lookup('exec', '')?.words.has('clear')).toBe(true)
+  })
+
+  it('never takes a log line or the output of a command for the help', () => {
+    const log = '\r\n*Mar  1 00:01:00: x\r\nConfigured from console by admin\r\ncore-sw1#'
+    // A redraw and the echoed ? together, then an error: the wait ends there.
+    let h = afterTab('\r\ncore-sw1#show xx ?\r\n% Unrecognized command\r\ncore-sw1#show xx ', 21)
+    h.output(log)
+    h.settle('', { mode: 'exec', pending: '' })
+    expect(h.lookup('exec', '')).toBeUndefined()
+    // No echo and no answer: what comes later is not help either.
+    h = afterTab('\r\ncore-sw1#show xx ')
+    h.output(log)
+    h.settle('', { mode: 'exec', pending: '' })
+    expect(h.lookup('exec', '')).toBeUndefined()
+    // The line given up or sent.
+    for (const key of ['\r', '\x03', '\x15']) {
+      h = afterTab('\r\ncore-sw1#show ip ')
+      h.sent(key)
+      h.output('?' + log)
+      h.settle('', { mode: 'exec', pending: '' })
+      expect(h.lookup('exec', '')).toBeUndefined()
+    }
+  })
+
+  it('keeps a long listing paged with Enter', () => {
+    const h = new DeviceHelp(() => 'iosxe')
+    h.asked('show ip ', 'exec')
+    h.output('?\r\n  arp  IP ARP table\r\n --More-- ')
+    h.sent('\r')
+    h.output('\b\b\b\b\b\b\b\b\b\b          \b\b\b\b\b\b\b\b\b\b  bgp  BGP information\r\n\r\ncore-sw1#show ip ')
+    expect(h.lookup('exec', 'show ip ')?.words.has('arp')).toBe(true)
+  })
+
   it('keeps only keywords the device listed, and says so', () => {
     const model = suggest('iosxe', 'exec', 'show ip ')
     expect(model.source).toBe('model')

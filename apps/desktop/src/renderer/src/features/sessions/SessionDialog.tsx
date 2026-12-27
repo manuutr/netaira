@@ -149,7 +149,10 @@ export function SessionDialog(): React.JSX.Element {
         })
         credentialId = c.id
       }
-      const saved = await window.netaira.sessions.save({ ...input, name: input.name || input.host, credentialId })
+      // Notes not touched here: the ones stored now, which may have been edited in the device panel or another window since.
+      const current = useUi.getState().sessions.find((s) => s.id === input.id)
+      const notes = current && editing.open && input.notes === (editing.session?.notes ?? '') ? current.notes : input.notes
+      const saved = await window.netaira.sessions.save({ ...input, notes, name: input.name || input.host, credentialId })
       if (!form.id) added.current = saved.id
       await useUi.getState().load()
       close()

@@ -121,7 +121,9 @@ export function DevicePanel(): React.JSX.Element {
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 text-sm">
         {view === 'notes' && session ? (
-          <Notes sessionId={session.id} saved={!session.ephemeral && useUi.getState().sessions.some((x) => x.id === session.id)} notes={session.notes} />
+          <Notes key={session.id} sessionId={session.id} name={session.name} saved={!session.ephemeral && useUi.getState().sessions.some((x) => x.id === session.id)} notes={session.notes} />
+        ) : view === 'notes' && tab ? (
+          <p className="text-fg-muted">This session no longer exists.</p>
         ) : !tab || !connected ? (
           <p className="text-fg-muted">Connect to use the device tools.</p>
         ) : view === 'neighbors' ? (
@@ -167,8 +169,7 @@ function Neighbors({ tabId, session }: { tabId: string; session: string }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        {/* Wraps rather than cuts ("Read just now · CDP and LL…"): the whole line is the point. */}
-        <span className="min-w-0 flex-1 text-pretty text-xs leading-4 text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))} · CDP/LLDP` : 'CDP/LLDP, read from this device'}</span>
+        <span className="min-w-0 flex-1 text-pretty text-xs leading-4 text-fg-subtle" title={v ? `Read at ${time(v.at)}` : undefined}>{v ? `Read ${ago(v.at, Math.max(now, v.at))}` : 'CDP/LLDP, read from this device'}</span>
         {v?.supported && <CopyTicket what="neighbors" text={() => neighborsTicket(v, session)} />}
         <Tooltip label={v ? 'Read the neighbors again' : 'Read the neighbors'}>
           <Button size="sm" disabled={busy} onClick={() => void loadNeighbors(tabId)}><RefreshCw /> {v ? 'Refresh' : 'Read'}</Button>
@@ -756,43 +757,100 @@ function Reads({ h }: { h: FindHostHop }) {
 
 // ------------------------------------------------------------------ notes
 
-function Notes({ sessionId, saved, notes }: { sessionId: string; saved: boolean; notes: string }) {
-  const [text, setText] = useState(notes)
-  const [state, setState] = useState<'saved' | 'editing' | 'saving'>('saved')
+/**
+ * Text not stored yet, per session, and the stored notes it started from. It outlives the box, so a
+ * tab switch or a failed save loses nothing.
+ */
+const unsaved = new Map<string, { text: string; from: string }>()
+const storedNotes = (id: string) => useUi.getState().sessions.find((x) => x.id === id)?.notes
+
+/** Mounted per session (`key`): what is typed for one is never saved for another. */
+function Notes({ sessionId, name, saved, notes }: { sessionId: string; name: string; saved: boolean; notes: string }) {
+  const [text, setText] = useState(() => unsaved.get(sessionId)?.text ?? notes)
+  const [state, setState] = useState<'saved' | 'editing' | 'saving' | 'failed' | 'conflict'>(() => (unsaved.has(sessionId) ? 'editing' : 'saved'))
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  // Another window or the session dialog changed them: follow, unless this one is being edited.
+  // The session dialog or another window changed them: follow, unless this one is being edited.
   useEffect(() => {
     if (state === 'saved') setText(notes)
   }, [notes, state])
-  useEffect(() => () => clearTimeout(timer.current), [])
-  if (!saved) return <p className="text-fg-muted">Save this session to keep notes for it.</p>
-  const save = (v: string) => {
+  const save = () => {
+    clearTimeout(timer.current)
+    const draft = unsaved.get(sessionId)
+    const stored = storedNotes(sessionId)
+    if (!draft || stored === undefined) return
+    // Newer notes were saved elsewhere since this was typed: neither text is dropped without asking.
+    if (stored !== draft.from && stored !== draft.text) return setState('conflict')
+    const v = draft.text
     setState('saving')
-    saveNotes(sessionId, v).then(() => setState('saved'), (e: unknown) => (setState('editing'), notifyError('Could not save the notes', e)))
+    saveNotes(sessionId, v, stored).then(
+      (ok) => {
+        const now = unsaved.get(sessionId)
+        if (!ok) return now ? setState('conflict') : undefined
+        // More was typed while this was being saved: that is still to be saved.
+        if (now && now.text !== v) return void (now.from = storedNotes(sessionId) ?? v)
+        unsaved.delete(sessionId)
+        setState('saved')
+      },
+      (e: unknown) => {
+        if (unsaved.get(sessionId)?.text === v) setState('failed')
+        notifyError(`Could not save the notes for ${name}`, e)
+      }
+    )
   }
+  useEffect(() => {
+    save() // left over from a save that failed
+    window.addEventListener('pagehide', save)
+    return () => {
+      window.removeEventListener('pagehide', save)
+      // Another tab, another view or the panel closed: save now. A removed session has nothing to save to.
+      save()
+      if (storedNotes(sessionId) === undefined) unsaved.delete(sessionId)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const settle = (mine: boolean) => {
+    const draft = unsaved.get(sessionId)
+    if (mine && draft) {
+      draft.from = notes
+      return save()
+    }
+    unsaved.delete(sessionId)
+    setState('saved')
+  }
+  if (!saved) return <p className="text-fg-muted">Save this session to keep notes for it.</p>
   return (
     <div className="flex h-full flex-col gap-2">
       <label htmlFor="device-notes" className="text-xs text-fg-muted">Notes for this session: circuit IDs, quirks, who to call. Kept on this computer with the session; never sent to Aira.</label>
       <textarea
         id="device-notes"
         value={text}
+        readOnly={state === 'conflict'}
         maxLength={4000}
         spellCheck
         className="min-h-40 w-full flex-1 resize-none rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-sm text-fg focus:border-accent/60 focus:outline-none"
         onChange={(e) => {
           const v = e.target.value
           setText(v)
+          unsaved.set(sessionId, { text: v, from: unsaved.get(sessionId)?.from ?? notes })
           setState('editing')
           clearTimeout(timer.current)
-          timer.current = setTimeout(() => save(v), 600)
+          timer.current = setTimeout(save, 600)
         }}
         onBlur={() => {
-          if (state !== 'editing') return
-          clearTimeout(timer.current)
-          save(text)
+          if (state === 'editing' || state === 'failed') save()
         }}
       />
-      <div role="status" className="text-2xs text-fg-subtle">{state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : 'Editing'} · {text.length}/4000</div>
+      {state === 'conflict' && (
+        <div role="alert" className="space-y-2 text-xs text-warn">
+          <p>Not saved: these notes were changed elsewhere since. They now say:</p>
+          <p data-testid="newer-notes" className="selectable max-h-32 overflow-y-auto whitespace-pre-wrap rounded-md border border-line px-2.5 py-1.5 text-sm text-fg [overflow-wrap:anywhere]">{notes || 'Nothing: they were cleared.'}</p>
+          <div className="flex gap-2">
+            <Button size="sm" onClick={() => settle(true)}>Save this text</Button>
+            <Button size="sm" onClick={() => settle(false)}>Use the newer notes</Button>
+          </div>
+        </div>
+      )}
+      <div role="status" className="text-2xs text-fg-subtle">{state === 'saved' ? 'Saved' : state === 'saving' ? 'Saving…' : state === 'editing' ? 'Editing' : 'Not saved'} · {text.length}/4000</div>
     </div>
   )
 }

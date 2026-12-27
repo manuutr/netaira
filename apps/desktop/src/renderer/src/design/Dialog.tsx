@@ -1,6 +1,6 @@
 import { Dialog as D } from 'radix-ui'
 import { X } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { cn } from './cn'
 import { useEarlyEscape } from './early-escape'
 import { useToastObstacle } from '../lib/toast-avoid'
@@ -23,20 +23,37 @@ export function leavePanel(panel: HTMLElement | null): void {
 }
 
 /**
+ * In a card waiting for approval. What closes never gives the keyboard back there: typing goes on
+ * after Esc, and a space on Approve, or an Enter in the hostname field, would run the change.
+ */
+export const inApproval = (el: Element): boolean => !!el.closest('[data-proposal]')
+
+// A terminal only while its pane is the focused one: keys must never go to a device out of sight.
+const usable = (el: HTMLElement | null): el is HTMLElement =>
+  !!el && el.isConnected && !el.closest('[inert]') && !inApproval(el) && (el.classList.contains('xterm-helper-textarea') ? !!el.closest('[data-pane-id][data-focused]') : el.offsetParent !== null)
+
+/**
  * Focus after a dialog closes (Phase 6 keyboard pass): back to the element that had it when the
  * dialog opened, if it is still on screen; else (it was the palette, or a row that went away) the
  * focused pane's terminal or launcher, so the keyboard is never left on <body>.
  */
 export function restoreFocus(e: Event, opener: HTMLElement | null): void {
   e.preventDefault()
-  const usable = (el: HTMLElement | null): el is HTMLElement => !!el && el.isConnected && !el.closest('[inert]') && (el.offsetParent !== null || el.classList.contains('xterm-helper-textarea'))
   // After Radix has unmounted the dialog (and any other dialog it opened from has settled).
   requestAnimationFrame(() => {
     if (document.activeElement && document.activeElement !== document.body && document.activeElement.isConnected) return
-    const target = usable(opener) ? opener : workPlace()
-    target?.focus({ preventScroll: true })
+    focusBack(opener)
   })
 }
+
+/** Where the keyboard was, or the place of work (the focused terminal). */
+export function focusBack(opener: HTMLElement | null): void {
+  ;(usable(opener) ? opener : workPlace())?.focus({ preventScroll: true })
+}
+
+/** Someone was at work there: typing in a field (not a terminal), or in another dialog. */
+const busyThere = (el: HTMLElement | null): boolean =>
+  !!el && !el.classList.contains('xterm-helper-textarea') && (el.isContentEditable || /^(INPUT|TEXTAREA)$/.test(el.tagName) || !!el.closest('[role=dialog], [role=alertdialog]'))
 
 export function Dialog({
   open,
@@ -48,6 +65,8 @@ export function Dialog({
   className,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  uninvited,
+  openedFrom,
   onEscapeKeyDown,
   variant = 'default',
   fill = false,
@@ -69,6 +88,13 @@ export function Dialog({
   onOpenAutoFocus?: (e: Event) => void
   /** Where focus goes when it closes. Default (Radix): back to the element focused before it opened. */
   onCloseAutoFocus?: (e: Event) => void
+  /**
+   * It opens by itself (a sign-in question). The keyboard goes back to a field someone was typing in, or
+   * to the dialog beneath; from anything else (the tree row of a "Connect") to the terminal.
+   */
+  uninvited?: boolean
+  /** Where the keyboard was, when the caller knows better: a question that replaces another one keeps the first one's. */
+  openedFrom?: HTMLElement | null
   /** Esc inside the dialog: call `e.preventDefault()` to keep it open (e.g. Esc means something closer to focus). */
   onEscapeKeyDown?: (e: KeyboardEvent) => void
   /**
@@ -94,7 +120,8 @@ export function Dialog({
   const content = useRef<HTMLDivElement>(null)
   // Toasts move aside while the dialog is open, so they never cover its actions (lib/toast-avoid).
   const contentRef = useToastObstacle(content)
-  // Where the keyboard was when the dialog opened (Radix calls onOpenAutoFocus before moving focus).
+  // Where the keyboard was when the dialog opened. Read at that moment (below): Radix does not call
+  // onOpenAutoFocus when a field with autoFocus has the focus already.
   const opener = useRef<HTMLElement | null>(null)
   const defaultAutoFocus = (e: Event) => {
     e.preventDefault()
@@ -102,14 +129,11 @@ export function Dialog({
     const target = el?.querySelector<HTMLElement>(FIRST_FIELD) ?? el
     target?.focus()
   }
-  const autoFocus = (e: Event) => {
-    opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
-    ;(onOpenAutoFocus ?? defaultAutoFocus)(e)
-  }
   // The caller may send it somewhere (and preventDefault); otherwise it goes back.
   const closeAutoFocus = (e: Event) => {
     onCloseAutoFocus?.(e)
-    if (!e.defaultPrevented) restoreFocus(e, opener.current)
+    const from = openedFrom === undefined ? opener.current : openedFrom
+    if (!e.defaultPrevented) restoreFocus(e, uninvited && !busyThere(from) ? null : from)
   }
   // Escape works from the moment it opens (design/early-escape.ts).
   // A Liquid Glass list opened from the dialog (GlassSelect) lives outside it in the DOM and is not a
@@ -125,14 +149,26 @@ export function Dialog({
     }
     onEscapeKeyDown?.(e)
   })
+  // Backdrop and panel leave the page one after the other. Opened again in between, only the backdrop
+  // would be new, and so lie over the panel: every opening gets a new pair.
+  const [was, setWas] = useState(false)
+  const [opening, setOpening] = useState(0)
+  if (open !== was) {
+    setWas(open)
+    if (open) {
+      // While it still closes, the focus is in the panel about to go: where it was before that still holds.
+      if (!content.current) opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null
+      setOpening(opening + 1)
+    }
+  }
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
-      <D.Portal>
+      <D.Portal key={opening}>
         {/* On the dialogs' own level: opened over another dialog, it dims that one too (later in the page wins). */}
         <D.Overlay className="fixed inset-0 z-[var(--z-dialog)] hop-fade bg-scrim animate-scrim-in data-[state=closed]:animate-scrim-out" />
         <D.Content
           ref={contentRef}
-          onOpenAutoFocus={autoFocus}
+          onOpenAutoFocus={onOpenAutoFocus ?? defaultAutoFocus}
           onCloseAutoFocus={closeAutoFocus}
           onEscapeKeyDown={escape.onEscapeKeyDown}
           onKeyDown={escape.onKeyDown}

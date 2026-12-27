@@ -329,7 +329,7 @@ test('guide: blocks, autocomplete, buffer view, backups', async ({ hop }) => {
     await backUp()
     await showSessions(page)
     await row.click({ button: 'right' })
-    await (await sessionMenuItem(page, 'Config history…')).click()
+    await (await sessionMenuItem(page, 'Config backups…')).click()
     const dialog = page.getByRole('dialog', { name: 'Config backups' })
     await dialog.getByRole('option').first().click()
     await expect(dialog.locator('.monaco-diff-editor')).toBeVisible()
@@ -366,7 +366,7 @@ test('guide: settings, keyboard, themes, overrides, import', async ({ hop }) => 
   })
   await step(page, 'theme-generator', async () => {
     await page.keyboard.press(`${MOD}+Comma`)
-    await settings.getByRole('tab', { name: 'Themes and fonts' }).click()
+    await settings.getByRole('tab', { name: 'Themes & fonts' }).click()
     await settings.getByText('Create a theme', { exact: true }).click()
     await settings.getByLabel('Base hex').fill('#1e3a5f')
     await settings.getByLabel('Accent hex').fill('#ff9933')

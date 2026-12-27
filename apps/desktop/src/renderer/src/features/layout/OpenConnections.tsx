@@ -9,7 +9,7 @@ import { requestCloseWorkspace, requestCloseWorkspaces } from '../../lib/confirm
 import { ContextItem, MenuChevron, MenuShortcut, MenuText, menuContent, menuDanger, menuItem, menuSeparator, menuSurface } from '../../design/Menu'
 import { askText } from '../../lib/prompt'
 import { isMac } from '../../lib/keys'
-import { openAnother, saveQuickSession } from '../../lib/connect'
+import { openAnother, reconnectTab, saveQuickSession } from '../../lib/connect'
 import { connectionCount, splitTitle } from '../../lib/tab-title'
 import { COLOR_CLASS } from '../sessions/colors'
 import { openSetPlatform } from '../sessions/PlatformDetect'
@@ -26,6 +26,7 @@ import { useShortcutMap } from '../../lib/actions'
 import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
 import { useChangeWindow } from '../terminal/change-window'
+import { DeviceName } from '../sessions/DeviceName'
 
 const DRAG_THRESHOLD = 4
 
@@ -129,8 +130,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
       <span aria-hidden className="flex w-4 shrink-0 items-center justify-center">
         {aira ? <AiraMark activity={aira} tooltip={false} /> : glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
-      {/* Review F22: cut at the end (the tooltip has the whole name), never in the middle. */}
-      <span aria-hidden className="min-w-0 flex-1 truncate">{title}</span>
+      {/* The tooltip has the whole name. */}
+      <span aria-hidden className="flex min-w-0 flex-1"><DeviceName name={title} /></span>
       <span className="sr-only">{title}</span>
       {/* Running ≠ startup on one of its sessions: a quiet warn ring, named in the row's tooltip. */}
       {unsaved && <UnsavedMark tip={false} />}
@@ -193,7 +194,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                 }
               />
               {!quick && session && <ContextItem label="Duplicate" keys={sc('session.duplicate')} onSelect={() => openAnother(session)} />}
-              <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => void window.netaira.term.reconnect(focused.tabId).catch(() => {})} />
+              <ContextItem label="Reconnect" disabled={focused.state === 'connecting' || focused.state === 'reconnecting'} onSelect={() => reconnectTab(focused)} />
               <CM.Separator className={menuSeparator} />
               <ContextItem label="Set platform…" onSelect={() => openSetPlatform(focused.sessionId)} />
               <ContextItem label={windowSet ? 'Change window…' : 'Set a change window…'} onSelect={() => useChangeWindow.getState().edit(focused.tabId)} />
@@ -227,12 +228,12 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
                   </CM.SubContent>
                 </CM.Portal>
               </CM.Sub>
-              <ContextItem label="Run on…" onSelect={() => useMulti.getState().show('run', { tabs: [focused.tabId] })} />
-              <ContextItem label="Send to…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
+              <ContextItem label="Run on many devices…" onSelect={() => useMulti.getState().show('run', { tabs: [focused.tabId] })} />
+              <ContextItem label="Send to many devices…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
               {!quick && (
                 <>
                   <ContextItem label="Back up config" onSelect={() => void backupNow([focused.sessionId])} />
-                  <ContextItem label="Config history…" onSelect={() => openBackups(focused.sessionId)} />
+                  <ContextItem label="Config backups…" onSelect={() => openBackups(focused.sessionId)} />
                 </>
               )}
               <CM.Separator className={menuSeparator} />

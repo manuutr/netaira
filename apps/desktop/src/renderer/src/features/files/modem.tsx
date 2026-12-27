@@ -4,7 +4,8 @@ import { isModem, MODEM_NAMES, type ModemProtocol, type TransferItem } from '@sh
 import { Button, Tooltip } from '../../design'
 import { toast } from '../../lib/notify'
 import { useUi } from '../../store'
-import { cleanError, formatBytes, subscribeTransfers, useFiles } from './store'
+import { formatBytes, subscribeTransfers, useFiles } from './store'
+import { errorText } from '../../lib/errors'
 
 /**
  * XMODEM/YMODEM over the terminal connection (ROMMON and bootloader recovery on a serial console,
@@ -34,7 +35,7 @@ export async function startModem(tabId: string, e: ModemEntry): Promise<void> {
     const item = e.direction === 'upload' ? await api.modemSend({ tabId, protocol: e.protocol }) : await api.modemReceive({ tabId, protocol: e.protocol === 'ymodem' ? 'ymodem' : 'xmodem' })
     if (item && e.direction === 'download') void api.downloadDir().then((downloadDir) => useFiles.setState({ downloadDir }))
   } catch (err) {
-    toast.error(e.direction === 'upload' ? 'Could not send the file' : 'Could not start the receive', { description: cleanError(err) })
+    toast.error(e.direction === 'upload' ? 'Could not send the file' : 'Could not start the receive', { description: errorText(err) })
   }
 }
 

@@ -4,7 +4,7 @@ import { toast } from '../../lib/notify'
 import { create } from 'zustand'
 import { Button, Dialog, Input, Kbd } from '../../design'
 import { bufferText, findAll, type BufferText } from '../../lib/buffer-text'
-import { writeClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { terminals } from '../../lib/terminals'
 import { useUi } from '../../store'
 
@@ -102,7 +102,7 @@ export function BufferView(): React.JSX.Element {
   }
   const copy = async (t: string, what: string) => {
     if (!t) return setStatus('Nothing selected')
-    await writeClipboard(t)
+    if (!(await copyText(t))) return setStatus('Could not copy')
     toast(what)
     setStatus(what)
   }

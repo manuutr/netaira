@@ -12,6 +12,7 @@ import { reducedMotion } from '@/design/theme'
 import { useGlass } from '@/design/glass'
 import { notifyError } from '@/lib/connect'
 import { useUi } from '@/store'
+import { errorText } from '../../lib/errors'
 
 /** Open the unlock dialog (status bar, settings, or main asking for a stored secret). */
 export const openUnlock = (): void => void window.dispatchEvent(new Event('netaira:unlock'))
@@ -37,7 +38,6 @@ const TEAL = ['#064a42', '#0a8a7a', '#5ec9b6', '#c8f5ec']
  */
 const terminalOnScreen = () => [...document.querySelectorAll('.xterm')].some((el) => el.getClientRects().length > 0)
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
 
 /**
  * Master-password unlock. The password goes to main once per attempt and is never kept here:
@@ -61,12 +61,18 @@ export function UnlockDialog(): React.JSX.Element | null {
   const input = useRef<HTMLInputElement>(null)
   const focusField = () => (glass ? field.focus() : input.current?.focus())
   const unlockButton = useRef<HTMLButtonElement>(null)
+  /** Asked for by a connection, also still true while the dialog leaves (`requested` is not). */
+  const forConnection = useRef(false)
 
   useEffect(() => {
-    const show = () => setOpen(true)
+    const show = () => {
+      forConnection.current = false
+      setOpen(true)
+    }
     window.addEventListener('netaira:unlock', show)
     const off = window.netaira.vault.onUnlockRequest(() => {
       if (Date.now() < quietUntil) return void window.netaira.vault.skipUnlock()
+      forConnection.current = true
       setRequested(true)
       setOpen(true)
     })
@@ -136,6 +142,7 @@ export function UnlockDialog(): React.JSX.Element | null {
         e.preventDefault()
         focusField()
       }}
+      uninvited={forConnection.current}
       title="Unlock Netaira"
       // The glass field draws its shadow, and its message pill, past its own box.
       bodyClassName="overflow-visible px-4 py-3.5"

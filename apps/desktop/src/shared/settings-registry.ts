@@ -17,7 +17,7 @@ export const SETTINGS_TABS: readonly [SettingsTab, string][] = [
   ['assistant', 'Assistant'],
   ['connections', 'Connections'],
   ['terminal', 'Terminal'],
-  ['themes', 'Themes and fonts'],
+  ['themes', 'Themes & fonts'],
   ['keyboard', 'Keyboard'],
   ['credentials', 'Credentials'],
   ['security', 'Security'],
@@ -34,7 +34,7 @@ export const SETTINGS_SECTIONS = {
   paste: { tab: 'terminal', title: 'Paste' },
   appearance: { tab: 'general', title: 'Appearance' },
   notifications: { tab: 'general', title: 'Notifications' },
-  themes: { tab: 'themes', title: 'Themes and fonts' },
+  themes: { tab: 'themes', title: 'Themes & fonts' },
   keyboard: { tab: 'keyboard', title: 'Keyboard' },
   credentials: { tab: 'credentials', title: 'Credentials' },
   security: { tab: 'security', title: 'Security' },
@@ -115,7 +115,7 @@ export const SETTINGS: readonly SettingDef[] = [
   { key: 'notifyApprovals', section: 'notifications', label: 'Approvals waiting', keywords: 'desktop notification alert approve proposal' },
   { key: 'notifyDisconnects', section: 'notifications', label: 'Unexpected disconnects', keywords: 'desktop notification alert dropped connection lost' },
   { key: 'notifyFinished', section: 'notifications', label: 'Long runs finished', keywords: 'desktop notification alert assistant answer done fleet run finished complete' },
-  // Themes and fonts
+  // Themes & fonts
   { key: 'themeLibrary', section: 'themes', label: 'Terminal palettes', keywords: 'terminal theme browse preset dark light colours colors palette scheme preview' },
   { key: 'themeGenerator', section: 'themes', label: 'Theme generator', keywords: 'oklch custom colours colors accent create' },
   { key: 'themeImport', section: 'themes', label: 'Import and export', keywords: 'itermcolors iterm2 json share theme' },
@@ -211,7 +211,7 @@ export function searchSettings(query: string, extra: readonly SettingDef[] = [])
   const hits: SettingHit[] = []
   ;[...SETTINGS, ...extra].forEach((def, i) => {
     const label = norm(def.label)
-    const section = norm(SETTINGS_SECTIONS[def.section].title)
+    const section = norm(SETTINGS_SECTIONS[def.section].title).replace('&', '& and')
     const keywords = norm(`${def.keywords ?? ''} ${def.key}`)
     let score = 0
     for (const w of words) {

@@ -102,7 +102,7 @@ export function ButtonBar(): React.JSX.Element | null {
             <ContextMenu.Portal>
               <ContextMenu.Content {...menuSurface} className={menuContent}>
                 <ContextItem label="Edit…" onSelect={() => useSnippets.setState({ editor: { open: true, id: s.id } })} />
-                <ContextItem label="Remove from bar" onSelect={() => void useSnippets.getState().save({ id: s.id, name: s.name, body: s.body, mode: s.mode, scope: s.scope, platforms: s.platforms, onBar: false })} />
+                <ContextItem label="Remove from bar" onSelect={() => void orSay('Could not remove the button', useSnippets.getState().save({ id: s.id, name: s.name, body: s.body, mode: s.mode, scope: s.scope, platforms: s.platforms, onBar: false }))} />
               </ContextMenu.Content>
             </ContextMenu.Portal>
           </ContextMenu.Root>

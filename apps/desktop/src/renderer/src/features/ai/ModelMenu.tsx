@@ -12,6 +12,7 @@ import { useLocks } from '../trust/store'
 import { curatedChoices, EffortField, loadModelList, modelPatch, modelValue, type ModelPatch } from './ModelPicker'
 import { modelDisplayName } from './status'
 import { useAi } from './store'
+import { errorText } from '../../lib/errors'
 
 /**
  * The model menu: one or two clicks to switch model, like other assistant apps. It opens from the
@@ -146,7 +147,7 @@ function ModelMenuBody({ settings, onDone }: { settings: Settings; onDone: () =>
       useUi.getState().setSettings(await window.netaira.settings.update(patch))
       return true
     } catch (e) {
-      setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (\w*Error: )?/, '') : String(e))
+      setError(errorText(e))
       return false
     }
   }
@@ -160,7 +161,7 @@ function ModelMenuBody({ settings, onDone }: { settings: Settings; onDone: () =>
   let index = -1
   return (
     <div className="flex max-h-[min(480px,var(--radix-popover-content-available-height,480px))] flex-col">
-      <div className="flex h-8 shrink-0 items-center gap-2 px-2.5 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-fg-subtle">
+      <div data-focus-box className="flex h-8 shrink-0 items-center gap-2 rounded-md px-2.5 [&>svg]:size-3.5 [&>svg]:shrink-0 [&>svg]:text-fg-subtle">
         <Search aria-hidden />
         <input
           autoFocus

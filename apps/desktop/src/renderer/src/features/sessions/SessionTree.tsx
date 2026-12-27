@@ -10,6 +10,7 @@ import { Button, cn, CountBadge, EmptyState, Loading, Input, PanelHeader, Toolti
 import { useListMotion } from '../../design/useListMotion'
 import { rowSlots, useRowWindow } from '../../lib/row-window'
 import { FocusFrame } from '../../design/FocusFrame'
+import { restoreFocus } from '../../design/Dialog'
 import { SessionStatusWithUnsaved } from '../layout/StatusGlyph'
 import { openImport } from '../import/store'
 import { backupNow, openBackups } from '../backups/store'
@@ -23,6 +24,7 @@ import { askText } from '../../lib/prompt'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
 import { COLOR_CLASS } from './colors'
+import { DeviceName, Marked } from './DeviceName'
 import {
   allTags,
   movesBack,
@@ -90,22 +92,6 @@ function openRowMenu(button: HTMLElement): void {
   const row = button.closest<HTMLElement>('[data-row-key]')
   const box = button.getBoundingClientRect()
   row?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: box.left, clientY: box.bottom + 2 }))
-}
-
-function Marked({ parts, className }: { parts: Segment[]; className?: string }): React.JSX.Element {
-  return (
-    <span className={className}>
-      {parts.map((p, i) =>
-        p.hit ? (
-          <mark key={i} className="rounded-[2px] bg-accent-soft text-fg [box-decoration-break:clone]">
-            {p.text}
-          </mark>
-        ) : (
-          <Fragment key={i}>{p.text}</Fragment>
-        )
-      )}
-    </span>
-  )
 }
 
 /**
@@ -692,8 +678,16 @@ export function SessionTree(): React.JSX.Element {
    * Radix would refocus the row when a menu closes, which steals focus from an inline rename that
    * just mounted. A second context menu or a dialog can also take focus before the next frame.
    */
+  /** The menu item chosen connects: the keyboard goes to the device, not back to the row. Holds the tab in front before it. */
+  const toDevice = useRef<{ tab: string | null } | null>(null)
+  const goToDevice = () => (toDevice.current = { tab: useUi.getState().activeTabId })
   const afterMenu = (r: Row) => (e: Event) => {
     e.preventDefault()
+    const before = toDevice.current
+    toDevice.current = null
+    // Another tab comes to the front: its terminal takes the keyboard when it is there; until then it is
+    // nowhere, not in another device's. The tab in front already is the one meant: straight to it.
+    if (before) return useUi.getState().activeTabId === before.tab ? restoreFocus(e, null) : undefined
     requestAnimationFrame(() => {
       if (renamingRef.current || modalOpen() || document.querySelector('[role="menu"][data-state="open"]')) return
       treeRef.current?.querySelector<HTMLElement>(`[data-row-key="${CSS.escape(r.key)}"]`)?.focus()
@@ -742,18 +736,18 @@ export function SessionTree(): React.JSX.Element {
     const allFav = list.every((x) => x.favorite)
     return (
       <CM.Content {...menuSurface} className={menuContent} onCloseAutoFocus={afterMenu(r)}>
-        <CM.Item className={menuItem} onSelect={() => void connectAll(many ? list : [s])}>
+        <CM.Item className={menuItem} onSelect={() => (goToDevice(), void connectAll(many ? list : [s]))}>
           <span className="flex-1">{many ? `Connect ${list.length} sessions` : 'Connect'}</span>
           <MenuShortcut keys="Enter" />
         </CM.Item>
         {!many && (
-          <CM.Item className={menuItem} onSelect={() => openInSplit(s)}>
+          <CM.Item className={menuItem} onSelect={() => (goToDevice(), openInSplit(s))}>
             <span className="flex-1">Connect in split</span>
             <MenuShortcut keys="Alt+Enter" />
           </CM.Item>
         )}
         {!many && isOpen(s.id) && (
-          <CM.Item className={menuItem} onSelect={() => openAnother(s)}>
+          <CM.Item className={menuItem} onSelect={() => (goToDevice(), openAnother(s))}>
             <span className="flex-1">Open another connection</span>
             <MenuShortcut keys="Shift+Enter" />
           </CM.Item>
@@ -796,7 +790,7 @@ export function SessionTree(): React.JSX.Element {
               </CM.Item>
               {!many && (
                 <CM.Item className={menuItem} onSelect={() => openBackups(s.id)}>
-                  Config history…
+                  Config backups…
                 </CM.Item>
               )}
               <CM.Separator className={sep} />
@@ -1051,8 +1045,8 @@ export function SessionTree(): React.JSX.Element {
               {label ?? (
                 <span className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
                   <span aria-hidden className="contents">
-                    {/* Review F22: cut at the end; the row's tooltip has the whole name. */}
-                    {words.length ? <Marked className="truncate" parts={highlight(s.name, words)} /> : <span className="truncate">{s.name}</span>}
+                    {/* The row's tooltip has the whole name. */}
+                    <DeviceName name={s.name} words={words} />
                   </span>
                   <span data-tree-label className="sr-only">{s.name}</span>
                   {why && <Marked className={cn('truncate text-2xs text-fg-subtle', why.mono && 'font-mono')} parts={why.parts} />}

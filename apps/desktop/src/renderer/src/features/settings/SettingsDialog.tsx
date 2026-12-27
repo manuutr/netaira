@@ -595,7 +595,7 @@ export function SettingsDialog(): React.JSX.Element {
           )}
           {tab === 'terminal' && (
             <>
-              {/* P1-11: theme and font live in Themes and fonts only; this tab keeps the cursor. */}
+              {/* P1-11: theme and font live in Themes & fonts only; this tab keeps the cursor. */}
               <Section id="terminal" title="Cursor">
                 <Row k="termSmoothCaret" label="Smooth caret movement">
                   <Toggle label="Smooth caret movement" checked={form.termSmoothCaret} onChange={(v) => up('termSmoothCaret', v)} />
@@ -622,7 +622,7 @@ export function SettingsDialog(): React.JSX.Element {
               <Section title="History and input">
                 <Row k="termRestoreScrollback" label="Restore history" hint="The last 5,000 lines per session, encrypted on disk. Needs the keychain or a master password.">
                   <RowEnd>
-                    <Button size="sm" variant="ghost" onClick={() => void askConfirm('Delete saved terminal history?', 'The saved lines of every session are deleted. Open terminals keep what they show.', 'Delete history', { keepFocus: true }).then((yes) => { if (yes) void deleteHistory() })}>
+                    <Button size="sm" variant="ghost" onClick={() => void askConfirm('Delete saved terminal history?', 'The saved lines of every session are deleted. Open terminals keep what they show, and save it again.', 'Delete history', { keepFocus: true }).then((yes) => { if (yes) void deleteHistory() })}>
                       Delete saved history
                     </Button>
                     <Toggle label="Restore history" checked={form.termRestoreScrollback} onChange={(v) => up('termRestoreScrollback', v)} />

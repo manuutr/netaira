@@ -1,11 +1,12 @@
 import { toast } from './notify'
 import type { Folder, Session } from '@shared/types'
-import { useUi } from '../store'
+import { useUi, type Tab } from '../store'
 import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
 import { baseTitle, markAddressNamed, uniqueTitle } from './tab-title'
 import { endpointOf } from './endpoint'
+import { errorText } from './errors'
 
 /**
  * Open a saved session: focus its tab if it is already open (in a tab or a split pane), otherwise
@@ -60,7 +61,20 @@ export function folderPath(folders: Folder[], folderId: string | null): string {
 }
 
 export function notifyError(title: string, e: unknown): void {
-  toast.error(title, { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e) })
+  toast.error(title, { description: errorText(e) })
+}
+
+/** By tab id: how to open a tab that main refused to open (an update about to install, say) and so does not know. */
+export const reopeners = new Map<string, () => Promise<void>>()
+
+/** Rejects when it fails. A tab that never opened is opened now. */
+export async function reconnect(tabId: string): Promise<void> {
+  if (!(await window.netaira.term.reconnect(tabId))) await reopeners.get(tabId)?.()
+}
+
+/** Reconnect, wherever it is chosen. */
+export function reconnectTab(tab: Pick<Tab, 'tabId' | 'title'>): void {
+  void reconnect(tab.tabId).catch((e) => notifyError('Could not reconnect to ' + tab.title, e))
 }
 
 /**
@@ -129,4 +143,12 @@ export async function saveQuickSession(id: string): Promise<void> {
   } catch (e) {
     notifyError('Could not save session', e)
   }
+}
+
+/** Why something meant for the device went nowhere, and what to do: "Reconnect, then paste again." */
+export function notConnected(tabId: string, again: 'paste' | 'run it'): string {
+  const state = useUi.getState().tabs.find((t) => t.tabId === tabId)?.state
+  return state === 'connecting' || state === 'reconnecting'
+    ? `This session is still ${state}. Once it is connected, ${again} again.`
+    : `This session has ended. Reconnect, then ${again} again.`
 }

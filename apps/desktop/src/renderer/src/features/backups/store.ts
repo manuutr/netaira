@@ -2,6 +2,7 @@ import { toast } from '../../lib/notify'
 import { create } from 'zustand'
 import type { BackupResult } from '@shared/backups'
 import { sentence } from '../../lib/sentence'
+import { errorText } from '../../lib/errors'
 
 type View = 'history' | 'schedules'
 
@@ -13,11 +14,13 @@ interface BackupsUi {
   rev: number
   /** "Schedule backups…" from a folder: the schedules view adds or shows a schedule for this target. */
   scheduleFor: { kind: 'folder' | 'tag'; target: string } | null
+  /** What runs, per session; `visit` is the stay on that session it was started in. Here, so it outlives the dialog. */
+  work: Record<string, { what: 'backup' | 'live'; visit: object } | undefined>
   set: (p: Partial<Omit<BackupsUi, 'set'>>) => void
 }
 
 /** The backups dialog has its own small store, so it stays out of the app-wide one. */
-export const useBackups = create<BackupsUi>((set) => ({ open: false, view: 'history', sessionId: null, rev: 0, scheduleFor: null, set: (p) => set(p) }))
+export const useBackups = create<BackupsUi>((set) => ({ open: false, view: 'history', sessionId: null, rev: 0, scheduleFor: null, work: {}, set: (p) => set(p) }))
 
 export function openBackups(sessionId?: string | null, view: View = 'history', scheduleFor: BackupsUi['scheduleFor'] = null): void {
   useBackups.getState().set({ open: true, view, scheduleFor, ...(sessionId !== undefined && sessionId !== null ? { sessionId } : {}) })
@@ -39,9 +42,7 @@ export function reportBackups(results: BackupResult[], quiet = false): void {
     // Quiet: the button that started it shows the success (Backups dialog).
     if (r.outcome === 'saved') {
       if (!quiet) toast.success(`Backed up ${r.sessionName}`, { description: 'New version saved (encrypted)' })
-    }
-    if (r.outcome === 'saved') toast.success(`Backed up ${r.sessionName}`, { description: 'New version saved (encrypted)' })
-    else if (r.outcome === 'unchanged') toast.success(`${r.sessionName}: no changes`, { description: 'Same as the last version, nothing new stored' })
+    } else if (r.outcome === 'unchanged') toast.success(`${r.sessionName}: no changes`, { description: 'Same as the last version, nothing new stored' })
     else
       toast.error(`${r.sessionName}: backup ${r.outcome === 'skipped' ? 'skipped' : 'failed'}`, {
         description: sentence(r.reason),
@@ -63,7 +64,7 @@ export async function acceptRename(sessionId: string, hostname: string): Promise
     reportBackups([r])
     return r
   } catch (e) {
-    toast.error('Backup failed', { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : String(e) })
+    toast.error('Backup failed', { description: errorText(e) })
     return undefined
   }
 }
@@ -80,7 +81,7 @@ export async function backupNow(sessionIds: string[], { quiet = false }: { quiet
     return r
   } catch (e) {
     if (id !== null) toast.dismiss(id)
-    toast.error('Backup failed', { description: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '') : String(e) })
+    toast.error('Backup failed', { description: errorText(e) })
     return []
   }
 }

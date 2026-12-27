@@ -4,13 +4,15 @@
  * registry actions: the palette lists the useful ones, Settings › Keyboard rebinds them, and a
  * menu runs them through `runAction`, the same gate as a key press.
  */
+import { ArrowLeft, ArrowRight, BookOpen, Bug, ClipboardPaste, Compass, Contrast, Copy, CopyPlus, Cpu, Eraser, FileText, FolderOpen, FolderPlus, Info, LayoutGrid, LogOut, Maximize, MessageSquare, MessageSquareText, NotebookPen, NotebookText, PanelsTopLeft, Radio, RefreshCw, RotateCcw, RotateCw, Save, Settings2, Square, SunMoon, Upload, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { startTour } from '../onboarding/tour'
 import type { MainCommand } from '@shared/menu'
 import { isMac, inTerminal } from '../../lib/keys'
 import { registerActions, setMenuMeta, type Action, type MenuMeta } from '../../lib/actions'
-import { readClipboard, writeClipboard } from '../../lib/clipboard'
+import { readClipboard } from '../../lib/clipboard'
+import { copyText } from '../../lib/report'
 import { requestCloseWorkspace } from '../../lib/confirm'
-import { openAnother, openSession } from '../../lib/connect'
+import { openAnother, openSession, reconnectTab } from '../../lib/connect'
 import { panes } from '../../lib/layout'
 import { askText } from '../../lib/prompt'
 import { openSettings } from '../../lib/settings-nav'
@@ -70,19 +72,26 @@ const editTarget = (): { kind: 'terminal' } | { kind: 'field'; el: HTMLInputElem
 
 const selectedText = (el: HTMLInputElement | HTMLTextAreaElement) => (el.type === 'password' ? '' : el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0))
 
+/** Into the field that was meant, or nowhere: the clipboard can answer after the keyboard has moved, to the terminal for one. */
+function insertInto(el: HTMLInputElement | HTMLTextAreaElement, text: string): void {
+  if (el.readOnly || !el.isConnected) return
+  el.focus({ preventScroll: true })
+  if (document.activeElement === el) document.execCommand('insertText', false, text)
+}
+
 async function editCopy(cut: boolean): Promise<void> {
   const t = editTarget()
   if (t?.kind === 'terminal') {
     const sel = activeHandle()?.term.getSelection()
-    if (sel) await writeClipboard(sel)
+    if (sel) await copyText(sel)
     return
   }
   if (t?.kind === 'field') {
     const text = selectedText(t.el)
     if (!text) return
     // Through lib/clipboard (e2e keeps it in memory), never document.execCommand('copy').
-    await writeClipboard(text)
-    if (cut && !t.el.readOnly) document.execCommand('insertText', false, '')
+    if (!(await copyText(text))) return
+    if (cut) insertInto(t.el, '')
   }
 }
 
@@ -91,7 +100,7 @@ async function editPaste(confirm: boolean): Promise<void> {
   const text = await readClipboard()
   if (!text) return
   if (t?.kind === 'field' && !confirm) {
-    if (!t.el.readOnly) document.execCommand('insertText', false, text)
+    insertInto(t.el, text)
     return
   }
   // The terminal's own paste path: several lines ask first, and Paste to device… always does.
@@ -130,9 +139,10 @@ const fieldOnly = () => {
 
 export const MENU_ACTIONS: Action[] = [
   // ------------------------------------------------------------ app and window (main does these)
-  { id: 'app.about', title: 'About Netaira', category: 'App', keywords: 'version license electron', run: () => useAbout.setState({ open: true }) },
+  { id: 'app.about', icon: Info, title: 'About Netaira', category: 'App', keywords: 'version license electron', run: () => useAbout.setState({ open: true }) },
   {
     id: 'app.checkUpdates',
+    icon: RefreshCw,
     title: 'Check for updates…',
     category: 'App',
     keywords: 'update upgrade version',
@@ -141,23 +151,24 @@ export const MENU_ACTIONS: Action[] = [
       return window.netaira.updates.check().then((update) => usePrivacy.setState({ update }))
     }
   },
-  { id: 'app.quit', title: 'Quit Netaira', category: 'App', keywords: 'quit exit close', run: main('app.quit') },
+  { id: 'app.quit', icon: LogOut, title: 'Quit Netaira', category: 'App', keywords: 'quit exit close', run: main('app.quit') },
   { id: 'window.minimize', title: 'Minimize window', category: 'View', palette: false, run: main('window.minimize') },
-  { id: 'window.zoom', title: 'Maximize or restore the window', category: 'View', keywords: 'maximize restore', run: main('window.zoom') },
+  { id: 'window.zoom', icon: Square, title: 'Maximize or restore the window', category: 'View', keywords: 'maximize restore', run: main('window.zoom') },
   { id: 'window.close', title: 'Close window', category: 'App', palette: false, run: main('window.close') },
-  { id: 'view.fullScreen', title: 'Toggle full screen', category: 'View', keywords: 'fullscreen', keys: fullScreenKeys(), run: main('view.fullScreen') },
-  { id: 'view.zoomIn', title: 'Zoom in', category: 'View', keywords: 'bigger larger font ui scale', keys: ['Mod+='], run: main('view.zoomIn') },
-  { id: 'view.zoomOut', title: 'Zoom out', category: 'View', keywords: 'smaller font ui scale', keys: zoomOutKeys(), run: main('view.zoomOut') },
-  { id: 'view.zoomReset', title: 'Reset zoom', category: 'View', keywords: 'actual size 100%', keys: ['Mod+0'], run: main('view.zoomReset') },
-  { id: 'help.tour', title: 'Take a workspace tour', category: 'App', keywords: 'onboarding help walkthrough learn', run: startTour },
-  { id: 'help.guide', title: 'User guide', category: 'App', keywords: 'help docs documentation manual', run: main('help.guide') },
-  { id: 'help.releaseNotes', title: 'Release notes', category: 'App', keywords: 'changelog what is new', run: main('help.releaseNotes') },
-  { id: 'help.reportIssue', title: 'Report an issue…', category: 'App', keywords: 'bug github feedback', run: main('help.reportIssue') },
-  { id: 'help.logsFolder', title: 'Open logs folder', category: 'App', keywords: 'session logs files', run: main('help.logsFolder') },
+  { id: 'view.fullScreen', icon: Maximize, title: 'Toggle full screen', category: 'View', keywords: 'fullscreen', keys: fullScreenKeys(), run: main('view.fullScreen') },
+  { id: 'view.zoomIn', icon: ZoomIn, title: 'Zoom in', category: 'View', keywords: 'bigger larger font ui scale', keys: ['Mod+='], run: main('view.zoomIn') },
+  { id: 'view.zoomOut', icon: ZoomOut, title: 'Zoom out', category: 'View', keywords: 'smaller font ui scale', keys: zoomOutKeys(), run: main('view.zoomOut') },
+  { id: 'view.zoomReset', icon: RotateCcw, title: 'Reset zoom', category: 'View', keywords: 'actual size 100%', keys: ['Mod+0'], run: main('view.zoomReset') },
+  { id: 'help.tour', icon: Compass, title: 'Workspace tour', category: 'App', keywords: 'take a onboarding help walkthrough learn', run: startTour },
+  { id: 'help.guide', icon: BookOpen, title: 'User guide', category: 'App', keywords: 'help docs documentation manual', run: main('help.guide') },
+  { id: 'help.releaseNotes', icon: FileText, title: 'Release notes', category: 'App', keywords: 'changelog what is new', run: main('help.releaseNotes') },
+  { id: 'help.reportIssue', icon: Bug, title: 'Report an issue…', category: 'App', keywords: 'bug github feedback', run: main('help.reportIssue') },
+  { id: 'help.logsFolder', icon: FolderOpen, title: 'Open logs folder', category: 'App', keywords: 'session logs files', run: main('help.logsFolder') },
   { id: 'help.devTools', title: 'Toggle developer tools', category: 'App', palette: false, when: () => !!window.netaira.testMode || import.meta.env.DEV, run: main('help.devTools') },
   // ------------------------------------------------------------ file
   {
     id: 'session.newFolder',
+    icon: FolderPlus,
     title: 'New folder…',
     category: 'Sessions',
     keywords: 'folder group',
@@ -185,9 +196,10 @@ export const MENU_ACTIONS: Action[] = [
   importFrom('ssh-config', 'import.sshConfig', 'Import from ssh_config…'),
   importFrom('csv', 'import.csv', 'Import from CSV…'),
   importFrom('netbox', 'import.netbox', 'Import from NetBox or Nautobot…'),
-  { id: 'session.export', title: 'Export sessions…', category: 'Sessions', keywords: 'export backup encrypted file', run: () => openSettings('data') },
+  { id: 'session.export', icon: Upload, title: 'Export sessions…', category: 'Sessions', keywords: 'export backup encrypted file', run: () => openSettings('data') },
   {
     id: 'terminal.saveOutput',
+    icon: Save,
     title: 'Save output as…',
     category: 'Terminal',
     keywords: 'export scrollback text file log',
@@ -205,6 +217,7 @@ export const MENU_ACTIONS: Action[] = [
   },
   {
     id: 'tab.close',
+    icon: X,
     title: 'Close tab',
     category: 'Tabs and panes',
     when: () => !!activeWorkspace(ui()),
@@ -228,7 +241,7 @@ export const MENU_ACTIONS: Action[] = [
   { id: 'edit.cut', title: 'Cut', category: 'Terminal', palette: false, when: fieldOnly, run: () => void editCopy(true) },
   { id: 'edit.copy', title: 'Copy', category: 'Terminal', palette: false, run: () => void editCopy(false) },
   { id: 'edit.paste', title: 'Paste', category: 'Terminal', palette: false, run: () => void editPaste(false) },
-  { id: 'edit.pasteToDevice', title: 'Paste to device…', category: 'Terminal', keywords: 'paste preview confirm lines', when: hasTerm, run: () => void editPaste(true) },
+  { id: 'edit.pasteToDevice', icon: ClipboardPaste, title: 'Paste to device…', category: 'Terminal', keywords: 'paste preview confirm lines', when: hasTerm, run: () => void editPaste(true) },
   {
     id: 'edit.selectAll',
     title: 'Select all',
@@ -242,27 +255,28 @@ export const MENU_ACTIONS: Action[] = [
   },
   { id: 'edit.findNext', title: 'Find next', category: 'Terminal', palette: false, keys: findNextKeys(), when: hasTerm, run: () => activeHandle()?.findStep?.('next') },
   { id: 'edit.findPrev', title: 'Find previous', category: 'Terminal', palette: false, keys: findPrevKeys(), when: hasTerm, run: () => activeHandle()?.findStep?.('prev') },
-  { id: 'packets.open', title: 'Packet capture…', category: 'Sessions', keywords: 'wireshark tshark pcap traffic troubleshoot transfer analyze', keys: ['Mod+Alt+P'], run: showPackets },
-  { id: 'workspace.overview', title: 'Session overview…', category: 'Sessions', keywords: 'dashboard open closed status connections activity', keys: ['Mod+Alt+S'], run: showOverview },
-  { id: 'workspace.scratchpad', title: 'Open scratchpad…', category: 'Terminal', keywords: 'notes local text notebook', run: showScratchpad },
-  { id: 'workspace.noteSelection', title: 'Add selection to scratchpad', category: 'Terminal', keywords: 'notes selected lines', when: () => !!activeHandle()?.term.hasSelection(), run: () => appendTerminalSelection() },
-  { id: 'terminal.copyAll', title: 'Copy all terminal output', category: 'Terminal', keywords: 'screen buffer scrollback clipboard redacted', when: hasTerm, run: async () => {
+  { id: 'packets.open', icon: Radio, title: 'Packet capture…', category: 'Sessions', keywords: 'wireshark tshark pcap traffic troubleshoot transfer analyze', keys: ['Mod+Alt+P'], run: showPackets },
+  { id: 'workspace.overview', icon: PanelsTopLeft, title: 'Session overview…', category: 'Sessions', keywords: 'dashboard open closed status connections activity', keys: ['Mod+Alt+S'], run: showOverview },
+  { id: 'workspace.scratchpad', icon: NotebookPen, title: 'Open scratchpad…', category: 'Terminal', keywords: 'notes local text notebook', run: showScratchpad },
+  { id: 'workspace.noteSelection', icon: NotebookText, title: 'Add selection to scratchpad', category: 'Terminal', keywords: 'notes selected lines', when: () => !!activeHandle()?.term.hasSelection(), run: () => appendTerminalSelection() },
+  { id: 'terminal.copyAll', icon: Copy, title: 'Copy all terminal output', category: 'Terminal', keywords: 'screen buffer scrollback clipboard redacted', when: hasTerm, run: async () => {
     const handle = activeHandle()
     if (!handle) return
-    await writeClipboard(scrubTerminalText(bufferText(handle.term.buffer.active).text))
+    if (!(await copyText(scrubTerminalText(bufferText(handle.term.buffer.active).text)))) return
     toast.success('Terminal output copied')
   } },
-  { id: 'terminal.clear', title: 'Clear scrollback', category: 'Terminal', keywords: 'clear reset buffer history', when: hasTerm, run: () => activeHandle()?.clear?.() },
+  { id: 'terminal.clear', icon: Eraser, title: 'Clear scrollback', category: 'Terminal', keywords: 'clear reset buffer history', when: hasTerm, run: () => activeHandle()?.clear?.() },
   // ------------------------------------------------------------ view
-  { id: 'pane.focusNext', title: 'Focus next pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(1) },
-  { id: 'pane.focusPrev', title: 'Focus previous pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(-1) },
+  { id: 'pane.focusNext', icon: ArrowRight, title: 'Focus next pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(1) },
+  { id: 'pane.focusPrev', icon: ArrowLeft, title: 'Focus previous pane', category: 'Tabs and panes', keywords: 'pane split cycle', when: () => (activeWorkspace(ui()) ? panes(activeWorkspace(ui())!.root).length > 1 : false), run: () => cyclePane(-1) },
   { id: 'view.theme.dark', title: 'Theme: dark', category: 'View', palette: false, run: setTheme('dark') },
   { id: 'view.theme.light', title: 'Theme: light', category: 'View', palette: false, run: setTheme('light') },
-  { id: 'view.theme.contrast', title: 'Theme: high contrast', category: 'View', keywords: 'accessibility contrast', run: setTheme('contrast') },
-  { id: 'view.theme.system', title: 'Theme: follow the system', category: 'View', keywords: 'os auto dark light', run: setTheme('system') },
+  { id: 'view.theme.contrast', icon: Contrast, title: 'Theme: high contrast', category: 'View', keywords: 'accessibility contrast', run: setTheme('contrast') },
+  { id: 'view.theme.system', icon: SunMoon, title: 'Theme: follow the system', category: 'View', keywords: 'os auto dark light', run: setTheme('system') },
   // ------------------------------------------------------------ session
   {
     id: 'session.reconnect',
+    icon: RotateCw,
     title: 'Reconnect',
     category: 'Sessions',
     keywords: 'reconnect retry login',
@@ -271,12 +285,13 @@ export const MENU_ACTIONS: Action[] = [
       return !!t && t.state !== 'connecting' && t.state !== 'reconnecting'
     },
     run: () => {
-      const id = ui().activeTabId
-      if (id) void window.netaira.term.reconnect(id).catch((e: unknown) => toast.error('Could not reconnect', { description: String((e as Error)?.message ?? e) }))
+      const t = activeTab(ui())
+      if (t) reconnectTab(t)
     }
   },
   {
     id: 'session.duplicate',
+    icon: CopyPlus,
     title: 'Duplicate tab',
     category: 'Tabs and panes',
     keywords: 'clone same session again new tab',
@@ -293,6 +308,7 @@ export const MENU_ACTIONS: Action[] = [
   // ------------------------------------------------------------ assistant
   {
     id: 'ai.focus',
+    icon: MessageSquare,
     title: 'Ask Aira in the panel',
     category: 'Assistant',
     keywords: 'ai assistant question chat composer',
@@ -304,6 +320,7 @@ export const MENU_ACTIONS: Action[] = [
   },
   {
     id: 'ai.explainSelection',
+    icon: MessageSquareText,
     title: 'Explain selection',
     category: 'Assistant',
     keywords: 'ai explain output selected',
@@ -316,6 +333,7 @@ export const MENU_ACTIONS: Action[] = [
   },
   {
     id: 'ai.switchModel',
+    icon: Cpu,
     title: 'Switch model…',
     category: 'Assistant',
     keywords: 'ai model effort provider change pick claude gpt chatgpt copilot gemini ollama',
@@ -329,8 +347,8 @@ export const MENU_ACTIONS: Action[] = [
       )
     }
   },
-  { id: 'ai.personaTemplates', title: 'Browse persona templates', category: 'Assistant', keywords: 'persona template gallery bot assistant style bgp vpn mop', run: openPersonaGallery },
-  { id: 'ai.settings', title: 'AI settings…', category: 'Assistant', keywords: 'provider model api key ollama anthropic openai gemini', run: () => openSettings('assistant') }
+  { id: 'ai.personaTemplates', icon: LayoutGrid, title: 'Browse persona templates', category: 'Assistant', keywords: 'persona template gallery bot assistant style bgp vpn mop', run: openPersonaGallery },
+  { id: 'ai.settings', icon: Settings2, title: 'AI settings…', category: 'Assistant', keywords: 'provider model api key ollama anthropic openai gemini', run: () => openSettings('assistant') }
 ]
 
 const t = (label: string, extra: Omit<MenuMeta, 'label'> = {}): MenuMeta => ({ label, ...extra })
@@ -407,18 +425,18 @@ export const MENU_META: Record<string, MenuMeta> = {
   'session.overrides': t('&Overrides…'),
   'terminal.sendBreak': t('Send &break'),
   'packets.open': t('Packet &capture…'),
-  'files.toggle': t('&SFTP browser', { kind: 'checkbox', checked: () => useFiles.getState().open }),
-  'forwards.open': t('&Port forwards…'),
+  'files.toggle': t('Files (&SFTP/SCP)', { kind: 'checkbox', checked: () => useFiles.getState().open }),
+  'forwards.open': t('&Port forwarding…'),
   'device.neighbors': t('CDP/LLDP &neighbors', { kind: 'checkbox', checked: () => useDevice.getState().open && useDevice.getState().view === 'neighbors' }),
   'device.changeCheck': t('C&hange check…'),
   'device.watch': t('&Watch a show command…'),
   'device.findHost': t('&Find host…'),
   'device.notes': t('Session no&tes'),
-  'multi.send': t('Send to &many…'),
+  'multi.send': t('Send to &many devices…'),
   'multi.run': t('Run on many de&vices…'),
   'snippets.run': t('Run a s&nippet…'),
-  'backups.takeActive': t('Back up &config now'),
-  'backups.open': t('Compare bac&kups…'),
+  'backups.takeActive': t('Back up &config'),
+  'backups.open': t('Config bac&kups…'),
   'ai.readOnly': t('Read-on&ly mode', { kind: 'checkbox', checked: () => useTrust.getState().policy.locks.readOnly || settingOn('aiReadOnly')() }),
   'ai.summon': t('&Ask Aira'),
   'ai.focus': t('Ask Aira in the &panel'),
@@ -435,7 +453,7 @@ export const MENU_META: Record<string, MenuMeta> = {
   'app.shortcuts': t('&Keyboard shortcuts'),
   'help.releaseNotes': t('&Release notes'),
   'help.reportIssue': t('Report an &issue…'),
-  'audit.open': t('View &audit log'),
+  'audit.open': t('Open &audit log'),
   'help.logsFolder': t('Open &logs folder'),
   'help.devTools': t('Toggle &developer tools')
 }

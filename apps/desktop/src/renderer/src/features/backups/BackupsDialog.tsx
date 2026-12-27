@@ -11,16 +11,16 @@ import { fmtWhen } from '../../lib/time'
 import { useUi } from '../../store'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
 import { DiffView, type DiffHandle } from './DiffView'
-import { backupNow, useBackups } from './store'
+import { backupNow, reportBackups, useBackups } from './store'
 import { GlassActionButton } from '../../components/liquid-glass'
 import { byName } from '../../lib/natural'
+import { errorText } from '../../lib/errors'
 
 const LIVE = '__live__'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 /** One wording for the noise filter everywhere (backups and the multi-device compare view). */
 const NOISE_HINT = 'Clocks, uptimes, counters and timestamps'
 
-const errText = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
 const stamp = (ts: number) => fmtWhen(ts, { seconds: true, cap: true })
 
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1048576).toFixed(1)} MB`)
@@ -77,18 +77,22 @@ function SideLabel({ role, text, tone }: { role: string; text: string; tone?: 'a
   )
 }
 
+const NO_VERSIONS: BackupVersion[] = []
+type BackupsWork = { what: 'backup' | 'live'; visit: object } | undefined
+
 function HistoryView(): React.JSX.Element {
-  const { sessionId, rev, set } = useBackups()
+  const { sessionId, rev, work, set } = useBackups()
   const sessions = useUi((s) => s.sessions)
   const tabs = useUi((s) => s.tabs)
-  const [versions, setVersions] = useState<BackupVersion[]>([])
-  const [selected, setSelected] = useState<string | null>(null)
+  /** What was read, and for which session: an answer for another one is never shown as this one's. */
+  const [list, setList] = useState<{ sid: string; versions: BackupVersion[]; error: string | null } | null>(null)
+  const [picked, setSelected] = useState<string | null>(null)
   const [base, setBase] = useState<string | null>(null)
   const [texts, setTexts] = useState<Record<string, BackupText>>({})
   // A version that failed to open: shown in the diff pane, not left on "Loading…".
   const [textErr, setTextErr] = useState<Record<string, string>>({})
   const [live, setLive] = useState<BackupText | null>(null)
-  const [busy, setBusy] = useState<'backup' | 'live' | null>(null)
+  const setWork = (id: string, what: BackupsWork) => useBackups.setState((s) => ({ work: { ...s.work, [id]: what } }))
   const [sideBySide, setSideBySide] = useState(true)
   const [hideNoise, setHideNoise] = useState(true)
   const [collapse, setCollapse] = useState(true)
@@ -104,16 +108,32 @@ function HistoryView(): React.JSX.Element {
   const session = sessions.find((s) => s.id === sid)
   const connected = tabs.some((t) => t.sessionId === sid && t.state === 'connected')
 
-  const [listErr, setListErr] = useState<string | null>(null)
+  const loaded = list !== null && list.sid === sid
+  const versions = loaded ? list.versions : NO_VERSIONS
+  const listErr = loaded ? list.error : null
+  const selected = versions.some((v) => v.id === picked) ? picked : null
+  const current = useRef(sid)
+  const visit = useRef<{ sid: string | null } | null>({ sid })
+  if (current.current !== sid) visit.current = { sid }
+  current.current = sid
+  useEffect(() => {
+    visit.current ??= { sid: current.current }
+    return () => void (visit.current = null)
+  }, [])
+  const busy = (sid && work[sid]?.what) || null
+  /** Started before going to another session and back: this button does not show its progress. */
+  const elsewhere = busy === 'backup' && !!sid && work[sid]?.visit !== visit.current
   const load = useCallback(async () => {
-    if (!sid) return setVersions([])
+    if (!sid) return
     try {
       const v = await window.netaira.backups.list(sid)
-      setListErr(null)
-      setVersions(v)
+      if (current.current !== sid) return
+      setList({ sid, versions: v, error: null })
       setSelected((cur) => (cur && v.some((x) => x.id === cur) ? cur : (v[0]?.id ?? null)))
     } catch (e) {
-      setListErr(errText(e))
+      if (current.current !== sid) return
+      const error = errorText(e)
+      setList((l) => ({ sid, versions: l?.sid === sid ? l.versions : [], error }))
     }
   }, [sid])
   useEffect(() => {
@@ -134,7 +154,7 @@ function HistoryView(): React.JSX.Element {
         void window.netaira.backups
           .get(id)
           .then((t) => setTexts((m) => ({ ...m, [id]: t })))
-          .catch((e) => setTextErr((m) => ({ ...m, [id]: errText(e) })))
+          .catch((e) => setTextErr((m) => ({ ...m, [id]: errorText(e) })))
   }, [selected, baseId, texts, textErr])
 
   const pick = (i: number) => {
@@ -149,29 +169,34 @@ function HistoryView(): React.JSX.Element {
   // so; the toast says why) when nothing was backed up.
   const takeNow = async () => {
     if (!sid) return
-    setBusy('backup')
+    const mine = visit.current ?? {}
+    setWork(sid, { what: 'backup', visit: mine })
     try {
       const [r] = await backupNow([sid], { quiet: true })
+      // The button that would say so is gone: the dialog closed, or another session was chosen.
+      if (r?.outcome === 'saved' && visit.current !== mine) reportBackups([r])
       await load()
-      if (r?.outcome === 'saved' && r.versionId) {
+      if (r?.outcome === 'saved' && r.versionId && current.current === sid) {
         setSelected(r.versionId)
         setBase(null)
       }
       if (!r || r.outcome === 'failed' || r.outcome === 'skipped') throw new Error(r?.reason ?? 'Backup failed')
     } finally {
-      setBusy(null)
+      setWork(sid, undefined)
     }
   }
   const compareLive = async () => {
     if (!sid) return
-    setBusy('live')
+    setWork(sid, { what: 'live', visit: visit.current ?? {} })
     try {
-      setLive(await window.netaira.backups.live(sid))
+      const text = await window.netaira.backups.live(sid)
+      if (current.current !== sid) return
+      setLive(text)
       setBase(LIVE)
     } catch (e) {
-      toast.error('Could not read the running config', { description: errText(e) })
+      toast.error('Could not read the running config', { description: errorText(e) })
     } finally {
-      setBusy(null)
+      setWork(sid, undefined)
     }
   }
   const exportVersion = async (includeSecrets: boolean) => {
@@ -180,7 +205,7 @@ function HistoryView(): React.JSX.Element {
       const r = await window.netaira.backups.exportVersion(selected, includeSecrets)
       if (r.file) toast.success('Exported', { description: r.file })
     } catch (e) {
-      toast.error('Could not export the backup', { description: errText(e) })
+      toast.error('Could not export the backup', { description: errorText(e) })
     }
   }
 
@@ -240,18 +265,19 @@ function HistoryView(): React.JSX.Element {
         <Tooltip label={connected ? 'Capture the running config now (read-only, audited)' : 'Open a connected tab to this session first'}>
           <span className="block">
             <GlassActionButton
+              key={sid ?? ''}
               size="sm"
               material="tinted"
               className="w-full bg-accent text-accent-fg"
               icon={<FileClock />}
-              disabled={!connected || busy === 'live'}
+              disabled={!connected || busy === 'live' || elsewhere}
               pendingLabel="Backing up"
               successLabel="Backed up"
               errorLabel="Not backed up"
               resetAfter={2000}
               onAction={takeNow}
             >
-              Back up now
+              {elsewhere ? 'Backing up' : 'Back up now'}
             </GlassActionButton>
           </span>
         </Tooltip>
@@ -262,9 +288,7 @@ function HistoryView(): React.JSX.Element {
               <LoadError what={`backups for ${session?.name ?? 'this session'}`} error={listErr} onRetry={() => void load()} />
             ) : !sid ? (
               <EmptyState title="No sessions yet." hint="Add a device" shortcut="session.new" />
-            ) : (
-              connected ? <EmptyState title="No backups yet." hint="Back up now to save the first version." /> : <EmptyState title="No backups yet." hint="Connect to the device, then back it up. Go to session" shortcut="session.switcher" />
-            )}
+            ) : null}
           </div>
         ) : (
         <div {...roving.listProps} aria-label="Versions" className="min-h-0 flex-1 overflow-auto">
@@ -405,7 +429,15 @@ function HistoryView(): React.JSX.Element {
               {selected && textErr[selected] ? (
                 <LoadError what="this version" error={textErr[selected]!} onRetry={() => setTextErr(({ [selected]: _, ...rest }) => rest)} />
               ) : !sel ? (
-                versions.length ? <Loading what="this version" /> : <EmptyState title="Nothing to compare yet." hint="Back up this session to start its history." />
+                versions.length ? (
+                  <Loading what="this version" />
+                ) : sid && !loaded ? (
+                  <Loading what="backups" />
+                ) : listErr || !sid ? null : connected ? ( // the list says why
+                  <EmptyState title="No backups yet." hint="Back up now to save the first version." />
+                ) : (
+                  <EmptyState title="No backups yet." hint="Connect to the device, then back it up. Go to session" shortcut="session.switcher" />
+                )
               ) : !both ? (
                 <EmptyState
                   title="Only one version."
@@ -500,7 +532,7 @@ function SchedulesView(): React.JSX.Element {
       await window.netaira.backups.saveSchedule({ id: s.id, kind: s.kind, target: s.target, cadence: s.cadence, weekday: s.weekday, time: s.time, enabled: s.enabled })
       await load()
     } catch (e) {
-      toast.error('Could not save the schedule', { description: errText(e) })
+      toast.error('Could not save the schedule', { description: errorText(e) })
     }
   }
   const removeSchedule = async (s: BackupSchedule) => {
@@ -510,7 +542,7 @@ function SchedulesView(): React.JSX.Element {
       await window.netaira.backups.removeSchedule(s.id)
       await load()
     } catch (e) {
-      toast.error('Could not delete the schedule', { description: errText(e) })
+      toast.error('Could not delete the schedule', { description: errorText(e) })
     }
   }
   const add = () => {
@@ -538,7 +570,7 @@ function SchedulesView(): React.JSX.Element {
     try {
       setRet(await window.netaira.backups.setRetention(r))
     } catch (e) {
-      toast.error('Could not save retention', { description: errText(e) })
+      toast.error('Could not save retention', { description: errorText(e) })
     }
   }
 
