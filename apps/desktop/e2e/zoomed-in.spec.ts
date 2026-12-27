@@ -47,10 +47,22 @@ for (const glass of [false, true])
       // The terminal previews scroll inside their own box, on purpose; the page never does. And each name is on one line.
       await expect
         .poll(() => settings.evaluate((d) => {
-          const wide = [...d.querySelectorAll<HTMLElement>('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight && e.scrollWidth > e.clientWidth + 1).map((e) => `wide: ${e.className.slice(0, 50)}`)
+          const wide = [...d.querySelectorAll('[role=tabpanel], [role=tablist]')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => `wide: ${e.getAttribute('role')}`)
           const wrapped = [...d.querySelectorAll('[role=tab]')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height > 24 }).map((e) => `wraps: ${e.textContent}`)
           return [...wide, ...wrapped]
         }), { message: name })
         .toEqual([])
+    }
+
+    // A theme of your own, saved: its row has the most in it. It ran out of the page in the smallest window too.
+    await settings.getByRole('tab', { name: 'Themes & fonts' }).click()
+    await settings.getByText('Create a theme', { exact: true }).click()
+    await settings.getByRole('textbox', { name: 'Theme name' }).fill('Solarized_Dark_Higher_Contrast')
+    await settings.getByRole('button', { name: 'Save theme' }).click()
+    await expect(settings.getByRole('button', { name: /^Used? for the terminal$/ })).toBeVisible()
+    const panel = settings.getByRole('tabpanel')
+    for (const [w, h] of [[720, 450], [900, 560]] as const) {
+      await sizeWindow(hop.app, page, w, h)
+      await expect.poll(() => panel.evaluate((e) => e.scrollWidth - e.clientWidth), { message: `${w}x${h}` }).toBeLessThanOrEqual(1)
     }
   })

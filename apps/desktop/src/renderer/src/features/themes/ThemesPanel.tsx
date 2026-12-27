@@ -30,7 +30,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 function Swatches({ ui }: { ui: Partial<Record<UiTokenKey, string>> }): React.JSX.Element {
   const keys: UiTokenKey[] = ['canvas', 'surface', 'raised', 'fg', 'fg-muted', 'fg-subtle', 'accent']
   return (
-    <div className="flex items-center gap-2" data-ui-swatches>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-ui-swatches>
       {keys.map((k) =>
         ui[k] ? (
           <span key={k} className="flex items-center gap-1 text-2xs text-fg-subtle" title={`${k} ${ui[k]}`}>
@@ -336,7 +336,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
             <ContrastReport checks={checks} />
           </Row>
           <Row label="Name">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input aria-label="Theme name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="w-48" />
               <Button onClick={() => void save()}>Save theme</Button>
               {savedTheme && (
