@@ -53,7 +53,7 @@ export function AlertJump({ tab }: { tab: Tab }) {
   }}><Roll value={alert.count} /></button></Tooltip>
 }
 
-/** A strip action: its words in a wide strip, its icon (with the same name and a tooltip) below 500 px. */
+/** A strip action: its words in a wide strip, its icon (with the same name and a tooltip) below 560 px. */
 function StripAction({ label, icon, onClick, children }: { label: string; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
   return <>
     <Button size="sm" variant="ghost" className="shrink-0 @max-[560px]/strip:hidden" onClick={onClick}>{children}</Button>
@@ -229,7 +229,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       {/* One key for the whole outage (countdown and attempts alike): its words change in place
           instead of blanking and fading back at each tick of the reconnect loop. */}
       <span key={reconnecting ? 'reconnecting' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
-        <strong data-retry={retry !== null || undefined} className="min-w-0 truncate font-medium text-fg">{headline}</strong>
+        {/* Atomic: a screen reader says the phrase, not the bare number that changed. */}
+        <strong aria-atomic data-retry={retry !== null || undefined} className="min-w-0 truncate font-medium text-fg">{headline}</strong>
         {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
         {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 flex-1 basis-0 truncate">{detail}</span></Tooltip>}
       </span>
@@ -241,7 +242,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       {!gaveUp && <>
         {/* P2-16: below 560 px of strip the three actions fold to icons (same names, tooltips), so the headline keeps its room. */}
         <StripAction label="Reconnect" icon={<RotateCw aria-hidden className="size-3.5" />} onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</StripAction>
-        {/* The narrowest pane keeps Reconnect and Close; the session's own menu has Edit. */}
+        {/* The narrowest pane keeps Reconnect and Close; the palette and the session's own menu have Edit. */}
         {session && !session.ephemeral && <span className="contents @max-[230px]/strip:hidden"><StripAction label="Edit session" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</StripAction></span>}
         <StripAction label="Close" icon={<X aria-hidden className="size-3.5" />} onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</StripAction>
       </>}

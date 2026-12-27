@@ -44,6 +44,8 @@ async function fits(page: Page, w: number): Promise<boolean> {
   const said = `${w} px: ${JSON.stringify(r.items)}`
   expect({ over: r.over, out: r.out }, said).toEqual({ over: false, out: false })
   expect(r.items.map((i) => i.n), said).toEqual(expect.arrayContaining([expect.stringMatching(/^Reconnect/), 'Close']))
+  // Edit session is given up only in the very narrowest.
+  expect(r.items.some((i) => i.n.startsWith('Edit')), said).toBe(w > 230)
   return r.whole
 }
 
@@ -73,8 +75,46 @@ test('a countdown keeps its seconds in a narrow pane', async ({ hop }) => {
   await moveSession(page)
   hop.sims.ios.faults.refuse(60_000)
   hop.sims.ios.faults.drop('close')
+  const head = strip(page).locator('strong')
+  await expect(head).toHaveAttribute('aria-atomic', 'true')
   for (const w of [230, 260, 300, 505, 560, 700]) {
     await expect(strip(page).locator('[data-retry]')).toBeVisible({ timeout: 15_000 })
     expect(await fits(page, w), `seconds shown at ${w} px`).toBe(true)
+    // The width is the point, not the moment: between two countdowns it says "Reconnecting…".
+    await expect(head).toHaveText(/in \d+s/, { timeout: 15_000 })
+    expect(await head.evaluate((el) => el.scrollWidth <= el.clientWidth), `whole at ${w} px`).toBe(true)
   }
+})
+
+test('the palette edits the session in front, and offers nothing for a quick connect', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+K`)
+  await page.keyboard.type('edit session')
+  await expect(page.getByRole('option', { name: /^Edit session…/ }).first()).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  const form = page.getByRole('dialog', { name: /Edit core-sw1/ })
+  await expect(form).toBeVisible()
+  await expect(form.getByLabel('Host', { exact: true })).toHaveValue('127.0.0.1')
+  await page.keyboard.press('Escape')
+  await expect(form).toHaveCount(0)
+
+  // Unsaved, though it is the same device.
+  await page.keyboard.press(`${MOD}+O`)
+  const box = page.getByRole('textbox', { name: 'Quick connect' })
+  await box.fill(`admin@127.0.0.1:${hop.sims.ios.port}`)
+  await box.press('Enter')
+  await expect(page.locator('.xterm')).toHaveCount(2)
+  // It has no saved password, and asks; the tab stays without one.
+  const ask = page.getByRole('dialog', { name: /^Sign in to/ })
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(ask).toHaveCount(0)
+  await page.keyboard.press(`${MOD}+K`)
+  // The palette is up and answering: another command is found, this one is not.
+  const palette = page.getByRole('combobox', { name: 'Command palette' })
+  await palette.fill('new session')
+  await expect(page.getByRole('option', { name: /^New session…/ }).first()).toBeVisible()
+  await palette.fill('edit session')
+  await expect(page.getByRole('option', { name: /^New session…/ })).toHaveCount(0)
+  await expect(page.getByRole('option', { name: /^Edit session…/ })).toHaveCount(0)
 })
