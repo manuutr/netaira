@@ -57,6 +57,8 @@ export class TermAutocomplete {
   private lastOutput = 0
   /** The user started this line from an empty prompt and no echo of it has shown yet. */
   private typed = false
+  /** The local line was read off the screen. On a slow link that may be half of it, with the rest on its way. */
+  private adopted = false
   readonly harvest: LiveHarvest
   /** The words this device listed for `?` in this session (passive, like `harvest`). */
   readonly help: DeviceHelp
@@ -116,7 +118,7 @@ export class TermAutocomplete {
       // The device answers with its own help: learn its words, and keep the hints off it.
       // After Tab or history recall the line is not known here, and the screen may still miss the
       // last keys: read once the device has answered (settleHelp).
-      this.help.asked(before, this.mode)
+      this.help.asked(this.adopted ? null : before, this.mode)
       this.helpOnLine = true
       this.helpPrinting = true
     } else this.helpPrinting = false
@@ -125,6 +127,7 @@ export class TermAutocomplete {
       this.mode = null
       this.anchor = null
       this.typed = false
+      this.adopted = false
       this.helpOnLine = false
     } else if (before === '') this.typed = true
     this.render()
@@ -161,7 +164,10 @@ export class TermAutocomplete {
       // screen shows is then a prefix of the local line). A `?` never stays on the line: the device
       // printed help and redrew the line without it.
       const next = reconcileLine(this.host.line(), st.pending, this.host.blocked(), this.typed)
-      if (next !== undefined) this.host.setLine(next)
+      if (next !== undefined) {
+        this.host.setLine(next)
+        this.adopted = next !== ''
+      }
       // `typed` only covers the first key's echo in flight: once any echo shows, an assistant run
       // holds the line or the line was adopted, a later bare prompt is a real reset again.
       if (next !== undefined || st.pending || this.host.blocked()) this.typed = false

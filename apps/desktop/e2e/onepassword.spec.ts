@@ -93,6 +93,8 @@ test('a profile reads its password from 1Password at connect time; the value nev
   const edit = page.getByRole('dialog', { name: 'Edit Core from 1Password' })
   await expect(edit.getByLabel('1Password reference')).toHaveValue(REF)
   await edit.getByRole('button', { name: 'Cancel' }).click()
+  // Gone, or the last Close is still its own.
+  await expect(edit).toHaveCount(0)
   await page.getByRole('button', { name: 'Close', exact: true }).last().click()
 
   // A session with the profile: main reads the password when it connects (first binding confirmed by the fixture's dialog stub).
