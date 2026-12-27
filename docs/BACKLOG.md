@@ -274,3 +274,6 @@
   - Production is recorded when the tab connects: a tag set or taken off while it is open is not remembered if the address changes later. The window shows no Production badge on such a tab, and the refusal says the session "is tagged" when it was.
   - The platform is the one saved now, not the one the tab connected with.
   - The change check for several devices, "Back up config" in the tab's menu and a fleet run on "the current device" go to the session's new address. Send to many falls back to it if the tab closes between the preview and the start, and its preview offers a change that is then refused.
+  - Send to many's refused and cancelled audit rows name the new address.
+  - Change check snapshots are kept by session: a "before" from the old tab can be compared with an "after" at the new address when both devices have the same hostname.
+  - If identifying the device fails with an error, such a tab can keep saying "detecting" while another tab of the session is open.
