@@ -363,9 +363,13 @@ test('read-only disarms a pending card (G4); a rejected card folds to one line (
   await card.getByTestId('proposal-allow-changes').click()
   const confirm = page.getByTestId('read-only-confirm')
   await expect(confirm).toBeVisible()
-  await confirm.getByRole('button', { name: 'Allow changes' }).click()
+  // By keyboard, from "Keep read-only", where it starts: the focus goes to the card, never to Approve.
+  await expect(confirm.getByRole('button', { name: 'Keep read-only' })).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
   await expect(card.getByTestId('proposal-read-only')).toHaveCount(0)
   await expect(approve).toBeDisabled()
+  await expect(card).toBeFocused()
   await expect(approve).toBeEnabled({ timeout: 5000 })
 
   // Reject: the card folds to one line, and opens again on a click.

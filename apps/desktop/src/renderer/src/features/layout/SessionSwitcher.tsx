@@ -21,7 +21,7 @@ import { showPackets, usePackets } from '../packets/store'
 import { ago } from '../../lib/time'
 import { closedSessions } from '../palette/rank'
 import { useListTop } from '../../lib/use-list-top'
-import { MoreRows } from '../../design/MoreRows'
+import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
 import { findable, loose, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
 import { nameScore } from '../../lib/name-score'
@@ -244,6 +244,7 @@ function Switcher(): React.JSX.Element {
               }
             }}
           >
+            <FoundStatus typed={query} />
             <CommandInputRow icon={<Search />}>
               <Command.Input value={query} onValueChange={setQuery} autoFocus placeholder="Go to session…" className={commandInput} />
             </CommandInputRow>

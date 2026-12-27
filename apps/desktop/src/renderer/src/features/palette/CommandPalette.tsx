@@ -2,7 +2,7 @@ import { SETTINGS, SETTINGS_SECTIONS } from '@shared/settings-registry'
 import { openSettings } from '../../lib/settings-nav'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
-import { Command, defaultFilter } from 'cmdk'
+import { Command } from 'cmdk'
 import { ArrowLeft, ChevronRight, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Settings2, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
@@ -17,9 +17,9 @@ import { useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
 import { nameScore } from '../../lib/name-score'
-import { MoreRows } from '../../design/MoreRows'
+import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
-import { findable, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
+import { findable, loose, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
 import { useListTop } from '../../lib/use-list-top'
@@ -56,7 +56,7 @@ const filter = (value: string, search: string, keywords?: string[]): number => {
   if (value.startsWith(ACTION)) return wordScore(rowTitle(value), q, [...(keywords ?? []), id])
   // Keep shortcuts to existing actions ahead of matches in settings keywords.
   if (value.startsWith(SETTING)) return wordScore(rowTitle(value, SETTING), q, keywords) * .45
-  return defaultFilter(value, q, keywords)
+  return loose(value, q, keywords)
 }
 
 type Row = React.ReactElement<{ value: string; keywords?: string[] }>
@@ -228,7 +228,7 @@ function Palette(): React.JSX.Element | null {
   // A typed target goes first, so Enter connects; a saved session of exactly that name goes before it.
   const exact = [...tabs.map((t) => t.title), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1)
   const quickRow = show.quick && quick && (
-    <Command.Group heading="Quick connect" className={group}>
+    <Command.Group heading="Quick connect" data-offer="" className={group}>
       {quick.ok ? (
         <Item value={QUICK} icon={<Zap />} onSelect={run(() => void quickConnect(quick.target))}>
           Connect to <span className="ml-1 font-mono text-xs text-fg-subtle">{describeTarget(quick.target)}</span>
@@ -249,6 +249,7 @@ function Palette(): React.JSX.Element | null {
   return (
     <CommandSurface open={paletteOpen} onOpenChange={(o) => set({ paletteOpen: o })} title="Command palette" description="Search sessions and actions">
       <Command loop shouldFilter={false} className="flex min-h-0 flex-col">
+        <FoundStatus typed={search} />
         <CommandInputRow icon={picked ? (picked.kind === 'tag' ? <Hash /> : <FolderIcon />) : <ChevronRight />}>
           {picked && (
             <button
@@ -370,7 +371,7 @@ function Palette(): React.JSX.Element | null {
                   {def.label} <span className="ml-2 text-xs text-fg-subtle">{SETTINGS_SECTIONS[def.section].title}</span>
                 </Item>), search)} />}
               {searching && query.length > 1 && (
-                <Command.Group heading="Aira" className={group}>
+                <Command.Group heading="Aira" data-offer="" className={group}>
                   <Item value={`${ASK} ${query}`} icon={<MessageSquare />} onSelect={run(ask)}>
                     Ask Aira: <span className="ml-1 text-fg-muted">“{query}”</span>
                   </Item>

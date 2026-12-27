@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Search finds words in any order: `lima 10.30` finds the folder "10.30 Lima". Matches in the order you typed still come first.
+- Screen readers hear how many results the palette, Go to session and an empty pane found.
+- After **Allow changes** on a waiting change, the keyboard stays on that change's card. It was lost, and Tab started again from the top of the window.
+
 ## 1.9.10 · 2026-12-26
 
 **The right device**

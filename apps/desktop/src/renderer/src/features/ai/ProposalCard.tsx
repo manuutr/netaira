@@ -393,6 +393,18 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   useEffect(() => {
     if (!pending && document.activeElement === document.body) card.current?.focus({ preventScroll: true })
   }, [pending, e.change?.phase])
+  // "Allow changes" goes away with the read-only line it is on. A tick later: its popover hands the
+  // focus back first, to a button that is gone. The card, never Approve: a space typed next presses nothing.
+  const wasReadOnly = useRef(readOnly)
+  useEffect(() => {
+    const allowed = wasReadOnly.current && !readOnly
+    wasReadOnly.current = readOnly
+    if (!allowed) return
+    const t = setTimeout(() => {
+      if (document.activeElement === document.body) card.current?.focus({ preventScroll: true })
+    })
+    return () => clearTimeout(t)
+  }, [readOnly])
   // P2-16: the device this card would change is not connected: nothing can be applied, so Approve
   // waits, and says why. (An outside tool call sends nothing to the device.)
   const offline = useUi((s) => s.tabs.find((t) => t.tabId === tabId)?.state !== 'connected') && !e.outside

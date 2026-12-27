@@ -2,7 +2,7 @@ import { Command } from 'cmdk'
 import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useListTop } from '../../lib/use-list-top'
-import { MoreRows } from '../../design/MoreRows'
+import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { EXACT, findable, MAX_ROWS, ranked, sessionScore } from '../../lib/session-rank'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
@@ -96,7 +96,7 @@ export function Launcher({
     </Command.Group>
   )
   const connectRows = (quick || (!q && (loaded || loadError))) && (
-    <Command.Group heading="Connection actions" className={commandGroup}>
+    <Command.Group heading="Connection actions" data-offer="" className={commandGroup}>
       {quick && (
         <Command.Item
           value={`quick connect ${q}`}
@@ -202,6 +202,7 @@ export function Launcher({
             }
           }}
         >
+          <FoundStatus typed={q} />
           <div className="flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 focus-within:border-accent">
             <Search className="size-3.5 shrink-0 text-fg-subtle" />
             <Command.Input

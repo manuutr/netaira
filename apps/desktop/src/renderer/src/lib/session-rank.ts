@@ -27,8 +27,17 @@ export const findable = (s: Session | undefined, title?: string): Findable => ({
   rest: s ? [s.platform, s.protocol, ...(s.tags ?? [])] : []
 })
 
-/** cmdk's own loose match: letters in order, anywhere. */
-export const loose = (text: string, typed: string, rest: readonly string[] = []): number => defaultFilter?.(text, typed, [...rest]) ?? 0
+/** What words in another order score: below every match in the order typed. */
+const ANY_ORDER = 0.01
+
+/** cmdk's own loose match, letters in order, anywhere; or every word as written, in any order ("lima 10.30" for "10.30 Lima"). */
+export const loose = (text: string, typed: string, rest: readonly string[] = []): number => {
+  const inOrder = defaultFilter?.(text, typed, [...rest]) ?? 0
+  if (inOrder) return inOrder
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  const all = [text, ...rest].join('\n').toLowerCase()
+  return words.length > 1 && words.every((w) => all.includes(w)) ? ANY_ORDER : 0
+}
 
 /** The start of an address, or of its host after user@, scores at least this. */
 const HOST_START = 0.57

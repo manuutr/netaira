@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { quickMatches } from '../src/renderer/src/lib/quickconnect'
 import { nameScore } from '../src/renderer/src/lib/name-score'
-import { findable, NAMED, ranked, sessionScore } from '../src/renderer/src/lib/session-rank'
+import { findable, loose, NAMED, ranked, sessionScore } from '../src/renderer/src/lib/session-rank'
 
 const session = (name: string, host = '192.0.2.7') => ({ id: 'sw1sw1', name, host, port: 22, username: 'admin', protocol: 'ssh', platform: 'iosxe', tags: ['campus'] }) as unknown as NonNullable<Parameters<typeof findable>[0]>
 const best = (q: string, names: string[]) => [...names].sort((a, b) => nameScore(b, q) - nameScore(a, q))
@@ -45,6 +45,15 @@ describe('finding a session by name', () => {
     const f = { ...findable(session('x')), rest: ['17.9', 'aa:bb', '10.30 Lima'] }
     for (const q of ['17.9', 'aa:bb', '10.30', '10.30 lima']) expect(sessionScore(q, f), q).toBeGreaterThan(0)
     expect(sessionScore('17.8', f)).toBe(0)
+  })
+  it('words are found in any order, as written, below every match in the order typed', () => {
+    const f = { ...findable(session('x')), rest: ['10.30 Lima'] }
+    expect(sessionScore('lima 10.30', f)).toBeGreaterThan(0)
+    expect(sessionScore('lima 10.30', f)).toBeLessThan(sessionScore('10.30 lima', f))
+    expect(sessionScore('lima 10.31', f)).toBe(0)
+    expect(loose('folder 10.30 Lima', 'lima 10.30')).toBeGreaterThan(0)
+    expect(loose('core-sw1', 'sw1 core')).toBeLessThan(loose('core-sw1', 'cs1'))
+    for (const q of ['sw1 cre', 'sw1 sw2', 'eroc']) expect(loose('core-sw1', q), q).toBe(0)
   })
   it('a renamed tab is found by its session name too', () => {
     expect(sessionScore('stack-1', findable(session('stack-1'), 'uplink work'))).toBe(1)
