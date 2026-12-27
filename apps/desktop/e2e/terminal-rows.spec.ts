@@ -24,8 +24,14 @@ test('the last row is whole with the app zoomed, other font sizes and split term
   const cut: string[] = []
   const look = async (what: string) => {
     await page.waitForTimeout(250)
-    const below = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.terminal-grid')].filter((h) => h.offsetWidth).map((h) =>
+    const read = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.terminal-grid')].filter((h) => h.offsetWidth).map((h) =>
       h.getBoundingClientRect().bottom - (h.offsetHeight - h.clientHeight) - h.querySelector('.xterm-screen')!.getBoundingClientRect().bottom))
+    // A busy machine fits late (a zoom on the macOS runner); a fit that never comes is a fault.
+    let below = await read()
+    for (let i = 0; i < 20 && below.some((px) => px < 5); i++) {
+      await page.waitForTimeout(250)
+      below = await read()
+    }
     for (const px of below) if (px < 5) cut.push(`${what}: ${px.toFixed(1)} px below the last row`)
     return below.length
   }

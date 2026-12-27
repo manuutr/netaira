@@ -138,6 +138,8 @@ test('a sign-in question over something being typed gives the keyboard back to i
   await asked(hop)
   await expect(field).toBeFocused()
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(notes).toBeFocused()
   // From the terminal, back to the terminal.
   await page.locator('.xterm:visible').first().click()
   await asked(hop)
