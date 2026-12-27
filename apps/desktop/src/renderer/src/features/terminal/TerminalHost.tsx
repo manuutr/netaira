@@ -5,6 +5,7 @@ import { terminals } from '../../lib/terminals'
 import { activeWorkspace, sessionById, useUi } from '../../store'
 import { promptState, type AnyPlatform } from '@shared/cli'
 import { forgetAddressNamed, isAddressNamed, promptTitle } from '../../lib/tab-title'
+import { keepsFocus } from './keeps-focus'
 import { TerminalView } from './TerminalView'
 import { watchLiveness } from '../liveness/watch'
 
@@ -45,8 +46,7 @@ export function attachTerminal(tabId: string, slot: HTMLElement): () => void {
     const tab = useUi.getState().activeTabId
     if (tab === tabId)
       requestAnimationFrame(() => {
-        // Find opened before the frame came keeps the keyboard.
-        if (!document.activeElement?.matches('[data-find-field]')) terminals.get(tabId)?.focus()
+        if (!keepsFocus(document.activeElement)) terminals.get(tabId)?.focus()
       })
   }
   return () => {

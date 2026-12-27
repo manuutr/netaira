@@ -139,6 +139,36 @@ test('pane dividers resize from the keyboard and the size survives a zoom (it is
   expect(await width(panes.first())).toBeGreaterThanOrEqual(179)
 })
 
+test('a divider focused just as the panes come back from a zoom keeps the keyboard: Home is not typed into the device', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+D`)
+  const launcher = page.locator('[data-launcher] input')
+  await expect(launcher).toBeFocused()
+  await launcher.fill('dist-eos1')
+  await page.keyboard.press('Enter')
+  await login(page, 'dist-eos1', hop.termText)
+  const panes = page.locator('[data-terminal-area] [data-pane-id]')
+  await page.keyboard.press(`${MOD}+Enter`)
+  await expect(panes).toHaveCount(1)
+  // A busy machine: the divider takes the focus before the terminal's next frame.
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      const sep = document.querySelector<HTMLElement>('[role=separator][aria-label="Resize panes left and right"]')
+      if (!sep) return
+      seen.disconnect()
+      sep.focus()
+    })
+    seen.observe(document.body, { childList: true, subtree: true })
+  })
+  await page.keyboard.press(`${MOD}+Enter`)
+  await expect(panes).toHaveCount(2)
+  await page.waitForTimeout(300)
+  await expect(page.getByRole('separator', { name: 'Resize panes left and right' })).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect.poll(() => width(panes.first())).toBeLessThan(200)
+})
+
 test('files panel divider: Up/Down resize, Enter collapses it', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
