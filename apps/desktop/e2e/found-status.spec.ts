@@ -12,7 +12,11 @@ test('a search says how much it found to screen readers, and finds words in any 
   })
   await page.reload()
   await waitForWorkspace(page)
-  await hop.connect('r10 Quito')
+  await page.keyboard.press(`${MOD}+P`)
+  await page.getByPlaceholder('Go to session…').fill('r10 Quito')
+  await expect(page.getByRole('dialog').locator('[cmdk-item][data-selected=true]')).toHaveText(/^r10 Quito/)
+  await page.keyboard.press('Enter')
+  await expect.poll(() => hop.termText()).toMatch(/core-sw1#\s*$/)
   const said = page.getByRole('dialog').getByTestId('found-status')
 
   await page.keyboard.press(`${MOD}+P`)
