@@ -362,7 +362,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
           </datalist>
         </Row>
         <Row k="termFontSize" label="Size and spacing">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <FontSize value={form.termFontSize} onChange={(v) => up('termFontSize', v)} />
             <span className="text-xs text-fg-subtle">{glass ? 'line height' : 'px, line height'}</span>
             <Input type="number" min={1} max={2} step={0.05} value={form.termLineHeight} onChange={(e) => up('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height" />

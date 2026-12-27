@@ -202,7 +202,7 @@ function SetEditor({ set, form, onExport, onDelete }: { set: HighlightRuleSet; f
   return (
     <>
       <Row label="Name">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Input aria-label="Rule set name" value={draft.name} maxLength={60} onChange={(e) => change({ ...draft, name: e.target.value })} className="w-56" aria-invalid={!draft.name.trim() || undefined} />
           <Button size="sm" variant="ghost" disabled={!valid} onClick={() => void flush().then(() => onExport(draft))}>
             Export…

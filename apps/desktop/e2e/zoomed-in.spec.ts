@@ -1,4 +1,4 @@
-import { expect, MOD, sizeWindow, test, treeRow } from './fixtures'
+import { allowSoftwareGlass, expect, MOD, openSettings, sizeWindow, test, treeRow } from './fixtures'
 
 /** 1440x900 at 200 % zoom, the size WCAG 1.4.4 asks for. */
 test('at 200 % zoom a dialog keeps its buttons in the window, and the sessions stay in view', async ({ hop }) => {
@@ -33,3 +33,24 @@ test('at 200 % zoom a dialog keeps its buttons in the window, and the sessions s
   await page.mouse.wheel(0, 2000)
   await expect(setup.getByRole('button', { name: 'Connect', exact: true })).toBeInViewport({ ratio: 1 })
 })
+
+for (const glass of [false, true])
+  test(`at 200 % zoom no Settings page is wider than its room${glass ? ', with glass' : ''}`, async ({ hop }) => {
+    const { page } = hop
+    if (glass) await allowSoftwareGlass(page)
+    await sizeWindow(hop.app, page, 720, 450)
+    const settings = await openSettings(page)
+    for (const tab of await settings.getByRole('tab').all()) {
+      const name = await tab.innerText()
+      await tab.click()
+      await expect(tab).toHaveAttribute('aria-selected', 'true')
+      // The terminal previews scroll inside their own box, on purpose; the page never does. And each name is on one line.
+      await expect
+        .poll(() => settings.evaluate((d) => {
+          const wide = [...d.querySelectorAll<HTMLElement>('*')].filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.scrollHeight > e.clientHeight && e.scrollWidth > e.clientWidth + 1).map((e) => `wide: ${e.className.slice(0, 50)}`)
+          const wrapped = [...d.querySelectorAll('[role=tab]')].filter((e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect().height > 24 }).map((e) => `wraps: ${e.textContent}`)
+          return [...wide, ...wrapped]
+        }), { message: name })
+        .toEqual([])
+    }
+  })

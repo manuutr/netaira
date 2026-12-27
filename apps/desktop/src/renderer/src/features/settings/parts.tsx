@@ -7,7 +7,8 @@ export function Row({ k, label, hint, essential, children }: { essential?: boole
   // The label names the row's control for screen readers (and axe); the hint describes it.
   const { ref, labelId, hintId } = useFieldLabel<HTMLDivElement>()
   return (
-    <div ref={ref} data-settings-row data-setting-key={k} className="group/row -mx-2 grid scroll-mt-4 grid-cols-[168px_minmax(0,1fr)] items-start gap-x-4 rounded-md px-2 py-1.5 data-[flash]:bg-accent-soft data-[flash]:outline data-[flash]:outline-1 data-[flash]:outline-accent/50">
+    // In a narrow window (or zoomed in) the label gives its room to the control: Theme ran out of its box.
+    <div ref={ref} data-settings-row data-setting-key={k} className="group/row -mx-2 grid scroll-mt-4 grid-cols-[168px_minmax(0,1fr)] items-start gap-x-4 [@media(max-width:820px)]:grid-cols-[104px_minmax(0,1fr)] rounded-md px-2 py-1.5 data-[flash]:bg-accent-soft data-[flash]:outline data-[flash]:outline-1 data-[flash]:outline-accent/50">
       <Label id={labelId} className="flex min-h-7 items-center text-fg">
         {label}
       </Label>
