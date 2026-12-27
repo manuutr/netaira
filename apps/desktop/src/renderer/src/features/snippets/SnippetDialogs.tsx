@@ -165,7 +165,7 @@ export function SnippetConfirmDialog(): React.JSX.Element {
     <Dialog
       open={!!req}
       onOpenChange={(o) => !o && (ran ? hide() : decide(false))}
-      title={req ? `Run “${req.snippet.name}” on ${plan!.sessionName}${place ? ` (${place})` : ''}?` : ''}
+      title={req ? `Run “${req.snippet.name}” on ${plan!.sessionName}${place && place !== plan!.sessionName ? ` (${place})` : ''}?` : ''}
       description={disruptive ? 'Disruptive: this can take traffic or access down.' : 'A configuration change. It runs exactly these lines.'}
       className="w-[min(560px,92vw)]"
       // The slide's glass draws past its own box: the body does not scroll (and clip it), the lines do.

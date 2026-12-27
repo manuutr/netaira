@@ -1,4 +1,5 @@
 import { isProduction, PRODUCTION_REASON } from '@shared/environment'
+import { deviceAt, hopsOf } from '@shared/endpoint'
 import { randomUUID } from 'node:crypto'
 import type { MultiEvent, MultiMode, MultiPreview, MultiPreviewRequest, MultiPreviewRow, MultiStartRequest, ResolvedTarget, TargetSpec, TargetStatus } from '@shared/productivity'
 import type { Folder, Session } from '@shared/types'
@@ -37,6 +38,8 @@ interface StoredPreview {
   analyses: Map<string, Analysis>
   /** Open-tab targets: the hostname their prompt showed at preview; the run is refused if it changed. */
   hostnames: Map<string, string>
+  /** Every target that can run: the device it was previewed for (deviceAt), for its tab or a connection of its own. */
+  devices: Map<string, string>
   at: number
   /** Every row was refused: the refusals were audited when the preview was made. */
   audited?: boolean
@@ -115,6 +118,7 @@ export class MultiService {
     const rows: MultiPreviewRow[] = []
     const analyses = new Map<string, Analysis>()
     const hostnames = new Map<string, string>()
+    const devices = new Map<string, string>()
     for (const target of targets) {
       if (target.excluded) {
         // Kept as a plan so the attempt is audited like any refusal.
@@ -133,6 +137,9 @@ export class MultiService {
       analyses.set(target.key, a)
       // A reused tab is bound to the device it shows now (a nested ssh/telnet hop changes the prompt).
       const tab = target.tabId ? this.d.host.get(target.tabId) : undefined
+      const saved = this.d.repo.getSession(target.sessionId)
+      if (tab) devices.set(target.key, deviceAt(tab))
+      else if (saved) devices.set(target.key, deviceAt({ session: saved, hops: this.hops(saved) }))
       if (tab) {
         const p = await this.d.host.prompt(tab)
         hostnames.set(target.key, p.hostname)
@@ -146,8 +153,12 @@ export class MultiService {
     // Nothing can run: there will be no start, so the refusals are on record now.
     const audited = counts.read + counts.config === 0
     if (audited) for (const row of rows) this.refuseRow(row, analyses.get(row.target.key), this.auditOpts(req.mode, previewId))
-    this.previews.set(previewId, { owner, mode: req.mode, rows, analyses, hostnames, at: Date.now(), ...(audited ? { audited } : {}) })
+    this.previews.set(previewId, { owner, mode: req.mode, rows, analyses, hostnames, devices, at: Date.now(), ...(audited ? { audited } : {}) })
     return { previewId, mode: req.mode, rows, counts, needsConfirm: counts.config > 0 }
+  }
+
+  private hops(s: Session): string {
+    return hopsOf((s.protocol === 'ssh' ? (s.options.ssh?.jump ?? []) : []).flatMap((id) => this.d.repo.getSession(id) ?? []))
   }
 
   private auditOpts(mode: MultiMode, id: string) {
@@ -260,7 +271,8 @@ export class MultiService {
         }
         emit(target.key, 'running', { command, background })
         const bound = background ? undefined : p.hostnames.get(target.key)
-        const r = await this.d.runner.run(tabId, a, { ...opts, approved: a.kind === 'read' || req.confirmConfig, ...(bound !== undefined ? { hostname: bound } : {}) })
+        const at = p.devices.get(target.key)
+        const r = await this.d.runner.run(tabId, a, { ...opts, ...(at !== undefined ? { at } : {}), approved: a.kind === 'read' || req.confirmConfig, ...(bound !== undefined ? { hostname: bound } : {}) })
         const table = p.mode === 'run' && r.status === 'ok' ? await parseTable(target.platform, a.commands[0]!, r.output, parseBudget) : null
         emit(target.key, r.status, { output: r.output, reason: r.reason, command, durationMs: Date.now() - started, background, ...(table ? { table } : {}) })
       } finally {

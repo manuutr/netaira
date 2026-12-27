@@ -108,6 +108,24 @@ describe('a plan runs through the card and the safety net, with no model', () =>
     expect((r.agent as unknown as { conversations: Map<string, unknown> }).conversations.get('t1')).toBeUndefined()
   })
 
+  it('rollback lines are not typed on another address with the same hostname; back on its own, they are', async () => {
+    const { ctl, sent, session } = control('ios')
+    let host = '10.0.0.1'
+    ctl.get = (id) => (id === 't1' ? ({ tabId: 't1', session: { ...session, host } } as AgentTab) : undefined)
+    const r = setup(ctl, {}, approveOn())
+    r.agent.runPlan('t1', PLAN)
+    await r.done
+    const id = proposalOf(r.events)!.proposalId
+    const before = sent.length
+    host = '10.9.9.9'
+    await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow(/on another address than when the change was approved/)
+    expect(sent.length).toBe(before)
+    expect(lastChange(r.events)).toMatchObject({ phase: 'awaiting' })
+    host = '10.0.0.1'
+    await r.agent.changeAction(id, 'rollback')
+    expect(lastChange(r.events)).toMatchObject({ phase: 'rolled-back' })
+  })
+
   it('a line fails part way: the card says so; the run ends without a message written for a model', async () => {
     const { ctl, sent } = control('ios', 'r1', {}, {}, 'description b')
     const r = setup(ctl, {}, approveOn())

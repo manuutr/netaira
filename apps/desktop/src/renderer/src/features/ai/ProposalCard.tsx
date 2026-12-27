@@ -324,7 +324,10 @@ function VerifyRow({ v }: { v: NonNullable<ChangeUpdate['verify']>[number] }): R
 export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: ProposalEntry; tabId: string; sessionName: string; platform?: string }): React.JSX.Element {
   const decide = useAi((s) => s.decide)
   // Two devices can have one name: what is approved says which one it goes to.
-  const place = useUi((s) => (e.outside ? undefined : placeOfTab(s, tabId)))
+  const place = useUi((s) => {
+    const p = e.outside ? undefined : placeOfTab(s, tabId)
+    return p === sessionName ? undefined : p
+  })
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [ticked, setTicked] = useState<boolean[]>(() => e.commands.map(() => true))
@@ -525,7 +528,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         {e.state === 'expired' && <RiskLabel tone="neutral">closed</RiskLabel>}
       </div>
       {/* On its own line: whole, however narrow the panel is. */}
-      {place && place !== sessionName && (
+      {place && (
         <div data-testid="proposal-place" className="break-words px-3 pt-2 text-xs text-fg">
           {place}
         </div>

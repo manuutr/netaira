@@ -29,7 +29,7 @@ export async function prepareDevice(runner: GuardedRunner, { tabId, device, seco
     const a = analyze('iosxe', [command], { readOnlyMode: runner.readOnlyMode(), policy: runner.policyRules() })
     if (a.kind !== 'disruptive' || a.shape !== 'exec') throw new Error(a.reason)
   }
-  return { id, tabId, sessionId: tab.session.id, at: deviceAt(tab.session), hostname, commands, remotePath, seconds, expires: Date.now() + 5 * 60_000 }
+  return { id, tabId, sessionId: tab.session.id, at: deviceAt(tab), hostname, commands, remotePath, seconds, expires: Date.now() + 5 * 60_000 }
 }
 
 export async function collectDevice(runner: GuardedRunner, plan: Prepared, ack: string, signal: AbortSignal, finish: AbortSignal, owns: () => boolean, stage: (s: string, canFinish?: boolean) => void) {

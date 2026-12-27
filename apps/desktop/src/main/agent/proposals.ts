@@ -96,6 +96,8 @@ export interface ProposalsDeps {
 /** Who sends a change: the assistant, a change plan the user wrote (no model), or an outside agent over MCP. */
 export type ChangeSource = 'agent' | 'plan' | 'mcp'
 
+const MOVED_REASON = 'the connection is to another address than when this was proposed'
+
 export function auditBase(tab: TermTab, source: ChangeSource = 'agent') {
   return { sessionId: tab.session.id, sessionName: tab.session.name, host: tab.session.host, source }
 }
@@ -194,12 +196,13 @@ export class Proposals implements ChangeProposer {
   }
 
   /**
-   * The tab reconnected to another address (its session was edited) since the card was made. The
-   * hostname alone does not tell: two sites can have a core-sw1.
+   * The tab is on another address than when the card was made: its session, or a jump host, was edited
+   * and the connection process restarted. The hostname alone does not tell: two sites can have a
+   * core-sw1. The new address is not in the reason: the model and outside agents read it.
    */
   private elsewhere(tab: TermTab): string | undefined {
-    const now = this.d.term.get(tab.tabId)?.session
-    return now && deviceAt(now) !== deviceAt(tab.session) ? `the tab was reconnected to another address (${now.host}) before the approval` : undefined
+    const now = this.d.term.get(tab.tabId)
+    return now && deviceAt(now) !== deviceAt(tab) ? MOVED_REASON : undefined
   }
 
   private ev(e: AgentEventBody): void {

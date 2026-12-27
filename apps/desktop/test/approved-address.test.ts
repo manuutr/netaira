@@ -34,7 +34,7 @@ async function setup() {
     mode: (t: AgentTab) => real.mode(t),
     exec: (...a: Parameters<TabControl['exec']>) => (ran.push(`${a[2]} ${a[1]}`), real.exec(...a))
   } as unknown as TabControl
-  const edit = (s: Partial<Session>) => void (now = { ...tab, session: { ...tab.session, ...s } })
+  const edit = (s: Partial<Session>, hops?: string) => void (now = { ...tab, session: { ...tab.session, ...s }, ...(hops ? { hops } : {}) })
   return { tab, term, audit, edit, changes: () => ran.filter((r) => !r.startsWith('read ')), end: () => client.end() }
 }
 
@@ -52,7 +52,9 @@ describe('approved for one device, never run on another with its hostname', () =
     const t = await setup()
     const { p, ctx } = proposals(t, () => t.edit({ host: '10.9.9.9' }))
     const r = await p.proposeConfig(ctx, change)
-    expect(r.text).toMatch(/^REFUSED: the tab was reconnected to another address \(10\.9\.9\.9\) before the approval/)
+    expect(r.text).toMatch(/^REFUSED: the connection is to another address than when this was proposed/)
+    // Outside agents read this text: the new address is not in it.
+    expect(r.text).not.toContain('10.9.9.9')
     expect(t.changes()).toEqual([])
     expect(t.audit.list().filter((x) => x.decision === 'refused')).toHaveLength(2)
     t.end()
@@ -61,13 +63,20 @@ describe('approved for one device, never run on another with its hostname', () =
     const t = await setup()
     const { p, ctx } = proposals(t, () => t.edit({ port: 2222 }))
     const r = await p.proposeDisruptive(ctx, 'clear ip bgp *', 'resets BGP', {})
-    expect(r.text).toMatch(/reconnected to another address/)
+    expect(r.text).toMatch(/another address/)
     expect(t.changes()).toEqual([])
     t.end()
   })
-  it('another username is the same device: the change goes in', async () => {
+  it('a jump host that is somewhere else now: refused', async () => {
     const t = await setup()
-    const { p, ctx } = proposals(t, () => t.edit({ username: 'other' }))
+    const { p, ctx } = proposals(t, () => t.edit({}, '10.8.8.8:22'))
+    expect((await p.proposeConfig(ctx, change)).text).toMatch(/^REFUSED: .*another address/)
+    expect(t.changes()).toEqual([])
+    t.end()
+  })
+  it('a rename or a platform is the same device: the change goes in', async () => {
+    const t = await setup()
+    const { p, ctx } = proposals(t, () => t.edit({ name: 'renamed', notes: 'x' }))
     const r = await p.proposeConfig(ctx, change)
     expect(r.text).not.toMatch(/REFUSED/)
     expect(t.changes().length).toBeGreaterThan(0)
@@ -77,9 +86,9 @@ describe('approved for one device, never run on another with its hostname', () =
     const t = await setup()
     const runner = new GuardedRunner({ term: t.term, settings, audit: t.audit } as never)
     const a = analyze('iosxe', ['interface GigabitEthernet1/0/2', 'description x'])
-    const at = deviceAt(t.tab.session)
+    const at = deviceAt(t.tab)
     t.edit({ host: '10.9.9.9' })
-    expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address \(10\.9\.9\.9\) since the preview/) })
+    expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address \(10\.9\.9\.9\) than at the preview/) })
     expect(t.changes()).toEqual([])
     t.edit({})
     expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'ok' })

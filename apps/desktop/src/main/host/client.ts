@@ -1,4 +1,4 @@
-import { asConnected, endpointOf } from '@shared/endpoint'
+import { asConnected, endpointOf, hopsOf } from '@shared/endpoint'
 import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { MessageChannelMain, utilityProcess, type UtilityProcess, type WebContents } from 'electron'
 import { join } from 'node:path'
@@ -25,6 +25,8 @@ export interface AgentTab {
   moved?: boolean
   /** With `moved`: the address the session has now. Kept from the model like the tab's own. */
   savedHost?: string
+  /** Where its jump hosts were when it connected (deviceAt). */
+  hops?: string
 }
 export interface ExecOpts {
   timeoutMs: number
@@ -79,7 +81,6 @@ interface OpenTab {
 
 const EDITED = 'The session or its jump host was edited since. Close this tab and open the session again.'
 
-const hopsOf = (spec: Pick<OpenSpec, 'jump'>): string => (spec.jump ?? []).map((j) => `${j.host}:${j.port}`).join(' ')
 
 /** Background connections: how long connecting and reaching an idle prompt may take. */
 const BACKGROUND_CONNECT_MS = 30_000
@@ -270,7 +271,7 @@ export class SessionHostClient implements TabControl {
         if (this.moved(tab)) return { error: EDITED }
         try {
           const spec = await this.spec(tab)
-          if (tab.hops !== undefined && tab.hops !== hopsOf(spec)) return { error: EDITED }
+          if (tab.hops !== undefined && tab.hops !== hopsOf(spec.jump ?? [])) return { error: EDITED }
           return { auth: spec.auth, jump: (spec.jump ?? []).map((j) => j.auth) }
         } catch (e) {
           return { error: e instanceof Error ? e.message : 'The credential could not be read.' }
@@ -446,7 +447,7 @@ export class SessionHostClient implements TabControl {
     tab.generation = this.generation
     tab.endpoint = endpointOf(spec.session)
     tab.production = isProduction(spec.session)
-    tab.hops = hopsOf(spec)
+    tab.hops = hopsOf(spec.jump ?? [])
     const result = this.rpc<TabInfo>((id) => ({ t: 'open', id, spec }))
     // A background connection has no screen: the host keeps a bounded tail of its output.
     if (!tab.wc) return result
@@ -649,7 +650,7 @@ export class SessionHostClient implements TabControl {
 
   get(tabId: string): AgentTab | undefined {
     const t = this.tabs.get(tabId)
-    return t && { tabId: t.tabId, session: this.asOpen(t), ...(this.moved(t) ? { moved: true, savedHost: this.fresh(t).host } : {}) }
+    return t && { tabId: t.tabId, session: this.asOpen(t), ...(t.hops ? { hops: t.hops } : {}), ...(this.moved(t) ? { moved: true, savedHost: this.fresh(t).host } : {}) }
   }
 
   /** The session as stored now, for the device the tab is on: a change made during an agent run applies to its next command. */

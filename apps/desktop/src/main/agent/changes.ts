@@ -7,6 +7,7 @@ import { userInfo } from 'node:os'
 import { z } from 'zod'
 import type { AgentEventBody, ChangeNet, ChangePhase, ChangeRecordFacts, ChangeUpdate, StepStatus } from '@shared/types'
 import type { ExecResultMsg as ExecResult } from '@shared/host-protocol'
+import { deviceAt } from '@shared/endpoint'
 import { deviceError, hostBound } from '@shared/cli'
 import type { AuditLog } from '../db/audit'
 import type { AgentTab as TermTab, TabControl } from '../host/client'
@@ -649,6 +650,11 @@ export class Changes {
       const reason = `the device changed since the approval: the prompt shows "${now.hostname || '(no hostname)'}" (a nested ssh/telnet session?)`
       refuse(reason, `Not sent: ${reason}`)
     }
+    // Its own lines, or an archive, typed on another device with this hostname would change that one. (A
+    // timer net is asked first whether this change is there; a confirm may follow a moved address.)
+    const at = this.d.term.get(c.tab.tabId)
+    const elsewhere = action === 'rollback' && !!at && deviceAt(at) !== deviceAt(c.tab)
+    if (elsewhere && !c.net?.spec.timer) refuse('the connection is to another address than when the change was approved, so the rollback was not sent', 'Not sent: this tab is on another address than when the change was approved. Roll it back by hand on the device it was made on')
     if (now.mode !== 'exec' && now.mode !== 'user') refuse(`the session is in ${now.mode} mode, so the ${verb} was not sent`, `The session is in ${now.mode} mode; leave configuration mode first`)
     o.phase = action === 'confirm' ? 'confirming' : 'rolling-back'
     this.update(o)
@@ -661,7 +667,7 @@ export class Changes {
         const s = await this.netState(o)
         if (s.state === 'rolled-back') return this.finish(o, 'expired', `The confirm timer had already expired: the device rolled the change back by itself (checked with "${check.command}"). Nothing was sent.`, null)
         // IOS-XE revert timer gone (expired, or never tied to this change): rolling back replaces with the archive.
-        if (s.cleared && action === 'rollback' && net?.spec.rollbackCleared?.(o.snapshot).length) return this.replaceArchive(o, approver)
+        if (s.cleared && action === 'rollback' && !elsewhere && net?.spec.rollbackCleared?.(o.snapshot).length) return this.replaceArchive(o, approver)
         if (s.state !== 'pending') return this.stillUnknown(o, approver, `Not ${action === 'confirm' ? 'confirmed' : 'rolled back'}: Netaira could not verify the change's state on the device (${s.why}), so it sent nothing. ${STATE_UNKNOWN}.`)
       }
       let failure: string | undefined

@@ -128,6 +128,22 @@ describe('multi-device runs and send-to-many', () => {
     expect(() => w.multi.start({ previewId: p.previewId, confirmConfig: false, concurrency: 3 }, OWNER)).toThrow(/expired/)
   })
 
+  it('a session or its jump host edited after the preview: nothing is sent to the new address', async () => {
+    const list = [session('ios', 'iosxe'), session('eos', 'eos', { options: { ssh: { jump: ['bastion'] } } } as Partial<Session>), session('bastion', 'iosxe', { host: '10.0.0.250', folderId: null, tags: [] })]
+    const w = world(list)
+    const p = await w.multi.preview({ mode: 'send', targets: { sessions: ['ios', 'eos'] }, command: 'interface Ethernet1\n description moved' }, OWNER)
+    list[0] = { ...list[0]!, host: 'localhost' }
+    list[2] = { ...list[2]!, host: '10.9.9.250' }
+    // The connection made now goes through the bastion where it is now.
+    const get = w.host.get
+    w.host.get = (id) => { const t = get(id); return t?.session.id === 'eos' ? { ...t, hops: '10.9.9.250:' + list[2]!.port } : t }
+    const end = w.finished()
+    w.multi.start({ previewId: p.previewId, confirmConfig: true, concurrency: 2 }, OWNER)
+    await end
+    for (const k of ['ios', 'eos']) expect(w.final(k)).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address .* than at the preview; preview it again/) })
+    expect(w.audit().filter((r) => r.decision === 'executed')).toEqual([])
+  })
+
   it('send-to-many: config needs confirmation, disruptive and blocked are refused per target with the reason', async () => {
     const w = world([session('ios', 'iosxe'), session('eos', 'eos')])
     const cfg = await w.multi.preview({ mode: 'send', targets: { sessions: ['ios', 'eos'] }, command: 'interface Ethernet1\n description via-multi' }, OWNER)

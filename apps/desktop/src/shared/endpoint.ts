@@ -8,8 +8,13 @@ import type { Session } from './types'
 export const endpointOf = (s: Pick<Session, 'protocol' | 'host' | 'port' | 'username' | 'options'>): string =>
   JSON.stringify([s.protocol, s.host, s.port ?? null, s.username ?? '', s.options?.ssh?.jump ?? []])
 
-/** Which device that is: the endpoint without the user. What was approved for one is not run on another, even one with the same hostname. */
-export const deviceAt = (s: Parameters<typeof endpointOf>[0]): string => endpointOf({ ...s, username: '' })
+/**
+ * Which device that is: the endpoint (the user too: some access gateways pick the device by it) and where
+ * its jump hosts are. What was approved for one is not run on another, even one with the same hostname.
+ */
+export const deviceAt = (t: { session: Parameters<typeof endpointOf>[0]; hops?: string }): string => endpointOf(t.session) + ' ' + (t.hops ?? '')
+/** Where jump hosts are, in order: `deviceAt`'s `hops`. */
+export const hopsOf = (jump: readonly { host: string; port: number }[]): string => jump.map((j) => `${j.host}:${j.port}`).join(' ')
 
 /**
  * A session as a tab opened at `endpoint` has it: everything as saved now, but the address, user and jump
