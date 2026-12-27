@@ -16,6 +16,7 @@ import { drawIn, expandIn } from './motion'
 import { holdStick } from './useStickToBottom'
 import { reducedMotion } from '../../design/theme'
 import { StanzaDiff } from './StanzaDiff'
+import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { ReadOnlyConfirm, useReadOnlyToggle } from './read-only-toggle'
 
@@ -322,6 +323,8 @@ function VerifyRow({ v }: { v: NonNullable<ChangeUpdate['verify']>[number] }): R
 
 export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: ProposalEntry; tabId: string; sessionName: string; platform?: string }): React.JSX.Element {
   const decide = useAi((s) => s.decide)
+  // Two devices can have one name: what is approved says which one it goes to.
+  const place = useUi((s) => (e.outside ? undefined : placeOfTab(s, tabId)))
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [ticked, setTicked] = useState<boolean[]>(() => e.commands.map(() => true))
@@ -479,7 +482,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       ref={card}
       tabIndex={-1}
       role="group"
-      aria-label={e.outside ? `Outside tool call to ${e.outside.server}` : `Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}`}
+      aria-label={e.outside ? `Outside tool call to ${e.outside.server}` : `Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}${place ? `, ${place}` : ''}`}
       data-proposal={d ? 'disruptive' : 'config'}
       data-proposal-id={e.id}
       data-state={e.state}
@@ -521,6 +524,12 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         )}
         {e.state === 'expired' && <RiskLabel tone="neutral">closed</RiskLabel>}
       </div>
+      {/* On its own line: whole, however narrow the panel is. */}
+      {place && (
+        <div data-testid="proposal-place" className="break-words px-3 pt-2 text-xs text-fg">
+          {place}
+        </div>
+      )}
       {e.state === 'expired' && e.closed && (
         <div data-testid="proposal-closed" role="status" className="flex items-center gap-1.5 border-b border-line px-3 py-1.5 text-xs text-fg-muted">
           <Clock className="size-3.5 shrink-0 text-fg-subtle" /> {e.closed}

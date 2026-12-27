@@ -1,6 +1,6 @@
 import type { Session, SessionInput, Folder, CredentialInfo } from '../src/shared/types'
 import type { Locator } from '@playwright/test'
-import { MOD, expect, test } from './fixtures'
+import { MOD, expect, test, treeRow } from './fixtures'
 
 type W = { netaira: { credentials: { list: () => Promise<CredentialInfo[]> }; sessions: { save: (s: SessionInput) => Promise<Session>; saveFolder: (f: { name: string; parentId: string | null }) => Promise<Folder> } } }
 
@@ -62,4 +62,58 @@ test('folders and devices with the same name say which site they are in, where t
   await expect(via).toHaveText(/core-sw1.*via Frankfurt building 1 \/ Access/)
   await wholeNames(scope.locator('[data-kind="sessions"]'))
   await page.screenshot({ path: test.info().outputPath('same-names-fleet.png') })
+})
+
+type S = { netaira: { settings: { update: (s: object) => Promise<unknown> }; snippets: { save: (s: object) => Promise<unknown> } }; __netairaTest: { clipboard: { set: (t: string) => void } } }
+
+test('two devices with one name: the open tabs, a paste, a snippet and Aira\'s change say which one it is', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: { commands: ['interface Gi1/0/2', 'description SITE'], rationale: 'label the port', rollback: ['interface Gi1/0/2', 'no description'], verify: [{ command: 'show running-config interface GigabitEthernet1/0/2', expect: 'description SITE' }] } }] })
+  await page.evaluate(async (port) => {
+    const h = (window as unknown as W & S).netaira
+    const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
+    const site = await h.sessions.saveFolder({ name: 'Zurich building 1', parentId: null })
+    await h.sessions.save({ name: 'core-sw1', folderId: site.id, host: '127.0.0.1', port, protocol: 'ssh', username: 'admin', credentialId: cred.id, platform: 'iosxe', logToFile: false, notes: '', options: {}, tags: [] } as unknown as SessionInput)
+    await h.settings.update({ aiReadOnly: false })
+    await h.snippets.save({ name: 'Label', body: 'interface Gi1/0/2\n description X', mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true })
+  }, hop.sims.ios.port)
+  await page.reload()
+  await hop.connect('core-sw1')
+  const tree = treeRow(page, 'core-sw1')
+  await expect(tree).toHaveCount(2)
+  await tree.last().dblclick()
+
+  // The second tab is not "another connection to the same device".
+  const tabs = page.locator('[role=tab][data-ws-id]')
+  await expect(tabs).toHaveCount(2)
+  await expect(tabs.locator('[data-place]')).toHaveText(['Lab (simulator)', 'Zurich building 1'])
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await page.screenshot({ path: test.info().outputPath('same-names-tabs.png') })
+
+  await page.evaluate(() => (window as unknown as S).__netairaTest.clipboard.set('show clock\nshow users\n'))
+  await page.keyboard.press('Control+Shift+V')
+  await expect(page.getByRole('dialog', { name: 'Paste 2 lines into core-sw1 · 2 (Zurich building 1)?' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('toolbar', { name: 'Button bar' }).getByRole('button', { name: 'Label' }).click()
+  const run = page.getByRole('dialog', { name: /Run “Label” on core-sw1/ })
+  await expect(run.locator('[data-place]')).toHaveText('Zurich building 1')
+  await page.waitForTimeout(400) // the dialog has settled, for the picture
+  await page.screenshot({ path: test.info().outputPath('same-names-snippet.png') })
+  await page.keyboard.press('Escape')
+  await expect(run).toBeHidden()
+
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await setup.getByRole('radio', { name: 'Ollama' }).click()
+  await setup.getByLabel('Ollama server').fill(hop.llm.ollama.url)
+  await expect(setup.getByRole('combobox', { name: 'Ollama model' })).toHaveText(/qwen3:8b/)
+  await setup.getByRole('button', { name: 'Connect' }).click()
+  const composer = page.getByPlaceholder(/Ask about core-sw1/)
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card.getByTestId('proposal-place')).toHaveText('Zurich building 1')
+  await expect(card).toHaveAccessibleName('Proposed change on core-sw1, Zurich building 1')
+  await page.screenshot({ path: test.info().outputPath('same-names-card.png') })
 })

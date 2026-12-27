@@ -8,6 +8,8 @@ import { reducedMotion } from '../../design/theme'
 import { terminals } from '../../lib/terminals'
 import { platformLabel } from '../../lib/platforms'
 import { sentence } from '../../lib/sentence'
+import { placeOfTab } from '../sessions/Place'
+import { useUi } from '../../store'
 import { applySnippet, finish, learnedValues, useSnippets } from './store'
 
 /** One variable: a text field with the values the terminal learned (interfaces, VLANs…) as suggestions. */
@@ -141,6 +143,7 @@ export function SnippetConfirmDialog(): React.JSX.Element {
     if (req) setRan(null)
   }, [req])
   const plan = req?.plan
+  const place = useUi((s) => placeOfTab(s, req?.tabId))
   const disruptive = plan?.kind === 'disruptive'
   const confirmed = canConfirm(disruptive ? 'disruptive' : 'config', plan?.confirm, typed)
   const decide = (yes: boolean) => {
@@ -203,7 +206,8 @@ export function SnippetConfirmDialog(): React.JSX.Element {
           kind={disruptive ? 'disruptive' : 'config'}
           target={
             <>
-              {plan.sessionName} · {platformLabel(plan.platform)}
+              {plan.sessionName}
+              {place && <> · <span data-place className="text-fg">{place}</span></>} · {platformLabel(plan.platform)}
               {plan.hostname && <> · prompt <code className="font-mono text-fg">{plan.hostname}</code></>}
             </>
           }

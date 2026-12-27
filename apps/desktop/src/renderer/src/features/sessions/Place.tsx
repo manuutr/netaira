@@ -12,6 +12,12 @@ export function RowName({ name }: { name: string }): React.JSX.Element {
   )
 }
 
+/** Where an open tab's device is, when its name alone does not say (another session has it, or the tab is on an old address). */
+export function placeOfTab(s: Pick<ReturnType<typeof useUi.getState>, 'tabs' | 'sessions' | 'folders'>, tabId: string | undefined): string | undefined {
+  const tab = tabId ? s.tabs.find((t) => t.tabId === tabId) : undefined
+  return tab && placeOf(tab.sessionId, s.sessions, s.folders, tab)
+}
+
 /**
  * Beside a device's name in a list of targets: where it is, when another session has the same name or its
  * tab (`tabId`) is still on an old address. `host`: what the run used, for a result whose tab has closed since.

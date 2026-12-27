@@ -49,6 +49,7 @@ import { contextsIn, freeContext, hiddenWithContext, notHidden } from '../../lib
 import { cancelSave, queueSave, registerFlush, type Save } from '../../lib/save-queue'
 import { SlicedSerializer } from '../../lib/serialize-slices'
 import { sessionById, syncTabState, useUi, type Tab } from '../../store'
+import { placeOfTab } from '../sessions/Place'
 import { sessionSettings, useOverrides } from '../overrides/store'
 import { useThemes } from '../themes/store'
 import { paintRules } from '../highlight/store'
@@ -814,7 +815,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       ).trim()
       // A single line says whether it runs; several lines are several commands, which the list shows.
       const description = lines.length > 1 ? '' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.'
-      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, description, foreign ? `Paste into ${here} anyway` : 'Paste', {
+      const place = placeOfTab(useUi.getState(), tab.tabId)
+      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}${place ? ` (${place})` : ''}?`, description, foreign ? `Paste into ${here} anyway` : 'Paste', {
         tone: risky ? 'danger' : 'primary',
         ...(foreign ? { alert: `This looks like config for ${foreign}; you are on ${here}.` } : {}),
         preview,
