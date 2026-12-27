@@ -294,9 +294,10 @@ export function readsInBackground(s: Session): boolean {
   return s.protocol === 'ssh' && !s.ephemeral && (!!s.credentialId || !!s.options?.ssh?.useAgent)
 }
 
-/** Reads a batch of read-only commands on one device, through the guard; `note` goes to the audit row. */
+/** The port left out of a snapshot's address: the protocol's own. */
 const OWN_PORT: Partial<Record<Session['protocol'], number>> = { ssh: 22, telnet: 23 }
 
+/** Reads a batch of read-only commands on one device, through the guard; `note` goes to the audit row. */
 export type ReadBatch = (commands: string[], note: string) => Promise<{ hostname: string; results: (ReadStep & { output: string })[] }>
 
 /**
