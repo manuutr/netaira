@@ -1,5 +1,6 @@
 import { defaultFilter } from 'cmdk'
 import type { Session } from '@shared/types'
+import { pointsAt } from './endpoint'
 import { endpoint, parseQuickConnect } from './quickconnect'
 import { fold, nameScore } from './name-score'
 
@@ -12,6 +13,9 @@ const ADDRESS = /^\d+[.:][\d.:/]*$|^[\da-f]*:[\da-f:.]*$|@/
 /** The exact address scores this, the exact name 1. */
 export const EXACT = 0.97
 
+/** The address of a pasted command, but behind a jump host: listed below "Connect to", as it may be another network's device. */
+const BEHIND_JUMP = 0.9
+
 export interface Findable {
   /** What the row is called: the tab's title and the session's name. */
   names: readonly string[]
@@ -19,12 +23,15 @@ export interface Findable {
   hosts: readonly string[]
   /** Anything else worth finding it by. */
   rest: readonly string[]
+  /** Reached through a jump host: a pasted "ssh admin@10.0.0.1" means the 10.0.0.1 on this side of it. */
+  jump?: boolean
 }
 
 export const findable = (s: Session | undefined, title?: string): Findable => ({
   names: [...new Set([title, s?.name])].filter((x): x is string => !!x),
   hosts: s ? [...new Set([s.host, `${s.username}@${s.host}`, endpoint(s), endpoint({ ...s, username: '' })])] : [],
-  rest: s ? [s.platform, s.protocol, ...(s.tags ?? [])] : []
+  rest: s ? [s.platform, s.protocol, ...(s.tags ?? [])] : [],
+  jump: !!s?.options?.ssh?.jump?.length
 })
 
 /** Every word typed is a whole word, one at least in the name: at least this. */
@@ -91,7 +98,7 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
   const command = /\s/.test(q) ? parseQuickConnect(typed) : null
   if (command?.ok && !command.target.bare) {
     const at = endpoint(command.target).toLowerCase()
-    if (named < 1 && f.rest.includes(command.target.protocol) && f.hosts.some((h) => h.toLowerCase() === at)) return EXACT
+    if (named < 1 && f.rest.includes(command.target.protocol) && f.hosts.some((h) => h.toLowerCase() === at)) return f.jump ? BEHIND_JUMP : EXACT
     // "telnet core 2003" may also be the name "core 2003"; a whole address, or one with a user, is nothing else.
     if (named < 1 && (command.target.username || /[.:]/.test(command.target.host))) return 0
   }
@@ -111,6 +118,15 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
   if (others.some((w) => ADDRESS.test(w) && ![...f.names, ...f.rest].some((n) => n.toLowerCase().includes(w)))) return 0
   // Of the same words, the better address first.
   return loose(verb + f.names.join(' '), others.join(' '), f.rest) * (0.45 + host / 20)
+}
+
+/**
+ * How well an open tab answers what was typed. One opened before its session was edited is still on the
+ * old address: found by its own title only, and below the session, which opens the new one.
+ */
+export function tabScore(typed: string, tab: { title: string; endpoint?: string }, s: Session | undefined, verb = ''): number {
+  if (!s || pointsAt(tab, s)) return sessionScore(typed, findable(s, tab.title), verb)
+  return sessionScore(typed, findable(undefined, tab.title), verb) * (typed.trim() ? 0.9 : 1)
 }
 
 /**

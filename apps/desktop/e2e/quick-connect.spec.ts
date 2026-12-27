@@ -95,4 +95,12 @@ test('a pasted command goes to the open connection of a saved session, until the
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('ssh 10.9.9.9')
   await expect(first).toHaveText(/^Connect to /)
+  // By name, Enter opens the session where it points now, not the old tab.
+  await palette.fill('core-sw1')
+  await expect(first).toHaveText(/10\.9\.9\.9/)
+  await page.keyboard.press('Escape')
+  await expect(palette).toHaveCount(0)
+  await page.keyboard.press(`${MOD}+P`)
+  await page.getByPlaceholder('Go to session…').fill('10.9.9.9')
+  await expect(page.locator('[cmdk-item][data-selected=true]')).toHaveAttribute('data-value', /^host:/)
 })

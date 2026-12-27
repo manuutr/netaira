@@ -5,7 +5,7 @@ import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
 import { baseTitle, markAddressNamed, uniqueTitle } from './tab-title'
-import { endpointOf } from './endpoint'
+import { endpointOf, pointsAt } from './endpoint'
 import { errorText } from './errors'
 
 /**
@@ -19,8 +19,7 @@ export function openSession(s: Session): void {
   const ui = useUi.getState()
   // Only a tab still pointing where the session points: one opened before the session was edited
   // (another host, port, user or jump chain) would connect to the old address.
-  const endpoint = endpointOf(s)
-  const same = ui.tabs.filter((t) => t.sessionId === s.id && (t.endpoint === undefined || t.endpoint === endpoint))
+  const same = ui.tabs.filter((t) => t.sessionId === s.id && pointsAt(t, s))
   const open = same.find((t) => t.tabId === ui.activeTabId) ?? same[0]
   if (open) ui.activate(open.tabId)
   else openAnother(s)

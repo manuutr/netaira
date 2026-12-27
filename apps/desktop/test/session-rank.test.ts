@@ -1,7 +1,8 @@
+import { endpointOf } from '../src/renderer/src/lib/endpoint'
 import { describe, expect, it } from 'vitest'
 import { quickMatches } from '../src/renderer/src/lib/quickconnect'
 import { nameScore } from '../src/renderer/src/lib/name-score'
-import { findable, loose, NAMED, ranked, sessionScore, sessionsForWords, wordsScore } from '../src/renderer/src/lib/session-rank'
+import { findable, loose, NAMED, ranked, sessionScore, sessionsForWords, tabScore, wordsScore } from '../src/renderer/src/lib/session-rank'
 
 const session = (name: string, host = '192.0.2.7') => ({ id: 'sw1sw1', name, host, port: 22, username: 'admin', protocol: 'ssh', platform: 'iosxe', tags: ['campus'] }) as unknown as NonNullable<Parameters<typeof findable>[0]>
 const best = (q: string, names: string[]) => [...names].sort((a, b) => nameScore(b, q) - nameScore(a, q))
@@ -138,6 +139,24 @@ describe('finding a session by name', () => {
     const odd = findable({ ...session('ssh 10.0.0.7', '10.0.0.7'), port: 2222 } as ReturnType<typeof session>)
     expect(sessionScore('ssh 10.0.0.7', odd)).toBe(1)
     expect(sessionsForWords('ssh 10.0.0.7', [odd], (x) => x)).toEqual([odd])
+  })
+  it('a device behind a jump host is not the one a pasted command means', () => {
+    const s = { ...session('customer-a', '10.0.0.1'), options: { ssh: { jump: ['j1'] } } } as unknown as ReturnType<typeof session>
+    expect(sessionScore('ssh admin@10.0.0.1', findable(s))).toBe(0.9)
+    expect(sessionsForWords('ssh admin@10.0.0.1', [findable(s)], (x) => x)).toEqual([])
+    // Typed as a plain address it is the saved one, as always.
+    expect(sessionScore('10.0.0.1', findable(s))).toBe(0.97)
+  })
+  it('a tab from before its session was edited is found by its title only, below the session', () => {
+    const s = { ...session('sw1', '10.9.9.9'), options: {} } as ReturnType<typeof session>
+    const now = { title: 'sw1', endpoint: endpointOf(s) }, old = { title: 'sw1', endpoint: 'old' }
+    expect(tabScore('10.9.9.9', now, s)).toBe(0.97)
+    expect(tabScore('10.9.9.9', old, s)).toBe(0)
+    expect(tabScore('ssh 10.9.9.9', old, s)).toBe(0)
+    expect(tabScore('sw1', now, s)).toBe(1)
+    expect(tabScore('sw1', old, s)).toBeLessThan(sessionScore('sw1', findable(s)))
+    expect(tabScore('sw1', old, s)).toBeGreaterThan(0.6)
+    expect(tabScore('', old, s)).toBe(1)
   })
   it('accents do not matter, and the name typed with them stays first', () => {
     const f = (name: string, tags: string[] = []) => findable({ ...session(name), tags } as ReturnType<typeof session>)

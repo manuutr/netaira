@@ -1,12 +1,16 @@
 import { defaultFilter } from 'cmdk'
 import { describe, expect, it } from 'vitest'
+import { endpointOf } from '../src/renderer/src/lib/endpoint'
 import { ACTION, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from '../src/renderer/src/features/palette/rank'
 
 describe('palette lists (G1, G13)', () => {
   it('lists an open device once: it leaves Devices for Open connections', () => {
-    const sessions = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
+    const sessions = ['a', 'b', 'c'].map((id) => ({ id, host: id, port: 22, protocol: 'ssh', username: '', options: {} })) as unknown as Parameters<typeof closedSessions>[0]
     expect(closedSessions(sessions, [{ sessionId: 'b' }, { sessionId: 'b' }]).map((s) => s.id)).toEqual(['a', 'c'])
     expect(closedSessions(sessions, []).map((s) => s.id)).toEqual(['a', 'b', 'c'])
+    // Edited since: the tab is on the old address, so the session is still one to open.
+    expect(closedSessions(sessions, [{ sessionId: 'b', endpoint: 'old' }]).map((s) => s.id)).toEqual(['a', 'b', 'c'])
+    expect(closedSessions(sessions, [{ sessionId: 'b', endpoint: 'old' }, { sessionId: 'b', endpoint: endpointOf(sessions[1]!) }]).map((s) => s.id)).toEqual(['a', 'c'])
   })
 
   it('keeps Ask Aira for a real question and always below every other match', () => {

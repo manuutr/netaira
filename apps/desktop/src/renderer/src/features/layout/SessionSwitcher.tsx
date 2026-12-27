@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { Session } from '@shared/types'
 import { Button, EmptyState, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow } from '../../design'
 import { focusOrOpen, folderPath, openInSplit } from '../../lib/connect'
+import { pointsAt } from '../../lib/endpoint'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { lastOutput } from '../terminal/TerminalHost'
@@ -23,7 +24,7 @@ import { closedSessions } from '../palette/rank'
 import { useListTop } from '../../lib/use-list-top'
 import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
-import { findable, loose, MAX_ROWS, ranked, sessionScore, wordsScore, type Ranked } from '../../lib/session-rank'
+import { findable, loose, MAX_ROWS, ranked, sessionScore, tabScore, wordsScore, type Ranked } from '../../lib/session-rank'
 import { nameScore } from '../../lib/name-score'
 
 const row = commandRow
@@ -136,7 +137,7 @@ function Switcher(): React.JSX.Element {
         heading: 'Open connections',
         rows: tabs.map((t) => {
           const s = sessionById({ sessions, quick }, t.sessionId)
-          return { score: sessionScore(query, findable(s, t.title)), row: <OpenRow key={t.tabId} tab={t} session={s} onPick={(v) => pick(v, false)} /> }
+          return { score: tabScore(query, t, s), row: <OpenRow key={t.tabId} tab={t} session={s && pointsAt(t, s) ? s : undefined} onPick={(v) => pick(v, false)} /> }
         })
       },
       {

@@ -1,3 +1,5 @@
+import type { Session } from '@shared/types'
+import { pointsAt } from '../../lib/endpoint'
 import { asAddress } from '../../lib/quickconnect'
 
 /** The palette's list rules (G1, G13): pure, so they are unit-tested. */
@@ -16,10 +18,11 @@ export function askScore(query: string): number {
   return query.trim().length > 1 ? 0.01 : 0
 }
 
-/** Saved sessions without an open tab: an open one is listed once, under Open connections. */
-export function closedSessions<S extends { id: string }>(sessions: readonly S[], tabs: readonly { sessionId: string }[]): S[] {
-  const open = new Set(tabs.map((t) => t.sessionId))
-  return sessions.filter((s) => !open.has(s.id))
+/** Saved sessions without an open tab: an open one is listed once, under Open connections. A tab still on the address from before an edit does not count. */
+export function closedSessions(sessions: readonly Session[], tabs: readonly { sessionId: string; endpoint?: string }[]): Session[] {
+  const open = new Map<string, { endpoint?: string }[]>()
+  for (const t of tabs) open.set(t.sessionId, [...(open.get(t.sessionId) ?? []), t])
+  return sessions.filter((s) => !open.get(s.id)?.some((t) => pointsAt(t, s)))
 }
 
 const wordsOf = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)

@@ -7,3 +7,6 @@ import type { Session } from '@shared/types'
  */
 export const endpointOf = (s: Pick<Session, 'protocol' | 'host' | 'port' | 'username' | 'options'>): string =>
   JSON.stringify([s.protocol, s.host, s.port ?? null, s.username ?? '', s.options?.ssh?.jump ?? []])
+
+/** Whether a tab is still a connection to where its session points: not one opened before the session was edited. */
+export const pointsAt = (tab: { endpoint?: string }, s: Parameters<typeof endpointOf>[0]): boolean => tab.endpoint === undefined || tab.endpoint === endpointOf(s)
