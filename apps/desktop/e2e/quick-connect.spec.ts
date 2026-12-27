@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:net'
-import { MOD, expect, test } from './fixtures'
+import { MOD, expect, showSessions, test, treeRow } from './fixtures'
 
 /** A quick connect that fails says why, keeps the address editable, and Enter tries it again in the same tab. */
 test('a failed quick connect gives the reason; Enter tries again, editing starts over', async ({ hop }) => {
@@ -54,6 +54,9 @@ test('a pasted ssh command goes to the unsaved connection it already opened, not
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill(command)
   await expect(first).toHaveText(/Open$/)
+  // The user is not needed to know it.
+  await palette.fill(`ssh -p ${port} 127.0.0.1`)
+  await expect(first).toHaveText(/Open$/)
   // Another port is another device.
   await palette.fill(`ssh -p ${port === 65535 ? 1024 : port + 1} admin@127.0.0.1`)
   await expect(first).toHaveText(/^Connect to /)
@@ -62,4 +65,34 @@ test('a pasted ssh command goes to the unsaved connection it already opened, not
   await page.keyboard.press('Enter')
   await expect(palette).toHaveCount(0)
   await expect(page.locator('.xterm')).toHaveCount(1)
+})
+
+test('a pasted command goes to the open connection of a saved session, until the session is edited', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  const s = await page.evaluate(async () => (await window.netaira.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!)
+  const palette = page.getByRole('combobox', { name: 'Command palette' })
+  const first = page.getByRole('dialog').locator('[cmdk-item][data-selected=true]')
+  await page.keyboard.press(`${MOD}+K`)
+  await palette.fill(`ssh -p ${s.port} ${s.username}@${s.host}`)
+  await expect(first).toHaveText(/^core-sw1.*Open$/)
+  await palette.fill(`telnet ${s.host} ${s.port}`)
+  await expect(first).toHaveText(/^Connect to /)
+  await page.keyboard.press('Escape')
+  await expect(palette).toHaveCount(0)
+
+  // The tab is still on the old address: the new one is not open.
+  await showSessions(page)
+  await treeRow(page, 'core-sw1').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Edit…', exact: true }).click()
+  const form = page.getByRole('dialog', { name: /Edit core-sw1/ })
+  const host = form.getByLabel('Host', { exact: true })
+  await host.fill('ssh 10.9.9.9')
+  await host.press('Tab')
+  await expect(host).toHaveValue('10.9.9.9')
+  await form.getByRole('button', { name: /^Save/ }).first().click()
+  await expect(form).toHaveCount(0)
+  await page.keyboard.press(`${MOD}+K`)
+  await palette.fill('ssh 10.9.9.9')
+  await expect(first).toHaveText(/^Connect to /)
 })

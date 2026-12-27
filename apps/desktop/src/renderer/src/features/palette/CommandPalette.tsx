@@ -19,7 +19,8 @@ import { openSummon, useSummon } from '../summon/store'
 import { nameScore } from '../../lib/name-score'
 import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
-import { findable, loose, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
+import { endpointOf } from '../../lib/endpoint'
+import { EXACT, findable, loose, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
 import { useListTop } from '../../lib/use-list-top'
@@ -195,9 +196,15 @@ function Palette(): React.JSX.Element | null {
     useSummon.setState({ draft: query })
   }
   const wanted = picked ? search : parsePalette(search).query
-  const tabRows: Ranked<Row>[] = tabs.map((t) => {
+  const tabScore = (t: (typeof tabs)[number]): number => {
     const s = sessionById({ sessions, quick: unsaved }, t.sessionId)
-    return { score: sessionScore(wanted, findable(s, t.title), 'tab '), row: (
+    const f = findable(s, t.title)
+    // Opened before its session was edited: still connected to the old address, so not found by the new one.
+    const moved = !!s && t.endpoint !== undefined && t.endpoint !== endpointOf(s)
+    return sessionScore(wanted, moved ? { ...f, hosts: [] } : f, 'tab ')
+  }
+  const tabRows: Ranked<Row>[] = tabs.map((t) => {
+    return { score: tabScore(t), row: (
       <Item key={t.tabId} value={`tab ${t.tabId}`} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
         {t.title} <span className="ml-1 text-xs text-fg-subtle">Open</span>
       </Item>
@@ -227,9 +234,9 @@ function Palette(): React.JSX.Element | null {
   }
 
   // A typed target goes first, so Enter connects; a saved session of exactly that name goes before it.
-  // So does the connection it already opened: a pasted "ssh admin@10.0.0.1" goes there, not to a second one.
-  const target = quick?.ok && asAddress(typed) !== typed ? quick.target.label : wanted
-  const exact = [...tabs.flatMap((t) => [t.title, sessionById({ sessions, quick: unsaved }, t.sessionId)?.name ?? '']), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1 || nameScore(n, target) === 1)
+  // So does an open connection to a pasted command's address: "ssh 10.0.0.1" goes there, not to a second one.
+  const alreadyOpen = !!quick?.ok && asAddress(typed) !== typed && tabs.some((t) => tabScore(t) >= EXACT)
+  const exact = alreadyOpen || [...tabs.flatMap((t) => [t.title, sessionById({ sessions, quick: unsaved }, t.sessionId)?.name ?? '']), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1)
   const quickRow = show.quick && quick && (
     <Command.Group heading="Quick connect" data-offer="" className={group}>
       {quick.ok ? (
