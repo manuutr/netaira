@@ -65,7 +65,7 @@ export function CommandSurface({
     }
     if (!opened.current) return
     opened.current = false
-    quietClosingKeys()
+    quietClosingKeys(dismissed.current ? opener.current : null)
     // After Esc at once, not after the fade, which took the first letters typed.
     if (dismissed.current && content.current?.contains(document.activeElement)) focusBack(opener.current)
   }, [open])
