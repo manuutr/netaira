@@ -4,7 +4,10 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
 import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
-import { notifyError, reconnectTab } from '../../lib/connect'
+import type { Session } from '@shared/types'
+import { notifyError, openSession, reconnectTab } from '../../lib/connect'
+import { editedSince } from '../../lib/endpoint'
+import { endpoint } from '../../lib/quickconnect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
@@ -102,6 +105,19 @@ export const UNSAVED_HINT = 'Running config differs from startup: it is lost if 
 export function UnsavedChip() {
   return <Tooltip label={UNSAVED_HINT}>
     <span data-unsaved role="status" aria-label="Unsaved: running config differs from startup" className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40">unsaved</span>
+  </Tooltip>
+}
+
+/** The session was edited while this tab was open: it stays on the device it had. A click opens the session as it is now. */
+function EditedChip({ tab, session }: { tab: Tab; session: Session }) {
+  const old = editedSince(tab, session)
+  if (!old) return null
+  const hint = `This tab still uses ${old.address}. ${session.name} is now ${endpoint(session)}. Open it there`
+  return <Tooltip label={hint} side="bottom">
+    <button type="button" data-edited-since aria-label={hint} onClick={() => openSession(session)}
+      className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40 transition-colors duration-[var(--dur-fast)] hover:bg-hover">
+      {old.moved ? 'old address' : 'edited since'}
+    </button>
   </Tooltip>
 }
 
@@ -213,6 +229,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
         {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
         {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
       </span>
+      {/* Reconnect goes to the address it had. */}
+      {session && <EditedChip tab={tab} session={session} />}
       {/* The window keeps running while the session is down: the reminder stays. */}
       <DecideBy tabId={tab.tabId} />
       {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
@@ -233,6 +251,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           <span data-strip-protocol className="shrink-0 text-[10px] font-medium uppercase tracking-[0.06em] text-fg-subtle @max-[420px]/strip:hidden">{session.protocol}</span>
         </span>
       </Tooltip>}
+      {session && <EditedChip tab={tab} session={session} />}
       {cfgMode && <ConfigModeChip mode={cfgMode} />}
       {tab.unsaved && tab.state === 'connected' && <UnsavedChip />}
       <DecideBy tabId={tab.tabId} />

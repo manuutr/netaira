@@ -1,5 +1,6 @@
 import type { Session } from '@shared/types'
 import { endpointOf } from '@shared/endpoint'
+import { endpoint } from './quickconnect'
 
 export { endpointOf }
 
@@ -22,4 +23,14 @@ function nameOf(id: string, sessions: readonly Named[]): string | undefined {
 export function viaJump(s: Pick<Session, 'protocol' | 'options'>, sessions: readonly Named[]): string {
   if (!behindJump(s)) return ''
   return ` via ${s.options.ssh!.jump!.map((id) => nameOf(id, sessions) ?? 'a jump host').join(' → ')}`
+}
+
+/**
+ * What to say of a tab whose session was edited since it connected: where it still is, and whether that
+ * is another address (host, port or protocol) or only another user or jump host. Null while they agree.
+ */
+export function editedSince(tab: { endpoint?: string }, s: Session): { address: string; moved: boolean } | null {
+  if (pointsAt(tab, s)) return null
+  const [protocol, host, port, username] = JSON.parse(tab.endpoint!) as [Session['protocol'], string, number, string]
+  return { address: endpoint({ protocol, host, port, username }), moved: protocol !== s.protocol || host !== s.host || port !== s.port }
 }

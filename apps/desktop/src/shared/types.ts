@@ -227,6 +227,8 @@ export interface TabInfo {
   state: ConnState
   detail?: string
   logPath?: string
+  /** Where the tab connects to (shared/endpoint), as main knows it: a session edited since points elsewhere. */
+  endpoint?: string
   /** Set on the state change where an established connection ended on its own (desktop notification). */
   dropped?: boolean
 }

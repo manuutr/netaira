@@ -83,6 +83,8 @@ test('a pasted command goes to the open connection of a saved session, until the
 
   // The tab is still on the old address: the new one is not open.
   await showSessions(page)
+  const chip = page.locator('[data-edited-since]')
+  await expect(chip).toHaveCount(0)
   const live = treeRow(page, 'core-sw1').getByRole('img', { name: /connected/i })
   await expect(live).toHaveCount(1)
   await treeRow(page, 'core-sw1').click({ button: 'right' })
@@ -96,6 +98,9 @@ test('a pasted command goes to the open connection of a saved session, until the
   await expect(form).toHaveCount(0)
   // Its row no longer looks connected: that tab is on the old address.
   await expect(live).toHaveCount(0)
+  // And the tab says so.
+  await expect(chip).toHaveText('old address')
+  await expect(chip).toHaveAccessibleName(new RegExp(`^This tab still uses ${s.username}@127\\.0\\.0\\.1:${s.port}\\. core-sw1 is now ${s.username}@10\\.9\\.9\\.9:22`))
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('ssh 10.9.9.9')
   await expect(first).toHaveText(/^Connect to /)
@@ -107,6 +112,12 @@ test('a pasted command goes to the open connection of a saved session, until the
   await page.keyboard.press(`${MOD}+P`)
   await page.getByPlaceholder('Go to session…').fill('10.9.9.9')
   await expect(page.locator('[cmdk-item][data-selected=true]')).toHaveAttribute('data-value', /^host:/)
+  await page.keyboard.press('Escape')
+  await page.screenshot({ path: test.info().outputPath('old-address.png') })
+  // A click opens the session where it points now; that tab has nothing to say.
+  await chip.click()
+  await expect(page.locator('.xterm')).toHaveCount(2)
+  await expect(page.locator('[data-edited-since]:visible')).toHaveCount(0)
 })
 
 test('a device behind a jump host gives neither its connection nor its name to the same address here', async ({ hop }) => {
