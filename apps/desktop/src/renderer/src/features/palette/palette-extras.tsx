@@ -25,7 +25,7 @@ export function PaletteSnippets({ onDone, query }: { onDone: () => void; query: 
   return (
     <Command.Group heading={tabId ? 'Snippets for this session' : 'Snippets'} className={commandGroup}>
       {!tabId && (
-        <Command.Item value="__help snippets need a tab" disabled className={commandRow}>
+        <Command.Item value="__help snippets need a tab" disabled data-offer="" className={commandRow}>
           <Braces /> Open a session to run a snippet on it
         </Command.Item>
       )}
@@ -46,6 +46,7 @@ export function PaletteSnippets({ onDone, query }: { onDone: () => void; query: 
       ))}
       <Command.Item
         value="__help new snippet"
+        data-offer=""
         onSelect={() => {
           onDone()
           useSnippets.setState({ editor: { open: true, id: 'new' } })
@@ -67,7 +68,7 @@ export function PaletteGroupActions({ group, onDone }: { group: PaletteGroup; on
     useMulti.getState().show(mode, targets)
   }
   return (
-    <Command.Group heading={group.name} className={commandGroup}>
+    <Command.Group heading={group.name} data-offer="" className={commandGroup}>
       <Command.Item value={`__help run on ${group.name}`} onSelect={go('run')} className={commandRow}>
         <Network /> <span className="flex-1">Run a show command on these {group.sessions.length}…</span>
       </Command.Item>

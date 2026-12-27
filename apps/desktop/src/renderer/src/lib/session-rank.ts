@@ -35,8 +35,10 @@ export const loose = (text: string, typed: string, rest: readonly string[] = [])
   const inOrder = defaultFilter?.(text, typed, [...rest]) ?? 0
   if (inOrder) return inOrder
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
-  const all = [text, ...rest].join('\n').toLowerCase()
-  return words.length > 1 && words.every((w) => all.includes(w)) ? ANY_ORDER : 0
+  if (words.length < 2) return 0
+  // Each word as it answers a name, so a whole word goes before the start of a longer one: "lima sw1" is sw1, never sw10.
+  const found = words.map((w) => Math.max(...[text, ...rest].map((t) => nameScore(t, w))))
+  return found.every(Boolean) ? (ANY_ORDER * found.reduce((a, b) => a + b)) / found.length : 0
 }
 
 /** The start of an address, or of its host after user@, scores at least this. */

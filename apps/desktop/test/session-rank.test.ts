@@ -52,6 +52,12 @@ describe('finding a session by name', () => {
     expect(sessionScore('lima 10.30', f)).toBeLessThan(sessionScore('10.30 lima', f))
     expect(sessionScore('lima 10.31', f)).toBe(0)
     expect(loose('folder 10.30 Lima', 'lima 10.30')).toBeGreaterThan(0)
+    // The reviewer's case: the whole word first, so Enter never opens sw10 for sw1, whatever the list's order.
+    const score = (q: string, name: string) => sessionScore(q, findable(session(name)))
+    for (const [q, right, wrong] of [['lima sw1', 'sw1 Lima', 'core-sw10 Lima'], ['lima sw1', 'sw1 Lima', 'sw10 Lima'], ['lima 10.3', '10.3 Lima', '10.30 Lima']] as const) {
+      expect(score(q, wrong), q).toBeGreaterThan(0)
+      expect(score(q, right), q).toBeGreaterThan(score(q, wrong))
+    }
     expect(loose('core-sw1', 'sw1 core')).toBeLessThan(loose('core-sw1', 'cs1'))
     for (const q of ['sw1 cre', 'sw1 sw2', 'eroc']) expect(loose('core-sw1', q), q).toBe(0)
   })

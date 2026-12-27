@@ -166,7 +166,8 @@ export function SnippetConfirmDialog(): React.JSX.Element {
       description={disruptive ? 'Disruptive: this can take traffic or access down.' : 'A configuration change. It runs exactly these lines.'}
       className="w-[min(560px,92vw)]"
       // The slide's glass draws past its own box: the body does not scroll (and clip it), the lines do.
-      bodyClassName={disruptive ? 'overflow-visible px-4 py-3.5' : undefined}
+      // In a window too short for all of it, the slide must still be in reach.
+      bodyClassName={disruptive ? 'overflow-visible px-4 py-3.5 [@media(max-height:720px)]:overflow-y-auto' : undefined}
       onOpenAutoFocus={(e) => {
         if (!disruptive) {
           e.preventDefault()

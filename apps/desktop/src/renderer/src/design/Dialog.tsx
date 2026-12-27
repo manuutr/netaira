@@ -184,13 +184,15 @@ export function Dialog({
           )}
         >
           {variant === 'alert' ? (
-            <div className="min-h-0 overflow-auto px-4 pb-3 pt-4">
-              <D.Title className="text-base font-semibold">{title}</D.Title>
-              <D.Description asChild>
-                <div className="mt-1 text-sm text-fg-muted">{children}</div>
-              </D.Description>
-              {footer && <div className="mt-4 flex items-center justify-end gap-2">{footer}</div>}
-            </div>
+            <>
+              <div className="min-h-0 overflow-auto px-4 pb-1 pt-4">
+                <D.Title className="text-base font-semibold">{title}</D.Title>
+                <D.Description asChild>
+                  <div className="mt-1 text-sm text-fg-muted">{children}</div>
+                </D.Description>
+              </div>
+              <div className="flex shrink-0 items-center justify-end gap-2 px-4 pb-3 pt-3 empty:pt-0">{footer}</div>
+            </>
           ) : (
             <>
               <div className="flex shrink-0 items-start gap-3 border-b border-line py-2.5 pl-4 pr-11">

@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { AuditRow } from '../src/shared/types'
 import type { SnippetInput } from '../src/shared/productivity'
-import { MOD, expect, test } from './fixtures'
+import { sizeWindow, MOD, expect, test } from './fixtures'
 
 type W = { netaira: { audit: { list: (n: number) => Promise<AuditRow[]> }; snippets: { save: (s: SnippetInput) => Promise<{ id: string }> } } }
 const audit = (page: Page) => page.evaluate(() => (window as unknown as W).netaira.audit.list(100))
@@ -103,6 +103,16 @@ test('disruptive snippets need the hostname typed; blocked ones never run; the b
   await expect(confirm.getByTestId('snippet-confirm')).toHaveAttribute('data-kind', 'disruptive')
   // A disruptive run is a slide, armed only once the hostname is typed.
   const run = confirm.getByRole('slider', { name: 'Slide to run disruptive' })
+  // Zoomed in to 200 % the dialog scrolls down to it, clear of the buttons below.
+  await sizeWindow(hop.app, page, 720, 450)
+  await run.scrollIntoViewIfNeeded()
+  await expect(async () => {
+    const slide = (await run.boundingBox())!, cancel = (await confirm.getByRole('button', { name: 'Cancel' }).boundingBox())!
+    expect(slide.y + slide.height).toBeLessThanOrEqual(cancel.y)
+    expect(cancel.y + cancel.height).toBeLessThanOrEqual(450)
+  }).toPass({ timeout: 5000 })
+  if (process.env['NETAIRA_SHOTS']) await page.screenshot({ path: `${process.env['NETAIRA_SHOTS']}/slide-200.png` })
+  await sizeWindow(hop.app, page, 1440, 900)
   await expect(run).toBeDisabled()
   await confirm.getByLabel('Type core-sw1 to confirm').fill('core-sw2')
   await expect(run).toBeDisabled()

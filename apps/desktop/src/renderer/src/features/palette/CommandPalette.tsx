@@ -2,7 +2,7 @@ import { SETTINGS, SETTINGS_SECTIONS } from '@shared/settings-registry'
 import { openSettings } from '../../lib/settings-nav'
 import { scrubTerminalText } from '../../lib/command-evidence'
 import { terminals } from '../../lib/terminals'
-import { Command } from 'cmdk'
+import { Command, defaultFilter } from 'cmdk'
 import { ArrowLeft, ChevronRight, Folder as FolderIcon, Hash, Keyboard, MessageSquare, Server, Settings2, Tag, TriangleAlert, Zap } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
@@ -56,7 +56,8 @@ const filter = (value: string, search: string, keywords?: string[]): number => {
   if (value.startsWith(ACTION)) return wordScore(rowTitle(value), q, [...(keywords ?? []), id])
   // Keep shortcuts to existing actions ahead of matches in settings keywords.
   if (value.startsWith(SETTING)) return wordScore(rowTitle(value, SETTING), q, keywords) * .45
-  return loose(value, q, keywords)
+  // Words in any order find a folder or tag; not a past command, which Enter would insert instead of asking Aira.
+  return /^(folder|tag) /.test(value) ? loose(value, q, keywords) : defaultFilter(value, q, keywords)
 }
 
 type Row = React.ReactElement<{ value: string; keywords?: string[] }>

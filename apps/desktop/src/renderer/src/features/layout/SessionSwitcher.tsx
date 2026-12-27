@@ -113,7 +113,7 @@ function Switcher(): React.JSX.Element {
   }
 
   // A name that isn't a device's: just below the same name on a session.
-  const other = (name: string, ...rest: string[]) => (query.trim() ? 0.98 * nameScore(name, query) || 0.5 * loose(name, query, rest) : 1)
+  const other = (name: string, ...rest: string[]) => (query.trim() ? 0.98 * nameScore(name, query) || 0.44 * loose(name, query, rest) : 1)
   // The group with the best match comes first, so Enter opens it; equals keep this order.
   const groups = (
     [
