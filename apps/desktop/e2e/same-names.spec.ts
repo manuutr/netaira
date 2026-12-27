@@ -87,7 +87,9 @@ test('two devices with one name: the open tabs, a paste, a snippet and Aira\'s c
   const tabs = page.locator('[role=tab][data-ws-id]')
   await expect(tabs).toHaveCount(2)
   await expect(tabs.locator('[data-place]')).toHaveText(['Lab (simulator)', 'Zurich building 1'])
+  await expect(page.locator('[data-connection-strip]:visible [data-place]')).toHaveText('Zurich building 1')
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await wholeNames(tabs)
   await page.screenshot({ path: test.info().outputPath('same-names-tabs.png') })
 
   await page.evaluate(() => (window as unknown as S).__netairaTest.clipboard.set('show clock\nshow users\n'))
@@ -96,8 +98,8 @@ test('two devices with one name: the open tabs, a paste, a snippet and Aira\'s c
   await page.keyboard.press('Escape')
 
   await page.getByRole('toolbar', { name: 'Button bar' }).getByRole('button', { name: 'Label' }).click()
-  const run = page.getByRole('dialog', { name: /Run “Label” on core-sw1/ })
-  await expect(run.locator('[data-place]')).toHaveText('Zurich building 1')
+  const run = page.getByRole('dialog', { name: 'Run “Label” on core-sw1 (Zurich building 1)?' })
+  await expect(run).toBeVisible()
   await page.waitForTimeout(400) // the dialog has settled, for the picture
   await page.screenshot({ path: test.info().outputPath('same-names-snippet.png') })
   await page.keyboard.press('Escape')
@@ -116,4 +118,26 @@ test('two devices with one name: the open tabs, a paste, a snippet and Aira\'s c
   await expect(card.getByTestId('proposal-place')).toHaveText('Zurich building 1')
   await expect(card).toHaveAccessibleName('Proposed change on core-sw1, Zurich building 1')
   await page.screenshot({ path: test.info().outputPath('same-names-card.png') })
+})
+
+test('a quick connection with the name of a saved device says its address', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  const tabs = page.locator('[role=tab][data-ws-id]')
+  await expect(tabs.locator('[data-place]')).toHaveCount(0)
+  await page.keyboard.press(`${MOD}+O`)
+  const box = page.getByRole('dialog', { name: 'Quick connect' }).getByRole('textbox', { name: 'Quick connect' })
+  await box.fill(`admin@127.0.0.1:${hop.sims.ios.port}`)
+  await box.press('Enter')
+  const pw = page.locator('[role=dialog] input[type=password]')
+  await expect(tabs).toHaveCount(2)
+  await expect.poll(async () => (await pw.isVisible()) || /core-sw1#\s*$/.test(await hop.termText())).toBe(true)
+  if (await pw.isVisible()) {
+    await pw.fill('admin')
+    await pw.press('Enter')
+  }
+  await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  await expect(tabs.nth(1).locator('[data-place]')).toHaveText(`admin@127.0.0.1:${hop.sims.ios.port}`)
+  await expect(page.locator('[data-connection-strip]:visible [data-place]')).toHaveText(`admin@127.0.0.1:${hop.sims.ios.port}`)
+  await page.screenshot({ path: test.info().outputPath('same-names-quick.png') })
 })

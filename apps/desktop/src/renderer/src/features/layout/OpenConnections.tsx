@@ -29,7 +29,7 @@ import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
 import { useChangeWindow } from '../terminal/change-window'
 import { DeviceName } from '../sessions/DeviceName'
-import { Place, placeOfTab, RowName } from '../sessions/Place'
+import { placeOfTab, PlaceText, RowName } from '../sessions/Place'
 
 const DRAG_THRESHOLD = 4
 
@@ -136,8 +136,9 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         {aira ? <AiraMark activity={aira} tooltip={false} /> : glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
       {/* The tooltip has the whole name. */}
-      <span aria-hidden className="flex min-w-0 flex-1 items-baseline gap-2">
-        {place && focused ? <><RowName name={title} /><Place sessionId={focused.sessionId} tabId={focused.tabId} /></> : <DeviceName name={title} />}
+      <span aria-hidden className="@container flex min-w-0 flex-1 items-baseline gap-2">
+        {/* In the narrowest sidebar the name keeps the row; the tooltip has the place. */}
+        {place ? <><RowName name={title} /><PlaceText place={place} className="@max-[7rem]:hidden" /></> : <DeviceName name={title} />}
       </span>
       <span className="sr-only">{title}</span>
       {/* Running ≠ startup on one of its sessions: a quiet warn ring, named in the row's tooltip. */}

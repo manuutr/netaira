@@ -1,5 +1,8 @@
 import { cn } from '../../design'
+import { endpointOf, viaJump } from '../../lib/endpoint'
 import { placeOf } from '../../lib/places'
+import { endpoint } from '../../lib/quickconnect'
+import { baseTitle } from '../../lib/tab-title'
 import { useUi } from '../../store'
 import { DeviceName } from './DeviceName'
 
@@ -12,10 +15,26 @@ export function RowName({ name }: { name: string }): React.JSX.Element {
   )
 }
 
-/** Where an open tab's device is, when its name alone does not say (another session has it, or the tab is on an old address). */
-export function placeOfTab(s: Pick<ReturnType<typeof useUi.getState>, 'tabs' | 'sessions' | 'folders'>, tabId: string | undefined): string | undefined {
+/**
+ * Where an open tab's device is, when its name alone does not say: another session has it, or the tab is on
+ * an old address. A quick connection says its address when a saved session, or a quick one to elsewhere, shows the same name.
+ */
+export function placeOfTab(s: Pick<ReturnType<typeof useUi.getState>, 'tabs' | 'sessions' | 'folders' | 'quick'>, tabId: string | undefined): string | undefined {
   const tab = tabId ? s.tabs.find((t) => t.tabId === tabId) : undefined
-  return tab && placeOf(tab.sessionId, s.sessions, s.folders, tab)
+  if (!tab) return undefined
+  const q = s.quick.find((x) => x.id === tab.sessionId)
+  if (!q) return placeOf(tab.sessionId, s.sessions, s.folders, tab)
+  const name = baseTitle(tab.title)
+  const taken = s.sessions.some((x) => x.name === name || x.name === q.name) || s.tabs.some((t) => {
+    const other = t.tabId !== tab.tabId && baseTitle(t.title) === name ? s.quick.find((x) => x.id === t.sessionId) : undefined
+    return !!other && endpointOf(other) !== endpointOf(q)
+  })
+  return taken ? endpoint(q) + viaJump(q, s.sessions) : undefined
+}
+
+/** A place beside a name, muted and cut at its end. */
+export function PlaceText({ place, className }: { place: string | undefined; className?: string }): React.JSX.Element | null {
+  return place ? <span data-place className={cn('min-w-0 max-w-[50%] shrink truncate text-2xs text-fg-subtle', className)} title={place}>{place}</span> : null
 }
 
 /**
@@ -27,7 +46,7 @@ export function Place({ sessionId, tabId, host, className }: { sessionId: string
     if (!sessionId) return undefined
     const tab = tabId ? s.tabs.find((t) => t.tabId === tabId) : undefined
     if (tabId && !tab && host && s.sessions.some((x) => x.id === sessionId && x.host !== host)) return host
-    return placeOf(sessionId, s.sessions, s.folders, tab)
+    return tab ? placeOfTab(s, tabId) : placeOf(sessionId, s.sessions, s.folders)
   })
-  return place ? <span data-place className={cn('min-w-0 max-w-[50%] shrink truncate text-2xs text-fg-subtle', className)} title={place}>{place}</span> : null
+  return <PlaceText place={place} className={className} />
 }

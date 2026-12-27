@@ -463,7 +463,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   // G18: a rejected card folds to one line; a click opens it as it was.
   if (e.state === 'rejected' && !unfolded)
     return (
-      <div ref={card} tabIndex={-1} role="group" aria-label={`Rejected ${e.exec ? 'command' : 'change'} on ${sessionName}`} data-proposal={d ? 'disruptive' : 'config'} data-proposal-id={e.id} data-state={e.state} data-folded="" className="outline-none animate-fade-in">
+      <div ref={card} tabIndex={-1} role="group" aria-label={`Rejected ${e.exec ? 'command' : 'change'} on ${sessionName}${place ? `, ${place}` : ''}`} data-proposal={d ? 'disruptive' : 'config'} data-proposal-id={e.id} data-state={e.state} data-folded="" className="outline-none animate-fade-in">
         <button
           type="button"
           data-testid="proposal-folded"
@@ -525,7 +525,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         {e.state === 'expired' && <RiskLabel tone="neutral">closed</RiskLabel>}
       </div>
       {/* On its own line: whole, however narrow the panel is. */}
-      {place && (
+      {place && place !== sessionName && (
         <div data-testid="proposal-place" className="break-words px-3 pt-2 text-xs text-fg">
           {place}
         </div>
