@@ -223,3 +223,35 @@ test('opened again, typing replaces the last command', async ({ hop }) => {
     await expect(box).toHaveCount(0)
   }
 })
+
+test('after a session is edited, a multi-device run and a backup reach its new address, never the tab still open on the old device', async ({ hop }) => {
+  const { page } = hop
+  const other = await startSim({ device: makeDevice('eos', { hostname: 'new-device' }), port: 0 })
+  try {
+    await hop.connect('core-sw1')
+    const preview = () =>
+      page.evaluate(async () => {
+        const h = window.netaira
+        const s = (await h.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!
+        const p = await h.multi.preview({ mode: 'run', command: 'show version', targets: { sessions: [s.id] } })
+        return { openTab: !!p.rows[0]!.target.tabId, hostname: p.rows[0]!.target.hostname ?? '' }
+      })
+    expect(await preview()).toEqual({ openTab: true, hostname: 'core-sw1' })
+    await page.evaluate(async (port) => {
+      const s = (await window.netaira.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!
+      await window.netaira.sessions.save({ ...s, port, platform: 'eos' })
+    }, other.port)
+    expect(await preview()).toEqual({ openTab: false, hostname: '' })
+    // No stored credential: a backup would take the open tab. It has nothing to store instead of the old device's configuration.
+    const stored = await page.evaluate(async () => {
+      const h = window.netaira
+      const s = (await h.sessions.list()).sessions.find((x) => x.name === 'core-sw1')!
+      await h.sessions.save({ ...s, credentialId: null })
+      await h.backups.take([s.id]).catch(() => {})
+      return (await h.backups.list(s.id)).length
+    })
+    expect(stored).toBe(0)
+  } finally {
+    await other.close()
+  }
+})

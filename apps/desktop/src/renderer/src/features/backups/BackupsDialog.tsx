@@ -9,6 +9,8 @@ import { stanzaStyle, stripNoise } from '@shared/config-text'
 import { Badge, Button, cn, Dialog, EmptyState, Input, LoadError, Loading, MenuText, Segmented, SelectMenu, Toggle, Tooltip, useRovingList, menuContent, menuItem, menuSurface } from '../../design'
 import { fmtWhen } from '../../lib/time'
 import { useUi } from '../../store'
+import { pointsAt } from '../../lib/endpoint'
+import type { Session } from '@shared/types'
 import { summarizeChanges, type ChangeSummary, type LineChange } from './changes'
 import { DiffView, type DiffHandle } from './DiffView'
 import { backupNow, reportBackups, useBackups } from './store'
@@ -106,7 +108,9 @@ function HistoryView(): React.JSX.Element {
   const sorted = useMemo(() => [...sessions].sort(byName), [sessions])
   const sid = sessionId ?? sorted[0]?.id ?? null
   const session = sessions.find((s) => s.id === sid)
-  const connected = tabs.some((t) => t.sessionId === sid && t.state === 'connected')
+  // As main sees it: a tab on the address from before an edit is another device.
+  const isConnected = (s: Session | undefined) => !!s && tabs.some((t) => t.sessionId === s.id && t.state === 'connected' && pointsAt(t, s))
+  const connected = isConnected(session)
 
   const loaded = list !== null && list.sid === sid
   const versions = loaded ? list.versions : NO_VERSIONS
@@ -258,7 +262,7 @@ function HistoryView(): React.JSX.Element {
           aria-label="Session"
           value={sid ?? ''}
           onValueChange={(v) => set({ sessionId: v })}
-          options={sorted.map((s) => ({ value: s.id, label: s.name, text: s.name, hint: tabs.some((t) => t.sessionId === s.id && t.state === 'connected') ? 'connected' : undefined }))}
+          options={sorted.map((s) => ({ value: s.id, label: s.name, text: s.name, hint: isConnected(s) ? 'connected' : undefined }))}
           placeholder="Choose a session"
           className="w-full"
         />

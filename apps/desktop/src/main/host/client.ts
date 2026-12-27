@@ -1,3 +1,4 @@
+import { endpointOf } from '@shared/endpoint'
 import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { MessageChannelMain, utilityProcess, type UtilityProcess, type WebContents } from 'electron'
 import { join } from 'node:path'
@@ -61,6 +62,8 @@ interface OpenTab {
   /** The window that shows the tab; null for a background connection (multi-device runs). */
   wc: WebContents | null
   generation: number
+  /** Where it last connected to (shared/endpoint): the session may have been edited since. */
+  endpoint?: string
   /** Failed or ended, and not trying again: nothing is left to close. */
   down?: boolean
 }
@@ -424,6 +427,7 @@ export class SessionHostClient implements TabControl {
     // The tab may have closed while credentials were being resolved: don't open an orphan.
     if (this.tabs.get(tab.tabId) !== tab) throw new Error('This tab was closed.')
     tab.generation = this.generation
+    tab.endpoint = endpointOf(spec.session)
     const result = this.rpc<TabInfo>((id) => ({ t: 'open', id, spec }))
     // A background connection has no screen: the host keeps a bounded tail of its output.
     if (!tab.wc) return result
@@ -633,9 +637,17 @@ export class SessionHostClient implements TabControl {
     if (t?.wc && !t.wc.isDestroyed()) t.wc.send(channel, payload)
   }
 
-  /** Every open tab of a session (a session can be open in several); background connections are not tabs. */
+  /**
+   * Every open tab of a session (a session can be open in several); background connections are not tabs.
+   * A tab opened before the session was edited to point elsewhere is on another device: a backup or a
+   * multi-device run must not take it for this one.
+   */
   tabsOf(sessionId: string): AgentTab[] {
-    return [...this.tabs.values()].filter((t) => t.wc && t.session.id === sessionId).map((t) => ({ tabId: t.tabId, session: this.fresh(t) }))
+    return [...this.tabs.values()]
+      .filter((t) => t.wc && t.session.id === sessionId)
+      .map((t) => ({ t, session: this.fresh(t) }))
+      .filter(({ t, session }) => t.endpoint === undefined || t.endpoint === endpointOf(session))
+      .map(({ t, session }) => ({ tabId: t.tabId, session }))
   }
 
   /** Auto-detect: wait until the device is idle at a prompt and report what was observed. Sends nothing. */
