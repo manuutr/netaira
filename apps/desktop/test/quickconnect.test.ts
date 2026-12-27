@@ -93,7 +93,9 @@ describe('parseQuickConnect', () => {
     // Could be a search.
     expect(at('ssh lima')).toEqual(['lima', true])
     expect(at('telnet lima 23')).toEqual(['telnet://lima', true])
-    for (const s of ['ssh -J jump admin@10.9.9.9', 'ssh -i key admin@10.9.9.9', 'ssh admin@10.9.9.9 show version', 'ssh -p', 'telnet a b c', 'show ssh 10.9.9.9']) expect(parseQuickConnect(s), s).toBeNull()
+    expect(at('telnet lima 2003')).toEqual(['telnet://lima:2003', false])
+    expect(at('ssh -p 2222 lima')).toEqual(['lima:2222', false])
+    for (const s of ['ssh -J jump admin@10.9.9.9', 'ssh -i key admin@10.9.9.9', 'ssh admin@10.9.9.9 show version', 'ssh -p', 'ssh -l root admin@10.9.9.9', 'ssh -p 22 -p 2222 10.9.9.9', 'telnet a b c', 'show ssh 10.9.9.9']) expect(parseQuickConnect(s), s).toBeNull()
     expect(parseQuickConnect('ssh admin:secret@10.9.9.9')).toMatchObject({ ok: false })
   })
   it('is not a target: empty, spaces, junk without a hint', () => {
@@ -172,6 +174,12 @@ describe('hostParts: an address typed whole into a Host field', () => {
     expect(hostParts('10.0.0.1:22')).toEqual({ ok: true, protocol: 'ssh', host: '10.0.0.1', port: 22 })
     expect(hostParts('telnet://10.0.0.1')).toEqual({ ok: true, protocol: 'telnet', host: '10.0.0.1', port: 23 })
     expect(hostParts('[2001:db8::1]:2222')).toEqual({ ok: true, protocol: 'ssh', host: '2001:db8::1', port: 2222 })
+  })
+  it('reads a pasted command, port and protocol included', () => {
+    expect(hostParts('ssh 10.0.0.1')).toEqual({ ok: true, protocol: 'ssh', host: '10.0.0.1', port: 22 })
+    expect(hostParts('ssh -p 22 admin@core')).toEqual({ ok: true, protocol: 'ssh', host: 'core', username: 'admin', port: 22 })
+    expect(hostParts('telnet 10.0.0.5 2003')).toEqual({ ok: true, protocol: 'telnet', host: '10.0.0.5', port: 2003 })
+    expect(hostParts('ssh -J jump 10.0.0.1')).toMatchObject({ ok: false })
   })
   it('says why an address is wrong instead of saving it', () => {
     expect(hostParts('admin@10.0.0.300')).toMatchObject({ ok: false })

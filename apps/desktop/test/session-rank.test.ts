@@ -117,6 +117,16 @@ describe('finding a session by name', () => {
     }
     expect(sessionScore('edge 10.9.9.90', f)).toBeGreaterThan(0)
   })
+  it('a pasted command is its protocol and port too: never the console line on the same address', () => {
+    const f = (protocol: string, port: number) => findable({ ...session('box', '10.9.9.9'), protocol, port } as ReturnType<typeof session>)
+    const ssh = f('ssh', 22), line = f('telnet', 2003), telnet = f('telnet', 23)
+    const list = (q: string) => sessionsForWords(q, [ssh, line, telnet], (x) => x)
+    for (const [q, want] of [['ssh 10.9.9.9', ssh], ['ssh admin@10.9.9.9', ssh], ['telnet 10.9.9.9', telnet], ['telnet 10.9.9.9 2003', line], ['telnet 10.9.9.9 22', null], ['ssh -p 2222 10.9.9.9', null]] as const) {
+      expect(list(q), q).toEqual(want ? [want] : [])
+      for (const s of [ssh, line, telnet]) expect(sessionScore(q, s), q).toBe(s === want ? 0.97 : 0)
+    }
+    expect(sessionScore('ssh admin@10.9.9.9', findable(session('edge', '10.9.9.90')))).toBe(0)
+  })
   it('accents do not matter, and the name typed with them stays first', () => {
     const f = (name: string, tags: string[] = []) => findable({ ...session(name), tags } as ReturnType<typeof session>)
     expect(sessionScore('mexico sw1', f('México sw1'))).toBeGreaterThan(0.97)

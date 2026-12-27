@@ -126,7 +126,7 @@ interface Command { protocol: 'ssh' | 'telnet'; user: string; host: string; port
 
 /**
  * `ssh [-p port] [-l user] [user@]host` or `telnet host [port]`. Null for anything else: an option we
- * do not know (a jump host, a key) or a command to run there is never dropped in silence.
+ * do not know (a jump host, a key), one given twice or a command to run there is never dropped in silence.
  */
 function readCommand(text: string): Command | null {
   const [name, ...args] = text.trim().split(/\s+/)
@@ -140,7 +140,7 @@ function readCommand(text: string): Command | null {
     const option = protocol === 'ssh' ? /^-([pl])(.*)$/.exec(a) : null
     if (option) {
       const value = option[2] || args[++i]
-      if (!value) return null
+      if (!value || (option[1] === 'p' ? port : user)) return null
       if (option[1] === 'p') port = value
       else user = value
     } else if (a.startsWith('-')) return null
@@ -151,6 +151,7 @@ function readCommand(text: string): Command | null {
   if (!host || plain.length || /[/?#[\]]/.test(host) || (port && !/^\d+$/.test(port))) return null
   const at = host.lastIndexOf('@')
   if (at >= 0) {
+    if (user) return null
     user = host.slice(0, at)
     host = host.slice(at + 1)
   }
@@ -173,8 +174,9 @@ export function parseQuickConnect(input: string): QuickParse | null {
   if (command) {
     const { protocol, user, host, port } = command
     const p = parseQuickConnect(`${protocol}://${user ? `${encodeURIComponent(user)}@` : ''}${isIpv6(host) ? `[${host}]` : host}${port ? `:${port}` : ''}`)
-    // "ssh lima" could just as well be a search.
-    return p?.ok ? { ok: true, target: { ...p.target, bare: !user && !/[.:]/.test(host) } } : p
+    // "ssh lima" and "telnet core 2" could just as well be a search; -p or a port like 2003 could not.
+    const said = !!user || /[.:]/.test(host) || port.length >= (protocol === 'ssh' ? 1 : 4)
+    return p?.ok ? { ok: true, target: { ...p.target, bare: !said } } : p
   }
   if (!text || /\s/.test(text)) return null
 
@@ -250,18 +252,19 @@ export function parseQuickConnect(input: string): QuickParse | null {
 export interface HostParts { host: string; protocol: 'ssh' | 'telnet' | 'raw'; username?: string; port?: number }
 
 /**
- * Read `user@host:port` or `ssh://…` typed into a form's Host field, as quick connect does: it was
+ * Read `user@host:port`, `ssh://…` or an `ssh` command typed into a form's Host field, as quick connect does: it was
  * saved whole as the host name, which no DNS knows. `null`: a plain host (or nothing), as it is.
  */
 export function hostParts(text: string): ({ ok: true } & HostParts) | { ok: false; error: string } | null {
   const t = text.trim()
-  if (!/[@:/]/.test(t) || isIpv6(t)) return null
+  if (!/[@:/\s]/.test(t) || isIpv6(t)) return null
   const p = parseQuickConnect(t)
   if (!p) return { ok: false, error: `Invalid host "${t}"` }
   if (!p.ok) return p
   const { protocol, host, port, username } = p.target
   if (protocol === 'serial') return { ok: false, error: 'Choose Serial console as the protocol for a serial port' }
-  const said = /:\d+\/?(\?.*)?$/.test(t) || port !== DEFAULT_PORT[protocol] || /^[a-z]+:\/\//i.test(t)
+  // A command without a port means the usual one.
+  const said = !!readCommand(t) || /:\d+\/?(\?.*)?$/.test(t) || port !== DEFAULT_PORT[protocol] || /^[a-z]+:\/\//i.test(t)
   return { ok: true, host, protocol, ...(username ? { username } : {}), ...(said ? { port } : {}) }
 }
 

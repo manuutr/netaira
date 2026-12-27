@@ -1,6 +1,6 @@
 import { defaultFilter } from 'cmdk'
 import type { Session } from '@shared/types'
-import { asAddress, endpoint } from './quickconnect'
+import { endpoint, parseQuickConnect } from './quickconnect'
 import { fold, nameScore } from './name-score'
 
 /** A name match, exact or partial, scores at least this; an exact address too. Below it a match is loose. */
@@ -84,9 +84,14 @@ function hostScore(host: string, q: string): number {
  * typed as a whole word (wordsScore), a partial name (nameScore), then a loose match on everything. Used by every list Enter opens a device from.
  */
 export function sessionScore(typed: string, f: Findable, verb = ''): number {
-  // A pasted "ssh admin@10.0.0.1" is that address.
-  const q = asAddress(typed.trim()).toLowerCase()
+  const q = typed.trim().toLowerCase()
   if (!q) return 1
+  // A pasted "ssh admin@10.0.0.1" is that address, port and protocol or none: never the Telnet console on it.
+  const command = /\s/.test(q) ? parseQuickConnect(typed) : null
+  if (command?.ok && !command.target.bare) {
+    const at = endpoint(command.target).toLowerCase()
+    return f.rest.includes(command.target.protocol) && f.hosts.some((h) => h.toLowerCase() === at) ? EXACT : 0
+  }
   const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
   if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return EXACT
   const words = q.split(/\s+/)
@@ -115,8 +120,8 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
 export function sessionsForWords<T>(typed: string, rows: readonly T[], find: (row: T) => Findable): T[] | null {
   const words = fold(typed).split(/\s+/).filter(Boolean)
   if (words.length < 2) return null
-  const address = asAddress(typed)
-  if (address !== typed) return rows.filter((row) => sessionScore(address, find(row)) >= EXACT)
+  const command = parseQuickConnect(typed)
+  if (command?.ok && !command.target.bare) return rows.filter((row) => sessionScore(typed, find(row)) >= EXACT)
   // Anywhere in a name; elsewhere from the start of a word: "sh in" is not every ssh session of admin.
   const has = (f: Findable): boolean => words.every((w) => f.names.some((n) => fold(n).includes(w)) || [...f.hosts, ...f.rest].some((t) => nameScore(t, w) >= 0.7))
   const found = ranked(rows.map((row) => ({ row, f: find(row) })).filter(({ f }) => has(f)).map(({ row, f }) => ({ row, score: sessionScore(typed, f) })))

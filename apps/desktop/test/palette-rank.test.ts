@@ -73,7 +73,7 @@ describe('palette word matching (engineer-native P1-8)', () => {
   })
 
   it('offers quick connect only for text with ".", "@" or ":"', () => {
-    for (const t of ['bgp', 'int', 'ospf', 'core-sw1', 'show']) expect(looksLikeTarget(t)).toBe(false)
-    for (const t of ['10.0.0.1', 'admin@core-sw1', 'core-sw1:2222', 'telnet://ts1', 'sw1.lab']) expect(looksLikeTarget(t)).toBe(true)
+    for (const t of ['bgp', 'int', 'ospf', 'core-sw1', 'show', 'ssh lima']) expect(looksLikeTarget(t)).toBe(false)
+    for (const t of ['10.0.0.1', 'admin@core-sw1', 'core-sw1:2222', 'telnet://ts1', 'sw1.lab', 'ssh -p 2222 core']) expect(looksLikeTarget(t)).toBe(true)
   })
 })

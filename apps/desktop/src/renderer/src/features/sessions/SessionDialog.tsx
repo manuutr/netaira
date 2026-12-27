@@ -52,7 +52,8 @@ function Field({ label, children, className }: { label: string; children: React.
 function readHost(f: SessionInput, nameTouched: boolean): SessionInput {
   const p = f.protocol === 'serial' ? null : hostParts(f.host)
   if (!p?.ok) return f
-  const protocol = p.protocol === 'ssh' ? f.protocol : p.protocol
+  // SSH is only the default of `admin@host`; `ssh …` and `ssh://…` say it.
+  const protocol = p.protocol === 'ssh' && !/^ssh(\s|:\/\/)/i.test(f.host.trim()) ? f.protocol : p.protocol
   return { ...f, protocol, host: p.host, port: p.port ?? (protocol === f.protocol ? f.port : DEFAULT_PORT[protocol]), username: p.username ?? f.username, name: nameTouched ? f.name : p.host }
 }
 

@@ -1,3 +1,5 @@
+import { asAddress } from '../../lib/quickconnect'
+
 /** The palette's list rules (G1, G13): pure, so they are unit-tested. */
 
 /** The value prefix of the "Ask Aira: …" row. */
@@ -51,9 +53,9 @@ export function rowTitle(value: string, prefix = ACTION): string {
 
 /**
  * Whether palette text could be a typed target worth a "Connect to" row: it needs a `.`, `@` or
- * `:` (an address, user@host, host:port or a scheme). A bare word is a search, not a host; Mod+O
+ * `:` (an address, user@host, host:port or a scheme), or to be a command such as `ssh -p 2222 core`. A bare word is a search, not a host; Mod+O
  * quick connect still takes one.
  */
 export function looksLikeTarget(text: string): boolean {
-  return /[.@:]/.test(text.trim())
+  return /[.@:]/.test(text.trim()) || asAddress(text) !== text
 }
