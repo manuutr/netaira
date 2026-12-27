@@ -1,3 +1,4 @@
+import { endpointOf } from '../src/shared/endpoint'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Session, Settings } from '@shared/types'
 import type { ChatProgress, WorkspaceChatReply } from '@shared/workspace-chat'
@@ -140,10 +141,18 @@ describe('workspace chat and device handoffs', () => {
   })
 
   it('asks in an existing device conversation and never duplicates the connection', async () => {
-    useUi.getState().addTab({ tabId: 'already-connected', sessionId: saved.id, title: saved.name, state: 'connected' })
+    useUi.getState().addTab({ tabId: 'already-connected', sessionId: saved.id, title: saved.name, state: 'connected', endpoint: endpointOf(saved) })
     openRecommendedDevice(await newTurn(), device)
     expect(run).toHaveBeenCalledExactlyOnceWith({ tabId: 'already-connected', prompt: device.question, selection: undefined })
     expect(useUi.getState().tabs).toHaveLength(1)
+  })
+
+  it('never asks in a tab that goes through another jump host: it opens the session', async () => {
+    const via = { ...saved, options: { ...saved.options, ssh: { ...saved.options?.ssh, jump: ['bastion'] } } }
+    useUi.getState().addTab({ tabId: 'by-bastion', sessionId: saved.id, title: saved.name, state: 'connected', endpoint: endpointOf(via) })
+    openRecommendedDevice(await newTurn(), device)
+    expect(run).not.toHaveBeenCalled()
+    expect(useUi.getState().tabs).toHaveLength(2)
   })
 
   it('waits for the operator on a connected serial console with an interactive login', async () => {

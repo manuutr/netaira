@@ -101,6 +101,8 @@ test('a pasted command goes to the open connection of a saved session, until the
   await expect(live).toHaveCount(0)
   // And the tab says so.
   await expect(chip).toHaveText('old address')
+  // The status bar names the device the tab is on, and copies that address.
+  await expect(page.locator('.status-bar').getByRole('button', { name: `core-sw1, copy address ${s.username}@127.0.0.1:${s.port}` })).toBeVisible()
   await expect(chip).toHaveAccessibleName(new RegExp(`^old address: This tab still uses ${s.username}@127\\.0\\.0\\.1:${s.port}\\. core-sw1 is now ${s.username}@10\\.9\\.9\\.9:22`))
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('ssh 10.9.9.9')

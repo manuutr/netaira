@@ -1,3 +1,4 @@
+import { asConnected } from '@shared/endpoint'
 import { useEffect, useRef, useState } from 'react'
 import { cn } from '../../design'
 import { reducedMotion } from '../../design/theme'
@@ -18,7 +19,8 @@ const exitMs = (): number => {
 
 function Row({ ws, selected }: { ws: Workspace; selected: boolean }): React.JSX.Element {
   const { title, glyph, focused, activity } = useWorkspaceSummary(ws)
-  const session = useUi((s) => sessionById(s, focused?.sessionId))
+  const saved = useUi((s) => sessionById(s, focused?.sessionId))
+  const session = saved && asConnected(saved, focused?.endpoint)
   return (
     <div
       role="option"

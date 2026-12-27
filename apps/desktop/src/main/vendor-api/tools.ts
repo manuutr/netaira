@@ -130,6 +130,8 @@ export class FortiApiTools implements ToolSet {
     if (!parsed.success) return this.refuse(ctx, tab, 'fortios_api', `invalid arguments: ${parsed.error.issues.slice(0, 4).map((i) => `${i.path.join('.') || 'arguments'} ${i.message}`).join('; ')}`)
     const { query, params, reason } = parsed.data
     if (tab.session.platform !== 'fortios') return this.refuse(ctx, tab, `fortios_api ${query}`, 'the session is not a FortiGate')
+    // The saved token and certificate are the new address's; this tab is still on the old one.
+    if (tab.moved) return this.refuse(ctx, tab, `fortios_api ${query}`, 'the session was edited since this tab connected, and the API would ask another device. Open the session again')
     const info = this.d.store.info(tab.session.id)
     if (!info?.pin || !info.hasToken) return this.refuse(ctx, tab, `fortios_api ${query}`, 'API access is not set up for this session (Edit session › FortiOS API)')
     if (Object.values(params).some((v) => typeof v === 'string' && this.d.privacy?.hasPlaceholder(v))) return this.refuse(ctx, tab, `fortios_api ${query}`, 'a private network placeholder cannot be used in a query; use the visible value')

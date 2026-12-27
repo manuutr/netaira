@@ -503,14 +503,14 @@ describe('panos_api tool', () => {
   const session = { id: 'pa', name: 'pa-edge-01', host: '127.0.0.1', platform: 'panos' } as unknown as Session
   const tab = { tabId: 't1', session }
   const ctx = (runId = 'r1') => ({ runId, signal: new AbortController().signal })
-  async function tools(opts: { pin?: string; privacy?: NetworkPrivacy } = {}) {
+  async function tools(opts: { pin?: string; privacy?: NetworkPrivacy; moved?: boolean } = {}) {
     const { store } = panStore()
     await store.save('pa', { port: pan.port, pin: opts.pin ?? pan.pin, token: PAN_KEY })
     const audit: Record<string, unknown>[] = []
     const events: AgentEventBody[] = []
     const t = new PanosApiTools(tab, {
       store,
-      term: { get: () => tab },
+      term: { get: () => (opts.moved ? { ...tab, moved: true } : tab) },
       audit: { append: (e) => void audit.push(e as unknown as Record<string, unknown>) },
       emit: (e) => void events.push(e),
       privacy: opts.privacy,
@@ -519,6 +519,16 @@ describe('panos_api tool', () => {
     })
     return { t, audit, events, store }
   }
+
+  it('asks nothing for a tab on the address from before the session was edited', async () => {
+    const { t, audit } = await tools({ moved: true })
+    const before = pan.requests.length
+    const r = await t.call('panos_api', { query: 'sessions', params: {} }, ctx())
+    expect(r.isError).toBe(true)
+    expect(r.text).toMatch(/edited since this tab connected/)
+    expect(pan.requests).toHaveLength(before)
+    expect(audit).toEqual([expect.objectContaining({ decision: 'refused' })])
+  })
 
   it('policy match: framed, audited, rule names and users masked, key never in a URL or the audit', async () => {
     const privacy = new NetworkPrivacy()

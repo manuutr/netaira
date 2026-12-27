@@ -1,3 +1,5 @@
+import { asConnected } from '@shared/endpoint'
+import { endpoint } from '../../lib/quickconnect'
 import { isProduction } from '@shared/environment'
 import { notifyError } from '../../lib/connect'
 import { providerLabel } from '../ai/setup-parts'
@@ -193,7 +195,7 @@ export function StatusBar(): React.JSX.Element {
   })
   const tab = focusedTab ?? fallback
   const session = tab && sessionById({ sessions, quick }, tab.sessionId)
-  const address = session ? (session.username ? session.username + '@' : '') + session.host + (session.protocol === 'serial' ? '' : ':' + session.port) : ''
+  const address = session && tab ? endpoint(asConnected(session, tab.endpoint)) : ''
   const copyAddress = async () => {
     try { await writeClipboard(address); toast.success('Connection address copied') }
     catch (err) { notifyError('Could not copy the connection address', err) }

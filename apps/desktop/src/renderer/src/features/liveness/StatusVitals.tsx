@@ -1,3 +1,5 @@
+import { asConnected } from '@shared/endpoint'
+import { endpoint } from '../../lib/quickconnect'
 import { useEffect, useState } from 'react'
 import { SquareActivity } from 'lucide-react'
 import { cn, dataText, Popover, PopoverContent, PopoverTrigger, Tooltip } from '../../design'
@@ -61,7 +63,7 @@ export function SessionRows({ tab }: { tab: Tab }): React.JSX.Element {
   }, [])
   const connectedAt = vitals?.connectedAt
   const rtt = vitals?.sampledAt ? vitals.echoRtt : undefined
-  const address = session ? (session.username ? session.username + '@' : '') + session.host + (session.protocol === 'serial' ? '' : ':' + session.port) : ''
+  const address = session ? endpoint(asConnected(session, tab.endpoint)) : ''
   const row = 'contents'
   const dt = 'text-fg-subtle'
   return (

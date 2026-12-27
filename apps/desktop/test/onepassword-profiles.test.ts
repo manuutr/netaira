@@ -143,6 +143,29 @@ describe.skipIf(process.platform === 'win32')('connecting with a 1Password profi
     expect(runs()).toBe(1)
   })
 
+  it('a tab on the old address is handed out at that address, marked, and still kept from runs', async () => {
+    const { c } = await client(`printf '${VALUE}'`)
+    const { endpointOf } = await import('../src/shared/endpoint')
+    const { auditBase } = await import('../src/main/agent/proposals')
+    const old = session({}) as never as { host: string }
+    const now = session({ host: '10.9.9.9', name: 'renamed' })
+    const tabs = (c as unknown as { tabs: Map<string, unknown> }).tabs
+    const wc = { id: 1 }
+    const tab = { tabId: 'old', session: now, cols: 80, rows: 24, wc, generation: 0, endpoint: endpointOf(old as never) }
+    tabs.set('old', tab)
+    tabs.set('same', { ...tab, tabId: 'same', endpoint: endpointOf(now as never) })
+    const got = c.get('old')!
+    expect(got.moved).toBe(true)
+    // The log names the device the command ran on, under the name it has now.
+    expect(auditBase(got)).toMatchObject({ host: old.host, sessionName: 'renamed' })
+    expect(c.get('same')).toMatchObject({ session: { host: '10.9.9.9' } })
+    expect(c.get('same')!.moved).toBeUndefined()
+    // Asked first or not, it still counts as moved: no run, backup or MCP client takes it for the session.
+    expect(c.tabsOf((now as never as { id: string }).id).map((t) => t.tabId)).toEqual(['same'])
+    expect(c.windowTabs().map((t) => t.tabId)).toEqual(['same'])
+    expect((c as unknown as { tabs: Map<string, { session: { host: string } }> }).tabs.get('old')!.session.host).toBe('10.9.9.9')
+  })
+
   it('a failure names the profile and why, with nothing op printed', async () => {
     const { c } = await client(`echo "[ERROR] You are not currently signed in. ${VALUE}" >&2\nexit 1`)
     const tab = { tabId: 't', session: session({}), cols: 80, rows: 24, wc: {}, generation: 0 }

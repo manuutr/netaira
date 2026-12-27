@@ -261,14 +261,14 @@ describe('fortios_api tool', () => {
   const session = { id: 'fgt', name: 'fgt-edge-01', host: '127.0.0.1', platform: 'fortios' } as unknown as Session
   const tab = { tabId: 't1', session }
 
-  async function tools(opts: { configured?: boolean; pin?: string } = {}) {
+  async function tools(opts: { configured?: boolean; pin?: string; moved?: boolean } = {}) {
     const { store } = stores()
     if (opts.configured !== false) await store.save('fgt', { port: fgt.port, pin: opts.pin ?? fgt.pin, token: TOKEN })
     const audit: Record<string, unknown>[] = []
     const events: AgentEventBody[] = []
     const t = new FortiApiTools(tab, {
       store,
-      term: { get: () => tab },
+      term: { get: () => (opts.moved ? { ...tab, moved: true } : tab) },
       audit: { append: (e) => void audit.push(e as unknown as Record<string, unknown>) },
       emit: (e) => void events.push(e),
       settings: { get: () => ({ commandTimeoutMs: 5000 }) },
@@ -291,6 +291,16 @@ describe('fortios_api tool', () => {
     expect(JSON.stringify(events)).not.toContain(TOKEN)
     expect(events.map((e) => (e as { status?: string }).status)).toEqual(['running', 'ok'])
     expect(fgt.requests.at(-1)?.auth).toBe(`Bearer ${TOKEN}`)
+  })
+
+  it('asks nothing for a tab on the address from before the session was edited', async () => {
+    const { t, audit } = await tools({ moved: true })
+    const before = fgt.requests.length
+    const r = await t.call('fortios_api', { query: 'routes' }, ctx())
+    expect(r.isError).toBe(true)
+    expect(r.text).toMatch(/edited since this tab connected/)
+    expect(fgt.requests).toHaveLength(before)
+    expect(audit).toEqual([expect.objectContaining({ decision: 'refused' })])
   })
 
   it('caps a large table for the model and says so', async () => {

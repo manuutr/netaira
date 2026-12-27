@@ -119,6 +119,8 @@ export class PanosApiTools implements ToolSet {
     if (!parsed.success) return this.refuse(ctx, tab, 'panos_api', `invalid arguments: ${parsed.error.issues.slice(0, 4).map((i) => `${i.path.join('.') || 'arguments'} ${i.message}`).join('; ')}`)
     const { query, params, reason } = parsed.data
     if (tab.session.platform !== 'panos') return this.refuse(ctx, tab, `panos_api ${query}`, 'the session is not a Palo Alto firewall')
+    // The saved token and certificate are the new address's; this tab is still on the old one.
+    if (tab.moved) return this.refuse(ctx, tab, `panos_api ${query}`, 'the session was edited since this tab connected, and the API would ask another device. Open the session again')
     const info = this.d.store.info(tab.session.id)
     if (!info?.pin || !info.hasToken) return this.refuse(ctx, tab, `panos_api ${query}`, 'API access is not set up for this session (Edit session › PAN-OS API)')
     // A zone or tunnel the model only knows as a placeholder goes to the firewall as the real name; any other placeholder is refused.

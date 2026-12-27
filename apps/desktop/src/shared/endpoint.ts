@@ -7,3 +7,13 @@ import type { Session } from './types'
  */
 export const endpointOf = (s: Pick<Session, 'protocol' | 'host' | 'port' | 'username' | 'options'>): string =>
   JSON.stringify([s.protocol, s.host, s.port ?? null, s.username ?? '', s.options?.ssh?.jump ?? []])
+
+/**
+ * A session as a tab opened at `endpoint` has it: everything as saved now, but the address, user and jump
+ * hosts the tab really uses. For what is said or recorded of an open tab; never to decide whether it moved.
+ */
+export function asConnected(s: Session, endpoint: string | undefined): Session {
+  if (endpoint === undefined || endpoint === endpointOf(s)) return s
+  const [protocol, host, port, username, jump] = JSON.parse(endpoint) as [Session['protocol'], string, number | null, string, string[]]
+  return { ...s, protocol, host, port: port ?? s.port, username, options: { ...s.options, ssh: { ...s.options?.ssh, jump } } }
+}

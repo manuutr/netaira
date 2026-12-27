@@ -1,3 +1,4 @@
+import { asConnected } from '@shared/endpoint'
 import { Command } from 'cmdk'
 import { FileSearch, LayoutGrid, MessagesSquare, Network, Search, Server } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -59,7 +60,8 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
         <SessionStatus tabs={[tab]} />
       </span>
       <span className={nameCls}>{tab.title}</span>
-      <Secondary s={session} />
+      {/* Where it is, not where the session has moved to since. */}
+      <Secondary s={session && asConnected(session, tab.endpoint)} />
       <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">{lastOutput.get(tab.tabId) ? ago(lastOutput.get(tab.tabId)!) : ''}</span>
     </Command.Item>
   )

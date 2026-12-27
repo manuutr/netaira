@@ -1,4 +1,4 @@
-import { endpointOf } from '@shared/endpoint'
+import { asConnected, endpointOf } from '@shared/endpoint'
 import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { MessageChannelMain, utilityProcess, type UtilityProcess, type WebContents } from 'electron'
 import { join } from 'node:path'
@@ -19,7 +19,10 @@ import { paceOf } from '@shared/paste-pace'
 /** What the agent needs from tabs. Implemented here over the session host, and directly in tests. */
 export interface AgentTab {
   tabId: string
+  /** As saved now, at the address the tab is really on: what is recorded, shown and told to the model. */
   session: Session
+  /** The session was edited to point elsewhere since: what is saved for it now (an API token) is not for this device. */
+  moved?: boolean
 }
 export interface ExecOpts {
   timeoutMs: number
@@ -198,10 +201,10 @@ export class SessionHostClient implements TabControl {
         if (tab) tab.down = m.info.state === 'down'
         if (tab?.wc && m.info.state === 'connected' && !tab.session.ephemeral) this.repo.touchConnected(tab.session.id)
         if (tab?.wc && !tab.wc.isDestroyed()) tab.wc.send('term:state', { ...m.info, ...(tab.endpoint !== undefined ? { endpoint: tab.endpoint } : {}) } satisfies TabInfo)
-        if (tab?.wc && m.info.dropped) this.onDropped?.({ tabId: tab.tabId, session: tab.session }, m.info)
+        if (tab?.wc && m.info.dropped) this.onDropped?.({ tabId: tab.tabId, session: this.asOpen(tab) }, m.info)
         if (tab && !tab.wc && (m.info.state === 'connected' || m.info.state === 'down')) this.bgWaiters.get(tab.tabId)?.(m.info)
         if (tab && m.info.state === 'connected') {
-          const s = this.fresh(tab)
+          const s = this.asOpen(tab)
           if (s.platform === 'auto') this.onAutoConnected?.({ tabId: tab.tabId, session: s })
           this.onConnected?.({ tabId: tab.tabId, session: s })
         }
@@ -590,7 +593,7 @@ export class SessionHostClient implements TabControl {
     const t = this.tabs.get(tabId)
     // Background connections (multi-device runs) have no window and are never used for files or forwards.
     if (!t || !t.wc || (sender && t.wc !== sender) || t.generation !== this.generation) return undefined
-    return { session: this.fresh(t), wc: t.wc }
+    return { session: this.asOpen(t), wc: t.wc }
   }
 
   /** Whether the session was edited to point elsewhere since this tab connected: the tab is still on the old device. */
@@ -606,7 +609,7 @@ export class SessionHostClient implements TabControl {
   /** The session of a background connection (no window), or undefined for window tabs and unknown ids. */
   background(tabId: string): Session | undefined {
     const t = this.tabs.get(tabId)
-    return t && !t.wc ? this.fresh(t) : undefined
+    return t && !t.wc ? this.asOpen(t) : undefined
   }
 
   /** A request to the host (files/forwards); rejects when the host stops. */
@@ -630,9 +633,14 @@ export class SessionHostClient implements TabControl {
     return t.session
   }
 
+  /** The session as saved now, at the address this tab is on. Whether it moved is asked of `fresh`, never of this. */
+  private asOpen(t: OpenTab): Session {
+    return asConnected(this.fresh(t), t.endpoint)
+  }
+
   get(tabId: string): AgentTab | undefined {
     const t = this.tabs.get(tabId)
-    return t && { tabId: t.tabId, session: this.fresh(t) }
+    return t && { tabId: t.tabId, session: this.asOpen(t), ...(this.moved(t) ? { moved: true } : {}) }
   }
 
   /** The platform as stored now: a change made during an agent run applies to its next command. */
