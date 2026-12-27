@@ -20,6 +20,7 @@ import { useFleet } from '../fleet/store'
 import { askConfirm } from '../../lib/confirm'
 import { modalOpen } from '../../lib/keys'
 import { isOpen, notifyError, openAnother, openInSplit, openSession } from '../../lib/connect'
+import { pointsAt } from '../../lib/endpoint'
 import { askText } from '../../lib/prompt'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
@@ -746,7 +747,7 @@ export function SessionTree(): React.JSX.Element {
             <MenuShortcut keys="Alt+Enter" />
           </CM.Item>
         )}
-        {!many && isOpen(s.id) && (
+        {!many && isOpen(s) && (
           <CM.Item className={menuItem} onSelect={() => (goToDevice(), openAnother(s))}>
             <span className="flex-1">Open another connection</span>
             <MenuShortcut keys="Shift+Enter" />
@@ -1022,7 +1023,8 @@ export function SessionTree(): React.JSX.Element {
     }
 
     const s = r.session!
-    const live = tabs.filter((t) => t.sessionId === s.id)
+    // A tab still on the address from before an edit is not this session's connection.
+    const live = tabs.filter((t) => t.sessionId === s.id && pointsAt(t, s))
     const why = matchHint(s, words)
     // Matching tags first, so a hit is never hidden behind "+n".
     const shownTags = (words.length ? [...s.tags].sort((a, b) => Number(words.some((w) => b.includes(w))) - Number(words.some((w) => a.includes(w)))) : s.tags).slice(0, 2)

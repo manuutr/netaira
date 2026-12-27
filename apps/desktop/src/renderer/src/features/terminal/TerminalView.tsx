@@ -26,6 +26,7 @@ import { paneOfTab } from '../../lib/layout'
 import { isLinkClick, openTerminalLink } from '../../lib/links'
 import { cssVar } from '../../design/theme'
 import { deviceKeyFor, modalOpen } from '../../lib/keys'
+import { keepsFocus } from './keeps-focus'
 import { installCaret } from './caret'
 import { ConnectionStrip } from './ConnectionStrip'
 import { ModemStrip } from '../files/modem'
@@ -997,11 +998,9 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
     requestAnimationFrame(() => {
       fitRef.current?.()
       const now = document.activeElement
-      const movedToDivider = now !== before && now?.getAttribute('role') === 'separator'
-      const inDialog = !!now?.closest('[role=dialog]:not([data-state=closed]):not([data-ending-style]), [role=alertdialog]:not([data-state=closed])')
-      // Find was opened before the frame came (a busy machine): the rest of the word, and its Escape, are its own.
-      const inFind = !!now?.matches('[data-find-field]')
-      if (focused && !movedToDivider && !inDialog && !inFind) termRef.current?.focus()
+      const leftOnDivider = now === before && now?.getAttribute('role') === 'separator'
+      // Find too: the rest of the word, and its Escape, are its own.
+      if (focused && useUi.getState().activeTabId === tab.tabId && (leftOnDivider || !keepsFocus(now))) termRef.current?.focus()
     })
   }, [active, focused])
 

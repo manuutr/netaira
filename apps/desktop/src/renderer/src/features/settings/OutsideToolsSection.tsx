@@ -263,7 +263,7 @@ function ServerForm({ server, onDirty, onDone }: { server?: OutsideServerInfo; o
             <Label className="block">Environment</Label>
             {env.map((r, i) => (
               <div key={i} className="flex gap-2">
-                <Input aria-label="Variable name" className={cn('w-40', dataText)} value={r.key} disabled={r.saved} onChange={(e) => setEnv(env.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} placeholder="NETBOX_TOKEN" />
+                <Input aria-label="Variable name" className={cn('w-40 [@media(max-width:820px)]:w-24', dataText)} value={r.key} disabled={r.saved} onChange={(e) => setEnv(env.map((x, j) => (j === i ? { ...x, key: e.target.value } : x)))} placeholder="NETBOX_TOKEN" />
                 <PasswordInput aria-label={`Value of ${r.key || 'the variable'}`} value={r.value} onChange={(e) => setEnv(env.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} placeholder={r.saved ? 'Saved; type to replace' : 'Value'} autoComplete="off" />
                 <Button size="sm" variant="ghost" onClick={() => setEnv(env.filter((_, j) => j !== i))}>
                   Remove

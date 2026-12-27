@@ -30,7 +30,7 @@ const HEX = /^#[0-9a-f]{6}$/i
 function Swatches({ ui }: { ui: Partial<Record<UiTokenKey, string>> }): React.JSX.Element {
   const keys: UiTokenKey[] = ['canvas', 'surface', 'raised', 'fg', 'fg-muted', 'fg-subtle', 'accent']
   return (
-    <div className="flex items-center gap-2" data-ui-swatches>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-ui-swatches>
       {keys.map((k) =>
         ui[k] ? (
           <span key={k} className="flex items-center gap-1 text-2xs text-fg-subtle" title={`${k} ${ui[k]}`}>
@@ -336,7 +336,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
             <ContrastReport checks={checks} />
           </Row>
           <Row label="Name">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input aria-label="Theme name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} className="w-48" />
               <Button onClick={() => void save()}>Save theme</Button>
               {savedTheme && (
@@ -362,7 +362,7 @@ export function ThemesPanel({ form, up }: { form: Settings; up: Up }): React.JSX
           </datalist>
         </Row>
         <Row k="termFontSize" label="Size and spacing">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <FontSize value={form.termFontSize} onChange={(v) => up('termFontSize', v)} />
             <span className="text-xs text-fg-subtle">{glass ? 'line height' : 'px, line height'}</span>
             <Input type="number" min={1} max={2} step={0.05} value={form.termLineHeight} onChange={(e) => up('termLineHeight', Math.min(2, Math.max(1, Number(e.target.value))))} className="w-20" aria-label="Line height" />

@@ -1,3 +1,4 @@
+import { asConnected } from '@shared/endpoint'
 import { Command } from 'cmdk'
 import { FileSearch, LayoutGrid, MessagesSquare, Network, Search, Server } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -5,6 +6,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { Session } from '@shared/types'
 import { Button, EmptyState, CommandFooter, CommandInputRow, CommandSurface, commandGroup, commandInput, commandRow } from '../../design'
 import { focusOrOpen, folderPath, openInSplit } from '../../lib/connect'
+import { pointsAt, viaJump } from '../../lib/endpoint'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
 import { lastOutput } from '../terminal/TerminalHost'
@@ -21,9 +23,9 @@ import { showPackets, usePackets } from '../packets/store'
 import { ago } from '../../lib/time'
 import { closedSessions } from '../palette/rank'
 import { useListTop } from '../../lib/use-list-top'
-import { MoreRows } from '../../design/MoreRows'
+import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
-import { findable, loose, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
+import { findable, loose, MAX_ROWS, ranked, sessionScore, tabScore, wordsScore, type Ranked } from '../../lib/session-rank'
 import { nameScore } from '../../lib/name-score'
 
 const row = commandRow
@@ -34,6 +36,7 @@ const nameCls = 'max-w-[65%] shrink-0 truncate text-fg'
 
 function Secondary({ s }: { s: Session | undefined }): React.JSX.Element | null {
   const folders = useUi((x) => x.folders)
+  const sessions = useUi((x) => x.sessions)
   if (!s) return null
   const path = folderPath(folders, s.folderId)
   return (
@@ -41,6 +44,7 @@ function Secondary({ s }: { s: Session | undefined }): React.JSX.Element | null 
       <span className="truncate font-mono text-xs text-fg-subtle">
         {s.username ? `${s.username}@` : ''}
         {s.host}
+        {viaJump(s, sessions)}
       </span>
       {path && <span className="truncate text-2xs text-fg-subtle">{path}</span>}
     </>
@@ -56,7 +60,8 @@ function OpenRow({ tab, session, onPick }: { tab: Tab; session: Session | undefi
         <SessionStatus tabs={[tab]} />
       </span>
       <span className={nameCls}>{tab.title}</span>
-      <Secondary s={session} />
+      {/* Where it is, not where the session has moved to since. */}
+      <Secondary s={session && asConnected(session, tab.endpoint)} />
       <span className="ml-auto shrink-0 pl-2 text-xs tabular-nums text-fg-subtle">{lastOutput.get(tab.tabId) ? ago(lastOutput.get(tab.tabId)!) : ''}</span>
     </Command.Item>
   )
@@ -104,7 +109,8 @@ function Switcher(): React.JSX.Element {
     } else if (kind === 'open') {
       const tab = useUi.getState().tabs.find((t) => t.tabId === id)
       const s = tab && sessionById(useUi.getState(), tab.sessionId)
-      if (split && s) openInSplit(s)
+      // A split opens the session again: not for a tab still on the address from before an edit.
+      if (split && s && pointsAt(tab, s)) openInSplit(s)
       else if (tab) useUi.getState().activate(tab.tabId)
     } else {
       const s = useUi.getState().sessions.find((x) => x.id === id)
@@ -113,14 +119,14 @@ function Switcher(): React.JSX.Element {
   }
 
   // A name that isn't a device's: just below the same name on a session.
-  const other = (name: string, ...rest: string[]) => (query.trim() ? 0.98 * nameScore(name, query) || 0.5 * loose(name, query, rest) : 1)
+  const other = (name: string, ...rest: string[]) => (query.trim() ? 0.98 * Math.max(nameScore(name, query), wordsScore(query, [name], rest)) || 0.44 * loose(name, query, rest) : 1)
   // The group with the best match comes first, so Enter opens it; equals keep this order.
   const groups = (
     [
       {
         heading: 'Needs you',
         rows: needs.map((n) => ({
-          score: query.trim() ? nameScore(n.name, query) || 0.5 * loose(n.name, query, [n.verb, 'needs you']) : 1,
+          score: query.trim() ? Math.max(nameScore(n.name, query), wordsScore(query, [n.name])) || 0.44 * loose(n.name, query, [n.verb, 'needs you']) : 1,
           row: (
             <Command.Item key={n.id} value={`need:${n.id}`} onSelect={() => pick(`need:${n.id}`, false)} className={row}>
               <span className="flex w-3.5 shrink-0 justify-center">
@@ -136,7 +142,7 @@ function Switcher(): React.JSX.Element {
         heading: 'Open connections',
         rows: tabs.map((t) => {
           const s = sessionById({ sessions, quick }, t.sessionId)
-          return { score: sessionScore(query, findable(s, t.title)), row: <OpenRow key={t.tabId} tab={t} session={s} onPick={(v) => pick(v, false)} /> }
+          return { score: tabScore(query, t, s), row: <OpenRow key={t.tabId} tab={t} session={s && pointsAt(t, s) ? s : undefined} onPick={(v) => pick(v, false)} /> }
         })
       },
       {
@@ -244,6 +250,7 @@ function Switcher(): React.JSX.Element {
               }
             }}
           >
+            <FoundStatus typed={query} />
             <CommandInputRow icon={<Search />}>
               <Command.Input value={query} onValueChange={setQuery} autoFocus placeholder="Go to session…" className={commandInput} />
             </CommandInputRow>

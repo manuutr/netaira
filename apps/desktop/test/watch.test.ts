@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { WatchEvent } from '@shared/device-reads'
+import { WATCH_IN_TAB, type WatchEvent } from '@shared/device-reads'
 import { AuditLog } from '../src/main/db/audit'
 import { openDb } from '../src/main/db'
 import { GuardedRunner } from '../src/main/productivity/runner'
@@ -35,6 +35,23 @@ describe('watch a show command', () => {
     const first = async () => expect.poll(() => events.length, { timeout: 10_000 }).toBeGreaterThan(0)
     return { audit, events, watch, owner, tabId, next, first }
   }
+
+  it('a tab on the address from before an edit is watched in the tab, never through the session', async () => {
+    const { watch, owner, tabId, first } = await setup()
+    const get = host.get.bind(host)
+    host.get = (id) => { const t = get(id); return t && id === tabId ? { ...t, moved: true } : t }
+    try {
+      const opened = host.opened.length
+      const req = { tabId, command: 'show interfaces status', intervalSec: 5 }
+      await expect(watch.start(req, owner)).rejects.toThrow(WATCH_IN_TAB)
+      expect(host.opened.length).toBe(opened)
+      expect(await watch.start({ ...req, inTab: true }, owner)).toMatchObject({ background: false })
+      await first()
+      watch.stopFor(owner)
+    } finally {
+      host.get = get
+    }
+  })
 
   it('reads on a background connection, reports the lines that changed, and is audited as watch', async () => {
     const { audit, events, watch, owner, tabId, next, first } = await setup()

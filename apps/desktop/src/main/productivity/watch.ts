@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { diffLines, normalizeOutput, stripEcho } from '@shared/output-diff'
-import type { WatchEvent, WatchInfo, WatchStart } from '@shared/device-reads'
+import { WATCH_IN_TAB, type WatchEvent, type WatchInfo, type WatchStart } from '@shared/device-reads'
 import { interfaceRates, parseCounters, ratesHint, type CounterSample } from '@shared/interface-rates'
 import type { AgentTab, TabControl } from '../host/client'
 import type { GuardedRunner } from './runner'
@@ -72,6 +72,8 @@ export class WatchService {
   async start(req: WatchStart, owner: object): Promise<WatchInfo> {
     const tab = this.d.host.get(req.tabId)
     if (!tab) throw new Error('The tab is closed')
+    // A background connection goes where the session points now: another device's counters under this tab.
+    if (tab.moved && !req.inTab) throw new Error(`The session was edited since this tab connected, so a background watch may read another device. ${WATCH_IN_TAB}`)
     if ([...this.watches.values()].some((w) => w.owner === owner && w.info.tabId === req.tabId)) throw new Error('This tab already has a watch; stop it first')
     if ([...this.watches.values()].filter((w) => w.owner === owner).length >= MAX_WATCHES) throw new Error(`At most ${MAX_WATCHES} watches run at once`)
     const plan = await this.d.runner.analyze(req.tabId, [req.command], { readOnly: true })
@@ -85,7 +87,7 @@ export class WatchService {
       try {
         runTab = (await this.d.host.openBackground(tab.session.id, abort.signal)).tabId
       } catch (e) {
-        throw new Error(`Could not open a background connection (${e instanceof Error ? e.message : String(e)}). A watch in the background needs a saved password or key; you can watch in this tab instead.`)
+        throw new Error(`Could not open a background connection (${e instanceof Error ? e.message : String(e)}). A watch in the background needs a saved password or key. ${WATCH_IN_TAB}`)
       }
     }
     const id = randomUUID()

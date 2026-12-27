@@ -1,3 +1,7 @@
+import type { Session } from '@shared/types'
+import { pointsAt } from '../../lib/endpoint'
+import { asAddress } from '../../lib/quickconnect'
+
 /** The palette's list rules (G1, G13): pure, so they are unit-tested. */
 
 /** The value prefix of the "Ask Aira: …" row. */
@@ -14,10 +18,11 @@ export function askScore(query: string): number {
   return query.trim().length > 1 ? 0.01 : 0
 }
 
-/** Saved sessions without an open tab: an open one is listed once, under Open connections. */
-export function closedSessions<S extends { id: string }>(sessions: readonly S[], tabs: readonly { sessionId: string }[]): S[] {
-  const open = new Set(tabs.map((t) => t.sessionId))
-  return sessions.filter((s) => !open.has(s.id))
+/** Saved sessions without an open tab: an open one is listed once, under Open connections. A tab still on the address from before an edit does not count. */
+export function closedSessions(sessions: readonly Session[], tabs: readonly { sessionId: string; endpoint?: string }[]): Session[] {
+  const open = new Map<string, { endpoint?: string }[]>()
+  for (const t of tabs) open.set(t.sessionId, [...(open.get(t.sessionId) ?? []), t])
+  return sessions.filter((s) => !open.get(s.id)?.some((t) => pointsAt(t, s)))
 }
 
 const wordsOf = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean)
@@ -51,9 +56,9 @@ export function rowTitle(value: string, prefix = ACTION): string {
 
 /**
  * Whether palette text could be a typed target worth a "Connect to" row: it needs a `.`, `@` or
- * `:` (an address, user@host, host:port or a scheme). A bare word is a search, not a host; Mod+O
+ * `:` (an address, user@host, host:port or a scheme), or to be a command such as `ssh -p 2222 core`. A bare word is a search, not a host; Mod+O
  * quick connect still takes one.
  */
 export function looksLikeTarget(text: string): boolean {
-  return /[.@:]/.test(text.trim())
+  return /[.@:]/.test(text.trim()) || asAddress(text) !== text
 }

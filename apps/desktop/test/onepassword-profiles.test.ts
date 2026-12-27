@@ -1,3 +1,4 @@
+import { isProduction } from '../src/shared/environment'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -129,9 +130,53 @@ describe.skipIf(process.platform === 'win32')('connecting with a 1Password profi
     const ask = (c as unknown as { answerAsk: (m: unknown) => Promise<unknown> }).answerAsk.bind(c)
     expect(await ask({ t: 'ask', id: 1, tabId: 't', q: { kind: 'auth' } })).toMatchObject({ auth: { password: VALUE, transient: true }, jump: [] })
     expect(runs()).toBe(1)
+    // Edited to another device since it connected: that device's password is not read, nor sent to the old one.
+    const { endpointOf } = await import('../src/shared/endpoint')
+    const at = endpointOf(session({}) as never)
+    tabs.set('old', { tabId: 'old', session: session({ host: '10.9.9.9' }), cols: 80, rows: 24, wc: null, generation: 0, endpoint: at, hops: '' })
+    expect(await ask({ t: 'ask', id: 3, tabId: 'old', q: { kind: 'auth' } })).toEqual({ error: expect.stringMatching(/edited/) })
+    expect(runs()).toBe(1)
+    // The same address through a jump host that moved: refused too.
+    tabs.set('hop', { tabId: 'hop', session: session({}), cols: 80, rows: 24, wc: null, generation: 0, endpoint: at, hops: '10.0.0.250:22', password: 'typed' })
+    expect(await ask({ t: 'ask', id: 4, tabId: 'hop', q: { kind: 'auth' } })).toEqual({ error: expect.stringMatching(/edited/) })
     tabs.set('t2', { tabId: 't2', session: session({}), cols: 80, rows: 24, wc: null, generation: 0, password: 'typed' })
     expect(await ask({ t: 'ask', id: 2, tabId: 't2', q: { kind: 'auth' } })).toMatchObject({ auth: { password: 'typed' } })
     expect(runs()).toBe(1)
+  })
+
+  it('a tab on the old address is handed out at that address, marked, and still kept from runs', async () => {
+    const { c } = await client(`printf '${VALUE}'`)
+    const { endpointOf } = await import('../src/shared/endpoint')
+    const { auditBase } = await import('../src/main/agent/proposals')
+    const old = session({}) as never as { host: string }
+    const now = session({ host: '10.9.9.9', name: 'renamed' })
+    const tabs = (c as unknown as { tabs: Map<string, unknown> }).tabs
+    const wc = { id: 1 }
+    const tab = { tabId: 'old', session: now, cols: 80, rows: 24, wc, generation: 0, endpoint: endpointOf(old as never) }
+    tabs.set('old', tab)
+    tabs.set('same', { ...tab, tabId: 'same', endpoint: endpointOf(now as never) })
+    const got = c.get('old')!
+    expect(got.moved).toBe(true)
+    // The log names the device the command ran on, under the name it has now.
+    expect(auditBase(got)).toMatchObject({ host: old.host, sessionName: 'renamed' })
+    expect(c.get('same')).toMatchObject({ session: { host: '10.9.9.9' } })
+    expect(c.get('same')!.moved).toBeUndefined()
+    expect(got.savedHost).toBe('10.9.9.9')
+    // Crash reports lose both addresses.
+    expect(c.liveSessions().map((s) => s.host)).toEqual(expect.arrayContaining([old.host, '10.9.9.9']))
+    // It was a Production device: read-only still, though the session's new device is not one.
+    tabs.set('prod', { ...tab, tabId: 'prod', production: true })
+    expect(isProduction(c.get('prod')!.session)).toBe(true)
+    expect(isProduction(got.session)).toBe(false)
+    expect(await c.exec(c.get('prod')!, 'configure terminal', 'config', { timeoutMs: 1, capBytes: 1 })).toMatchObject({ status: 'error', error: expect.stringContaining('tagged Production') })
+    // The tag taken off, the address unchanged: the owner's own choice, at once.
+    tabs.set('untagged', { ...tab, tabId: 'untagged', endpoint: endpointOf(now as never), production: true })
+    expect(isProduction(c.get('untagged')!.session)).toBe(false)
+    for (const id of ['prod', 'untagged']) tabs.delete(id)
+    // Asked first or not, it still counts as moved: no run, backup or MCP client takes it for the session.
+    expect(c.tabsOf((now as never as { id: string }).id).map((t) => t.tabId)).toEqual(['same'])
+    expect(c.windowTabs().map((t) => t.tabId)).toEqual(['same'])
+    expect((c as unknown as { tabs: Map<string, { session: { host: string } }> }).tabs.get('old')!.session.host).toBe('10.9.9.9')
   })
 
   it('a failure names the profile and why, with nothing op printed', async () => {

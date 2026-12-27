@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { expect, MOD, test } from './fixtures'
+import { expect, MOD, showSessions, test, treeRow } from './fixtures'
 
 const clip = (page: Page) => page.evaluate(() => (window as unknown as { __netairaTest: { clipboard: { get: () => string } } }).__netairaTest.clipboard.get())
 const setClip = (page: Page, t: string) => page.evaluate((x) => (window as unknown as { __netairaTest: { clipboard: { set: (t: string) => void } } }).__netairaTest.clipboard.set(x), t)
@@ -49,6 +49,29 @@ test('watch: a show command read again, the change since the last read shown and
   const rows = audit.filter((a) => a.source === 'watch')
   expect(rows.length).toBeGreaterThanOrEqual(2)
   expect(rows.every((r) => r.kind === 'read')).toBe(true)
+})
+
+test('watch on a tab whose session moved: said why, and offered in the tab, which reads the device it is on', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await showSessions(page)
+  await treeRow(page, 'core-sw1').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Edit…', exact: true }).click()
+  const form = page.getByRole('dialog', { name: /Edit core-sw1/ })
+  await form.getByLabel('Host', { exact: true }).fill('10.9.9.9')
+  await form.getByRole('button', { name: /^Save/ }).first().click()
+  await expect(form).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Watch' }).click()
+  await panel.getByRole('textbox', { name: 'Show command' }).fill('show interfaces status')
+  await panel.getByRole('button', { name: 'Start watching' }).click()
+  await expect(panel).toContainText('may read another device')
+  await panel.getByRole('button', { name: 'Watch in this tab' }).click()
+  await expect(panel.getByLabel('Latest output')).toContainText('Gi1/0/3', { timeout: 15_000 })
+  const rows = await page.evaluate(() => (window as unknown as { netaira: { audit: { list: (n: number) => Promise<{ source: string; host: string }[]> } } }).netaira.audit.list(50))
+  // The log names the device it ran on.
+  expect(rows.find((a) => a.source === 'watch')?.host).toBe('127.0.0.1')
 })
 
 test('notes beside the terminal are saved with the session; the change check copies for a ticket', async ({ hop }) => {

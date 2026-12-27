@@ -5,7 +5,7 @@ import { askText } from './prompt'
 import { rememberEndpoint } from './quick-history'
 import { quickSessionInput, type QuickTarget } from './quickconnect'
 import { baseTitle, markAddressNamed, uniqueTitle } from './tab-title'
-import { endpointOf } from './endpoint'
+import { behindJump, endpointOf, pointsAt } from './endpoint'
 import { errorText } from './errors'
 
 /**
@@ -19,8 +19,7 @@ export function openSession(s: Session): void {
   const ui = useUi.getState()
   // Only a tab still pointing where the session points: one opened before the session was edited
   // (another host, port, user or jump chain) would connect to the old address.
-  const endpoint = endpointOf(s)
-  const same = ui.tabs.filter((t) => t.sessionId === s.id && (t.endpoint === undefined || t.endpoint === endpoint))
+  const same = ui.tabs.filter((t) => t.sessionId === s.id && pointsAt(t, s))
   const open = same.find((t) => t.tabId === ui.activeTabId) ?? same[0]
   if (open) ui.activate(open.tabId)
   else openAnother(s)
@@ -37,7 +36,7 @@ export function openAnother(s: Session): void {
 export const focusOrOpen = openSession
 
 /** Whether the session has an open tab (for "Open another connection" entries). */
-export const isOpen = (sessionId: string): boolean => useUi.getState().tabs.some((t) => t.sessionId === sessionId)
+export const isOpen = (s: Session): boolean => useUi.getState().tabs.some((t) => t.sessionId === s.id && pointsAt(t, s))
 
 /** Open a session in a new pane split to the right of the focused one (or a new tab if none). */
 export function openInSplit(s: Session): void {
@@ -115,11 +114,11 @@ export async function createQuickSession(target: QuickTarget): Promise<Session |
 
 const DEFAULT_PORT: Partial<Record<Session['protocol'], number>> = { ssh: 22, telnet: 23 }
 
-/** The saved session a quick connect goes to: same protocol, host (any case) and port. */
+/** The saved session a quick connect goes to: same protocol, host (any case) and port, and no jump host. */
 export function savedFor(sessions: Session[], q: Pick<Session, 'protocol' | 'host' | 'port'>): Session | undefined {
   if (q.protocol === 'serial') return undefined
   const port = (s: Pick<Session, 'protocol' | 'port'>) => s.port || DEFAULT_PORT[s.protocol] || 0
-  return sessions.find((s) => s.protocol === q.protocol && s.host.toLowerCase() === q.host.toLowerCase() && port(s) === port(q))
+  return sessions.find((s) => !behindJump(s) && s.protocol === q.protocol && s.host.toLowerCase() === q.host.toLowerCase() && port(s) === port(q))
 }
 
 /** Tab context menu: keep a quick-connect session. The tab stays connected; it now points at the saved one. */

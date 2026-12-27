@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Session } from '@shared/types'
+import { endpointOf } from '@shared/endpoint'
 import { WORKSPACE_QUESTION_MAX, type WorkspaceChatReply, type WorkspaceDeviceSuggestion } from '@shared/workspace-chat'
 import { notifyError, openSession, reconnect } from '../../lib/connect'
 import { errorText } from '../../lib/errors'
@@ -13,12 +14,10 @@ import { visionBlock, wireImage, type DraftImage } from './images'
 import { CLEAR_UNDO_MS, personaStamp, useAi, type PersonaStamp } from './store'
 import { toast } from '../../lib/notify'
 
-// A live connection can outlive edits to its saved endpoint. Reuse only a matching connection.
-const tabEndpoints = new Map<string, string>()
-const endpointOf = (session: Session) => JSON.stringify([session.protocol, session.host, session.port, session.username])
+// A live connection can outlive edits to its saved endpoint, jump hosts included. Reuse only one known to match.
 export function recommendedTab(tabs: Tab[], activeId: string | null, session: Session) {
   const endpoint = endpointOf(session)
-  const matches = tabs.filter((t) => t.sessionId === session.id && tabEndpoints.get(t.tabId) === endpoint)
+  const matches = tabs.filter((t) => t.sessionId === session.id && t.endpoint === endpoint)
   return matches.find((t) => t.tabId === activeId) ?? matches.find((t) => t.state === 'connected') ?? matches[0]
 }
 
@@ -209,7 +208,7 @@ export function cancelHandoff(turnId: string, sessionId: string, tabId: string) 
 function dispatchHandoff(turn: WorkspaceTurn, tab: Tab, device: WorkspaceDeviceSuggestion, operatorReady = false) {
   const session = useUi.getState().sessions.find((s) => s.id === device.sessionId)
   if (!session || tab.sessionId !== session.id) return
-  if (tabEndpoints.get(tab.tabId) !== endpointOf(session)) {
+  if (tab.endpoint !== endpointOf(session)) {
     saveHandoff(turn.id, session.id, { tabId: tab.tabId, status: 'failed', error: 'Saved connection details changed. Review the destination and try again.' })
     return
   }
@@ -279,15 +278,6 @@ export function wireWorkspaceChat() {
     if (pendingId) updateTurn(pendingId, (t) => (t.reply || t.error ? t : { ...t, streamed: e.text }))
   })
   useUi.subscribe((ui, before) => {
-    if (ui.tabs !== before.tabs) {
-      const live = new Set(ui.tabs.map((t) => t.tabId))
-      for (const tab of ui.tabs) {
-        if (tabEndpoints.has(tab.tabId)) continue
-        const session = ui.sessions.find((s) => s.id === tab.sessionId)
-        if (session) tabEndpoints.set(tab.tabId, endpointOf(session))
-      }
-      for (const id of tabEndpoints.keys()) if (!live.has(id)) tabEndpoints.delete(id)
-    }
     const { turns, waitingForModel, pendingId } = useWorkspaceChat.getState()
     if (waitingForModel && ui.settings?.aiConfigured && !before.settings?.aiConfigured) {
       const turn = turns.find((t) => t.id === pendingId)

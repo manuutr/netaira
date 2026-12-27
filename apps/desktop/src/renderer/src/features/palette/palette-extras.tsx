@@ -3,7 +3,7 @@ import { Archive, Braces, ListChecks, Network, Play, Plus, Send, TextCursorInput
 import { useEffect } from 'react'
 import { commandGroup, commandRow } from '../../design'
 import { nameScore } from '../../lib/name-score'
-import { loose, ranked } from '../../lib/session-rank'
+import { loose, ranked, wordsScore } from '../../lib/session-rank'
 import { useUi } from '../../store'
 import { applySnippet, snippetsFor, useSnippets } from '../snippets/store'
 import { useMultiCheck } from '../multicheck/store'
@@ -20,12 +20,12 @@ export function PaletteSnippets({ onDone, query }: { onDone: () => void; query: 
     if (!loaded) void useSnippets.getState().load().catch(() => {})
   }, [loaded])
   const usable = ranked(
-    snippetsFor(tabId, list).map((s) => ({ row: s, score: query.trim() ? nameScore(s.name, query) || 0.5 * loose(`${s.name} ${s.body}`, query) : 1 }))
+    snippetsFor(tabId, list).map((s) => ({ row: s, score: query.trim() ? Math.max(nameScore(s.name, query), wordsScore(query, [s.name])) || 0.5 * loose(`${s.name} ${s.body}`, query) : 1 }))
   ).map((r) => r.row)
   return (
     <Command.Group heading={tabId ? 'Snippets for this session' : 'Snippets'} className={commandGroup}>
       {!tabId && (
-        <Command.Item value="__help snippets need a tab" disabled className={commandRow}>
+        <Command.Item value="__help snippets need a tab" disabled data-offer="" className={commandRow}>
           <Braces /> Open a session to run a snippet on it
         </Command.Item>
       )}
@@ -46,6 +46,7 @@ export function PaletteSnippets({ onDone, query }: { onDone: () => void; query: 
       ))}
       <Command.Item
         value="__help new snippet"
+        data-offer=""
         onSelect={() => {
           onDone()
           useSnippets.setState({ editor: { open: true, id: 'new' } })
@@ -67,7 +68,7 @@ export function PaletteGroupActions({ group, onDone }: { group: PaletteGroup; on
     useMulti.getState().show(mode, targets)
   }
   return (
-    <Command.Group heading={group.name} className={commandGroup}>
+    <Command.Group heading={group.name} data-offer="" className={commandGroup}>
       <Command.Item value={`__help run on ${group.name}`} onSelect={go('run')} className={commandRow}>
         <Network /> <span className="flex-1">Run a show command on these {group.sessions.length}…</span>
       </Command.Item>

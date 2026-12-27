@@ -1,10 +1,12 @@
 import { connectionName } from '../../lib/tab-title'
-import { Clock, Columns3, Pencil, RotateCw, WrapText, X } from 'lucide-react'
+import { Clock, Columns3, History, Pencil, RotateCw, WrapText, X } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
 import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
-import { notifyError, reconnectTab } from '../../lib/connect'
+import type { Session } from '@shared/types'
+import { notifyError, openSession, reconnectTab } from '../../lib/connect'
+import { editedSince } from '../../lib/endpoint'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
@@ -51,12 +53,12 @@ export function AlertJump({ tab }: { tab: Tab }) {
   }}><Roll value={alert.count} /></button></Tooltip>
 }
 
-/** A strip action: its words in a wide strip, its icon (with the same name and a tooltip) below 500 px. */
+/** A strip action: its words in a wide strip, its icon (with the same name and a tooltip) below 560 px. */
 function StripAction({ label, icon, onClick, children }: { label: string; icon: React.ReactNode; onClick: () => void; children: React.ReactNode }) {
   return <>
-    <Button size="sm" variant="ghost" className="shrink-0 @max-[500px]/strip:hidden" onClick={onClick}>{children}</Button>
+    <Button size="sm" variant="ghost" className="shrink-0 @max-[560px]/strip:hidden" onClick={onClick}>{children}</Button>
     <Tooltip label={label}>
-      <button type="button" aria-label={label} className="hidden size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg active:bg-active @max-[500px]/strip:flex" onClick={onClick}>{icon}</button>
+      <button type="button" aria-label={label} className="hidden size-6 shrink-0 items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg active:bg-active @max-[560px]/strip:flex" onClick={onClick}>{icon}</button>
     </Tooltip>
   </>
 }
@@ -105,6 +107,23 @@ export function UnsavedChip() {
   </Tooltip>
 }
 
+/** The session was edited while this tab was open: it stays on the device it had. A click opens the session as it is now. */
+function EditedChip({ tab, session }: { tab: Tab; session: Session }) {
+  const sessions = useUi((s) => s.sessions)
+  const old = editedSince(tab, session, sessions)
+  if (!old) return null
+  const words = old.moved ? 'old address' : 'edited since'
+  const hint = `This tab still uses ${old.from}. ${session.name} is now ${old.to}. Open it there`
+  return <Tooltip label={hint} side="bottom">
+    <button type="button" data-edited-since aria-label={`${words}: ${hint}`} onClick={() => openSession(session)}
+      className="inline-flex h-4 shrink-0 items-center rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40 transition-colors @max-[420px]/strip:h-5 @max-[420px]/strip:px-1.5 duration-[var(--dur-fast)] hover:bg-hover">
+      {/* Below 420 px the words push the buttons out: an icon, same name and tooltip. */}
+      <History aria-hidden className="hidden size-3 @max-[420px]/strip:block" />
+      <span className="@max-[420px]/strip:hidden">{words}</span>
+    </button>
+  </Tooltip>
+}
+
 /**
  * The change window clock (E6): "Decide by 21:15", the window's end minus the rollback time. Quiet
  * until 10 minutes before (warn), danger once passed. A reminder only; a click changes or clears it.
@@ -127,7 +146,7 @@ export function DecideBy({ tabId }: { tabId: string }) {
     <button type="button" data-decide-by data-tone={tone} aria-label={`Decide by ${at}. ${hint} Change or clear the window`} onClick={() => useChangeWindow.getState().edit(tabId)}
       className={cn('inline-flex h-4 shrink-0 items-center gap-1 rounded-sm px-1 text-2xs font-medium leading-4 transition-colors duration-[var(--dur-fast)]', uiNum,
         tone === 'danger' ? 'bg-danger-soft text-danger' : tone === 'warn' ? 'bg-warn-soft text-warn-ink' : 'text-fg-muted hover:bg-hover hover:text-fg')}>
-      <Clock aria-hidden className="size-3" />
+      <Clock aria-hidden className="size-3 @max-[260px]/strip:hidden" />
       <span className="@max-[420px]/strip:hidden">Decide by</span> {at}
     </button>
   </Tooltip>
@@ -201,7 +220,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
   const indicator = retry !== null
     ? <svg aria-hidden data-retry-ring width="14" height="14" viewBox="0 0 16 16" className="-mx-0.5 shrink-0"><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-line-strong)" /><circle cx="8" cy="8" r="6" fill="none" stroke="var(--c-warn)" pathLength="100" strokeDasharray={Math.min(100, 100 * retry / wait) + ' 100'} transform="rotate(-90 8 8)" /></svg>
     : <StatusDot state={tab.state} />
-  const headline = retry !== null ? `Reconnecting in ${retry}s` : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : steps.length && !wasConnected(steps) ? 'Could not connect' : 'Disconnected'
+  // Cut at its end in a narrow pane, the countdown would lose its seconds first: fewer words there.
+  const headline = retry !== null ? <><span className="hidden @max-[420px]/strip:inline">Retry</span><span className="@max-[420px]/strip:hidden">Reconnecting</span> in {retry}s</> : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : steps.length && !wasConnected(steps) ? 'Could not connect' : 'Disconnected'
   return <>
   <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     {indicator}
@@ -209,17 +229,21 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
       {/* One key for the whole outage (countdown and attempts alike): its words change in place
           instead of blanking and fading back at each tick of the reconnect loop. */}
       <span key={reconnecting ? 'reconnecting' : tab.state + (gaveUp ? '-gave-up' : '')} className={cn('flex min-w-0 flex-1 items-center gap-1.5', fadeIn)}>
-        <strong data-retry={retry !== null || undefined} className="shrink-0 whitespace-nowrap font-medium text-fg">{headline}</strong>
+        {/* Atomic: a screen reader says the phrase, not the bare number that changed. */}
+        <strong aria-atomic data-retry={retry !== null || undefined} className="min-w-0 truncate font-medium text-fg">{headline}</strong>
         {/* After the last attempt the panel below says the last error: the strip says it once, not twice. */}
-        {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 truncate">{detail}</span></Tooltip>}
+        {detail && !gaveUp && <Tooltip label={detailHint ?? detail}><span className="min-w-0 flex-1 basis-0 truncate">{detail}</span></Tooltip>}
       </span>
+      {/* Reconnect goes to the address it had. */}
+      {session && <EditedChip tab={tab} session={session} />}
       {/* The window keeps running while the session is down: the reminder stays. */}
       <DecideBy tabId={tab.tabId} />
       {/* After the last attempt the pane's panel holds the actions (one place, not two). */}
       {!gaveUp && <>
-        {/* P2-16: below 500 px of strip the three actions fold to icons (same names, tooltips), so the headline keeps its room. */}
+        {/* P2-16: below 560 px of strip the three actions fold to icons (same names, tooltips), so the headline keeps its room. */}
         <StripAction label="Reconnect" icon={<RotateCw aria-hidden className="size-3.5" />} onClick={() => reconnectTab(tab)}>Reconnect {focused && <Kbd keys="R" />}</StripAction>
-        {session && !session.ephemeral && <StripAction label="Edit session" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</StripAction>}
+        {/* The narrowest pane keeps Reconnect and Close; the palette and the session's own menu have Edit. */}
+        {session && !session.ephemeral && <span className="contents @max-[230px]/strip:hidden"><StripAction label="Edit session" icon={<Pencil aria-hidden className="size-3.5" />} onClick={() => useUi.getState().set({ editing: { session, open: true } })}>Edit session</StripAction></span>}
         <StripAction label="Close" icon={<X aria-hidden className="size-3.5" />} onClick={() => { useUi.getState().activate(tab.tabId); requestCloseFocusedPane() }}>Close</StripAction>
       </>}
     </> : <>
@@ -233,6 +257,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           <span data-strip-protocol className="shrink-0 text-[10px] font-medium uppercase tracking-[0.06em] text-fg-subtle @max-[420px]/strip:hidden">{session.protocol}</span>
         </span>
       </Tooltip>}
+      {session && <EditedChip tab={tab} session={session} />}
       {cfgMode && <ConfigModeChip mode={cfgMode} />}
       {tab.unsaved && tab.state === 'connected' && <UnsavedChip />}
       <DecideBy tabId={tab.tabId} />

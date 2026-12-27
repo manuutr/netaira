@@ -1,11 +1,13 @@
 import { Braces, Server, SquareTerminal, Zap } from 'lucide-react'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@shared/types'
 import { EmptyState } from '../../design'
 import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from '../../components/liquid-glass/glass-search'
 import { allActions, inPalette, runAction, titleOf, useActionsVersion } from '../../lib/actions'
 import { createQuickSession, folderPath } from '../../lib/connect'
-import { endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { asAddress, endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { viaJump } from '../../lib/endpoint'
+import { findable, sessionsForWords } from '../../lib/session-rank'
 import { describeTarget } from '../palette/QuickConnect'
 import { useSnippets } from '../snippets/store'
 import { useUi } from '../../store'
@@ -22,26 +24,31 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
   const snippets = useSnippets((s) => s.list)
   const loaded = useSnippets((s) => s.loaded)
   const box = useRef<HTMLDivElement>(null)
+  const [typed, setTyped] = useState('')
 
   useEffect(() => {
     if (!loaded) void useSnippets.getState().load().catch(() => {})
   }, [loaded])
   useEffect(() => {
-    if (focused) requestAnimationFrame(() => box.current?.querySelector('input')?.focus())
+    if (!focused) return
+    const frame = requestAnimationFrame(() => box.current?.querySelector('input')?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [focused])
 
   const actions = allActions().filter(inPalette)
-  const layers = useMemo<GlassSearchLayer[]>(
-    () => [
+  const layers = useMemo<GlassSearchLayer[]>(() => {
+    const rest = (s: Session): string[] => [s.platform ?? '', s.protocol, folderPath(folders, s.folderId), ...(s.tags ?? [])].filter(Boolean)
+    // The glass finds a phrase as typed. Several words are found here, in any order; the phrase itself as a keyword lets them through.
+    const words = sessionsForWords(typed, sessions, (s) => ({ ...findable(s), rest: rest(s) }))
+    return [
       {
         value: 'sessions',
         label: 'Sessions',
         icon: <Server />,
         // Equal matches keep this order: the shorter name is the closer one, so "sw1" comes before "sw10".
-        items: [...sessions].sort((a, b) => a.name.length - b.name.length).map((s) => {
-          const path = folderPath(folders, s.folderId)
+        items: (words ?? [...sessions].sort((a, b) => a.name.length - b.name.length)).map((s) => {
           const address = endpoint(s)
-          return { value: s.id, label: s.name, description: address, keywords: [address, s.platform ?? '', s.protocol, path, ...(s.tags ?? [])].filter(Boolean) }
+          return { value: s.id, label: s.name, description: address + viaJump(s, sessions), keywords: [address, ...rest(s), ...(words ? [typed.trim()] : [])] }
         })
       },
       {
@@ -54,16 +61,17 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
           if (!parsed?.ok || parsed.target.bare) return []
           return [
             { value: 'quick', label: `Connect to ${describeTarget(parsed.target)}` },
-            { value: 'add', label: `Add host ${q.trim()}…` }
+            // The address, not the command around it: the glass would rank the row that repeats what was typed above Connect.
+            { value: 'add', label: `Add host ${asAddress(q.trim())}…` }
           ]
         }
       },
       { value: 'snippets', label: 'Snippets', icon: <Braces />, items: snippets.map((s) => ({ value: s.id, label: s.name, description: s.body.split('\n')[0] })) },
       { value: 'commands', label: 'Commands', icon: <SquareTerminal />, items: actions.map((a) => ({ value: a.id, label: titleOf(a), keywords: a.keywords ? [a.keywords] : undefined })) }
-    ],
+    ]
+    // One word leaves the list as it is.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sessions, folders, snippets, actions.length]
-  )
+  }, [sessions, folders, snippets, actions.length, /\S\s+\S/.test(typed) ? typed : ''])
 
   const act = async (item: GlassSearchItem, layer: GlassSearchLayer, query: string): Promise<void> => {
     if (layer.value === 'sessions') {
@@ -97,6 +105,7 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
         layers={layers}
         onQueryChange={(q) => {
           query.current = q
+          setTyped(q)
           onQuery(q)
         }}
         onAction={(item, layer) => act(item, layer, query.current)}

@@ -458,7 +458,7 @@ export const activeWorkspace = (s: UiState): Workspace | undefined => s.workspac
 export function syncTabState(info: TabInfo): void {
   const ui = useUi.getState()
   const before = ui.tabs.find((t) => t.tabId === info.tabId)?.state
-  ui.updateTab({ tabId: info.tabId, state: info.state, detail: info.detail, logPath: info.logPath })
+  ui.updateTab({ tabId: info.tabId, state: info.state, detail: info.detail, logPath: info.logPath, ...(info.endpoint !== undefined ? { endpoint: info.endpoint } : {}) })
   // Main stamps lastConnectedAt in the database; mirror it so Recent updates without a reload.
   if (info.state === 'connected' && before !== 'connected' && ui.sessions.some((s) => s.id === info.sessionId)) {
     const at = Date.now()

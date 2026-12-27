@@ -340,7 +340,7 @@ export function SettingsDialog(): React.JSX.Element {
         </>
       }
     >
-      <div className="flex w-44 shrink-0 flex-col border-r border-line bg-surface md:w-48">
+      <div className="flex w-48 shrink-0 flex-col border-r border-line bg-surface">
         <div className="p-2 pb-1">
           <label className="flex h-7 items-center gap-1.5 rounded-md border border-line-input bg-canvas px-2 focus-within:border-accent/60">
             <Search className="size-3.5 shrink-0 text-fg-subtle" />
@@ -413,7 +413,7 @@ export function SettingsDialog(): React.JSX.Element {
               aria-selected={!searching && tab === id}
               tabIndex={tab === id ? 0 : -1}
               onClick={() => (setQ(''), go(id))}
-              className={cn('flex h-7 shrink-0 items-center gap-2.5 rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
+              className={cn('flex h-7 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-2.5 text-left text-sm transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] active:bg-active', !searching && tab === id ? 'bg-active font-medium text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg', (id === 'credentials' || id === 'themes') && 'mt-2')}
             >
               <Icon aria-hidden className={cn('size-4 shrink-0', !searching && tab === id && 'text-accent')} />{label}
             </button>

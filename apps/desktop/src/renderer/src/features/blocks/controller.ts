@@ -1,3 +1,4 @@
+import { asConnected } from '@shared/endpoint'
 import { resolve as resolveCommand, PROFILES, type PlatformId } from '@netaira/cli-model'
 import type { Terminal } from '@xterm/xterm'
 import { toast } from '../../lib/notify'
@@ -196,7 +197,9 @@ export class BlockController {
   }
 
   async copyForTicket(b: Block): Promise<void> {
-    const session = sessionById(useUi.getState(), this.sessionId)
+    const ui = useUi.getState()
+    const saved = sessionById(ui, this.sessionId)
+    const session = saved && asConnected(saved, ui.tabs.find((t) => t.tabId === this.tabId)?.endpoint)
     try {
       await copyTicketReport('block', [{
         device: b.hostname || session?.name || this.sessionId,

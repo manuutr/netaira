@@ -829,7 +829,8 @@ export class DeviceReads {
     // Even with a background connection: a change being typed in the tab is not finished yet.
     if (p.mode === 'config') throw new Error(NOT_EXEC)
     const signal = this.busy.get(tabId)?.signal
-    const bg = await this.background(tab.session, p, signal)
+    // By the session, it would sign in to where that points now; a hostname two devices share would not tell.
+    const bg = tab.moved ? null : await this.background(tab.session, p, signal)
     let count = 0
     let last = ''
     const run = this.runOn(bg ?? tabId, !!bg, tab.session, source, note, signal)

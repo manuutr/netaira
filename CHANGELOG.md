@@ -1,6 +1,32 @@
 # Changelog
 
-## Unreleased
+## 1.9.11 · 2026-12-27
+
+**After you edit a session's address**
+
+- After a session's address is edited while its tab is open, multi-device runs and config backups reach the new address. They used the open tab, still on the old device. When that tab reconnects it is not given the new device's 1Password password, and outside agents (MCP) no longer see it as the edited session.
+- After a session's address is edited, search opens the new address, not the tab still connected to the old one.
+- A tab whose session was edited since it connected says **old address**: it is still on the device it had. A click opens the session at its new one.
+- After a session is edited, its still-open tab names the device it is on: in the status bar, in the audit log for what ran there, and in what Aira is told. Aira no longer asks the new address's FortiOS or PAN-OS API from it, and workspace chat no longer uses it when only the jump host changed.
+- The device panel reads such a tab's own device: a watch or a check no longer opens a second connection to the new address. A tab opened on a Production device stays read-only when the edit takes the tag off.
+- An edited session's row in the sidebar no longer looks connected through the tab still on its old address.
+- A session behind a jump host says so beside its address (`10.0.0.1:22 via bastion`) in the palette, Go to session and an empty pane.
+
+**Search and connect**
+
+- Search finds words in any order: `lima 10.30` finds the folder "10.30 Lima". A device with every word you typed goes before one that only begins with them: with "sw10 Lima" open, `lima sw1` selected it, and "sw1 Lima" was not found.
+- A pasted `ssh -p 2222 admin@10.0.0.1` or `telnet 10.0.0.5 2003` connects to that address, in the palette, an empty pane and Quick connect. In a session's Host field it fills in the protocol, port and username. In the palette it goes to that connection when it is already open. A device behind a jump host is never taken for it, and never gives it its name.
+- Search ignores accents: `mexico` finds "México".
+- **Edit session…** in the palette edits the session in front.
+
+**Keyboard, zoom and narrow panes**
+
+- The bar above a lost connection fits the narrowest pane: its buttons stay in view and the countdown keeps its seconds.
+- Right after leaving a zoom, what you type goes where you moved to (a divider, another pane, the sidebar search), never to the device you left.
+- Going back to the terminal right after opening a split keeps the keyboard there.
+- Screen readers hear how many results the palette, Go to session and an empty pane found.
+- After **Allow changes** on a waiting change, the keyboard stays on that change's card. It was lost, and Tab started again from the top of the window.
+- Zoomed in to 200 %, or in a very short window, every dialog keeps its buttons on screen (**Plan a change**, **Set a change window** and **Check these devices** ran past the bottom), Aira's setup scrolls to **Connect**, and the Meet Aira card no longer covers the session list. Settings pages no longer scroll sideways.
 
 ## 1.9.10 · 2026-12-26
 

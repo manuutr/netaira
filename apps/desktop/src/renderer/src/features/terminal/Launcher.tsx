@@ -2,12 +2,13 @@ import { Command } from 'cmdk'
 import { Import, MessageSquare, PanelsTopLeft, Plus, Search, SquareTerminal, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useListTop } from '../../lib/use-list-top'
-import { MoreRows } from '../../design/MoreRows'
+import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { EXACT, findable, MAX_ROWS, ranked, sessionScore } from '../../lib/session-rank'
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
-import { endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { asAddress, endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { viaJump } from '../../lib/endpoint'
 import { describeTarget } from '../palette/QuickConnect'
 import { useUi } from '../../store'
 import { openImport } from '../import/store'
@@ -55,7 +56,10 @@ export function Launcher({
   const glass = useGlass() && !compact && !onDismiss
 
   useEffect(() => {
-    if (focused && !glass) requestAnimationFrame(() => input.current?.focus())
+    if (!focused || glass) return
+    // Dropped when another pane is chosen before the frame comes.
+    const frame = requestAnimationFrame(() => input.current?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [focused, glass])
 
   // The first-run privacy step waits: it goes first, so its decision is on screen (review P1).
@@ -80,7 +84,7 @@ export function Launcher({
     <Command.Group heading={q.trim() ? 'Saved sessions' : 'Recent'} className={commandGroup}>
       {listed.map((s) => {
         const path = folderPath(folders, s.folderId)
-        const address = endpoint(s)
+        const address = endpoint(s) + viaJump(s, sessions)
         return (
           <Command.Item
             key={s.id}
@@ -96,7 +100,7 @@ export function Launcher({
     </Command.Group>
   )
   const connectRows = (quick || (!q && (loaded || loadError))) && (
-    <Command.Group heading="Connection actions" className={commandGroup}>
+    <Command.Group heading="Connection actions" data-offer="" className={commandGroup}>
       {quick && (
         <Command.Item
           value={`quick connect ${q}`}
@@ -123,7 +127,7 @@ export function Launcher({
         }
         className={commandRow}
       >
-        {quick ? <><Plus /><span className="truncate">Add host {q.trim()}…</span></> : <ConnectionAction kind="new" />}
+        {quick ? <><Plus /><span className="truncate">Add host {asAddress(q.trim())}…</span></> : <ConnectionAction kind="new" />}
       </Command.Item>
       {!q && (
         <>
@@ -164,7 +168,7 @@ export function Launcher({
                 <RestGroup heading="Recent">
                   {listed.map((s) => {
                     const path = folderPath(folders, s.folderId)
-                    const address = endpoint(s)
+                    const address = endpoint(s) + viaJump(s, sessions)
                     return (
                       <RestRow key={s.id} onClick={() => onPick(s)} className="grid h-auto min-h-10 grid-cols-1 @[400px]/launcher:grid-cols-[minmax(0,1fr)_minmax(0,32%)] gap-x-3 gap-y-0 py-1 text-left">
                         <SessionLine s={s} path={path} address={address} />
@@ -202,6 +206,7 @@ export function Launcher({
             }
           }}
         >
+          <FoundStatus typed={q} />
           <div className="flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 focus-within:border-accent">
             <Search className="size-3.5 shrink-0 text-fg-subtle" />
             <Command.Input

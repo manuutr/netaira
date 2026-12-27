@@ -31,7 +31,8 @@ import {
   X,
   Zap,
   ClipboardList,
-  AlarmClock
+  AlarmClock,
+  Pencil
 } from 'lucide-react'
 import { useChangeWindow } from '../terminal/change-window'
 import { toast } from '../../lib/notify'
@@ -42,7 +43,7 @@ import { inTerminal } from '../../lib/keys'
 import { findPane, type FocusDir, type SplitDir } from '../../lib/layout'
 import { terminals } from '../../lib/terminals'
 import { activeSerial, toggleLine } from '../terminal/serial-lines'
-import { activeTab, activeWorkspace, useUi } from '../../store'
+import { activeTab, activeWorkspace, sessionById, useUi } from '../../store'
 import { openImport, resyncNetBox, useImport } from '../import/store'
 import { openKnownHosts } from '../knownhosts/KnownHostsDialog'
 import { openFindAll } from '../terminal/FindAll'
@@ -72,6 +73,13 @@ export function trySplit(dir: SplitDir): void {
     return
   }
   s.split(dir)
+}
+
+/** The focused pane's session, unless it is a quick connect: there is nothing saved to edit. */
+const savedActive = () => {
+  const s = ui()
+  const session = sessionById(s, activeTab(s)?.sessionId ?? '')
+  return session && !session.ephemeral ? session : undefined
 }
 
 const hasTabs = () => ui().tabs.length > 0
@@ -134,6 +142,19 @@ export const BUILTIN_ACTIONS: Action[] = [
     run: () => ui().set({ switcherOpen: !ui().switcherOpen, paletteOpen: false })
   },
   { id: 'session.new', title: 'New session…', category: 'Sessions', icon: Plus, keys: ['Mod+N'], run: () => ui().set({ editing: { open: true } }) },
+  {
+    // The keyboard's way to it: the strip has it only while a connection is lost, the sidebar in a row's menu.
+    id: 'session.edit',
+    title: 'Edit session…',
+    category: 'Sessions',
+    icon: Pencil,
+    keywords: 'change address host port user credentials rename',
+    when: () => !!savedActive(),
+    run: () => {
+      const session = savedActive()
+      if (session) ui().set({ editing: { open: true, session } })
+    }
+  },
   {
     id: 'session.newSerial',
     title: 'New serial session…',

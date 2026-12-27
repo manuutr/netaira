@@ -9,17 +9,18 @@ import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
 import { focusOrOpen, quickConnect } from '../../lib/connect'
-import { parseQuickConnect } from '../../lib/quickconnect'
+import { asAddress, parseQuickConnect } from '../../lib/quickconnect'
 import { runNow, allActions, inPalette, keysOf, titleOf, useActionsVersion, useKeymap, CATEGORY_ORDER } from '../../lib/actions'
 import { parsePalette, PLACEHOLDER, PREFIXES, takePaletteStart } from '../../lib/palette-mode'
 import { describeTarget } from './QuickConnect'
-import { useUi } from '../../store'
+import { sessionById, useUi } from '../../store'
 import { PaletteSnippets, PaletteGroupActions } from './palette-extras'
 import { openSummon, useSummon } from '../summon/store'
 import { nameScore } from '../../lib/name-score'
-import { MoreRows } from '../../design/MoreRows'
+import { FoundStatus, MoreRows } from '../../design/MoreRows'
 import { useLingering } from '../../lib/use-lingering'
-import { findable, MAX_ROWS, ranked, sessionScore, type Ranked } from '../../lib/session-rank'
+import { behindJump, viaJump } from '../../lib/endpoint'
+import { EXACT, findable, loose, MAX_ROWS, ranked, sessionScore, tabScore, type Ranked } from '../../lib/session-rank'
 import { ACTION, ASK, askScore, closedSessions, looksLikeTarget, rowTitle, wordScore } from './rank'
 import { natural } from '../../lib/natural'
 import { useListTop } from '../../lib/use-list-top'
@@ -56,7 +57,8 @@ const filter = (value: string, search: string, keywords?: string[]): number => {
   if (value.startsWith(ACTION)) return wordScore(rowTitle(value), q, [...(keywords ?? []), id])
   // Keep shortcuts to existing actions ahead of matches in settings keywords.
   if (value.startsWith(SETTING)) return wordScore(rowTitle(value, SETTING), q, keywords) * .45
-  return defaultFilter(value, q, keywords)
+  // Words in any order find a folder or tag; not a past command, which Enter would insert instead of asking Aira.
+  return /^(folder|tag) /.test(value) ? loose(value, q, keywords) : defaultFilter(value, q, keywords)
 }
 
 type Row = React.ReactElement<{ value: string; keywords?: string[] }>
@@ -110,7 +112,7 @@ export function CommandPalette(): React.JSX.Element | null {
 }
 
 function Palette(): React.JSX.Element | null {
-  const { paletteOpen, sessions, tabs, folders } = useUi()
+  const { paletteOpen, sessions, quick: unsaved, tabs, folders } = useUi()
   const overrides = useKeymap((s) => s.overrides)
   useActionsVersion()
   const [search, setSearch] = useState('')
@@ -147,7 +149,7 @@ function Palette(): React.JSX.Element | null {
   // Typed targets connect as typed (no stored credential); say so when a saved session is the same device.
   const saved =
     quick?.ok
-      ? sessions.find((s) => s.host.toLowerCase() === quick.target.host.toLowerCase() && s.port === quick.target.port && (!quick.target.username || s.username === quick.target.username))
+      ? sessions.find((s) => !behindJump(s) && s.protocol === quick.target.protocol && s.host.toLowerCase() === quick.target.host.toLowerCase() && s.port === quick.target.port && (!quick.target.username || s.username === quick.target.username))
       : undefined
   const close = () => {
     fadeOutCopy(document.querySelector('[data-command-surface]'))
@@ -194,9 +196,9 @@ function Palette(): React.JSX.Element | null {
     useSummon.setState({ draft: query })
   }
   const wanted = picked ? search : parsePalette(search).query
+  const scoreOf = (t: (typeof tabs)[number]): number => tabScore(wanted, t, sessionById({ sessions, quick: unsaved }, t.sessionId), 'tab ')
   const tabRows: Ranked<Row>[] = tabs.map((t) => {
-    const s = sessions.find((x) => x.id === t.sessionId)
-    return { score: sessionScore(wanted, findable(s, t.title), 'tab '), row: (
+    return { score: scoreOf(t), row: (
       <Item key={t.tabId} value={`tab ${t.tabId}`} icon={<span className="flex w-4 justify-center"><SessionStatus tabs={[t]} /></span>} onSelect={run(() => useUi.getState().activate(t.tabId))}>
         {t.title} <span className="ml-1 text-xs text-fg-subtle">Open</span>
       </Item>
@@ -215,7 +217,7 @@ function Palette(): React.JSX.Element | null {
   const sessionRows = (list: Session[]): Ranked<Row>[] =>
     list.map((s) => ({ score: sessionScore(wanted, findable(s), 'connect '), row: (
       <Item key={s.id} value={`connect ${s.id}`} icon={<Server />} onSelect={run(() => focusOrOpen(s))}>
-        {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}</span>
+        {s.name} <span className="ml-1 font-mono text-xs text-fg-subtle">{s.host}:{s.port}{viaJump(s, sessions)}</span>
       </Item>
     ) }))
   const best = (rows: Ranked<Row>[]) => ranked(rows).map((r) => r.row)
@@ -226,9 +228,11 @@ function Palette(): React.JSX.Element | null {
   }
 
   // A typed target goes first, so Enter connects; a saved session of exactly that name goes before it.
-  const exact = [...tabs.map((t) => t.title), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1)
+  // So does an open connection to a pasted command's address: "ssh 10.0.0.1" goes there, not to a second one.
+  const alreadyOpen = !!quick?.ok && asAddress(typed) !== typed && tabs.some((t) => scoreOf(t) >= EXACT)
+  const exact = alreadyOpen || [...tabs.flatMap((t) => [t.title, sessionById({ sessions, quick: unsaved }, t.sessionId)?.name ?? '']), ...sessions.map((s) => s.name)].some((n) => nameScore(n, wanted) === 1)
   const quickRow = show.quick && quick && (
-    <Command.Group heading="Quick connect" className={group}>
+    <Command.Group heading="Quick connect" data-offer="" className={group}>
       {quick.ok ? (
         <Item value={QUICK} icon={<Zap />} onSelect={run(() => void quickConnect(quick.target))}>
           Connect to <span className="ml-1 font-mono text-xs text-fg-subtle">{describeTarget(quick.target)}</span>
@@ -249,6 +253,7 @@ function Palette(): React.JSX.Element | null {
   return (
     <CommandSurface open={paletteOpen} onOpenChange={(o) => set({ paletteOpen: o })} title="Command palette" description="Search sessions and actions">
       <Command loop shouldFilter={false} className="flex min-h-0 flex-col">
+        <FoundStatus typed={search} />
         <CommandInputRow icon={picked ? (picked.kind === 'tag' ? <Hash /> : <FolderIcon />) : <ChevronRight />}>
           {picked && (
             <button
@@ -370,7 +375,7 @@ function Palette(): React.JSX.Element | null {
                   {def.label} <span className="ml-2 text-xs text-fg-subtle">{SETTINGS_SECTIONS[def.section].title}</span>
                 </Item>), search)} />}
               {searching && query.length > 1 && (
-                <Command.Group heading="Aira" className={group}>
+                <Command.Group heading="Aira" data-offer="" className={group}>
                   <Item value={`${ASK} ${query}`} icon={<MessageSquare />} onSelect={run(ask)}>
                     Ask Aira: <span className="ml-1 text-fg-muted">“{query}”</span>
                   </Item>
