@@ -1,4 +1,4 @@
-import { hostPath, partitionFindings, type ChangeReport, type CheckDiff, type FindHostView, type MultiCheckState, type NeighborView } from '@shared/device-reads'
+import { addressNote, hostPath, partitionFindings, type ChangeReport, type CheckDiff, type FindHostView, type MultiCheckState, type NeighborView } from '@shared/device-reads'
 import type { WatchState } from '../features/device/store'
 import { field, literal, outputExcerpt, scrubTerminalText } from './command-evidence'
 import { ratesText } from '@shared/interface-rates'
@@ -27,6 +27,8 @@ function checkLines(c: CheckDiff): string[] {
 
 export function changeReportTicket(r: ChangeReport, session: string): string {
   const out = head('# Change check', [`Device: ${r.after.device || session}`, `Session: ${session}`, `Platform: ${r.after.platform}`, `Before: ${iso(r.before.at)}`, `After: ${iso(r.after.at)}`])
+  const moved = addressNote(r)
+  if (moved) out.push('**Different addresses**', literal(scrubTerminalText(moved)))
   out.push('**Findings**', r.headline.length ? literal(r.headline.map(scrubTerminalText).join('\n')) : 'No change in the checks since the before snapshot.')
   for (const c of r.checks) out.push(literal(scrubTerminalText(checkLines(c).join('\n'))))
   return out.join('\n\n') + '\n'
@@ -71,14 +73,15 @@ export function multiCheckTicket(st: MultiCheckState, platformName: (p: string) 
   if (!st.comparedAt) out.push('Not compared yet.')
   else if (!changed.length) out.push('No change in the checks on the compared devices.')
   for (const d of changed) {
-    const lines = [...who(d), '', ...d.report!.headline]
+    const moved = addressNote(d.report!)
+    const lines = [...who(d), ...(moved ? [moved] : []), '', ...d.report!.headline]
     for (const c of d.report!.checks) lines.push('', ...checkLines(c))
     out.push(literal(scrubTerminalText(lines.join('\n'))))
   }
   // Devices with no comparison: their could-not-compare checks are under Findings already.
   const lost = st.devices.filter((d) => !d.excluded && (d.status === 'failed' || d.status === 'stopped'))
   if (lost.length) out.push('**Not read or not compared**', literal(scrubTerminalText(lost.map((d) => `${d.name}: ${d.reason || d.status}`).join('\n'))))
-  if (same.length) out.push('**No change**', literal(scrubTerminalText(same.map((d) => `${d.name}: ${d.report!.checks.map((c) => `${c.label} ${OUTCOME_TEXT[c.outcome]}`).join(', ')}`).join('\n'))))
+  if (same.length) out.push('**No change**', literal(scrubTerminalText(same.map((d) => `${d.name}: ${d.report!.checks.map((c) => `${c.label} ${OUTCOME_TEXT[c.outcome]}`).join(', ')}${addressNote(d.report!) ? `. ${addressNote(d.report!)}` : ''}`).join('\n'))))
   const left = st.devices.filter((d) => d.excluded)
   if (left.length) out.push('**Left out**', literal(scrubTerminalText(left.map((d) => `${d.name}: ${d.excluded}`).join('\n'))))
   return out.join('\n\n') + '\n'

@@ -9,6 +9,7 @@
 - A tab whose session was edited since it connected says **old address**: it is still on the device it had. A click opens the session at its new one.
 - After a session is edited, its still-open tab names the device it is on: in the status bar, in the audit log for what ran there, and in what Aira is told. Aira no longer asks the new address's FortiOS or PAN-OS API from it, and workspace chat no longer uses it when only the jump host changed.
 - The device panel reads such a tab's own device: a watch or a check no longer opens a second connection to the new address. A tab opened on a Production device stays read-only when the edit takes the tag off.
+- A change check whose before and after were read at different addresses says so, in the panel, across devices and in the ticket.
 - An edited session's row in the sidebar no longer looks connected through the tab still on its old address.
 - A session behind a jump host says so beside its address (`10.0.0.1:22 via bastion`) in the palette, Go to session and an empty pane.
 

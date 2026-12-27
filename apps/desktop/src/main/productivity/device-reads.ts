@@ -295,6 +295,8 @@ export function readsInBackground(s: Session): boolean {
 }
 
 /** Reads a batch of read-only commands on one device, through the guard; `note` goes to the audit row. */
+const OWN_PORT: Partial<Record<Session['protocol'], number>> = { ssh: 22, telnet: 23 }
+
 export type ReadBatch = (commands: string[], note: string) => Promise<{ hostname: string; results: (ReadStep & { output: string })[] }>
 
 /**
@@ -305,7 +307,8 @@ export type ReadBatch = (commands: string[], note: string) => Promise<{ hostname
  * budget, so one device's output never leaves another's unparsed (text vs table: false findings).
  * `counts`: checks to read as per-protocol route counts straight away (the before snapshot did).
  */
-export async function takeSnapshot(sessionId: string, platform: string, read: ReadBatch, note: string, only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
+export async function takeSnapshot(session: Pick<Session, 'id' | 'platform' | 'protocol' | 'host' | 'port' | 'options'>, read: ReadBatch, note: string, only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
+  const { id: sessionId, platform } = session
   const all = checkCommands(platform)
   if (!all.length) throw new Error(`Netaira has no change-check commands for this platform (${platform || 'not set'})`)
   const summary = ROUTE_SUMMARY[platform as PlatformId]
@@ -343,6 +346,8 @@ export async function takeSnapshot(sessionId: string, platform: string, read: Re
   const snapshotSummary: SnapshotSummary = {
     sessionId,
     device: hostname,
+    address: session.protocol === 'serial' || session.port === OWN_PORT[session.protocol] ? session.host : `${session.host}:${session.port}`,
+    jump: session.options?.ssh?.jump ?? [],
     platform,
     at: Date.now(),
     checks: reads.map((r) => ({ id: r.id, label: r.label, command: r.command, status: r.status, ...(r.reason ? { reason: r.reason } : {}), ...(r.table ? { rows: r.table.rows.length } : {}), ...(r.truncated ? { truncated: true } : {}), ...(r.counts ? { counts: true } : {}) }))
@@ -797,7 +802,7 @@ export class DeviceReads {
   /** `counts`: checks to read as per-protocol route counts straight away (the before snapshot did). */
   private async snapshot(tabId: string, phase: 'before' | 'after', only?: readonly CheckId[], counts: ReadonlySet<CheckId> = new Set()): Promise<Snapshot> {
     const tab = this.tab(tabId)
-    return takeSnapshot(tab.session.id, tab.session.platform, (commands, note) => this.read(tabId, commands, 'change-check', note), `change check, ${phase}`, only, counts)
+    return takeSnapshot(tab.session, (commands, note) => this.read(tabId, commands, 'change-check', note), `change check, ${phase}`, only, counts)
   }
 
   /**

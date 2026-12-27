@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { changeReportTicket, findHostTicket, neighborsTicket, watchTicket } from '../src/renderer/src/lib/device-ticket'
-import type { ChangeReport, FindHostView, NeighborView } from '@shared/device-reads'
+import { addressNote, type ChangeReport, type FindHostView, type NeighborView } from '@shared/device-reads'
 import type { WatchState } from '../src/renderer/src/features/device/store'
 
 /**
@@ -22,6 +22,18 @@ function deviceTextIsLiteral(md: string, own: RegExp): void {
 }
 
 describe('device panel tickets', () => {
+  it('says when before and after were read at different addresses, or through different jump hosts', () => {
+    const at = (address: string | undefined, jump: string[] = []) => ({ sessionId: 's1', device: 'core-sw1', platform: 'iosxe', at: T0, checks: [], address, jump })
+    const r = (before: object, after: object) => ({ before, after, headline: [], checks: [] }) as unknown as ChangeReport
+    expect(addressNote(r(at('10.0.0.1'), at('10.0.0.1')))).toBeNull()
+    expect(addressNote(r(at(undefined), at('10.0.0.1')))).toBeNull()
+    expect(addressNote(r(at('10.0.0.1'), at('10.0.0.1', ['b1'])))).toMatch(/different jump hosts/)
+    const moved = r(at('10.0.0.1'), at('10.0.0.2:2222'))
+    expect(addressNote(moved)).toBe('Before was read at 10.0.0.1, after at 10.0.0.2:2222. Make sure both are the same device.')
+    expect(changeReportTicket(moved, 'lab')).toContain('**Different addresses**\n\n    Before was read at 10.0.0.1')
+    expect(changeReportTicket(r(at('10.0.0.1'), at('10.0.0.1')), 'lab')).not.toContain('Different addresses')
+  })
+
   it('change check: findings and every check row stay literal; secrets and escapes are scrubbed', () => {
     const r = {
       before: { sessionId: 's1', device: 'core-sw1', platform: 'iosxe', at: T0, checks: [] },

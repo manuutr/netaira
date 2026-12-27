@@ -2,7 +2,7 @@ import { ArrowLeft, Check, CircleSlash, Loader2, RotateCcw, Square, X } from 'lu
 import { useEffect, useState } from 'react'
 import { errorText } from '../../lib/errors'
 import { askConfirm } from '../../lib/confirm'
-import { partitionFindings, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
+import { addressNote, partitionFindings, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
 import { Badge, Button, Checkbox, cn, dataText, Dialog, PlatformChip, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { notifyError } from '../../lib/connect'
@@ -140,6 +140,7 @@ function DeviceFindings({ d }: { d: MultiCheckDevice }): React.JSX.Element {
         <span className={cn(dataText, 'text-2xs text-fg-subtle')} title="The hostname the prompt showed">{r.after.device}</span>
         <PlatformChip>{PLATFORM_SHORT[d.platform as keyof typeof PLATFORM_SHORT] ?? d.platform}</PlatformChip>
       </div>
+      {addressNote(r) && <p data-address-note className="break-words text-xs text-warn-ink">{addressNote(r)}</p>}
       <ul aria-label="Findings" className="space-y-0.5">
         {r.headline.map((h, i) => <li key={i} className="break-words text-sm text-fg">{h}</li>)}
       </ul>
@@ -160,6 +161,7 @@ function SameRow({ d }: { d: MultiCheckDevice }): React.JSX.Element {
           {c.label} <Badge tone={OUTCOME[c.outcome].tone}>{OUTCOME[c.outcome].text}</Badge>
         </span>
       ))}
+      {addressNote(d.report!) && <p data-address-note className="w-full break-words text-warn-ink">{addressNote(d.report!)}</p>}
     </li>
   )
 }
