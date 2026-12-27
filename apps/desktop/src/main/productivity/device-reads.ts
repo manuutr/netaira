@@ -347,7 +347,7 @@ export async function takeSnapshot(session: Pick<Session, 'id' | 'platform' | 'p
   const snapshotSummary: SnapshotSummary = {
     sessionId,
     device: hostname,
-    address: session.protocol === 'serial' || session.port === OWN_PORT[session.protocol] ? session.host : `${session.host}:${session.port}`,
+    address: session.protocol === 'serial' || session.port === OWN_PORT[session.protocol] ? session.host : `${session.host.includes(':') ? `[${session.host}]` : session.host}:${session.port}`,
     jump: session.options?.ssh?.jump ?? [],
     platform,
     at: Date.now(),

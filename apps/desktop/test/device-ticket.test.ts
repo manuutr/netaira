@@ -31,6 +31,12 @@ describe('device panel tickets', () => {
     const moved = r(at('10.0.0.1'), at('10.0.0.2:2222'))
     expect(addressNote(moved)).toBe('Before was read at 10.0.0.1, after at 10.0.0.2:2222. Make sure both are the same device.')
     expect(changeReportTicket(moved, 'lab')).toContain('**Different addresses**\n\n    Before was read at 10.0.0.1')
+    // Explain report goes to an AI provider: the note stays, neither address does.
+    for (const x of [moved, r(at('10.0.0.1'), at('10.0.0.1', ['b1']))]) {
+      const ai = changeReportTicket(x, 'lab', true)
+      expect(ai).toMatch(/different (addresses|jump hosts)\. Make sure/)
+      expect(ai).not.toContain('10.0.0.')
+    }
     expect(changeReportTicket(r(at('10.0.0.1'), at('10.0.0.1')), 'lab')).not.toContain('Different addresses')
   })
 

@@ -25,9 +25,10 @@ function checkLines(c: CheckDiff): string[] {
   return lines
 }
 
-export function changeReportTicket(r: ChangeReport, session: string): string {
+/** `forAi`: the text Explain report asks about, without the addresses the two reads went to. */
+export function changeReportTicket(r: ChangeReport, session: string, forAi = false): string {
   const out = head('# Change check', [`Device: ${r.after.device || session}`, `Session: ${session}`, `Platform: ${r.after.platform}`, `Before: ${iso(r.before.at)}`, `After: ${iso(r.after.at)}`])
-  const moved = addressNote(r)
+  const moved = addressNote(r, !forAi)
   if (moved) out.push('**Different addresses**', literal(scrubTerminalText(moved)))
   out.push('**Findings**', r.headline.length ? literal(r.headline.map(scrubTerminalText).join('\n')) : 'No change in the checks since the before snapshot.')
   for (const c of r.checks) out.push(literal(scrubTerminalText(checkLines(c).join('\n'))))

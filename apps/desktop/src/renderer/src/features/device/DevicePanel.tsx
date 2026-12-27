@@ -338,7 +338,7 @@ function Report({ r, session, tabId }: { r: ChangeReport; session: string; tabId
       <div className="flex items-center gap-2 text-xs text-fg-subtle">
         <span className="min-w-0 flex-1">After: {time(r.after.at)} · compared with {time(r.before.at)}</span>
         <Tooltip label="Ask Aira to summarize this report (masked; nothing is sent until you click)">
-          <Button size="sm" variant="ghost" onClick={() => askAbout({ tabId, text: askText(changeReportTicket(r, session)), intent: 'summarize', subject: 'change check' })}>Explain report</Button>
+          <Button size="sm" variant="ghost" onClick={() => askAbout({ tabId, text: askText(changeReportTicket(r, session, true)), intent: 'summarize', subject: 'change check' })}>Explain report</Button>
         </Tooltip>
         <CopyTicket what="change check" text={() => changeReportTicket(r, session)} />
       </div>

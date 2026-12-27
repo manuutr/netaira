@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { hostPath, type ChangeReport, type CheckId, type FindHostView, type NeighborView, type SnapshotSummary, type WatchEvent, type WatchInfo } from '@shared/device-reads'
+import { addressNote, hostPath, type ChangeReport, type CheckId, type FindHostView, type NeighborView, type SnapshotSummary, type WatchEvent, type WatchInfo } from '@shared/device-reads'
 import { useUi } from '../../store'
 import { terminals } from '../../lib/terminals'
 import { errorText } from '../../lib/errors'
@@ -217,7 +217,9 @@ export function compareNow(tabId: string): Promise<void> {
     const r = await window.netaira.device.checkAfter(tabId)
     setFor('reports', tabId, r)
     const changed = r.checks.filter((c) => c.outcome === 'changed' || c.outcome === 'unreadable').length
-    announce(changed ? `${changed} check${changed === 1 ? '' : 's'} differ from the before snapshot` : 'No change since the before snapshot')
+    const said = changed ? `${changed} check${changed === 1 ? '' : 's'} differ from the before snapshot` : 'No change since the before snapshot'
+    const moved = addressNote(r)
+    announce(moved ? `${said}. ${moved}` : said)
   }).then(() => undefined)
 }
 
