@@ -1,0 +1,41 @@
+import type { Session, SessionInput, Folder, CredentialInfo } from '../src/shared/types'
+import { MOD, expect, test } from './fixtures'
+
+type W = { netaira: { credentials: { list: () => Promise<CredentialInfo[]> }; sessions: { save: (s: SessionInput) => Promise<Session>; saveFolder: (f: { name: string; parentId: string | null }) => Promise<Folder> } } }
+
+/** Every site has an "Access" folder with a "sw1" in it: wherever devices are picked, you can see which is which. */
+test('folders and devices with the same name say which site they are in, where they are picked and in the results', async ({ hop }) => {
+  const { page } = hop
+  await page.evaluate(async (ports) => {
+    const h = (window as unknown as W).netaira
+    const cred = (await h.credentials.list()).find((c) => c.name === 'Simulator admin')!
+    for (const [site, port, platform] of [['FRA1', ports.ios, 'iosxe'], ['PAR1', ports.eos, 'eos']] as const) {
+      const top = await h.sessions.saveFolder({ name: site, parentId: null })
+      const access = await h.sessions.saveFolder({ name: 'Access', parentId: top.id })
+      await h.sessions.save({ name: 'sw1', folderId: access.id, host: '127.0.0.1', port, protocol: 'ssh', username: 'admin', credentialId: cred.id, platform, logToFile: false, notes: '', options: {}, tags: [] } as unknown as SessionInput)
+    }
+  }, { ios: hop.sims.ios.port, eos: hop.sims.eos.port })
+  await page.reload()
+  await page.keyboard.press(`${MOD}+K`)
+  await page.getByRole('combobox', { name: 'Command palette' }).fill('>run on many')
+  await page.getByRole('option', { name: /Run on many devices/ }).click()
+  const dlg = page.getByRole('dialog', { name: 'Run on many devices' })
+  const targets = dlg.getByRole('listbox', { name: 'Targets' })
+  await expect(targets.locator('[data-kind="folders"]').filter({ hasText: 'Access' })).toHaveText(['FRA1 / Access', 'PAR1 / Access'])
+  await expect(targets.locator('[data-kind="sessions"]').filter({ hasText: 'sw1' }).filter({ hasText: 'Access' })).toHaveCount(2)
+  // Found by the site too.
+  await dlg.getByLabel('Filter targets').fill('par1')
+  await expect(targets.getByRole('option')).toHaveCount(3)
+  await dlg.getByLabel('Filter targets').fill('')
+  for (const n of ['FRA1 / Access', 'PAR1 / Access']) await targets.locator('[data-kind="folders"]').filter({ hasText: n }).click()
+  await expect(dlg.getByTestId('multi-count')).toHaveText('2 devices')
+  await expect(dlg.locator('[data-place]')).toHaveText(['FRA1 / Access', 'PAR1 / Access'])
+  await page.screenshot({ path: test.info().outputPath('same-names-pick.png') })
+  await dlg.getByLabel('Show command').fill('show version')
+  await dlg.getByRole('button', { name: /^Preview/ }).click()
+  await expect(dlg.getByRole('table', { name: 'Preview' }).locator('[data-place]')).toHaveText(['FRA1 / Access', 'PAR1 / Access'])
+  await dlg.getByRole('button', { name: /^Run/ }).click()
+  await expect(dlg.locator('[data-target="sw1"][data-status="ok"]')).toHaveCount(2, { timeout: 30_000 })
+  await expect(dlg.locator('[data-target="sw1"] [data-place]')).toHaveText(['FRA1 / Access', 'PAR1 / Access'])
+  await page.screenshot({ path: test.info().outputPath('same-names-results.png') })
+})

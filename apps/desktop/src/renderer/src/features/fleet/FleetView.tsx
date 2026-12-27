@@ -23,6 +23,8 @@ import { fixMention } from './mentions'
 import { fleetSummary } from './summary'
 import { natural } from '../../lib/natural'
 import { DeviceName } from '../sessions/DeviceName'
+import { Place } from '../sessions/Place'
+import { folderOptions, placeOf } from '../../lib/places'
 
 /**
  * Fleet run (F10, read-only): pick a scope, ask one question, watch one lane per device and the
@@ -108,7 +110,7 @@ function ScopePicker(): React.JSX.Element {
   // Sessions a ticked folder (with its subfolders) or tag already brings in: shown ticked, "via …"
   // (review P2: ticking a folder left its sessions looking unticked). Main resolves the same way.
   const via = useMemo(() => impliedSessions(picked, folders, sessions), [picked, folders, sessions])
-  const row = (kind: 'sessions' | 'folders' | 'tags', id: string, icon: React.ReactNode, label: string, hint?: string) => {
+  const row = (kind: 'sessions' | 'folders' | 'tags', id: string, icon: React.ReactNode, label: string, hint?: string, place?: string) => {
     const own = picked[kind].includes(id)
     const by = kind === 'sessions' && !own ? via.get(id) : undefined
     const on = own || !!by
@@ -131,7 +133,8 @@ function ScopePicker(): React.JSX.Element {
           {on && <CheckMark />}
         </span>
         <span aria-hidden className="shrink-0 text-fg-subtle">{icon}</span>
-        {kind === 'sessions' ? <DeviceName className="min-w-0 flex-1" name={label} /> : <span className="min-w-0 flex-1 truncate">{label}</span>}
+        {kind === 'sessions' ? <DeviceName className="min-w-0 flex-1" name={label} title={label} /> : <span className="min-w-0 flex-1 truncate" title={label}>{label}</span>}
+        {place && <span className="min-w-0 max-w-[50%] truncate text-2xs text-fg-subtle" title={place}>{place}</span>}
         {by && <span className="shrink-0 text-2xs text-fg-subtle">via {by}</span>}
         {hint && <span className="shrink-0 text-2xs text-fg-subtle">{hint}</span>}
       </button>
@@ -146,6 +149,7 @@ function ScopePicker(): React.JSX.Element {
       </div>
     ) : null
   const saved = sessions.filter((s) => !s.ephemeral)
+  const found = (s: (typeof sessions)[number]) => hit(s.name, s.host, placeOf(s.id, sessions, folders) ?? '')
   return (
     <div className="flex min-h-0 flex-col gap-2">
       <div className="flex h-7 shrink-0 items-center gap-2 rounded border border-line-input bg-raised px-2 focus-within:border-accent/60">
@@ -154,12 +158,12 @@ function ScopePicker(): React.JSX.Element {
       </div>
       {picked.seed && <div className="shrink-0 px-2 text-2xs text-fg-subtle">The device walk below sets the scope; this list is not used.</div>}
       <div className="min-h-0 flex-1 overflow-y-auto" aria-label="Scope" role="group">
-        {section('Folders', folders.filter((x) => hit(x.name)).map((x) => row('folders', x.id, <FolderIcon />, x.name)))}
+        {section('Folders', folderOptions(folders).filter((x) => hit(x.label)).map((x) => row('folders', x.id, <FolderIcon />, x.label)))}
         {section('Tags', tags.filter((t) => hit(t)).map((t) => row('tags', t, <Tag />, `#${t}`)))}
-        {section('Sessions', saved.filter((s) => hit(s.name, s.host)).map((s) => row('sessions', s.id, <Server />, s.name, PLATFORM_SHORT[s.platform])))}
+        {section('Sessions', saved.filter(found).map((s) => row('sessions', s.id, <Server />, s.name, PLATFORM_SHORT[s.platform], placeOf(s.id, sessions, folders))))}
         {!saved.length ? (
           <EmptyState title="No sessions yet." hint="Save a device to select it here." action={<Button size="sm" onClick={() => { useFleet.getState().close(); useUi.getState().set({ editing: { open: true } }) }}>Add a device</Button>} />
-        ) : !folders.some((x) => hit(x.name)) && !tags.some((t) => hit(t)) && !saved.some((s) => hit(s.name, s.host)) ? (
+        ) : !folderOptions(folders).some((x) => hit(x.label)) && !tags.some((t) => hit(t)) && !saved.some(found) ? (
           <p className="px-2 py-2 text-xs text-fg-subtle">Nothing matches “{q.trim()}”.</p>
         ) : null}
       </div>
@@ -331,7 +335,7 @@ function ScopeStep(): React.JSX.Element {
                           </button>
                         )}
                       </td>
-                      <td className={cn('pr-2', d.excluded || !on ? 'text-fg-subtle' : 'text-fg')}>{d.name}</td>
+                      <td className={cn('pr-2', d.excluded || !on ? 'text-fg-subtle' : 'text-fg')}>{d.name}<Place sessionId={d.sessionId} className="ml-2" /></td>
                       <td className="pr-2"><PlatformChip>{PLATFORM_SHORT[d.platform]}</PlatformChip></td>
                       <td className="pr-2 text-2xs text-fg-subtle">{d.via}</td>
                       <td className="text-xs text-fg-muted">

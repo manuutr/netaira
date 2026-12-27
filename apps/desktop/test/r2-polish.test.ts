@@ -6,7 +6,7 @@ import { forwardsProblem } from '../src/renderer/src/features/forwards/ForwardsE
 vi.stubGlobal('window', { netaira: {}, addEventListener: () => {}, removeEventListener: () => {} })
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { guardHint } = await import('../src/renderer/src/features/snippets/store')
-const { folderLabel } = await import('../src/renderer/src/features/palette/CommandPalette')
+const { folderLabel } = await import('../src/renderer/src/lib/places')
 
 /** Polish round 2: snippets, forwards, palette (F4). */
 describe('sentence case for guard reasons and device errors', () => {

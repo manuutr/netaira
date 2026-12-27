@@ -1,3 +1,4 @@
+import { folderLabel } from '../../lib/places'
 import { SETTINGS, SETTINGS_SECTIONS } from '@shared/settings-registry'
 import { openSettings } from '../../lib/settings-nav'
 import { scrubTerminalText } from '../../lib/command-evidence'
@@ -87,20 +88,6 @@ export function sessionsInFolder(folderId: string, folders: { id: string; parent
     for (const f of folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) (ids.add(f.id), (grew = true))
   }
   return sessions.filter((s) => s.folderId && ids.has(s.folderId))
-}
-
-type FolderLike = { id: string; name: string; parentId: string | null }
-
-/** "Core", or "DC1 Frankfurt / Core" when another folder has the same name. */
-export function folderLabel(f: FolderLike, folders: readonly FolderLike[]): string {
-  if (folders.filter((x) => x.name === f.name).length < 2) return f.name
-  const parts = [f.name]
-  const seen = new Set([f.id])
-  for (let p = folders.find((x) => x.id === f.parentId); p && !seen.has(p.id); p = folders.find((x) => x.id === p!.parentId)) {
-    seen.add(p.id)
-    parts.unshift(p.name)
-  }
-  return parts.length > 1 ? parts.join(' / ') : `${f.name} (top level)`
 }
 
 /**

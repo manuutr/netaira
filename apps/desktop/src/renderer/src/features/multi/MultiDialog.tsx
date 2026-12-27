@@ -18,6 +18,8 @@ import { mergeTables } from './tables'
 import { attachRun, isFinal, subscribeMulti, useMulti, type TargetResult } from './store'
 import { parserSource } from '@netaira/parsers/match'
 import { natural } from '../../lib/natural'
+import { folderOptions, placeOf } from '../../lib/places'
+import { Place } from '../sessions/Place'
 import { orSay } from '../../lib/report'
 import { DeviceName } from '../sessions/DeviceName'
 
@@ -32,6 +34,8 @@ interface PickItem {
   id: string
   icon: React.ReactNode
   label: string
+  /** Where it is, when another device has the same name. */
+  place?: string
   hint?: string
 }
 
@@ -53,7 +57,8 @@ function PickRow({ item, on, props }: { item: PickItem; on: boolean; props: Opti
         {on && <CheckMark />}
       </span>
       <span aria-hidden className="shrink-0 text-fg-subtle">{item.icon}</span>
-      <DeviceName className="min-w-0 flex-1" name={item.label} />
+      <DeviceName className="min-w-0 flex-1" name={item.label} title={item.label} />
+      {item.place && <span className="min-w-0 max-w-[50%] truncate text-2xs text-fg-subtle" title={item.place}>{item.place}</span>}
       {item.hint && <span className="shrink-0 text-2xs text-fg-subtle">{item.hint}</span>}
     </div>
   )
@@ -91,9 +96,9 @@ export function TargetPicker({ picked, onPick }: { picked: Required<TargetSpec>;
   const tags = [...new Set(sessions.flatMap((s) => s.tags))].sort(natural)
   const items: PickItem[] = [
     ...tabs.filter((t) => hit(t.title)).map((t): PickItem => ({ kind: 'tabs', id: t.tabId, icon: <TerminalSquare />, label: t.title, hint: t.state === 'connected' ? undefined : t.state })),
-    ...folders.filter((x) => hit(x.name)).map((x): PickItem => ({ kind: 'folders', id: x.id, icon: <FolderIcon />, label: x.name })),
+    ...folderOptions(folders).filter((x) => hit(x.label)).map((x): PickItem => ({ kind: 'folders', id: x.id, icon: <FolderIcon />, label: x.label })),
     ...tags.filter((t) => hit(t)).map((t): PickItem => ({ kind: 'tags', id: t, icon: <Tag />, label: `#${t}` })),
-    ...sessions.filter((s) => hit(s.name, s.host)).map((s): PickItem => ({ kind: 'sessions', id: s.id, icon: <Server />, label: s.name, hint: PLATFORM_SHORT[s.platform] }))
+    ...sessions.map((s) => ({ s, place: placeOf(s.id, sessions, folders) })).filter(({ s, place }) => hit(s.name, s.host, place ?? '')).map(({ s, place }): PickItem => ({ kind: 'sessions', id: s.id, icon: <Server />, label: s.name, place, hint: PLATFORM_SHORT[s.platform] }))
   ]
   const toggle = (it: PickItem) => {
     const cur = current.current
@@ -230,6 +235,7 @@ function Compose({ fresh }: { fresh: React.RefObject<boolean> }): React.JSX.Elem
           {resolved.map((t) => (
             <div key={t.key} className="flex h-7 items-center gap-2 px-2.5 text-xs">
               <DeviceName className={cn('min-w-0 flex-1', t.excluded ? 'text-fg-subtle line-through' : 'text-fg')} name={t.name} />
+              <Place sessionId={t.sessionId} />
               <PlatformChip>{PLATFORM_SHORT[t.platform]}</PlatformChip>
               {t.excluded ? <span className="max-w-[55%] truncate text-2xs text-warn" title={t.excluded}>{t.excluded}</span> : t.tabId ? <Badge>open tab</Badge> : <Badge tone="neutral"><Cloud className="size-3" />background</Badge>}
             </div>
@@ -282,6 +288,7 @@ function PreviewTable({ confirm, setConfirm }: { confirm: boolean; setConfirm: (
               <tr key={r.target.key} data-target={r.target.name} data-kind={r.kind} className="border-b border-line align-top last:border-0">
                 <td className="px-2.5 py-2">
                   <DeviceName className="text-fg" name={r.target.name} title={r.target.name} />
+                  <Place sessionId={r.target.sessionId} className="block max-w-full" />
                   <div className="text-2xs text-fg-subtle">
                     <span className="whitespace-nowrap">{platformLabel(r.target.platform)}</span>
                     {r.target.tabId ? (
@@ -344,7 +351,7 @@ export function defaultBaseline(ok: { key: string; platform: string }[]): string
   return ok.find((o) => o.platform === best)?.key
 }
 
-function ResultRow({ name, status, active, props, badge, background, ms: dur }: { name: string; status?: string; active: boolean; props: OptionProps; badge?: React.ReactNode; background?: boolean; ms: string }): React.JSX.Element {
+function ResultRow({ name, sessionId, status, active, props, badge, background, ms: dur }: { name: string; sessionId?: string; status?: string; active: boolean; props: OptionProps; badge?: React.ReactNode; background?: boolean; ms: string }): React.JSX.Element {
   return (
     <div
       {...props}
@@ -360,6 +367,7 @@ function ResultRow({ name, status, active, props, badge, background, ms: dur }: 
         <StatusIcon s={status} />
       </span>
       <DeviceName className="min-w-0 flex-1" name={name} title={name} />
+      <Place sessionId={sessionId} />
       {badge}
       {background && (
         <Tooltip label="Background connection">
@@ -457,6 +465,7 @@ function Results(): React.JSX.Element {
               <ResultRow
                 key={r.target.key}
                 name={r.target.name}
+                sessionId={r.target.sessionId}
                 status={x?.status}
                 active={r.target.key === selected}
                 badge={badge}

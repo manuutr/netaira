@@ -3,6 +3,7 @@ import type { FleetEvent, FleetMentionCurrent, FleetMentionError, FleetReport, F
 import type { Folder, Session, SessionPlatform } from '@shared/types'
 import { markChecklist } from '../../lib/checklist'
 import { orSay } from '../../lib/report'
+import { folderLabel } from '../../lib/places'
 
 /**
  * Fleet run view state (F10). The renderer picks ids and asks a question; main resolves the scope,
@@ -132,7 +133,7 @@ export const useFleet = create<FleetState>((set, get) => ({
  */
 export function impliedSessions(p: Picked, folders: readonly Pick<Folder, 'id' | 'parentId' | 'name'>[], sessions: readonly (Pick<Session, 'id' | 'folderId' | 'tags'> & { ephemeral?: boolean })[]): Map<string, string> {
   const out = new Map<string, string>()
-  const name = new Map(folders.map((f) => [f.id, f.name]))
+  const name = new Map(folders.map((f) => [f.id, folderLabel(f, folders)]))
   const under = new Map<string, string>()
   for (const root of p.folders) {
     const ids = new Set([root])

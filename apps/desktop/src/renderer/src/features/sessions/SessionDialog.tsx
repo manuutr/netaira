@@ -12,6 +12,7 @@ import { COLOR_CLASS } from './colors'
 import { notifyError } from '../../lib/connect'
 import { hostParts } from '../../lib/quickconnect'
 import { useUi } from '../../store'
+import { folderOptions } from '../../lib/places'
 import { KIND_LABEL } from '../credentials/CredentialDialog'
 import { ForwardsEditor, forwardsProblem } from '../forwards/ForwardsEditor'
 import { FortiApiSection } from './FortiApiSection'
@@ -276,7 +277,7 @@ export function SessionDialog(): React.JSX.Element {
             onValueChange={(v) => up('folderId', v || null)}
             options={[
               { value: '', label: 'None', icon: <Folder className="size-3.5 text-fg-subtle" /> },
-              ...folders.map((f) => ({ value: f.id, label: f.name, icon: <Folder className="size-3.5 text-fg-subtle" /> }))
+              ...folderOptions(folders).map((f) => ({ value: f.id, label: f.label, icon: <Folder className="size-3.5 text-fg-subtle" /> }))
             ]}
           />
         </Field>
