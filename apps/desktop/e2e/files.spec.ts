@@ -431,8 +431,10 @@ test('the Files panel keeps the height chosen for it when the window changes', a
   // A key with no room to move into is not a choice either.
   await sizeWindow(app, page, 1400, 600)
   await expect.poll(height).toBeLessThan(400)
+  // Settled first, and the key's height read: a key in the same moment as a new window size is in the backlog.
+  await expect.poll(async () => { const h = await height(); await page.waitForTimeout(300); return (await height()) - h }).toBe(0)
   await page.getByRole('separator', { name: 'Resize files panel' }).press('ArrowUp')
-  await page.waitForTimeout(100)
+  await page.waitForTimeout(500)
   await sizeWindow(app, page, 1400, 1000)
   await near(500)
   // Dragged closed, it opens again as it was.
