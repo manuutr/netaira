@@ -5,7 +5,7 @@ import { terminals } from '../../lib/terminals'
 import { activeWorkspace, sessionById, useUi } from '../../store'
 import { promptState, type AnyPlatform } from '@shared/cli'
 import { forgetAddressNamed, isAddressNamed, promptTitle } from '../../lib/tab-title'
-import { keepsFocus } from './keeps-focus'
+import { isTypingElsewhere, keepsFocus } from './keeps-focus'
 import { TerminalView } from './TerminalView'
 import { watchLiveness } from '../liveness/watch'
 
@@ -46,7 +46,9 @@ export function attachTerminal(tabId: string, slot: HTMLElement): () => void {
     const tab = useUi.getState().activeTabId
     if (tab === tabId)
       requestAnimationFrame(() => {
-        if (!keepsFocus(document.activeElement)) terminals.get(tabId)?.focus()
+        // Another pane may be the active one by now: two terminals would take the keyboard from each other, frame after frame.
+        const now = document.activeElement
+        if (useUi.getState().activeTabId === tabId && !keepsFocus(now) && !isTypingElsewhere(now)) terminals.get(tabId)?.focus()
       })
   }
   return () => {

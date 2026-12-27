@@ -131,6 +131,10 @@ describe('finding a session by name', () => {
     const core = findable({ ...session('core 2003', '10.1.1.1'), protocol: 'telnet', port: 23 } as ReturnType<typeof session>)
     expect(sessionScore('telnet core 2003', core)).toBeGreaterThanOrEqual(0.95)
     expect(sessionsForWords('telnet core 2003', [core, findable(session('core', '10.1.1.2'))], (x) => x)).toEqual([core])
+    // The session it really is goes first.
+    const real = findable({ ...session('console', 'core'), protocol: 'telnet', port: 2003 } as ReturnType<typeof session>)
+    expect(sessionsForWords('telnet core 2003', [core, real], (x) => x)).toEqual([real, core])
+    expect(sessionScore('ssh admin@core', findable({ ...session('box', 'core'), port: 2222 } as ReturnType<typeof session>))).toBe(0)
     const odd = findable({ ...session('ssh 10.0.0.7', '10.0.0.7'), port: 2222 } as ReturnType<typeof session>)
     expect(sessionScore('ssh 10.0.0.7', odd)).toBe(1)
     expect(sessionsForWords('ssh 10.0.0.7', [odd], (x) => x)).toEqual([odd])

@@ -92,8 +92,8 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
   if (command?.ok && !command.target.bare) {
     const at = endpoint(command.target).toLowerCase()
     if (named < 1 && f.rest.includes(command.target.protocol) && f.hosts.some((h) => h.toLowerCase() === at)) return EXACT
-    // "telnet core 2003" may also be the name "core 2003"; a whole address is nothing else.
-    if (named < 1 && /[.:]/.test(command.target.host)) return 0
+    // "telnet core 2003" may also be the name "core 2003"; a whole address, or one with a user, is nothing else.
+    if (named < 1 && (command.target.username || /[.:]/.test(command.target.host))) return 0
   }
   if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return EXACT
   const words = q.split(/\s+/)
@@ -123,7 +123,7 @@ export function sessionsForWords<T>(typed: string, rows: readonly T[], find: (ro
   const words = fold(typed).split(/\s+/).filter(Boolean)
   if (words.length < 2) return null
   const command = parseQuickConnect(typed)
-  if (command?.ok && !command.target.bare) return rows.filter((row) => sessionScore(typed, find(row)) >= SURE)
+  if (command?.ok && !command.target.bare) return ranked(rows.map((row) => ({ row, score: sessionScore(typed, find(row)) }))).filter((r) => r.score >= SURE).map((r) => r.row)
   // Anywhere in a name; elsewhere from the start of a word: "sh in" is not every ssh session of admin.
   const has = (f: Findable): boolean => words.every((w) => f.names.some((n) => fold(n).includes(w)) || [...f.hosts, ...f.rest].some((t) => nameScore(t, w) >= 0.7))
   const found = ranked(rows.map((row) => ({ row, f: find(row) })).filter(({ f }) => has(f)).map(({ row, f }) => ({ row, score: sessionScore(typed, f) })))

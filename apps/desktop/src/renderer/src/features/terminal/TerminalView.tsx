@@ -1000,7 +1000,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       const now = document.activeElement
       const leftOnDivider = now === before && now?.getAttribute('role') === 'separator'
       // Find too: the rest of the word, and its Escape, are its own.
-      if (focused && (leftOnDivider || !keepsFocus(now))) termRef.current?.focus()
+      if (focused && useUi.getState().activeTabId === tab.tabId && (leftOnDivider || !keepsFocus(now))) termRef.current?.focus()
     })
   }, [active, focused])
 

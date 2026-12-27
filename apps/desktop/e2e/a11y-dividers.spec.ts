@@ -169,6 +169,42 @@ test('a divider focused just as the panes come back from a zoom keeps the keyboa
   await expect.poll(() => width(panes.first())).toBeLessThan(200)
 })
 
+for (const [what, target] of [
+  ['the other pane', '[data-pane-id]:not([data-focused]) .xterm-helper-textarea'],
+  ['the sidebar search', 'input[aria-label^="Search sessions by"]']
+] as const)
+  test(`${what} focused just as the panes come back from a zoom keeps the keyboard`, async ({ hop }) => {
+    const { page } = hop
+    await hop.connect('core-sw1')
+    await page.keyboard.press(`${MOD}+D`)
+    const launcher = page.locator('[data-launcher] input')
+    await expect(launcher).toBeFocused()
+    await launcher.fill('dist-eos1')
+    await page.keyboard.press('Enter')
+    await login(page, 'dist-eos1', hop.termText)
+    const panes = page.locator('[data-terminal-area] [data-pane-id]')
+    await page.keyboard.press(`${MOD}+Enter`)
+    await expect(panes).toHaveCount(1)
+    await page.evaluate((selector) => {
+      const w = window as unknown as { moves: number }
+      w.moves = 0
+      const seen = new MutationObserver(() => {
+        const el = document.querySelector('[role=separator][aria-label="Resize panes left and right"]') && document.querySelector<HTMLElement>(selector)
+        if (!el) return
+        seen.disconnect()
+        el.focus()
+        el.dataset.wanted = ''
+        document.addEventListener('focusin', () => w.moves++)
+      })
+      seen.observe(document.body, { childList: true, subtree: true })
+    }, target)
+    await page.keyboard.press(`${MOD}+Enter`)
+    await expect(panes).toHaveCount(2)
+    await page.waitForTimeout(500)
+    await expect(page.locator('[data-wanted]')).toBeFocused()
+    expect(await page.evaluate(() => (window as unknown as { moves: number }).moves)).toBeLessThan(3)
+  })
+
 test('files panel divider: Up/Down resize, Enter collapses it', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')
