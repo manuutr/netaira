@@ -29,7 +29,9 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
     if (!loaded) void useSnippets.getState().load().catch(() => {})
   }, [loaded])
   useEffect(() => {
-    if (focused) requestAnimationFrame(() => box.current?.querySelector('input')?.focus())
+    if (!focused) return
+    const frame = requestAnimationFrame(() => box.current?.querySelector('input')?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [focused])
 
   const actions = allActions().filter(inPalette)

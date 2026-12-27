@@ -205,6 +205,36 @@ for (const [what, target] of [
     expect(await page.evaluate(() => (window as unknown as { moves: number }).moves)).toBeLessThan(3)
   })
 
+test('going back to the terminal just as a split opens keeps the keyboard there', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  // A busy machine: no frame comes for 300 ms, and the terminal is chosen again meanwhile.
+  await page.evaluate(() => {
+    const real = { ask: window.requestAnimationFrame, drop: window.cancelAnimationFrame }
+    const held = new Map<number, FrameRequestCallback>()
+    let id = 1e6
+    const seen = new MutationObserver(() => {
+      if (!document.querySelector('[data-launcher] input')) return
+      seen.disconnect()
+      setTimeout(() => {
+        document.querySelector<HTMLElement>('[data-pane-id] .xterm-helper-textarea')!.focus()
+      }, 150)
+      setTimeout(() => {
+        window.requestAnimationFrame = real.ask
+        window.cancelAnimationFrame = real.drop
+        for (const f of held.values()) f(performance.now())
+      }, 300)
+    })
+    window.requestAnimationFrame = (f) => (held.set(++id, f), id)
+    window.cancelAnimationFrame = (n) => void (held.delete(n) || real.drop.call(window, n))
+    seen.observe(document.body, { childList: true, subtree: true })
+  })
+  await page.keyboard.press(`${MOD}+D`)
+  await expect(page.locator('[data-launcher] input')).toBeVisible()
+  await page.waitForTimeout(800)
+  await expect(page.locator('[data-pane-id][data-focused] .xterm-helper-textarea')).toBeFocused()
+})
+
 test('files panel divider: Up/Down resize, Enter collapses it', async ({ hop }) => {
   const { page } = hop
   await hop.connect('core-sw1')

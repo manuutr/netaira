@@ -55,7 +55,10 @@ export function Launcher({
   const glass = useGlass() && !compact && !onDismiss
 
   useEffect(() => {
-    if (focused && !glass) requestAnimationFrame(() => input.current?.focus())
+    if (!focused || glass) return
+    // Dropped when another pane is chosen before the frame comes.
+    const frame = requestAnimationFrame(() => input.current?.focus())
+    return () => cancelAnimationFrame(frame)
   }, [focused, glass])
 
   // The first-run privacy step waits: it goes first, so its decision is on screen (review P1).
