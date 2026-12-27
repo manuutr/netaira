@@ -70,7 +70,7 @@ interface OpenTab {
   down?: boolean
 }
 
-const EDITED = 'The session was edited since. Open it again to connect to the new address.'
+const EDITED = 'The session or its jump host was edited since. Close this tab and open the session again.'
 
 const hopsOf = (spec: Pick<OpenSpec, 'jump'>): string => (spec.jump ?? []).map((j) => `${j.host}:${j.port}`).join(' ')
 

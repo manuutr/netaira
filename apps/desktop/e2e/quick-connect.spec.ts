@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import { createServer, type Server } from 'node:net'
 import { MOD, expect, showSessions, test, treeRow, waitForWorkspace } from './fixtures'
 
@@ -100,7 +101,7 @@ test('a pasted command goes to the open connection of a saved session, until the
   await expect(live).toHaveCount(0)
   // And the tab says so.
   await expect(chip).toHaveText('old address')
-  await expect(chip).toHaveAccessibleName(new RegExp(`^This tab still uses ${s.username}@127\\.0\\.0\\.1:${s.port}\\. core-sw1 is now ${s.username}@10\\.9\\.9\\.9:22`))
+  await expect(chip).toHaveAccessibleName(new RegExp(`^old address: This tab still uses ${s.username}@127\\.0\\.0\\.1:${s.port}\\. core-sw1 is now ${s.username}@10\\.9\\.9\\.9:22`))
   await page.keyboard.press(`${MOD}+K`)
   await palette.fill('ssh 10.9.9.9')
   await expect(first).toHaveText(/^Connect to /)
@@ -114,6 +115,14 @@ test('a pasted command goes to the open connection of a saved session, until the
   await expect(page.locator('[cmdk-item][data-selected=true]')).toHaveAttribute('data-value', /^host:/)
   await page.keyboard.press('Escape')
   await page.screenshot({ path: test.info().outputPath('old-address.png') })
+  // In a narrow pane it is an icon, and the strip's last button stays inside it.
+  const strip = page.locator('[data-connection-strip]').first()
+  await page.locator('[data-terminal-area]').evaluate((el) => (el.style.width = '260px'))
+  await expect(chip.locator('svg')).toBeVisible()
+  await expect(chip.getByText('old address')).toBeHidden()
+  const right = async (l: Locator) => { const b = (await l.boundingBox())!; return b.x + b.width }
+  expect(await right(strip.getByRole('button').last())).toBeLessThanOrEqual((await right(strip)) + 0.5)
+  await page.locator('[data-terminal-area]').evaluate((el) => (el.style.width = ''))
   // A click opens the session where it points now; that tab has nothing to say.
   await chip.click()
   await expect(page.locator('.xterm')).toHaveCount(2)

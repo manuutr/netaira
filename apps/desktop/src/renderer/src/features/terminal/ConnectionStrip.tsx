@@ -1,5 +1,5 @@
 import { connectionName } from '../../lib/tab-title'
-import { Clock, Columns3, Pencil, RotateCw, WrapText, X } from 'lucide-react'
+import { Clock, Columns3, History, Pencil, RotateCw, WrapText, X } from 'lucide-react'
 import { useEffect, useReducer, useRef, useState } from 'react'
 import { Roll } from '../../design/Roll'
 import { StatusDot } from '../../design/Badge'
@@ -7,7 +7,6 @@ import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
 import type { Session } from '@shared/types'
 import { notifyError, openSession, reconnectTab } from '../../lib/connect'
 import { editedSince } from '../../lib/endpoint'
-import { endpoint } from '../../lib/quickconnect'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
@@ -110,13 +109,17 @@ export function UnsavedChip() {
 
 /** The session was edited while this tab was open: it stays on the device it had. A click opens the session as it is now. */
 function EditedChip({ tab, session }: { tab: Tab; session: Session }) {
-  const old = editedSince(tab, session)
+  const sessions = useUi((s) => s.sessions)
+  const old = editedSince(tab, session, sessions)
   if (!old) return null
-  const hint = `This tab still uses ${old.address}. ${session.name} is now ${endpoint(session)}. Open it there`
+  const words = old.moved ? 'old address' : 'edited since'
+  const hint = `This tab still uses ${old.from}. ${session.name} is now ${old.to}. Open it there`
   return <Tooltip label={hint} side="bottom">
-    <button type="button" data-edited-since aria-label={hint} onClick={() => openSession(session)}
+    <button type="button" data-edited-since aria-label={`${words}: ${hint}`} onClick={() => openSession(session)}
       className="shrink-0 rounded-sm px-1 text-2xs font-medium leading-4 text-warn-ink ring-1 ring-inset ring-warn/40 transition-colors duration-[var(--dur-fast)] hover:bg-hover">
-      {old.moved ? 'old address' : 'edited since'}
+      {/* Below 420 px the words push the buttons out: an icon, same name and tooltip. */}
+      <History aria-hidden className="hidden size-3 @max-[420px]/strip:block" />
+      <span className="@max-[420px]/strip:hidden">{words}</span>
     </button>
   </Tooltip>
 }

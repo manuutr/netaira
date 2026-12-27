@@ -1,4 +1,4 @@
-import { endpointOf, viaJump } from '../src/renderer/src/lib/endpoint'
+import { editedSince, endpointOf, viaJump } from '../src/renderer/src/lib/endpoint'
 import { describe, expect, it } from 'vitest'
 import { quickMatches } from '../src/renderer/src/lib/quickconnect'
 import { nameScore } from '../src/renderer/src/lib/name-score'
@@ -159,6 +159,17 @@ describe('finding a session by name', () => {
     expect(tabScore('sw1', old, s)).toBeLessThan(sessionScore('sw1', findable(s)))
     expect(tabScore('sw1', old, s)).toBeGreaterThan(0.6)
     expect(tabScore('', old, s)).toBe(1)
+  })
+  it('says where a tab still is after an edit, and what changed', () => {
+    const jump = { ...session('bastion'), id: 'j1' }
+    const s = { ...session('sw1', '10.0.0.1'), options: {} } as ReturnType<typeof session>
+    const tab = { endpoint: endpointOf(s) }
+    const now = (o: object) => editedSince(tab, { ...s, ...o } as typeof s, [jump])
+    expect(now({ name: 'sw2', platform: 'eos' })).toBeNull()
+    expect(now({ host: '10.9.9.9' })).toEqual({ from: 'admin@10.0.0.1:22', to: 'admin@10.9.9.9:22', moved: true })
+    expect(now({ username: 'ops' })).toEqual({ from: 'admin@10.0.0.1:22', to: 'ops@10.0.0.1:22', moved: false })
+    expect(now({ options: { ssh: { jump: ['j1'] } } })).toEqual({ from: 'admin@10.0.0.1:22', to: 'admin@10.0.0.1:22 via bastion', moved: false })
+    expect(now({ protocol: 'telnet' })).toEqual({ from: 'ssh://admin@10.0.0.1:22', to: 'telnet://admin@10.0.0.1:22', moved: true })
   })
   it('an address behind jump hosts says which, and thousands of them are quick to say', () => {
     const all = Array.from({ length: 10_000 }, (_, i) => ({ ...session(`s${i}`), id: `i${i}`, options: { ssh: { jump: ['i9998', 'i9999'] } } })) as unknown as ReturnType<typeof session>[]

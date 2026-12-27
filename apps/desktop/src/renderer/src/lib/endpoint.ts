@@ -29,8 +29,14 @@ export function viaJump(s: Pick<Session, 'protocol' | 'options'>, sessions: read
  * What to say of a tab whose session was edited since it connected: where it still is, and whether that
  * is another address (host, port or protocol) or only another user or jump host. Null while they agree.
  */
-export function editedSince(tab: { endpoint?: string }, s: Session): { address: string; moved: boolean } | null {
+export function editedSince(tab: { endpoint?: string }, s: Session, sessions: readonly Named[]): { from: string; to: string; moved: boolean } | null {
   if (pointsAt(tab, s)) return null
-  const [protocol, host, port, username] = JSON.parse(tab.endpoint!) as [Session['protocol'], string, number, string]
-  return { address: endpoint({ protocol, host, port, username }), moved: protocol !== s.protocol || host !== s.host || port !== s.port }
+  const [protocol, host, port, username, jump] = JSON.parse(tab.endpoint!) as [Session['protocol'], string, number, string, string[]]
+  // The protocol only when it is what changed: the rest of the app shows addresses without it.
+  const as = (p: Session['protocol']) => (protocol === s.protocol ? '' : `${p}://`)
+  return {
+    from: as(protocol) + endpoint({ protocol, host, port, username }) + viaJump({ protocol, options: { ssh: { jump } } } as Pick<Session, 'protocol' | 'options'>, sessions),
+    to: as(s.protocol) + endpoint(s) + viaJump(s, sessions),
+    moved: protocol !== s.protocol || host !== s.host || port !== s.port
+  }
 }
