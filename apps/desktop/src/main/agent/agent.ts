@@ -100,6 +100,7 @@ export class Agent {
     const conv: Conversation = this.conversations.get(tab.tabId) ?? { messages: [] }
     conv.privacy ??= new NetworkPrivacy()
     conv.privacy.addSession(tab.session)
+    if (tab.savedHost) conv.privacy.addSession({ ...tab.session, host: tab.savedHost })
     this.conversations.set(tab.tabId, conv)
     return conv.privacy
   }
@@ -368,8 +369,10 @@ export class Agent {
     const loop = new AgentLoop(conv, {
       provider,
       system: () => {
-        const session = (this.d.term.get(tab.tabId) ?? tab).session
+        const now = this.d.term.get(tab.tabId) ?? tab
+        const session = now.session
         privacy.addSession(session)
+        if (now.savedHost) privacy.addSession({ ...session, host: now.savedHost })
         // The persona goes last, after every fixed rule (suggest and summon rules included).
         return withPersona(systemPrompt(session, { iosxeRevertTimer: !!this.d.settings.get().iosxeRevertTimer }) + (controllers && !suggest ? `\n${CONTROLLER_HINT}` : '') + (api && !suggest ? `\n${FORTIOS_API_HINT}` : '') + (panos && !suggest ? `\n${PANOS_API_HINT}` : '') + (docs && !suggest ? `\n${DOCUMENTS_HINT}` : '') + (outside && !suggest ? `\n${OUTSIDE_HINT}` : '') + (suggest ? `\n${SUGGEST_RULES}` : '') + (req.summon ? `\n${SUMMON_RULES}` : ''), this.d.settings.get(), !!this.d.locks?.().builtinPersonasOnly)
       },

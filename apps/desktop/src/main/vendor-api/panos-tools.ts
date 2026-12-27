@@ -94,7 +94,7 @@ export class PanosApiTools implements ToolSet {
   ) {}
 
   static available(tab: TermTab, store: Pick<FortiApiStore, 'info'>): boolean {
-    const i = tab.session.platform === 'panos' ? store.info(tab.session.id) : null
+    const i = !tab.moved && tab.session.platform === 'panos' ? store.info(tab.session.id) : null
     return !!(i?.pin && i.hasToken)
   }
 
@@ -120,7 +120,7 @@ export class PanosApiTools implements ToolSet {
     const { query, params, reason } = parsed.data
     if (tab.session.platform !== 'panos') return this.refuse(ctx, tab, `panos_api ${query}`, 'the session is not a Palo Alto firewall')
     // The saved token and certificate are the new address's; this tab is still on the old one.
-    if (tab.moved) return this.refuse(ctx, tab, `panos_api ${query}`, 'the session was edited since this tab connected, and the API would ask another device. Open the session again')
+    if (tab.moved) return this.refuse(ctx, tab, `panos_api ${query}`, 'the session was edited since this tab connected, and the API may ask another device. Open the session again')
     const info = this.d.store.info(tab.session.id)
     if (!info?.pin || !info.hasToken) return this.refuse(ctx, tab, `panos_api ${query}`, 'API access is not set up for this session (Edit session › PAN-OS API)')
     // A zone or tunnel the model only knows as a placeholder goes to the firewall as the real name; any other placeholder is refused.

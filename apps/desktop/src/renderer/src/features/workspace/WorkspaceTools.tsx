@@ -1,3 +1,4 @@
+import { asConnected } from '@shared/endpoint'
 import { ArrowUpRight, ChevronRight, Folder, NotebookPen, Search, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button, cn, Dialog, EmptyState, Input, Segmented, StatusDot } from '../../design'
@@ -23,7 +24,7 @@ function SessionOverview(): React.JSX.Element {
   const rows = [
     ...tabs.flatMap((tab) => {
       const session = sessions.get(tab.sessionId)
-      return session ? [{ session, tab }] : []
+      return session ? [{ session: asConnected(session, tab.endpoint), tab }] : []
     }),
     ...saved.filter((s) => !opened.has(s.id)).map((session) => ({ session, tab: null }))
   ]

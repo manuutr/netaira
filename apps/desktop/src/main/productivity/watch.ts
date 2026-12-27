@@ -72,6 +72,8 @@ export class WatchService {
   async start(req: WatchStart, owner: object): Promise<WatchInfo> {
     const tab = this.d.host.get(req.tabId)
     if (!tab) throw new Error('The tab is closed')
+    // A background connection goes where the session points now: another device's counters under this tab.
+    if (tab.moved && !req.inTab) throw new Error('The session was edited since this tab connected, so a background watch would read another device. Watch in this tab, or open the session again.')
     if ([...this.watches.values()].some((w) => w.owner === owner && w.info.tabId === req.tabId)) throw new Error('This tab already has a watch; stop it first')
     if ([...this.watches.values()].filter((w) => w.owner === owner).length >= MAX_WATCHES) throw new Error(`At most ${MAX_WATCHES} watches run at once`)
     const plan = await this.d.runner.analyze(req.tabId, [req.command], { readOnly: true })

@@ -105,7 +105,7 @@ export class FortiApiTools implements ToolSet {
 
   /** The tab's session is a FortiGate with a token and a trusted certificate. */
   static available(tab: TermTab, store: Pick<FortiApiStore, 'info'>): boolean {
-    const i = tab.session.platform === 'fortios' ? store.info(tab.session.id) : null
+    const i = !tab.moved && tab.session.platform === 'fortios' ? store.info(tab.session.id) : null
     return !!(i?.pin && i.hasToken)
   }
 
@@ -131,7 +131,7 @@ export class FortiApiTools implements ToolSet {
     const { query, params, reason } = parsed.data
     if (tab.session.platform !== 'fortios') return this.refuse(ctx, tab, `fortios_api ${query}`, 'the session is not a FortiGate')
     // The saved token and certificate are the new address's; this tab is still on the old one.
-    if (tab.moved) return this.refuse(ctx, tab, `fortios_api ${query}`, 'the session was edited since this tab connected, and the API would ask another device. Open the session again')
+    if (tab.moved) return this.refuse(ctx, tab, `fortios_api ${query}`, 'the session was edited since this tab connected, and the API may ask another device. Open the session again')
     const info = this.d.store.info(tab.session.id)
     if (!info?.pin || !info.hasToken) return this.refuse(ctx, tab, `fortios_api ${query}`, 'API access is not set up for this session (Edit session › FortiOS API)')
     if (Object.values(params).some((v) => typeof v === 'string' && this.d.privacy?.hasPlaceholder(v))) return this.refuse(ctx, tab, `fortios_api ${query}`, 'a private network placeholder cannot be used in a query; use the visible value')

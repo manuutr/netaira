@@ -23,6 +23,8 @@ export interface AgentTab {
   session: Session
   /** The session was edited to point elsewhere since: what is saved for it now (an API token) is not for this device. */
   moved?: boolean
+  /** With `moved`: the address the session has now. Kept from the model like the tab's own. */
+  savedHost?: string
 }
 export interface ExecOpts {
   timeoutMs: number
@@ -67,6 +69,8 @@ interface OpenTab {
   generation: number
   /** Where it last connected to (shared/endpoint): the session may have been edited since. */
   endpoint?: string
+  /** The device was tagged Production when it connected. */
+  production?: boolean
   /** The jump hosts it went through, by address. */
   hops?: string
   /** Failed or ended, and not trying again: nothing is left to close. */
@@ -205,7 +209,8 @@ export class SessionHostClient implements TabControl {
         if (tab && !tab.wc && (m.info.state === 'connected' || m.info.state === 'down')) this.bgWaiters.get(tab.tabId)?.(m.info)
         if (tab && m.info.state === 'connected') {
           const s = this.asOpen(tab)
-          if (s.platform === 'auto') this.onAutoConnected?.({ tabId: tab.tabId, session: s })
+          // What the old device is says nothing about the one the session points at now.
+          if (s.platform === 'auto' && !this.moved(tab)) this.onAutoConnected?.({ tabId: tab.tabId, session: s })
           this.onConnected?.({ tabId: tab.tabId, session: s })
         }
         return
@@ -440,6 +445,7 @@ export class SessionHostClient implements TabControl {
     if (this.tabs.get(tab.tabId) !== tab) throw new Error('This tab was closed.')
     tab.generation = this.generation
     tab.endpoint = endpointOf(spec.session)
+    tab.production = isProduction(spec.session)
     tab.hops = hopsOf(spec)
     const result = this.rpc<TabInfo>((id) => ({ t: 'open', id, spec }))
     // A background connection has no screen: the host keeps a bounded tail of its output.
@@ -547,7 +553,8 @@ export class SessionHostClient implements TabControl {
 
   /** The sessions behind every live connection, quick-connect ones included (crash-report scrubbing). */
   liveSessions(): Session[] {
-    return [...this.tabs.values()].map((t) => t.session)
+    // Where the session points now, and where its tab still is.
+    return [...this.tabs.values()].flatMap((t) => (this.moved(t) ? [t.session, this.asOpen(t)] : [t.session]))
   }
 
   /** Set when an update install was accepted (UpdateService.restart): new connections are refused. */
@@ -635,18 +642,20 @@ export class SessionHostClient implements TabControl {
 
   /** The session as saved now, at the address this tab is on. Whether it moved is asked of `fresh`, never of this. */
   private asOpen(t: OpenTab): Session {
-    return asConnected(this.fresh(t), t.endpoint)
+    const s = asConnected(this.fresh(t), t.endpoint)
+    // Edited to another device without the tag: this tab is still on the Production one, and stays read-only.
+    return t.production && this.moved(t) ? { ...s, options: { ...s.options, environment: 'production' } } : s
   }
 
   get(tabId: string): AgentTab | undefined {
     const t = this.tabs.get(tabId)
-    return t && { tabId: t.tabId, session: this.asOpen(t), ...(this.moved(t) ? { moved: true } : {}) }
+    return t && { tabId: t.tabId, session: this.asOpen(t), ...(this.moved(t) ? { moved: true, savedHost: this.fresh(t).host } : {}) }
   }
 
-  /** The platform as stored now: a change made during an agent run applies to its next command. */
+  /** The session as stored now, for the device the tab is on: a change made during an agent run applies to its next command. */
   private sessionNow(tab: AgentTab): Session {
     const t = this.tabs.get(tab.tabId)
-    return t ? this.fresh(t) : tab.session
+    return t ? this.asOpen(t) : tab.session
   }
 
   private platformOf(tab: AgentTab): Session['platform'] {

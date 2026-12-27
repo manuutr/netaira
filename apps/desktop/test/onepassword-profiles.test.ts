@@ -1,3 +1,4 @@
+import { isProduction } from '../src/shared/environment'
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -160,6 +161,18 @@ describe.skipIf(process.platform === 'win32')('connecting with a 1Password profi
     expect(auditBase(got)).toMatchObject({ host: old.host, sessionName: 'renamed' })
     expect(c.get('same')).toMatchObject({ session: { host: '10.9.9.9' } })
     expect(c.get('same')!.moved).toBeUndefined()
+    expect(got.savedHost).toBe('10.9.9.9')
+    // Crash reports lose both addresses.
+    expect(c.liveSessions().map((s) => s.host)).toEqual(expect.arrayContaining([old.host, '10.9.9.9']))
+    // It was a Production device: read-only still, though the session's new device is not one.
+    tabs.set('prod', { ...tab, tabId: 'prod', production: true })
+    expect(isProduction(c.get('prod')!.session)).toBe(true)
+    expect(isProduction(got.session)).toBe(false)
+    expect(await c.exec(c.get('prod')!, 'configure terminal', 'config', { timeoutMs: 1, capBytes: 1 })).toMatchObject({ status: 'error', error: expect.stringContaining('tagged Production') })
+    // The tag taken off, the address unchanged: the owner's own choice, at once.
+    tabs.set('untagged', { ...tab, tabId: 'untagged', endpoint: endpointOf(now as never), production: true })
+    expect(isProduction(c.get('untagged')!.session)).toBe(false)
+    for (const id of ['prod', 'untagged']) tabs.delete(id)
     // Asked first or not, it still counts as moved: no run, backup or MCP client takes it for the session.
     expect(c.tabsOf((now as never as { id: string }).id).map((t) => t.tabId)).toEqual(['same'])
     expect(c.windowTabs().map((t) => t.tabId)).toEqual(['same'])
