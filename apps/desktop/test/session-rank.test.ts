@@ -127,6 +127,14 @@ describe('finding a session by name', () => {
     }
     expect(sessionScore('ssh admin@10.9.9.9', findable(session('edge', '10.9.9.90')))).toBe(0)
   })
+  it('a name that reads like a command is still found', () => {
+    const core = findable({ ...session('core 2003', '10.1.1.1'), protocol: 'telnet', port: 23 } as ReturnType<typeof session>)
+    expect(sessionScore('telnet core 2003', core)).toBeGreaterThanOrEqual(0.95)
+    expect(sessionsForWords('telnet core 2003', [core, findable(session('core', '10.1.1.2'))], (x) => x)).toEqual([core])
+    const odd = findable({ ...session('ssh 10.0.0.7', '10.0.0.7'), port: 2222 } as ReturnType<typeof session>)
+    expect(sessionScore('ssh 10.0.0.7', odd)).toBe(1)
+    expect(sessionsForWords('ssh 10.0.0.7', [odd], (x) => x)).toEqual([odd])
+  })
   it('accents do not matter, and the name typed with them stays first', () => {
     const f = (name: string, tags: string[] = []) => findable({ ...session(name), tags } as ReturnType<typeof session>)
     expect(sessionScore('mexico sw1', f('México sw1'))).toBeGreaterThan(0.97)

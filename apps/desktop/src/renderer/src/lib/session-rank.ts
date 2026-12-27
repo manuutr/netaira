@@ -86,13 +86,15 @@ function hostScore(host: string, q: string): number {
 export function sessionScore(typed: string, f: Findable, verb = ''): number {
   const q = typed.trim().toLowerCase()
   if (!q) return 1
+  const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
   // A pasted "ssh admin@10.0.0.1" is that address, port and protocol or none: never the Telnet console on it.
   const command = /\s/.test(q) ? parseQuickConnect(typed) : null
   if (command?.ok && !command.target.bare) {
     const at = endpoint(command.target).toLowerCase()
-    return f.rest.includes(command.target.protocol) && f.hosts.some((h) => h.toLowerCase() === at) ? EXACT : 0
+    if (named < 1 && f.rest.includes(command.target.protocol) && f.hosts.some((h) => h.toLowerCase() === at)) return EXACT
+    // "telnet core 2003" may also be the name "core 2003"; a whole address is nothing else.
+    if (named < 1 && /[.:]/.test(command.target.host)) return 0
   }
-  const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
   if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return EXACT
   const words = q.split(/\s+/)
   if (words.length > 1 && words.some((w) => FULL_ADDRESS.test(w) && ![...f.names, ...f.hosts, ...f.rest].some((t) => whole(w, t)))) return 0
@@ -121,7 +123,7 @@ export function sessionsForWords<T>(typed: string, rows: readonly T[], find: (ro
   const words = fold(typed).split(/\s+/).filter(Boolean)
   if (words.length < 2) return null
   const command = parseQuickConnect(typed)
-  if (command?.ok && !command.target.bare) return rows.filter((row) => sessionScore(typed, find(row)) >= EXACT)
+  if (command?.ok && !command.target.bare) return rows.filter((row) => sessionScore(typed, find(row)) >= SURE)
   // Anywhere in a name; elsewhere from the start of a word: "sh in" is not every ssh session of admin.
   const has = (f: Findable): boolean => words.every((w) => f.names.some((n) => fold(n).includes(w)) || [...f.hosts, ...f.rest].some((t) => nameScore(t, w) >= 0.7))
   const found = ranked(rows.map((row) => ({ row, f: find(row) })).filter(({ f }) => has(f)).map(({ row, f }) => ({ row, score: sessionScore(typed, f) })))
