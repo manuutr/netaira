@@ -10,10 +10,13 @@ test('a command has the same name in the menu bar, the tab menu and the palette'
     const item = role === 'menuitem' ? page.getByRole('menuitem', { name: re }).or(page.getByRole('menuitemcheckbox', { name: re })) : page.getByRole('option', { name: re })
     await expect(item.first(), `${role} ${name}`).toBeVisible()
   }
-  await page.getByRole('menuitem', { name: 'Session', exact: true }).first().click()
-  for (const n of names) await has('menuitem', n)
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('menu')).toHaveCount(0)
+  // macOS has the native menu bar.
+  if (process.platform !== 'darwin') {
+    await page.getByRole('menuitem', { name: 'Session', exact: true }).first().click()
+    for (const n of names) await has('menuitem', n)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  }
   await page.getByRole('tab').first().click({ button: 'right' })
   for (const n of names) await has('menuitem', n)
   await page.keyboard.press('Escape')
