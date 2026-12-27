@@ -311,7 +311,7 @@ export function StatusBar(): React.JSX.Element {
       )}
       {settings && !ro.readOnly && productionTab(tab, session) && (
         // The focused session is tagged Production: Aira only reads here, whatever the global switch says.
-        <Tooltip label={isProduction(session) ? 'This session is tagged Production: Aira only reads here. Change it under Edit session › Environment.' : 'This tab is still on the device that was tagged Production: Aira only reads here.'} side="top">
+        <Tooltip label={isProduction(session) ? 'This session is tagged Production: Aira only reads here. Change it under Edit session › Environment.' : 'This tab is still on the device that was tagged Production: Aira only reads here. Open the session again to use it as it is now.'} side="top">
           <span data-testid="env-status" className={cn(item, 'font-medium text-danger')}>
             <Lock aria-hidden className="size-3" />
             Production

@@ -18,7 +18,7 @@ import { openForwards } from '../forwards/ForwardsDialog'
 import { MODEM_ENTRIES, startModem } from '../files/modem'
 import { backupTab } from '../backups/actions'
 import { openBackups } from '../backups/store'
-import { pointsAt } from '../../lib/endpoint'
+import { editedSince } from '../../lib/endpoint'
 import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
 import { airaMarkWins, GLYPH_LABEL, StatusGlyph, UNSAVED_LABEL, UnsavedMark, useWorkspaceSummary } from './StatusGlyph'
@@ -58,6 +58,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   const session = useUi((x) => sessionById(x, focused?.sessionId))
   const quick = useUi((x) => (focused ? x.quick.some((q) => q.id === focused.sessionId) : false))
   const windowSet = useChangeWindow((x) => (focused ? !!x.byTab[focused.tabId] : false))
+  const edited = focused && session ? editedSince(focused, session, []) : null
   const accent = session?.color ? COLOR_CLASS[session.color] : undefined
   const paneCount = panes(ws.root).length
   const unsaved = tabs.some((t) => t.unsaved && t.state === 'connected')
@@ -234,7 +235,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
               <ContextItem label="Send to many devices…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
               {!quick && (
                 <>
-                  <ContextItem label={session && !pointsAt(focused, session) ? 'Back up config at the new address' : 'Back up config'} onSelect={() => backupTab(focused.tabId)} />
+                  <ContextItem label={!edited ? 'Back up config' : edited.moved ? 'Back up config at the new address' : 'Back up config with the edited settings'} onSelect={() => backupTab(focused.tabId)} />
                   <ContextItem label="Config backups…" onSelect={() => openBackups(focused.sessionId)} />
                 </>
               )}

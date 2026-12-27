@@ -1,3 +1,4 @@
+import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { expect, MOD, showSessions, test } from './fixtures'
 
 /**
@@ -62,6 +63,11 @@ test('a session tagged Production: marked in the tree, and Aira only reads there
 })
 
 test('a tab still on the Production device after an edit says so, and Back up config names the new address', async ({ hop }) => {
+  // The new address accepts and never answers, so the backup is still going when it is looked at.
+  const held: Socket[] = []
+  const silent = createServer((s) => void held.push(s.on('error', () => undefined)))
+  await new Promise<void>((r) => silent.listen(0, '127.0.0.1', r))
+  const port = String((silent.address() as AddressInfo).port)
   const { page } = hop
   const edit = async (change: (form: import('@playwright/test').Locator) => Promise<void>): Promise<void> => {
     await showSessions(page)
@@ -86,11 +92,13 @@ test('a tab still on the Production device after an edit says so, and Back up co
   // Another device now, without the tag: this tab is still on the Production one.
   await edit(async (form) => {
     await environment(form, /None|No environment|Not set/)
-    await form.getByLabel('Host', { exact: true }).fill('10.9.9.9')
+    await form.getByLabel('Port', { exact: true }).fill(port)
   })
   await expect(page.locator('[data-edited-since]')).toBeVisible()
   await expect(badge).toHaveText('Production')
   await page.getByRole('tab', { name: /core-sw1/ }).first().click({ button: 'right' })
   await page.getByRole('menuitem', { name: 'Back up config at the new address' }).click()
-  await expect(page.getByText(/Backing up the running config at .*10\.9\.9\.9/)).toBeVisible()
+  await expect(page.getByText(new RegExp(`Backing up the running config at .*:${port}`))).toBeVisible()
+  for (const s of held) s.destroy()
+  silent.close()
 })
