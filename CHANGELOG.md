@@ -16,7 +16,7 @@
 
 **Nothing approved, saved or lost by accident**
 
-- Closing a dialog such as Settings with Esc no longer puts the keyboard on the Approve button of a waiting change. Typing a space there approved it.
+- Closing a dialog such as Settings, or leaving the menu bar, no longer puts the keyboard back on the card of a change waiting for approval. A space typed there could approve it, and Enter could run a disruptive command.
 - Device notes are never saved over another session's: switching tabs right after typing could do that. What was typed is saved on the way out, and kept if saving fails.
 - With two windows open, each shows what the other changed, and notes typed in the device panel of both are never replaced without asking.
 - Folder sync sends notes edited in the device panel at once; they waited for the next other change.

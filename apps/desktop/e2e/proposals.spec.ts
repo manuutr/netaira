@@ -278,6 +278,17 @@ test('proposal: typing after a list or dialog closes never approves, also when A
     await expect(approve, `${open} ${wait}`).not.toBeFocused()
     await expect(dialog).toHaveCount(0)
   }
+  // The menu bar (Windows, Linux), by Esc and by a second Alt; and a menu opened from it.
+  if (process.platform !== 'darwin')
+    for (const keys of [['Alt', 'Escape'], ['Alt', 'Alt'], ['Alt', 'Enter', 'Escape', 'Escape']]) {
+      await approve.focus()
+      for (const k of keys) await page.keyboard.press(k)
+      await page.waitForTimeout(300)
+      await page.keyboard.type(' x')
+      await page.waitForTimeout(300)
+      await expect(approve, keys.join()).toBeVisible()
+      await expect(approve, keys.join()).not.toBeFocused()
+    }
   expect((await audit(page)).filter((r) => r.kind === 'config')).toHaveLength(0)
   expect(await hop.termText()).not.toMatch(/E2E-NOT-TYPED/)
 })

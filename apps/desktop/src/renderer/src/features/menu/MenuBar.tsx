@@ -3,6 +3,7 @@ import { Menubar as MB } from 'radix-ui'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { mnemonicOf } from '@shared/menu'
 import { cn } from '../../design'
+import { inApproval } from '../../design/Dialog'
 import { MenuCheck, MenuChevron, MenuShortcut, MenuText, menuContent, menuItem, menuSeparator, menuSurface } from '../../design/Menu'
 import { runAction, useActionsVersion } from '../../lib/actions'
 import { modalOpen } from '../../lib/keys'
@@ -69,7 +70,7 @@ export function MenuBar({ compact }: { compact: boolean }): React.JSX.Element {
       }, 0)
       return
     }
-    if (el?.isConnected && el !== document.body && !root.current?.contains(el)) el.focus({ preventScroll: true })
+    if (el?.isConnected && el !== document.body && !root.current?.contains(el) && !inApproval(el)) el.focus({ preventScroll: true })
     else {
       const id = useUi.getState().activeTabId
       const t = id ? terminals.get(id) : undefined
