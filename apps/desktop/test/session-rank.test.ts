@@ -99,6 +99,37 @@ describe('finding a session by name', () => {
     expect(list('lima sw1', ['quito', 'Lima sw10', 'sw12 Lima'])).toHaveLength(2)
     expect(list('sw1 Lima', ['sw1 Lima', 'sw10 Lima'])).toEqual(['sw1 Lima'])
     expect(list('lima zz', ['Lima sw10'])).toEqual([])
+    expect(list('sh in', ['quito'])).toEqual([])
+  })
+  it('a whole address beside other words is that address or nothing, pasted as a command too', () => {
+    const f = findable(session('edge', '10.9.9.90'))
+    for (const q of ['10.9.9.9 22', 'edge 10.9.9.9', 'edge admin@10.9.9.9']) {
+      expect(sessionScore(q, f), q).toBe(0)
+      expect(sessionsForWords(q, [f], (x) => x), q).toEqual([])
+    }
+    for (const q of ['ssh admin@10.9.9.9', 'ssh 10.9.9.9', 'ssh -p 22 admin@10.9.9.9']) {
+      expect(sessionScore(q, f), q).toBeLessThan(NAMED)
+      expect(sessionsForWords(q, [f], (x) => x), q).toEqual([])
+    }
+    for (const q of ['ssh admin@10.9.9.90', 'ssh 10.9.9.90', 'ssh -p 22 admin@10.9.9.90']) {
+      expect(sessionScore(q, f), q).toBe(0.97)
+      expect(sessionsForWords(q, [f], (x) => x), q).toEqual([f])
+    }
+    expect(sessionScore('edge 10.9.9.90', f)).toBeGreaterThan(0)
+  })
+  it('accents do not matter, and the name typed with them stays first', () => {
+    const f = (name: string, tags: string[] = []) => findable({ ...session(name), tags } as ReturnType<typeof session>)
+    expect(sessionScore('mexico sw1', f('México sw1'))).toBeGreaterThan(0.97)
+    expect(sessionScore('méxico sw1', f('Mexico sw1'))).toBeGreaterThan(0.97)
+    expect(sessionScore('méxico sw1', f('México sw1'))).toBe(1)
+    expect(sessionScore('sw1 mexico', f('México sw1'))).toBeGreaterThan(sessionScore('sw1 mexico', f('México sw10')))
+    expect(sessionScore('concepcion sw1', f('Concepción sw1'))).toBeGreaterThan(sessionScore('concepcion sw1', f('sw1', ['concepcion'])))
+  })
+  it('words found only in tags or a folder never go before a name', () => {
+    const f = (name: string, tags: string[] = []) => findable({ ...session(name), tags } as ReturnType<typeof session>)
+    const edge = f('edge-1', ['lima', 'core']), core = f('Lima core1')
+    expect(sessionScore('lima core', core)).toBeGreaterThan(sessionScore('lima core', edge))
+    expect(sessionsForWords('lima core', [edge, core], (x) => x)).toEqual([core, edge])
   })
   it('a renamed tab is found by its session name too', () => {
     expect(sessionScore('stack-1', findable(session('stack-1'), 'uplink work'))).toBe(1)

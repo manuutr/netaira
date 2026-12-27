@@ -7,7 +7,7 @@ import { EXACT, findable, MAX_ROWS, ranked, sessionScore } from '../../lib/sessi
 import type { Session } from '@shared/types'
 import { Button, cn, EmptyState, Loading, commandGroup, commandRow, Kbd } from '../../design'
 import { createQuickSession, folderPath } from '../../lib/connect'
-import { endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { asAddress, endpoint, parseQuickConnect } from '../../lib/quickconnect'
 import { describeTarget } from '../palette/QuickConnect'
 import { useUi } from '../../store'
 import { openImport } from '../import/store'
@@ -123,7 +123,7 @@ export function Launcher({
         }
         className={commandRow}
       >
-        {quick ? <><Plus /><span className="truncate">Add host {q.trim()}…</span></> : <ConnectionAction kind="new" />}
+        {quick ? <><Plus /><span className="truncate">Add host {asAddress(q.trim())}…</span></> : <ConnectionAction kind="new" />}
       </Command.Item>
       {!q && (
         <>

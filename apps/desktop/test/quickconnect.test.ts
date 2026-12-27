@@ -82,6 +82,20 @@ describe('parseQuickConnect', () => {
     expect(err('ssh://10.0.0.1?platform=vyos')).toMatch(/Unknown platform/)
   })
 
+  it('reads a pasted ssh or telnet command, and nothing it would have to drop', () => {
+    const at = (s: string) => { const p = parseQuickConnect(s); return p?.ok ? [p.target.label, p.target.bare] : p }
+    expect(at('ssh admin@10.9.9.9')).toEqual(['admin@10.9.9.9', false])
+    expect(at('SSH  -p 2222 admin@10.9.9.9 ')).toEqual(['admin@10.9.9.9:2222', false])
+    expect(at('ssh admin@10.9.9.9 -p2222')).toEqual(['admin@10.9.9.9:2222', false])
+    expect(at('ssh -l corp\\\\admin core.lima.example.net')).toEqual(['corp\\\\admin@core.lima.example.net', false])
+    expect(at('ssh 2001:db8::1')).toEqual(['[2001:db8::1]', false])
+    expect(at('telnet 10.9.9.9 2003')).toEqual(['telnet://10.9.9.9:2003', false])
+    // Could be a search.
+    expect(at('ssh lima')).toEqual(['lima', true])
+    expect(at('telnet lima 23')).toEqual(['telnet://lima', true])
+    for (const s of ['ssh -J jump admin@10.9.9.9', 'ssh -i key admin@10.9.9.9', 'ssh admin@10.9.9.9 show version', 'ssh -p', 'telnet a b c', 'show ssh 10.9.9.9']) expect(parseQuickConnect(s), s).toBeNull()
+    expect(parseQuickConnect('ssh admin:secret@10.9.9.9')).toMatchObject({ ok: false })
+  })
   it('is not a target: empty, spaces, junk without a hint', () => {
     expect(parseQuickConnect('')).toBeNull()
     expect(parseQuickConnect('   ')).toBeNull()

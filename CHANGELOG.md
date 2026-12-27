@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Search finds words in any order: `lima 10.30` finds the folder "10.30 Lima". A device with every word you typed goes before one that only begins with them: with "sw10 Lima" open, `lima sw1` selected it, and "sw1 Lima" was not found.
+- A pasted `ssh -p 2222 admin@10.0.0.1` or `telnet 10.0.0.5 2003` connects to that address, in the palette, an empty pane and Quick connect.
+- Search ignores accents: `mexico` finds "México".
 - Screen readers hear how many results the palette, Go to session and an empty pane found.
 - After **Allow changes** on a waiting change, the keyboard stays on that change's card. It was lost, and Tab started again from the top of the window.
 - Zoomed in to 200 %, or in a very short window, every dialog keeps its buttons on screen (**Plan a change**, **Set a change window** and **Check these devices** ran past the bottom), Aira's setup scrolls to **Connect**, and the Meet Aira card no longer covers the session list. Settings pages no longer scroll sideways.

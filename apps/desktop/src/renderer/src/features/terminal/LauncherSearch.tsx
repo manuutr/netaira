@@ -5,7 +5,7 @@ import { EmptyState } from '../../design'
 import { GlassSearch, type GlassSearchItem, type GlassSearchLayer } from '../../components/liquid-glass/glass-search'
 import { allActions, inPalette, runAction, titleOf, useActionsVersion } from '../../lib/actions'
 import { createQuickSession, folderPath } from '../../lib/connect'
-import { endpoint, parseQuickConnect } from '../../lib/quickconnect'
+import { asAddress, endpoint, parseQuickConnect } from '../../lib/quickconnect'
 import { findable, sessionsForWords } from '../../lib/session-rank'
 import { describeTarget } from '../palette/QuickConnect'
 import { useSnippets } from '../snippets/store'
@@ -58,7 +58,8 @@ export function LauncherSearch({ onPick, focused, onQuery }: { onPick: (s: Sessi
           if (!parsed?.ok || parsed.target.bare) return []
           return [
             { value: 'quick', label: `Connect to ${describeTarget(parsed.target)}` },
-            { value: 'add', label: `Add host ${q.trim()}…` }
+            // The address, not the command around it: the glass would rank the row that repeats what was typed above Connect.
+            { value: 'add', label: `Add host ${asAddress(q.trim())}…` }
           ]
         }
       },

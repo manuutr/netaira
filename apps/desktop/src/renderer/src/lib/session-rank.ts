@@ -1,7 +1,7 @@
 import { defaultFilter } from 'cmdk'
 import type { Session } from '@shared/types'
-import { endpoint } from './quickconnect'
-import { nameScore } from './name-score'
+import { asAddress, endpoint } from './quickconnect'
+import { fold, nameScore } from './name-score'
 
 /** A name match, exact or partial, scores at least this; an exact address too. Below it a match is loose. */
 export const NAMED = 0.6
@@ -27,19 +27,28 @@ export const findable = (s: Session | undefined, title?: string): Findable => ({
   rest: s ? [s.platform, s.protocol, ...(s.tags ?? [])] : []
 })
 
+/** Every word typed is a whole word, one at least in the name: at least this. */
+const SURE = 0.95
+
+/** A whole IPv4 address, or user@host, with or without its port. Beside other words it is that address or none. */
+const FULL_ADDRESS = /^(?:\S+@\S+|\d+(?:\.\d+){3}(?::\d+)?)$/
+
 /** `w` stands in `text` as a whole word (nameScore's own edges): "sw1" in "sw1-lima", not in "sw10". */
 const whole = (w: string, text: string): boolean => nameScore(text, w) >= 0.9
 
 /**
  * Several words, each of them whole somewhere, in any order: below the exact name, above every part
- * of one, so "lima sw1" is "sw1 Lima" and never "lima-sw10". 0 when a word is missing or only begins one.
+ * of one, so "lima sw1" is "sw1 Lima" and never "lima-sw10". With none of them in the name (all in tags,
+ * a folder, the address) below any name: "lima core" is "Lima core1" before edge-1 tagged both. 0 when a
+ * word is missing or only begins one.
  */
 export function wordsScore(typed: string, names: readonly string[], rest: readonly string[] = []): number {
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length < 2 || !words.every((w) => [...names, ...rest].some((t) => whole(w, t)))) return 0
   // Among those, the closer names: "connect sw1" is sw1 before core-sw1.
   const all = [...names, ...rest]
-  return 0.95 + (0.01 * words.reduce((sum, w) => sum + Math.max(...all.map((t) => nameScore(t, w))), 0)) / words.length
+  const named = words.some((w) => names.some((n) => whole(w, n)))
+  return (named ? SURE : NAMED - 0.02) + (0.01 * words.reduce((sum, w) => sum + Math.max(...all.map((t) => nameScore(t, w))), 0)) / words.length
 }
 
 /** What words in another order score: below every match in the order typed. */
@@ -47,7 +56,7 @@ const ANY_ORDER = 0.01
 
 /** cmdk's own loose match, letters in order, anywhere; or every word as written, in any order ("lima 10.30" for "10.30 Lima"). */
 export const loose = (text: string, typed: string, rest: readonly string[] = []): number => {
-  const inOrder = defaultFilter?.(text, typed, [...rest]) ?? 0
+  const inOrder = defaultFilter?.(fold(text), fold(typed), rest.map(fold)) ?? 0
   if (inOrder) return inOrder
   const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length < 2) return 0
@@ -75,11 +84,13 @@ function hostScore(host: string, q: string): number {
  * typed as a whole word (wordsScore), a partial name (nameScore), then a loose match on everything. Used by every list Enter opens a device from.
  */
 export function sessionScore(typed: string, f: Findable, verb = ''): number {
-  const q = typed.trim().toLowerCase()
+  // A pasted "ssh admin@10.0.0.1" is that address.
+  const q = asAddress(typed.trim()).toLowerCase()
   if (!q) return 1
   const named = Math.max(0, ...f.names.map((n) => nameScore(n, q)))
   if (named < 1 && f.hosts.some((h) => h.toLowerCase() === q)) return EXACT
   const words = q.split(/\s+/)
+  if (words.length > 1 && words.some((w) => FULL_ADDRESS.test(w) && ![...f.names, ...f.hosts, ...f.rest].some((t) => whole(w, t)))) return 0
   // Part of an address, or a bare number (every address ends in ":22"), is not a word: it counts by where it is in the host (below).
   const plain = words.filter((w) => !(ADDRESS.test(w) || /^\d+$/.test(w)) || [...f.names, ...f.rest].some((t) => whole(w, t)))
   const every = named < 1 && plain.length === words.length ? wordsScore(q, f.names, [verb, ...f.rest, ...f.hosts]) : 0
@@ -98,17 +109,18 @@ export function sessionScore(typed: string, f: Findable, verb = ''): number {
 /**
  * The sessions for several words in any order, for a list with its own ranking (the glass field), best
  * first. When some have every word whole ("sw1 Lima" for "lima sw1") only those are listed: that list
- * would put "Lima sw10", which only begins with them, above. Null for a single word: the list's own rule.
+ * would put "Lima sw10", which only begins with them, above. A pasted "ssh admin@10.0.0.1" lists the saved
+ * session of that address only. Null for a single word: the list's own rule.
  */
 export function sessionsForWords<T>(typed: string, rows: readonly T[], find: (row: T) => Findable): T[] | null {
-  const words = typed.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = fold(typed).split(/\s+/).filter(Boolean)
   if (words.length < 2) return null
-  const has = (f: Findable): boolean => {
-    const all = [...f.names, ...f.hosts, ...f.rest].join('\n').toLowerCase()
-    return words.every((w) => all.includes(w))
-  }
+  const address = asAddress(typed)
+  if (address !== typed) return rows.filter((row) => sessionScore(address, find(row)) >= EXACT)
+  // Anywhere in a name; elsewhere from the start of a word: "sh in" is not every ssh session of admin.
+  const has = (f: Findable): boolean => words.every((w) => f.names.some((n) => fold(n).includes(w)) || [...f.hosts, ...f.rest].some((t) => nameScore(t, w) >= 0.7))
   const found = ranked(rows.map((row) => ({ row, f: find(row) })).filter(({ f }) => has(f)).map(({ row, f }) => ({ row, score: sessionScore(typed, f) })))
-  const sure = found.filter((r) => r.score >= 0.95)
+  const sure = found.filter((r) => r.score >= SURE)
   return (sure.length ? sure : found).map((r) => r.row)
 }
 

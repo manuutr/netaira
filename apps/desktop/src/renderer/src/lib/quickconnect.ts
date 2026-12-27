@@ -12,6 +12,7 @@ import { nameScore } from './name-score'
  *   serial:///dev/ttyUSB0?baud=115200   serial://COM3   serial:COM3
  *   [2001:db8::1]:22  admin@[fe80::1]  2001:db8::1
  *   core-sw1                   bare host: ssh on 22
+ *   ssh -p 2222 admin@10.0.0.1   telnet 10.0.0.5 2003   a command, as pasted from a terminal or a runbook
  *
  * `?platform=eos` picks the CLI platform (default IOS-XE, the most common and what the guard
  * treats most conservatively among Cisco dialects). Serial also takes baud, databits, parity,
@@ -121,9 +122,60 @@ function parseSerial(rest: string, q: Map<string, string>): QuickParse {
   }
 }
 
+interface Command { protocol: 'ssh' | 'telnet'; user: string; host: string; port: string }
+
+/**
+ * `ssh [-p port] [-l user] [user@]host` or `telnet host [port]`. Null for anything else: an option we
+ * do not know (a jump host, a key) or a command to run there is never dropped in silence.
+ */
+function readCommand(text: string): Command | null {
+  const [name, ...args] = text.trim().split(/\s+/)
+  const protocol = name?.toLowerCase()
+  if ((protocol !== 'ssh' && protocol !== 'telnet') || !args.length) return null
+  let port = ''
+  let user = ''
+  const plain: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]!
+    const option = protocol === 'ssh' ? /^-([pl])(.*)$/.exec(a) : null
+    if (option) {
+      const value = option[2] || args[++i]
+      if (!value) return null
+      if (option[1] === 'p') port = value
+      else user = value
+    } else if (a.startsWith('-')) return null
+    else plain.push(a)
+  }
+  let host = plain.shift()
+  if (protocol === 'telnet') port = plain.shift() ?? ''
+  if (!host || plain.length || /[/?#[\]]/.test(host) || (port && !/^\d+$/.test(port))) return null
+  const at = host.lastIndexOf('@')
+  if (at >= 0) {
+    user = host.slice(0, at)
+    host = host.slice(at + 1)
+  }
+  if (host.includes(':') && !isIpv6(host)) return null
+  return { protocol, user, host, port }
+}
+
+/** What was typed, or the address in an `ssh` or `telnet` command: "admin@10.0.0.1" for "ssh admin@10.0.0.1". */
+export function asAddress(text: string): string {
+  const c = readCommand(text)
+  const p = c && parseQuickConnect(text)
+  if (!c || !p?.ok || p.target.bare) return text
+  return `${c.user ? `${c.user}@` : ''}${c.port && isIpv6(c.host) ? `[${c.host}]` : c.host}${c.port ? `:${c.port}` : ''}`
+}
+
 /** Parse quick-connect input. `null`: not a connection target at all (e.g. a search with spaces). */
 export function parseQuickConnect(input: string): QuickParse | null {
   const text = input.trim()
+  const command = readCommand(text)
+  if (command) {
+    const { protocol, user, host, port } = command
+    const p = parseQuickConnect(`${protocol}://${user ? `${encodeURIComponent(user)}@` : ''}${isIpv6(host) ? `[${host}]` : host}${port ? `:${port}` : ''}`)
+    // "ssh lima" could just as well be a search.
+    return p?.ok ? { ok: true, target: { ...p.target, bare: !user && !/[.:]/.test(host) } } : p
+  }
   if (!text || /\s/.test(text)) return null
 
   let protocol: Protocol = 'ssh'
