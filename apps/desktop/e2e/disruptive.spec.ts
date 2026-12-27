@@ -81,6 +81,32 @@ test('disruptive: Enter after a list or dialog closes never runs it, with the ho
   expect(await hop.termText()).not.toMatch(/clear ip bgp/)
 })
 
+test('disruptive: Edit, Paste goes into the hostname field, also when the clipboard answers late', async ({ hop }) => {
+  test.skip(process.platform === 'darwin', 'macOS has its own menu bar')
+  const { page } = hop
+  hop.llm.ollama.script.push({ tools: [{ name: 'run_show_command', arguments: { command: 'clear ip bgp *', reason: 'reset the BGP sessions' } }] }, { text: 'Not run.' })
+  const composer = await connectModel(hop, false)
+  await composer.fill('reset bgp')
+  await composer.press('Enter')
+  const confirm = page.locator('[data-proposal="disruptive"]').getByRole('textbox', { name: 'Type core-sw1 to confirm' })
+  await expect(confirm).toBeVisible()
+  for (const ms of [0, 250]) {
+    await page.evaluate((late) => {
+      const c = (window as unknown as { __netairaTest: { clipboard: { set(t: string): void; slow(ms: number): void } } }).__netairaTest.clipboard
+      c.set('pasted-name')
+      c.slow(late)
+    }, ms)
+    await expect(page.locator('[data-menu-content]')).toHaveCount(0)
+    await confirm.fill('')
+    await confirm.focus()
+    await page.getByRole('menubar').getByRole('menuitem', { name: 'Edit', exact: true }).click()
+    await expect(page.locator('[data-menu-content]')).toBeVisible()
+    await page.locator('[data-menu-content] [data-command="edit.paste"]').click()
+    await expect(confirm, `${ms} ms`).toHaveValue('pasted-name')
+    expect(await hop.termText()).not.toMatch(/pasted-name/)
+  }
+})
+
 test('disruptive: read-only mode refuses it without a card', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push({ tools: [{ name: 'run_show_command', arguments: { command: 'clear ip bgp *', reason: 'reset' } }] }, { text: 'Refused, as expected.' })
