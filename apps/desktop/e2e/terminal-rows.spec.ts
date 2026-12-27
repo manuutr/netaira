@@ -9,10 +9,16 @@ test('the last row, with the prompt, is whole at every window height', async ({ 
     await sizeWindow(app, page, 1200, h)
     await page.waitForTimeout(250)
     // Room below the last row: the padding (6 px), and never enough for one more row.
-    const below = await page.evaluate(() => {
+    const read = () => page.evaluate(() => {
       const host = document.querySelector<HTMLElement>('.terminal-grid')!
       return host.getBoundingClientRect().bottom - host.querySelector('.xterm-screen')!.getBoundingClientRect().bottom
     })
+    // A busy machine fits late; a fit that never comes is a fault.
+    let below = await read()
+    for (let i = 0; i < 20 && (below < 5.5 || below > 27); i++) {
+      await page.waitForTimeout(250)
+      below = await read()
+    }
     if (below < 5.5 || below > 27) cut.push(`${h}: ${below.toFixed(1)} px below the last row`)
   }
   expect(cut).toEqual([])

@@ -43,7 +43,11 @@ export function attachTerminal(tabId: string, slot: HTMLElement): () => void {
   // Moving a node blurs whatever was focused inside it: give focus back to the terminal.
   if (hadFocus || document.activeElement === document.body) {
     const tab = useUi.getState().activeTabId
-    if (tab === tabId) requestAnimationFrame(() => terminals.get(tabId)?.focus())
+    if (tab === tabId)
+      requestAnimationFrame(() => {
+        // Find opened before the frame came keeps the keyboard.
+        if (!document.activeElement?.matches('[data-find-field]')) terminals.get(tabId)?.focus()
+      })
   }
   return () => {
     if (el.parentElement === slot) park?.appendChild(el)

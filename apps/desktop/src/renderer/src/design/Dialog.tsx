@@ -140,9 +140,10 @@ export function Dialog({
   // Radix layer. Its Escape closes only the list: the dialog stays, and since the list ignores a key
   // already handled, its button is pressed again to close it, which also gives it focus back.
   const escape = useEarlyEscape(open, () => onOpenChange(false), (e) => {
-    if (e.target instanceof Element && e.target.closest('[data-glass-popup]')) {
+    // On a busy machine the list shows before the focus is in it: the key then comes from its button.
+    const opener = content.current?.querySelector<HTMLElement>('[data-glass-host][aria-expanded=true]')
+    if (e.target instanceof Element && (e.target.closest('[data-glass-popup]') || (opener && opener.contains(e.target)))) {
       e.preventDefault()
-      const opener = content.current?.querySelector<HTMLElement>('[data-glass-host][aria-expanded=true]')
       opener?.focus()
       opener?.click()
       return

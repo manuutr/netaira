@@ -11,6 +11,7 @@
 - Opening the palette straight from Go to session keeps the keyboard in the palette. What you typed next went to the device behind it.
 - Esc in the palette, Go to session or Quick connect gives the keyboard back at once, to the field it came from: the first letters typed were lost, and it always went to the terminal. A second Enter, or one held down, no longer reaches the device. Ctrl+F right after closing a list opens Find in the terminal. It could go to the sidebar's search, and what you typed to the device.
 - A sign-in question that opens while you write a note, or over another window, gives the keyboard back there; the rest of the text went to the device.
+- On a busy computer the keyboard stays where you opened something: **Run on many devices** keeps the first letters typed, **Find** in a pane that just opened keeps the keyboard instead of the device getting it, and Esc on an open list in Settings no longer closes Settings.
 - **Config backups** never shows one device's config under another's name, when a list cannot be read or an answer comes late.
 - Sessions whose long names start the same can be told apart in a narrow list: the part that differs stays visible (`scl-dc4-ac…-007`) in the sidebar, the device pickers and the results of a run on many devices.
 
