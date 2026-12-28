@@ -57,7 +57,7 @@ export function AboutDialog(): React.JSX.Element {
         {ROWS.map(([k, label]) => (
           <div key={k} className="contents">
             <dt className="text-fg-muted">{label}</dt>
-            <dd className="min-w-0 truncate font-mono text-xs leading-5 text-fg">{info ? info[k] : '…'}</dd>
+            <dd className="min-w-0 break-words font-mono text-xs leading-5 text-fg">{info ? info[k] : '…'}</dd>
           </div>
         ))}
       </dl>
