@@ -277,3 +277,8 @@
   - Send to many's refused and cancelled audit rows name the new address.
   - A change check does not say when the jump host itself was edited to another address between before and after: a snapshot keeps the jump host's id, and a tab does not record the address it reached it at.
   - If identifying the device fails with an error, such a tab can keep saying "detecting" while another tab of the session is open.
+- **Approvals and same-named devices, left open (2026-12-27, all P3).** What is approved runs only at the address it was shown for (`deviceAt` in `shared/endpoint.ts`), except:
+  - The username of a shared credential is not part of that address. It matters only behind an access gateway that picks the device by username, when the credential is edited while something waits for approval. The hostname is still checked.
+  - In a narrow results list, two long site names that start the same can be cut to the same text. The tooltip has the whole name.
+  - A fleet run leaves out the second of two devices with one name, and says so: names are the only handle the model has.
+  - Decided, not open: in the narrowest sidebar an open connection shows its name only. The site is in its tooltip and above the terminal.
