@@ -678,20 +678,19 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         </div>
       )}
 
-      {pending && d && (
-        <TypedHostname className="mx-3 mt-2" hostname={d.confirm} value={typed} onChange={setTyped} onSubmit={() => void answer(true)} verb="approve" autoFocus={fresh} />
-      )}
       {pending ? (
         // Review P1-5: the hint wrapped one word per line beside the buttons; it has its own line.
         // C04: flush at the bottom with the card's own background; the strip under it (the thread's
         // bottom padding) is covered too, so no line of the change shows below the buttons.
         <div data-testid="proposal-actions" className="sticky bottom-0 z-10 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-raised px-3 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-raised">
           {readOnly && <ReadOnlyNotice />}
+          {/* With the buttons it unlocks: above them, a small window hid it behind this bar and Run disruptive looked dead. */}
+          {d && <TypedHostname className="w-full" hostname={d.confirm} value={typed} onChange={setTyped} onSubmit={() => void answer(true)} verb="approve" autoFocus={fresh} />}
           {/* Round 3: in configuration mode, or (round 7) while the session is down, the reason Approve waits is the hint (it is what to do next). */}
           <span data-testid="decision-hint" className={cn('w-full text-2xs', (inConfig || offline) && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}>
             {(inConfig || offline) && !readOnly && approveBlocked ? approveBlocked : <>
               {pending && unseen > 0 ? (
-                <span data-testid="unseen-lines" className="text-warn-ink">{unseen} more line{unseen === 1 ? '' : 's'} below. Scroll to read them.</span>
+                <span data-testid="unseen-lines" className="text-warn-ink">{unseen} more line{unseen === 1 ? '' : 's'} below. Scroll to read {unseen === 1 ? 'it' : 'them'}.</span>
               ) : <>
                 {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
                 {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}

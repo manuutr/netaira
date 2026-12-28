@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { AuditRow } from '../src/shared/types'
-import { MOD, expect, test, type Netaira } from './fixtures'
+import { MOD, expect, sizeWindow, test, type Netaira } from './fixtures'
 
 const SHOTS = process.env['NETAIRA_SHOTS']
 const shot = async (page: Page, name: string) => {
@@ -40,6 +40,12 @@ test('disruptive: a red card that runs only after the device hostname is typed',
   const run = card.getByRole('button', { name: 'Run disruptive' })
   await expect(run).toBeDisabled()
   const confirm = card.getByRole('textbox', { name: 'Type core-sw1 to confirm' })
+  // A small window: what it runs, the name to type and the button are on screen together.
+  await sizeWindow(hop.app, page, 900, 600)
+  await expect(confirm).toBeInViewport({ ratio: 1 })
+  await expect(run).toBeInViewport({ ratio: 1 })
+  await expect(card.getByTestId('unseen-lines')).toHaveCount(0)
+  await expect.poll(() => confirm.evaluate((el) => { const b = el.getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === el })).toBe(true)
   await confirm.fill('core-sw2')
   await expect(run).toBeDisabled()
   await shot(page, 'disruptive-card')

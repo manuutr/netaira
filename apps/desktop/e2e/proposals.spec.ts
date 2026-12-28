@@ -217,7 +217,7 @@ test('lines of a change below the fold are counted in the footer until scrolled 
   const card = page.locator('[data-proposal="config"]')
   await expect(card.getByTestId('backup-diff').first()).toContainText('255.255.255.252', { timeout: 10_000 })
   const note = card.getByTestId('unseen-lines')
-  await expect(note).toHaveText(/^\d+ more lines? below\. Scroll to read them\.$/)
+  await expect(note).toHaveText(/^\d+ more lines? below\. Scroll to read (it|them)\.$/)
   await card.locator('[data-line="7"]').scrollIntoViewIfNeeded()
   await expect(note).toHaveCount(0)
   await expect(card.getByTestId('decision-hint')).toHaveText('Runs exactly these lines. Logged with your name.')
