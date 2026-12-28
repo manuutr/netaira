@@ -529,13 +529,13 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       {/* It arrives with one lap of light around its edge, then holds still. */}
       {arrives && <Halo mode="once" />}
       {/* The header carries the risk tint while a decision or the change is open. */}
-      <div className={cn('@container flex h-8 items-center gap-2 border-b px-3 transition-colors duration-[var(--dur-base)]', !pending && !e.change ? 'border-line' : d ? 'border-danger/20 bg-danger-soft' : 'border-warn/20 bg-warn-soft')}>
+      <div className={cn('@container flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1 transition-colors duration-[var(--dur-base)]', !pending && !e.change ? 'border-line' : d ? 'border-danger/20 bg-danger-soft' : 'border-warn/20 bg-warn-soft')}>
         {d ? <OctagonAlert className="size-3.5 shrink-0 text-danger" /> : <ShieldAlert className="size-3.5 shrink-0 text-warn" />}
-        {/* Review P1-4: the long label truncated the hostname away at 900 px. */}
-        <span className={cn('flex min-w-0 flex-1 items-baseline gap-1 text-xs font-medium', e.state === 'expired' ? 'text-fg-muted' : 'text-fg')}>
+        {/* The whole host, on as many lines as it takes: it is what you approve on. The labels wrap under it first. */}
+        <span className={cn('flex min-w-[7.5rem] flex-1 items-baseline gap-1 text-xs font-medium', e.state === 'expired' ? 'text-fg-muted' : 'text-fg')}>
           {/* In a narrow panel the host wins over the prefix (the card's aria-label still says it). */}
           <span className="hidden shrink-0 @[18rem]:inline">{e.outside ? 'Outside tool' : e.exec ? 'Command' : e.authored ? 'Your plan' : 'Change'} on</span>
-          <span data-testid="proposal-host" className="min-w-0 truncate font-mono" title={e.outside ? e.outside.destination : sessionName}>
+          <span data-testid="proposal-host" className="min-w-0 font-mono [overflow-wrap:anywhere]" title={e.outside ? e.outside.destination : sessionName}>
             {e.outside ? e.outside.server : sessionName}
           </span>
         </span>

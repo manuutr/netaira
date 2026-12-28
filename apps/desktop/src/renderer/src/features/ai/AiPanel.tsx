@@ -1,4 +1,4 @@
-import { CircleAlert, Clock, FileUp, SquarePen, Terminal } from 'lucide-react'
+import { CircleAlert, Clock, FileUp, MessageSquare, SquarePen, Terminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../../design/theme'
 import { productionTab } from '../../lib/endpoint'
@@ -10,12 +10,13 @@ import { PlatformNotice } from '../sessions/PlatformNotice'
 import { openSettings } from '../../lib/settings-nav'
 import { AssistantComposer } from './AssistantComposer'
 import { AiSetup } from './AiSetup'
+import { focusModelSetup } from './setup-parts'
 import { ScreenQuestions } from './ScreenQuestions'
 import { StreamingAnswer } from './StreamingAnswer'
 import { CopyAnswer } from './CopyAnswer'
 import { Markdown } from './Markdown'
 import { ProposalCard } from './ProposalCard'
-import { useAi, type Entry } from './store'
+import { decisionOpen, useAi, type Entry } from './store'
 import { SuggestionList } from './Suggestions'
 import { TrustBar } from './TrustBar'
 import { PendingDeviceCheck, WorkspaceChat } from './WorkspaceChat'
@@ -70,6 +71,12 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
   const entries = thread?.entries ?? []
   const notConfigured = !!settings && !settings.aiConfigured
   const waiting = !!thread?.waiting
+  // With no model, a change you planned yourself still shows here: the setup form steps aside while it
+  // needs a decision (the form left it a strip where Approve showed without the lines), then folds to a button.
+  const deciding = entries.some(decisionOpen)
+  const lastCard = entries.findLast((e) => e.kind === 'proposal')?.id
+  const [setupAfter, setSetupAfter] = useState<string>()
+  const setupShown = !deciding && (!lastCard || waiting || setupAfter === lastCard)
   const silence = useSilence(tab?.tabId)
   /** What a drag would do: attach images to a question, or open a packet capture. */
   const [dragging, setDragging] = useState<'capture' | 'images' | null>(null)
@@ -327,7 +334,14 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
           {/* The setup scrolls in a short window (or zoomed in), as in the Workspace chat: Connect was below the edge. */}
           <div className={cn('pb-3 pt-1', notConfigured && 'max-h-[68%] shrink-0 overflow-y-auto', AI_INSET)}>
             {notConfigured ? (
-              <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
+              <>
+                {/* Hidden, not removed: a key typed before the change arrived is still there. */}
+                <div className={cn(!setupShown && 'hidden')}>
+                  <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
+                  {lastCard && !waiting && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => setSetupAfter(undefined)}>Back to chat</Button>}
+                </div>
+                {!setupShown && !deciding && <Button size="sm" variant="ghost" onClick={() => { setSetupAfter(lastCard); focusModelSetup() }}><MessageSquare />Connect a model</Button>}
+              </>
             ) : (
               <div onKeyDown={stopOnEsc}>
                 <AssistantComposer key={tab.tabId} tabId={tab.tabId} sessionName={session.name} running={running} />

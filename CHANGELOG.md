@@ -19,6 +19,7 @@
 - **Terminal text** keeps its buttons on one row in a small window, and says **Copy output** like the terminal menu.
 - In the **High contrast** theme, warnings and errors have a full-strength border, and the questions in **Updates & privacy** have an outline like every other card.
 - Where Liquid Glass draws, the switches in **Overrides** line up with their labels, and the **Provider** menu is as wide as **Model** below it.
+- With no model connected, Aira's setup form no longer covers a change you planned: in a small window **Approve** showed without the device or the lines. The change card also shows the whole device name.
 
 ## 1.9.11 · 2026-12-27
 
