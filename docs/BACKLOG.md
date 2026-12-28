@@ -281,3 +281,7 @@
   - In a narrow results list, two long site names that start the same can be cut to the same text. The tooltip has the whole name.
   - A fleet run leaves out the second of two devices with one name, and says so: names are the only handle the model has.
   - Decided, not open: in the narrowest sidebar an open connection shows its name only. The site is in its tooltip and above the terminal.
+- **Change card with no model (2026-12-28, unreleased).** **P2, fixed.** The model setup form took up to 68 % of Aira's panel, so in a small window a planned change showed Approve without its device or lines. The form steps aside while a change needs a decision (`decisionOpen` in `features/ai/fold.ts`), then folds to a button. Left, all P3:
+  - An unsent question about a packet capture is lost when the chat changes (`CaptureChat.tsx` keeps it in the component).
+  - A capture that finishes opening shows its chat again, over a change planned meanwhile. Nothing runs; the device tab in the panel brings the card back.
+  - A setup request from Ask Aira can stay until the Workspace chat is next shown; if the model is disconnected before that, the form opens by itself once.
