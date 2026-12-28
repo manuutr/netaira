@@ -3,6 +3,7 @@ import { GlassDateReel } from '../../components/liquid-glass/glass-date-reel'
 import { Button, Dialog, Input, Label } from '../../design'
 import { reducedMotion } from '../../design/theme'
 import { fmtTime } from '../../lib/time'
+import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { decideBy, rollbackMinutes, useChangeWindow, windowEnd } from './change-window'
 
@@ -39,6 +40,7 @@ export function ChangeWindowDialog(): React.JSX.Element {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tabId])
 
+  const place = useUi((s) => placeOfTab(s, tabId ?? undefined))
   const close = () => useChangeWindow.getState().edit(null)
   const endAt = windowEnd(end, Date.now())
   const minutes = rollbackMinutes(rollback)
@@ -59,7 +61,7 @@ export function ChangeWindowDialog(): React.JSX.Element {
     <Dialog
       open={!!tabId}
       onOpenChange={(o) => !o && close()}
-      title={`Change window${tab ? ` on ${session?.name ?? tab.title}` : ''}`}
+      title={`Change window${tab ? ` on ${session?.name ?? tab.title}${place ? ` (${place})` : ''}` : ''}`}
       description="A reminder in the session's strip of when to decide, so a rollback still fits in the window. Netaira blocks nothing."
       footer={
         <>

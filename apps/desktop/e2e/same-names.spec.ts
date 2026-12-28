@@ -105,6 +105,23 @@ test('two devices with one name: the open tabs, a paste, a snippet and Aira\'s c
   await page.keyboard.press('Escape')
   await expect(run).toBeHidden()
 
+  // What is opened for this tab says the site too.
+  const command = async (typed: string, option: RegExp) => {
+    await page.keyboard.press(`${MOD}+K`)
+    await page.getByRole('combobox', { name: 'Command palette' }).fill(typed)
+    await page.getByRole('option', { name: option }).first().click()
+  }
+  await command('>plan a change', /^Plan a change/)
+  const plan = page.getByRole('dialog', { name: 'Plan a change on core-sw1 (Zurich building 1)' })
+  await expect(plan).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(plan).toBeHidden()
+  await command('>port forwarding', /Port forward/)
+  const forwards = page.getByRole('dialog', { name: 'Port forwarding' })
+  await expect(forwards).toContainText('core-sw1 · 2 (Zurich building 1)')
+  await page.keyboard.press('Escape')
+  await expect(forwards).toBeHidden()
+
   await page.keyboard.press(`${MOD}+I`)
   const setup = page.getByRole('form', { name: 'Connect a model' })
   await setup.getByRole('radio', { name: 'Ollama' }).click()
@@ -118,6 +135,18 @@ test('two devices with one name: the open tabs, a paste, a snippet and Aira\'s c
   await expect(card.getByTestId('proposal-place')).toHaveText('Zurich building 1')
   await expect(card).toHaveAccessibleName('Proposed change on core-sw1, Zurich building 1')
   await page.screenshot({ path: test.info().outputPath('same-names-card.png') })
+  // Closing with a change waiting asks first, about this one.
+  await tabs.nth(1).focus()
+  await page.keyboard.press('Delete')
+  const ask = page.getByRole('dialog', { name: 'Close core-sw1 · 2 (Zurich building 1)?' }).or(page.getByRole('alertdialog', { name: 'Close core-sw1 · 2 (Zurich building 1)?' }))
+  await expect(ask).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(ask).toBeHidden()
+
+  await page.getByRole('button', { name: 'Browse remote files' }).click()
+  await expect(page.locator('[data-files-session]')).toHaveCount(1)
+  await page.waitForTimeout(500) // the panel has settled, for the picture
+  await page.screenshot({ path: test.info().outputPath('same-names-files.png') })
 })
 
 test('a quick connection with the name of a saved device says its address', async ({ hop }) => {

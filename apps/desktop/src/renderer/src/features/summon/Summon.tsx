@@ -9,6 +9,7 @@ import { notifyError } from '../../lib/connect'
 import { isMac, isShortcut, modalOpen } from '../../lib/keys'
 import { cliModeLabel } from '../../lib/layout'
 import { terminals } from '../../lib/terminals'
+import { placeOfTab } from '../sessions/Place'
 import { sessionById, useUi } from '../../store'
 import { useLive } from '../liveness/store'
 import { useTabPlatform } from '../sessions/PlatformDetect'
@@ -513,6 +514,7 @@ function SummonCard({
 }): React.JSX.Element {
   const thread = useAi((s) => (tabId ? s.byTab[tabId] : undefined))
   const running = !!thread?.runId
+  const place = useUi((s) => placeOfTab(s, tabId ?? undefined))
   const scroller = useRef<HTMLDivElement>(null)
   const lastUser = entries.findLast((e) => e.kind === 'user')?.id ?? turns.at(-1)?.id
   useStickToBottom(scroller, lastUser)
@@ -584,7 +586,7 @@ function SummonCard({
                     <ShieldAlert aria-hidden className={cn('size-3.5 shrink-0', e.disruptive ? 'text-danger' : 'text-warn')} />
                     <span className="min-w-0 flex-1 truncate text-fg">
                       {e.state === 'pending' ? 'Change proposed' : e.state === 'approved' ? 'Change approved' : e.state === 'rejected' ? 'Change rejected' : 'Change closed'}
-                      {sessionName ? ` on ${sessionName}` : ''} · {e.commands.length} line{e.commands.length === 1 ? '' : 's'}
+                      {sessionName ? ` on ${sessionName}${place ? ` (${place})` : ''}` : ''} · {e.commands.length} line{e.commands.length === 1 ? '' : 's'}
                     </span>
                     <Button size="sm" variant={e.state === 'pending' ? 'secondary' : 'ghost'} onClick={() => (openPanel('device'), focusProposal(e.id))}>
                       Review change

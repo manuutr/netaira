@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { Button, Dialog, Tooltip, cn } from '../design'
 import { useAi } from '../features/ai/store'
+import { placeOfTab } from '../features/sessions/Place'
 import { activeWorkspace, sessionById, useUi } from '../store'
 import { saveCommandFor } from './engineer-text'
 import { findPane, panes } from './layout'
@@ -224,6 +225,12 @@ export function liveReason(tabIds: string[]): string | undefined {
 
 const titleOf = (tabIds: string[], fallback: string) => useUi.getState().tabs.find((t) => t.tabId === tabIds[0])?.title ?? fallback
 
+/** For the question: which one it is, when another device has the name. */
+const whichOf = (tabIds: string[], fallback: string): string => {
+  const place = placeOfTab(useUi.getState(), tabIds[0])
+  return titleOf(tabIds, fallback) + (place ? ` (${place})` : '')
+}
+
 /**
  * Ask before closing live work: Cancel has focus, so Enter never closes by accident. With unsaved
  * configuration (running ≠ startup) a third choice, Save first, keeps the tab and types
@@ -282,7 +289,7 @@ export async function requestClosePane(paneId: string): Promise<void> {
   const why = liveReason(ids)
   const multi = !!ws && panes(ws.root).length > 1
   const name = titleOf(ids, 'pane')
-  if (why && !(await askClose(`Close ${name}?`, why, ids))) return
+  if (why && !(await askClose(`Close ${whichOf(ids, 'pane')}?`, why, ids))) return
   const before = useUi.getState().closed
   const quick = isQuick(ids)
   if (multi) closePaneAnimated(paneId)
@@ -319,7 +326,8 @@ export async function requestCloseWorkspace(wsId: string): Promise<void> {
   const why = liveReason(ids)
   const focused = findPane(ws.root, ws.focusedPaneId)?.tabId
   const name = titleOf(focused ? [focused] : ids, 'tab')
-  const title = ids.length > 1 ? `Close ${name} and ${ids.length - 1} more pane${ids.length > 2 ? 's' : ''}?` : `Close ${name}?`
+  const which = whichOf(focused ? [focused] : ids, 'tab')
+  const title = ids.length > 1 ? `Close ${which} and ${ids.length - 1} more pane${ids.length > 2 ? 's' : ''}?` : `Close ${which}?`
   if (why && !(await askClose(title, why, ids))) return
   const before = useUi.getState().closed
   const quick = isQuick(ids)

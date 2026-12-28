@@ -28,6 +28,7 @@ import type { FilesInfo, OverwritePolicy, RemoteEntry } from '@shared/files'
 import { remoteBase, remoteJoin, remoteParent } from '@shared/files'
 import { Badge, Button, cn, EmptyState, Input, LoadError, MenuCheck, MenuCheckboxItem, MenuShortcut, MenuText, SelectMenu, Tooltip, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design'
 import { askText } from '../../lib/prompt'
+import { placeOfTab, PlaceText } from '../sessions/Place'
 import { sessionById, useUi } from '../../store'
 import { supportsScpDirectory } from '@shared/scp-directory'
 import { ScpDirectory } from './ScpDirectory'
@@ -87,6 +88,7 @@ export function FilesPanel(): React.JSX.Element {
     if (!connected && tabId && entry?.info) useFiles.setState((s) => ({ byTab: { ...s.byTab, [tabId]: { cwd: s.byTab[tabId]?.cwd } } }))
   }, [connected, tabId, entry?.info])
 
+  const place = useUi((s) => placeOfTab(s, tab?.tabId))
   const info = entry?.info
   const browsing = !!(tab && session && ssh && connected && !entry?.error && info?.mode === 'sftp')
 
@@ -106,6 +108,7 @@ export function FilesPanel(): React.JSX.Element {
       <FolderOpen aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
       <span className={cn('text-xs font-medium text-fg-muted', browsing && 'hidden @[620px]/files:inline')}>Files</span>
       {session && <span data-files-session className={cn('max-w-[12rem] truncate text-xs text-fg-subtle', browsing && 'hidden @[960px]/files:inline')}>{tab ? connectionName(tab.title, session.name, openCount) : session.name}</span>}
+      <PlaceText place={place} className={cn('max-w-[12rem]', browsing && 'hidden @[960px]/files:inline')} />
       {info && (
         <Tooltip label={info.mode === 'sftp' ? 'Browsing over SFTP on this connection' : (info.reason ?? 'SCP: copy single files')}>
           <Badge tone={info.mode === 'sftp' ? 'accent' : 'neutral'}>{info.mode === 'sftp' ? 'SFTP' : 'SCP'}</Badge>

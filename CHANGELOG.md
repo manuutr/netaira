@@ -7,7 +7,7 @@
 - **Back up config** on a tab still on its old address says the backup is read at the new one.
 - A suggestion of Aira's that a Production device would refuse gives that as the reason, not read-only mode.
 - Folders with the same name say which one they are wherever you pick one (`FRA1 / Access`, `PAR1 / Access`), and devices with the same name show their folder, or their address, in **Run on many devices**, **Send to many devices**, **Check these devices** and **Investigate across devices**, and in the check's ticket. They looked the same. Lists of folders follow the order of the sidebar.
-- With two devices of the same name, the open tabs, the bar above the terminal, Aira's change card, a packet capture and the questions before a paste or a snippet say which one it is. A quick connection says its address.
+- With two devices of the same name, the open tabs, the bar above the terminal, Aira's change card, a packet capture and the questions before a paste or a snippet say which one it is. So do **Plan a change**, **Change window**, **Port forwarding**, **Files** and the question before closing a tab. A quick connection says its address.
 - What you approve runs only at the address it was shown for. If a session or its jump host was edited meanwhile, a waiting change, snippet, packet capture, multi-device send or typed rollback could reach another device with the same hostname; now it is refused.
 - **Rolled back by hand** closes an applied change you undid on the device yourself. It appears when Netaira could not roll it back, sends nothing, and the record says it was not checked. **Roll back** no longer shows for a change that has nothing to roll back with.
 

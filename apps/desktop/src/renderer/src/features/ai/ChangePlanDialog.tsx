@@ -3,6 +3,7 @@ import { isProduction } from '@shared/environment'
 import { Button, Dialog, Label } from '../../design'
 import { productionTab } from '../../lib/endpoint'
 import { toast } from '../../lib/notify'
+import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { useAi } from './store'
 import { errorText } from '../../lib/errors'
@@ -39,6 +40,7 @@ export function ChangePlanDialog(): React.JSX.Element {
   const tab = useUi((s) => s.tabs.find((t) => t.tabId === tabId))
   const session = useUi((s) => s.sessions.find((x) => x.id === tab?.sessionId))
   const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  const place = useUi((s) => placeOfTab(s, tabId ?? undefined))
   const [commands, setCommands] = useState('')
   const [rollback, setRollback] = useState('')
   const [verify, setVerify] = useState('')
@@ -85,7 +87,7 @@ export function ChangePlanDialog(): React.JSX.Element {
     <Dialog
       open={!!tabId}
       onOpenChange={(o) => !o && close()}
-      title={`Plan a change${tab ? ` on ${session?.name ?? tab.title}` : ''}`}
+      title={`Plan a change${tab ? ` on ${session?.name ?? tab.title}${place ? ` (${place})` : ''}` : ''}`}
       description="Netaira checks every line, shows it for your approval, arms the device's safety net, runs your checks, then waits for you to confirm or roll back."
       footer={
         <>

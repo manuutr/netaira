@@ -5,6 +5,7 @@ import { create } from 'zustand'
 import type { ForwardStatus } from '@shared/files'
 import { describeForward, isAnyAddressBind, isExposedBind } from '@shared/files'
 import { Badge, Button, cn, Dialog, Tooltip } from '../../design'
+import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { sentence } from '../../lib/sentence'
 import { formatBytes } from '../files/store'
@@ -115,6 +116,7 @@ function ForwardRow({ tabId, f }: { tabId: string; f: ForwardStatus }): React.JS
 export function ForwardsDialog(): React.JSX.Element {
   const tabId = useForwards((s) => s.tabId)
   const list = useForwards((s) => (s.tabId ? (s.byTab[s.tabId] ?? NONE) : NONE))
+  const place = useUi((s) => placeOfTab(s, tabId ?? undefined))
   const tab = useUi((s) => s.tabs.find((t) => t.tabId === tabId))
   const blank: ForwardDraft = { kind: 'L', bindHost: '127.0.0.1', bindPort: '', destHost: '', destPort: '' }
   const [draft, setDraft] = useState<ForwardDraft>(blank)
@@ -164,7 +166,7 @@ export function ForwardsDialog(): React.JSX.Element {
     }
   }
   return (
-    <Dialog open={!!tabId} onOpenChange={(o) => !o && close()} title="Port forwarding" description={tab ? `${tab.title} · forwards run while the session is connected and come back after a reconnect` : undefined} className="w-[min(640px,94vw)]">
+    <Dialog open={!!tabId} onOpenChange={(o) => !o && close()} title="Port forwarding" description={tab ? `${tab.title}${place ? ` (${place})` : ''} · forwards run while the session is connected and come back after a reconnect` : undefined} className="w-[min(640px,94vw)]">
       {list.length === 0 ? (
         <p className="text-sm text-fg-muted">No forwards yet. Add one below, or save forwards on the session (Edit session → SSH) so they start on every connect.</p>
       ) : (
