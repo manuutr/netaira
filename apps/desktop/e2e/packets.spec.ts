@@ -296,7 +296,7 @@ test('a capture that fails to open after you moved to another chat still says so
   await page.getByRole('button', { name: 'Attach packet capture' }).click()
   await expect(page.getByRole('region', { name: 'Capture conversation' })).toBeVisible()
   await page.getByRole('radiogroup', { name: 'Assistant conversation scope' }).getByRole('radio', { name: 'core-sw1' }).click()
-  await app.evaluate(() => (globalThis as { __pick?: () => void }).__pick!())
+  await expect.poll(() => app.evaluate(() => { const g = globalThis as { __pick?: () => void }; g.__pick?.(); return !!g.__pick })).toBe(true)
   await expect(page.getByText('The capture was not opened').first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Capture conversation' })).toHaveCount(0)
 })

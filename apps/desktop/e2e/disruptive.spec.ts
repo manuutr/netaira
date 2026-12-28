@@ -190,6 +190,24 @@ test('disruptive: a long change runs only once its last line has been scrolled i
   expect(moved).toBeGreaterThan(0)
   expect(moved).toBeLessThanOrEqual(before.room)
   await card.evaluate((c) => c.scrollIntoView({ block: 'start' }))
+  // Space on the card pages the same way; on a line's checkbox it ticks and moves nothing.
+  const from = await view()
+  await card.evaluate((c: HTMLElement) => c.focus({ preventScroll: true }))
+  await page.keyboard.press('Space')
+  await page.waitForTimeout(600)
+  const spaced = (await view()).at - from.at
+  expect(spaced).toBeGreaterThan(0)
+  expect(spaced).toBeLessThanOrEqual(from.room)
+  const box = card.getByRole('checkbox').first()
+  await box.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }))
+  const held = (await view()).at
+  const was = await box.isChecked()
+  await page.keyboard.press('Space')
+  await expect(box).toBeChecked({ checked: !was })
+  expect((await view()).at).toBe(held)
+  await page.keyboard.press('Space')
+  await expect(box).toBeChecked({ checked: was })
+  await card.evaluate((c) => c.scrollIntoView({ block: 'start' }))
 
   // In small steps: Run turns on only when the bar no longer covers any of the last line.
   const step = () => card.evaluate(async (c) => {
