@@ -6,6 +6,7 @@ import { toast } from '../../lib/notify'
 import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { useAi } from './store'
+import { selectDeviceChat } from './workspace-chat'
 import { errorText } from '../../lib/errors'
 
 const AREA = 'w-full resize-y rounded-md border border-line-strong bg-surface px-2.5 py-1.5 font-mono text-xs leading-5 text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none'
@@ -75,6 +76,8 @@ export function ChangePlanDialog(): React.JSX.Element {
     try {
       drafts.set(tab.tabId, { commands, rollback, verify, rationale, cardsAtSubmit: authoredCards(tab.tabId) })
       await useAi.getState().runPlan({ tabId: tab.tabId, commands: linesOf(commands), rollback: linesOf(rollback), verify: parseVerify(verify), rationale: rationale.trim() })
+      // The card is in the device chat: never leave it waiting behind the Workspace chat.
+      selectDeviceChat()
       useUi.getState().set({ planFor: null, aiOpen: true })
     } catch (e) {
       toast.error('The plan was not sent', { description: errorText(e) })

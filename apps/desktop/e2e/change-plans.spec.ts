@@ -129,4 +129,14 @@ test('no model, small window: the setup form steps aside for a change, then fold
   await page.keyboard.press(`${MOD}+L`)
   await page.getByText('Connect a model to ask Aira.').locator('xpath=..').getByRole('button', { name: 'Connect a model' }).click()
   await expect(setup.first()).toBeVisible()
+  await page.getByRole('button', { name: 'Back to chat' }).click()
+  await expect(page.getByLabel('Workspace question')).toBeVisible()
+
+  // Planned from the Workspace chat: the panel shows the card, not the chat that was open.
+  await page.keyboard.press(`${MOD}+K`)
+  await page.keyboard.type('Plan a change')
+  await page.getByRole('option', { name: /Plan a change/ }).first().click()
+  await dlg.getByLabel('Configuration lines').fill('interface Gi1/0/2\ndescription E2E-AGAIN')
+  await dlg.getByRole('button', { name: 'Review and approve' }).click()
+  await expect(page.locator('[data-proposal="config"][data-state="pending"]')).toBeInViewport()
 })

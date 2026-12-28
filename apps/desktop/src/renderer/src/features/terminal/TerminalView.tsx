@@ -70,6 +70,7 @@ import { announce } from '../a11y/LiveRegion'
 import { activeMention, suggestMentions, type MentionSuggestion } from '@shared/mentions'
 import { askWithMentions, hasMentions } from '../fleet/mentions'
 import { MentionList, mentionComplete, mentionKey } from '../fleet/MentionList'
+import { selectDeviceChat } from '../ai/workspace-chat'
 
 /** The theme accent as #rrggbb (xterm's search decorations take hex only; an alpha pair is appended). */
 function accentHex(): string {
@@ -1156,6 +1157,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           const term = termRef.current
           if (!term?.hasSelection()) return
           const selection = visibleSelection(term)
+          selectDeviceChat()
           useDrafts.getState().edit(tab.tabId, { attachment: { label: 'Selected terminal output', selection } })
           useUi.getState().activate(tab.tabId)
           useUi.getState().set({ aiOpen: true })
