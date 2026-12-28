@@ -16,13 +16,13 @@ import { StreamingAnswer } from './StreamingAnswer'
 import { CopyAnswer } from './CopyAnswer'
 import { Markdown } from './Markdown'
 import { ProposalCard } from './ProposalCard'
-import { decisionOpen, useAi, type Entry } from './store'
+import { useAi, type Entry } from './store'
 import { SuggestionList } from './Suggestions'
 import { TrustBar } from './TrustBar'
 import { PendingDeviceCheck, WorkspaceChat } from './WorkspaceChat'
 import { resetWorkspaceChat, selectDeviceChat, useWorkspaceChat } from './workspace-chat'
 import { DeviceFindings } from './DeviceFindings'
-import { foldedSteps } from './fold'
+import { decisionOpen, foldedSteps } from './fold'
 import { LiveStatus, RunSummary } from './LiveStatus'
 import { groupSteps, StepTimeline } from './StepTimeline'
 import { isWaitingVerb, liveVerb, runSummary } from './status'
@@ -76,6 +76,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
   const deciding = entries.some(decisionOpen)
   const lastCard = entries.findLast((e) => e.kind === 'proposal')?.id
   const [setupAfter, setSetupAfter] = useState<string>()
+  const connectButton = useRef<HTMLButtonElement>(null)
   const setupShown = !deciding && (!lastCard || waiting || setupAfter === lastCard)
   const silence = useSilence(tab?.tabId)
   /** What a drag would do: attach images to a question, or open a packet capture. */
@@ -301,7 +302,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
             {/* F19: no empty "Thinking…" block in the thread; the status line under it is the one run status. A Thinking block appears with the reasoning itself. */}
             {waiting && (
               <div data-testid="ai-waiting" className="flex items-center gap-2 px-1 text-xs text-fg-muted animate-fade-in">
-                <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
+                <Clock className="size-3.5 shrink-0 text-fg-subtle" /> {deciding ? 'Waiting for a model. Decide the change above first.' : 'Waiting for a model. Connect one below and this question is sent.'}
               </div>
             )}
             {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
@@ -338,9 +339,9 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
                 {/* Hidden, not removed: a key typed before the change arrived is still there. */}
                 <div className={cn(!setupShown && 'hidden')}>
                   <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
-                  {lastCard && !waiting && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => setSetupAfter(undefined)}>Back to chat</Button>}
+                  {lastCard && !waiting && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => { setSetupAfter(undefined); requestAnimationFrame(() => connectButton.current?.focus()) }}>Back to chat</Button>}
                 </div>
-                {!setupShown && !deciding && <Button size="sm" variant="ghost" onClick={() => { setSetupAfter(lastCard); focusModelSetup() }}><MessageSquare />Connect a model</Button>}
+                {!setupShown && !deciding && <Button ref={connectButton} size="sm" variant="ghost" onClick={() => { setSetupAfter(lastCard); focusModelSetup() }}><MessageSquare />Connect a model</Button>}
               </>
             ) : (
               <div onKeyDown={stopOnEsc}>

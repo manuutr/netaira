@@ -118,8 +118,15 @@ test('no model, small window: the setup form steps aside for a change, then fold
   await card.getByRole('button', { name: 'Reject' }).click()
 
   // Decided: one button, and what was typed is still in the form.
-  await page.getByRole('log', { name: 'Assistant conversation' }).locator('xpath=..').getByRole('button', { name: 'Connect a model' }).click()
+  const panel = page.getByRole('log', { name: 'Assistant conversation' }).locator('xpath=..')
+  await panel.getByRole('button', { name: 'Connect a model' }).click()
   await expect(setup.getByLabel('API key', { exact: true })).toHaveValue('typed-before')
   await page.getByRole('button', { name: 'Back to chat' }).click()
   await expect(setup).toBeHidden()
+  await expect(panel.getByRole('button', { name: 'Connect a model' })).toBeFocused()
+  // Ask Aira's own Connect a model still leads to an open form, in one click.
+  await page.locator('.xterm-screen').first().click()
+  await page.keyboard.press(`${MOD}+L`)
+  await page.getByText('Connect a model to ask Aira.').locator('xpath=..').getByRole('button', { name: 'Connect a model' }).click()
+  await expect(setup.first()).toBeVisible()
 })

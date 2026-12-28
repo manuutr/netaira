@@ -51,13 +51,6 @@ export type Entry =
   /** Suggest mode: commands the model proposed; each runs (in main, by id) only when clicked. */
   | { kind: 'suggestions'; id: string; items: AgentSuggestion[]; ran: string[] }
 
-/** A change or command that still needs you: waiting for approval, being applied, or not yet confirmed or rolled back. */
-export function decisionOpen(e: Entry): boolean {
-  if (e.kind !== 'proposal') return false
-  if (e.state === 'pending') return true
-  return !!e.change && !['confirmed', 'rolled-back', 'expired', 'failed'].includes(e.change.phase)
-}
-
 /** The persona that answers a run: its name and avatar id at the moment the run started. */
 export interface PersonaStamp {
   name: string

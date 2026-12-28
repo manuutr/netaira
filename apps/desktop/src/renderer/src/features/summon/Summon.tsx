@@ -382,7 +382,8 @@ function SummonBar(): React.JSX.Element | null {
               size="sm"
               variant="primary"
               autoFocus
-              onClick={() => openPanel(tab && session ? 'device' : 'workspace', true)}
+              // A device chat with a change in it keeps its setup folded (AiPanel): the Workspace chat opens it.
+              onClick={() => openPanel(tab && session && !thread?.entries.some((e) => e.kind === 'proposal') ? 'device' : 'workspace', true)}
             >
               Connect a model
             </Button>
