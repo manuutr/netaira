@@ -1,4 +1,4 @@
-import { asConnected, endpointOf, hopsOf } from '@shared/endpoint'
+import { asConnected, endpointOf, hopsOf, loginOf } from '@shared/endpoint'
 import { isProduction, PRODUCTION_REASON } from '@shared/environment'
 import { MessageChannelMain, utilityProcess, type UtilityProcess, type WebContents } from 'electron'
 import { join } from 'node:path'
@@ -27,6 +27,8 @@ export interface AgentTab {
   savedHost?: string
   /** Where its jump hosts were when it connected (deviceAt). */
   hops?: string
+  /** The user it signed in as, which its credential may have set (deviceAt). */
+  login?: string
 }
 export interface ExecOpts {
   timeoutMs: number
@@ -75,6 +77,8 @@ interface OpenTab {
   production?: boolean
   /** The jump hosts it went through, by address. */
   hops?: string
+  /** The user it last signed in as: its credential may have been edited since. */
+  login?: string
   /** Failed or ended, and not trying again: nothing is left to close. */
   down?: boolean
 }
@@ -272,6 +276,7 @@ export class SessionHostClient implements TabControl {
         try {
           const spec = await this.spec(tab)
           if (tab.hops !== undefined && tab.hops !== hopsOf(spec.jump ?? [])) return { error: EDITED }
+          tab.login = spec.auth.username
           return { auth: spec.auth, jump: (spec.jump ?? []).map((j) => j.auth) }
         } catch (e) {
           return { error: e instanceof Error ? e.message : 'The credential could not be read.' }
@@ -366,7 +371,7 @@ export class SessionHostClient implements TabControl {
     if (s.credentialId) {
       const c = await this.resolve(s.credentialId)
       if (c) {
-        auth.username = c.username || auth.username
+        auth.username = loginOf(s, c)
         switch (c.kind) {
           case 'password':
             // Only SSH signs in with it: a Telnet or serial login is typed at the device's own prompt.
@@ -448,6 +453,7 @@ export class SessionHostClient implements TabControl {
     tab.endpoint = endpointOf(spec.session)
     tab.production = isProduction(spec.session)
     tab.hops = hopsOf(spec.jump ?? [])
+    tab.login = spec.auth.username
     const result = this.rpc<TabInfo>((id) => ({ t: 'open', id, spec }))
     // A background connection has no screen: the host keeps a bounded tail of its output.
     if (!tab.wc) return result
@@ -650,7 +656,7 @@ export class SessionHostClient implements TabControl {
 
   get(tabId: string): AgentTab | undefined {
     const t = this.tabs.get(tabId)
-    return t && { tabId: t.tabId, session: this.asOpen(t), ...(t.hops ? { hops: t.hops } : {}), ...(this.moved(t) ? { moved: true, savedHost: this.fresh(t).host } : {}) }
+    return t && { tabId: t.tabId, session: this.asOpen(t), ...(t.hops ? { hops: t.hops } : {}), ...(t.login !== undefined ? { login: t.login } : {}), ...(this.moved(t) ? { moved: true, savedHost: this.fresh(t).host } : {}) }
   }
 
   /** The session as stored now, for the device the tab is on: a change made during an agent run applies to its next command. */

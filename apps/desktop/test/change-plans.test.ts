@@ -118,7 +118,7 @@ describe('a plan runs through the card and the safety net, with no model', () =>
     const id = proposalOf(r.events)!.proposalId
     const before = sent.length
     host = '10.9.9.9'
-    await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow(/on another address than when the change was approved/)
+    await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow(/on another address or login than when the change was approved/)
     expect(sent.length).toBe(before)
     expect(lastChange(r.events)).toMatchObject({ phase: 'awaiting', actions: ['confirm', 'rollback', 'by-hand'], message: expect.stringMatching(/by hand/) })
     host = '10.0.0.1'

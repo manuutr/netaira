@@ -96,7 +96,7 @@ export interface ProposalsDeps {
 /** Who sends a change: the assistant, a change plan the user wrote (no model), or an outside agent over MCP. */
 export type ChangeSource = 'agent' | 'plan' | 'mcp'
 
-const MOVED_REASON = 'the connection is to another address than when this was proposed'
+const MOVED_REASON = 'the connection is to another address or login than when this was proposed'
 
 export function auditBase(tab: TermTab, source: ChangeSource = 'agent') {
   return { sessionId: tab.session.id, sessionName: tab.session.name, host: tab.session.host, source }

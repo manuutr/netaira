@@ -52,7 +52,7 @@ describe('approved for one device, never run on another with its hostname', () =
     const t = await setup()
     const { p, ctx } = proposals(t, () => t.edit({ host: '10.9.9.9' }))
     const r = await p.proposeConfig(ctx, change)
-    expect(r.text).toMatch(/^REFUSED: the connection is to another address than when this was proposed/)
+    expect(r.text).toMatch(/^REFUSED: the connection is to another address or login than when this was proposed/)
     // Outside agents read this text: the new address is not in it.
     expect(r.text).not.toContain('10.9.9.9')
     expect(t.changes()).toEqual([])
@@ -74,6 +74,15 @@ describe('approved for one device, never run on another with its hostname', () =
     expect(t.changes()).toEqual([])
     t.end()
   })
+  it('a shared credential that now signs in as another user: refused, a gateway can pick the device by it', async () => {
+    const t = await setup()
+    const tab: AgentTab = t.tab
+    tab.login = 'admin@core-1'
+    const { p, ctx } = proposals(t, () => { t.edit({}); t.term.get('')!.login = 'admin@core-2' })
+    expect((await p.proposeConfig(ctx, change)).text).toMatch(/^REFUSED: .*another address or login/)
+    expect(t.changes()).toEqual([])
+    t.end()
+  })
   it('a rename or a platform is the same device: the change goes in', async () => {
     const t = await setup()
     const { p, ctx } = proposals(t, () => t.edit({ name: 'renamed', notes: 'x' }))
@@ -88,7 +97,7 @@ describe('approved for one device, never run on another with its hostname', () =
     const a = analyze('iosxe', ['interface GigabitEthernet1/0/2', 'description x'])
     const at = deviceAt(t.tab)
     t.edit({ host: '10.9.9.9' })
-    expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address \(10\.9\.9\.9\) than at the preview/) })
+    expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address or login \(10\.9\.9\.9\) than at the preview/) })
     expect(t.changes()).toEqual([])
     t.edit({})
     expect(await runner.run('t', a, { source: 'snippet', approved: true, hostname: 'core-sw1', at })).toMatchObject({ status: 'ok' })

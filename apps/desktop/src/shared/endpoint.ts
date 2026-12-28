@@ -9,10 +9,13 @@ export const endpointOf = (s: Pick<Session, 'protocol' | 'host' | 'port' | 'user
   JSON.stringify([s.protocol, s.host, s.port ?? null, s.username ?? '', s.options?.ssh?.jump ?? []])
 
 /**
- * Which device that is: the endpoint (the user too: some access gateways pick the device by it) and where
- * its jump hosts are. What was approved for one is not run on another, even one with the same hostname.
+ * Which device that is: the endpoint, where its jump hosts are and the user signed in as (some access
+ * gateways pick the device by it), which a shared credential can set for the session. What was approved for one is not run on another, even one with the same hostname.
  */
-export const deviceAt = (t: { session: Parameters<typeof endpointOf>[0]; hops?: string }): string => endpointOf(t.session) + ' ' + (t.hops ?? '')
+export const deviceAt = (t: { session: Parameters<typeof endpointOf>[0]; hops?: string; login?: string }): string =>
+  `${endpointOf(t.session)} ${t.hops ?? ''} ${t.login ?? t.session.username ?? ''}`
+/** The user a session signs in as: its credential's, when that names one. */
+export const loginOf = (s: { username: string }, credential: { username: string } | undefined): string => credential?.username || s.username
 /** Where jump hosts are, in order: `deviceAt`'s `hops`. */
 export const hopsOf = (jump: readonly { host: string; port: number }[]): string => jump.map((j) => `${j.host}:${j.port}`).join(' ')
 

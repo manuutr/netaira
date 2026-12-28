@@ -680,7 +680,7 @@ export class Changes {
     // timer net is asked first whether this change is there, unless its mark is only minutes and a user (IOS-XE); a confirm may follow a moved address.)
     const at = this.d.term.get(c.tab.tabId)
     const elsewhere = action === 'rollback' && !!at && deviceAt(at) !== deviceAt(c.tab)
-    if (elsewhere && (!c.net?.spec.timer || c.net.spec.check?.bind)) refuse('the connection is to another address than when the change was approved, so the rollback was not sent', 'Not sent: this tab is on another address than when the change was approved. Roll it back by hand on the device it was made on')
+    if (elsewhere && (!c.net?.spec.timer || c.net.spec.check?.bind)) refuse('the connection is to another address or login than when the change was approved, so the rollback was not sent', 'Not sent: this tab is on another address or login than when the change was approved. Roll it back by hand on the device it was made on')
     if (now.mode !== 'exec' && now.mode !== 'user') refuse(`the session is in ${now.mode} mode, so the ${verb} was not sent`, `The session is in ${now.mode} mode; leave configuration mode first`)
     o.phase = action === 'confirm' ? 'confirming' : 'rolling-back'
     this.update(o)

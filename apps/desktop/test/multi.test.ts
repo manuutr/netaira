@@ -11,6 +11,7 @@ import { GuardedRunner } from '../src/main/productivity/runner'
 import { fakeTab, localControl } from './helpers'
 
 const sims = new Map<string, RunningSim>()
+const credentials: Record<string, { username: string }> = { shared: { username: 'admin@core-1' } }
 const OWNER = {}
 const PLATS: [SimPlatform, Session['platform']][] = [
   ['ios', 'iosxe'],
@@ -67,7 +68,7 @@ function world(sessions: Session[], prefs: Record<string, unknown> = {}) {
   const multi = new MultiService({
     host,
     runner,
-    repo: { listSessions: () => sessions, listFolders: () => [{ id: 'lab', parentId: null }, { id: 'sub', parentId: 'lab' }], getSession: (id) => sessions.find((s) => s.id === id) },
+    repo: { listSessions: () => sessions, listFolders: () => [{ id: 'lab', parentId: null }, { id: 'sub', parentId: 'lab' }], getSession: (id) => sessions.find((s) => s.id === id), getCredential: (id) => credentials[id] },
     emit: (_o, e) => (events.push(e), e.done && done())
   })
   const final = (key: string) => events.filter((e) => e.key === key).at(-1)
@@ -126,6 +127,21 @@ describe('multi-device runs and send-to-many', () => {
     expect(w.closed.sort()).toEqual(w.opened.sort())
     // A preview runs once.
     expect(() => w.multi.start({ previewId: p.previewId, confirmConfig: false, concurrency: 3 }, OWNER)).toThrow(/expired/)
+  })
+
+  it('a credential that sets the username: as previewed it runs, edited to another user nothing is sent', async () => {
+    const send = async (used: string) => {
+      const w = world([session('ios', 'iosxe', { credentialId: 'shared' })])
+      const get = w.host.get
+      w.host.get = (id) => { const t = get(id); return t && { ...t, login: used } }
+      const p = await w.multi.preview({ mode: 'send', targets: { sessions: ['ios'] }, command: 'interface Ethernet1\n description x' }, OWNER)
+      const end = w.finished()
+      w.multi.start({ previewId: p.previewId, confirmConfig: true, concurrency: 1 }, OWNER)
+      await end
+      return w.final('ios')
+    }
+    expect((await send('admin@core-1'))?.reason ?? '').not.toMatch(/another address/)
+    expect(await send('admin@core-2')).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address or login/) })
   })
 
   it('a session or its jump host edited after the preview: nothing is sent to the new address', async () => {

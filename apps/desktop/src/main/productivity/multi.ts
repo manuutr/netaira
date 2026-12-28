@@ -1,5 +1,5 @@
 import { isProduction, PRODUCTION_REASON } from '@shared/environment'
-import { deviceAt, hopsOf } from '@shared/endpoint'
+import { deviceAt, hopsOf, loginOf } from '@shared/endpoint'
 import { randomUUID } from 'node:crypto'
 import type { MultiEvent, MultiMode, MultiPreview, MultiPreviewRequest, MultiPreviewRow, MultiStartRequest, ResolvedTarget, TargetSpec, TargetStatus } from '@shared/productivity'
 import type { Folder, Session } from '@shared/types'
@@ -27,7 +27,7 @@ export interface MultiHost extends TabControl {
 export interface MultiDeps {
   host: MultiHost
   runner: GuardedRunner
-  repo: { listSessions(): Session[]; listFolders(): Pick<Folder, 'id' | 'parentId'>[]; getSession(id: string): Session | undefined }
+  repo: { listSessions(): Session[]; listFolders(): Pick<Folder, 'id' | 'parentId'>[]; getSession(id: string): Session | undefined; getCredential(id: string): { username: string } | undefined }
   emit: (owner: object, e: MultiEvent) => void
 }
 
@@ -139,7 +139,7 @@ export class MultiService {
       const tab = target.tabId ? this.d.host.get(target.tabId) : undefined
       const saved = this.d.repo.getSession(target.sessionId)
       if (tab) devices.set(target.key, deviceAt(tab))
-      else if (saved) devices.set(target.key, deviceAt({ session: saved, hops: this.hops(saved) }))
+      else if (saved) devices.set(target.key, deviceAt({ session: saved, hops: this.hops(saved), login: loginOf(saved, saved.credentialId ? this.d.repo.getCredential(saved.credentialId) : undefined) }))
       if (tab) {
         const p = await this.d.host.prompt(tab)
         hostnames.set(target.key, p.hostname)
