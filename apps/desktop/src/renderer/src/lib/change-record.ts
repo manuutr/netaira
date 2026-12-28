@@ -11,7 +11,7 @@ import { field, literal, scrubTerminalText } from './command-evidence'
  */
 
 /** A change's state in words, never the raw enum: the card's header line and the record's outcome. */
-export const PHASE_TEXT: Record<ChangePhase, string> = {
+const PHASE_TEXT: Record<ChangePhase, string> = {
   applying: 'Applying',
   awaiting: 'Applied, waiting for your decision',
   confirming: 'Confirming',
@@ -22,6 +22,9 @@ export const PHASE_TEXT: Record<ChangePhase, string> = {
   failed: 'Not applied',
   unknown: 'State unknown — check the device'
 }
+
+/** As PHASE_TEXT, and who undid it when Netaira did not. */
+export const phaseText = (phase: ChangePhase, facts?: Pick<ChangeRecordFacts, 'byHand'>): string => (facts?.byHand ? 'Rolled back by hand' : PHASE_TEXT[phase])
 
 export interface ChangeRecordInput {
   facts: ChangeRecordFacts
@@ -75,7 +78,7 @@ export function changeRecordMarkdown(r: ChangeRecordInput): string {
   if (f.session !== f.device) meta.push(`Session: ${f.session}`)
   meta.push(`Platform: ${f.platform}`)
   if (f.environment) meta.push(`Environment: ${ENVIRONMENT_LABEL[f.environment]}`)
-  meta.push(`Proposed by: ${SOURCE[f.source](r.assistant?.trim() || 'Aira')}`, `Approved by: ${f.approver}`, `Approved: ${iso(f.approvedAt)}`, `Outcome: ${PHASE_TEXT[r.phase]}`)
+  meta.push(`Proposed by: ${SOURCE[f.source](r.assistant?.trim() || 'Aira')}`, `Approved by: ${f.approver}`, `Approved: ${iso(f.approvedAt)}`, `Outcome: ${phaseText(r.phase, f)}${f.byHand ? ' (not checked by Netaira)' : ''}`)
   meta.push(`Decided: ${iso(f.decidedAt)}${f.decidedBy ? ` by ${f.decidedBy}` : ''}`)
   if (r.window) {
     meta.push(`Change window ends: ${iso(r.window.end)}`, `Rollback takes: ${r.window.rollbackMin} min`, `Decide by: ${iso(decideBy(r.window))}`)

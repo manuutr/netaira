@@ -689,6 +689,8 @@ export interface ChangeRecordFacts {
   /** When the change reached this final state, and who decided (absent: the device or Netaira). */
   decidedAt: number
   decidedBy?: string
+  /** The user says they undid it on the device; Netaira did not check. */
+  byHand?: boolean
   /** The audit rows of this change, in order. */
   auditIds: number[]
 }

@@ -7,7 +7,7 @@ import { Button, cn, DisruptiveReasons, Halo, RiskLabel, TypedHostname, Tooltip,
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { writeClipboard } from '../../lib/clipboard'
-import { changeRecordFileName, changeRecordMarkdown, PHASE_TEXT } from '../../lib/change-record'
+import { changeRecordFileName, changeRecordMarkdown, phaseText } from '../../lib/change-record'
 import { useChangeWindow } from '../terminal/change-window'
 import { personasOf } from './personas'
 import { useAi, type Entry } from './store'
@@ -94,16 +94,19 @@ const ArmedButton = forwardRef<HTMLButtonElement, React.ComponentProps<typeof Bu
   )
 })
 
-/** True once `ms` passed since `on` became true (resets when it turns false). */
-function useArmed(on: boolean, ms = ARM_MS): boolean {
-  const [armed, setArmed] = useState(false)
+/**
+ * True once `ms` passed since `on` became true (resets when it turns false), or since `what` can be
+ * done changed: a second click meant for one button never lands on another that took its place.
+ */
+function useArmed(on: boolean, what = '', ms = ARM_MS): boolean {
+  const [armedFor, setArmedFor] = useState<string | null>(null)
   useEffect(() => {
-    setArmed(false)
+    setArmedFor(null)
     if (!on) return
-    const t = setTimeout(() => setArmed(true), ms)
+    const t = setTimeout(() => setArmedFor(what), ms)
     return () => clearTimeout(t)
-  }, [on, ms])
-  return armed
+  }, [on, what, ms])
+  return on && armedFor === what
 }
 
 function useNow(active: boolean): number {
@@ -198,7 +201,7 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
   const ch = e.change
   const [busy, setBusy] = useState(false)
   const open = !!ch?.actions?.length
-  const armed = useArmed(open)
+  const armed = useArmed(open, ch?.actions?.join())
   const confirmBtn = useRef<HTMLButtonElement>(null)
   const phase = ch?.phase
   // Review P1-2: after Approve the card's buttons are gone and focus fell to the page, so Confirm and
@@ -220,9 +223,15 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
   // The reason a rollback did not go through pushes the buttons down: the new one must be in sight.
   const actionsRow = useRef<HTMLDivElement>(null)
   const byHand = !!ch?.actions?.includes('by-hand')
+  const hadByHand = useRef(byHand)
   useEffect(() => {
-    if (byHand) actionsRow.current?.scrollIntoView?.({ block: 'nearest' })
-  }, [byHand])
+    if (byHand && !hadByHand.current) {
+      actionsRow.current?.scrollIntoView?.({ block: 'nearest' })
+      // The clicked button is off while it arms again, and focus fell to the page: the card keeps it.
+      if (document.activeElement === document.body) card.current?.focus({ preventScroll: true })
+    }
+    hadByHand.current = byHand
+  }, [byHand, card])
   const now = useNow(!!ch?.deadline && (ch.phase === 'awaiting' || ch.phase === 'unknown'))
   // How long the device's rollback window was when this card first saw it, for the draining bar.
   const [rollbackSpan, setRollbackSpan] = useState<{ deadline: number; ms: number }>()
@@ -249,7 +258,7 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
   return (
     <div data-testid="change-panel" data-phase={ch.phase} className="mt-2 border-t border-line">
       <div className="flex items-center gap-2 px-3 py-1.5 text-xs">
-        <span className="font-medium text-fg">{PHASE_TEXT[ch.phase]}</span>
+        <span className="font-medium text-fg">{phaseText(ch.phase, ch.record)}</span>
         {ch.partial && <RiskLabel tone="warn">partial</RiskLabel>}
         <span className="flex-1" />
         {left !== null && (ch.phase === 'awaiting' || ch.phase === 'unknown') && (
@@ -259,7 +268,7 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
             </span>
           </Tooltip>
         )}
-        {tone !== 'neutral' && PHASE_LABEL[ch.phase] && <RiskLabel tone={tone}>{PHASE_LABEL[ch.phase]}</RiskLabel>}
+        {tone !== 'neutral' && PHASE_LABEL[ch.phase] && <RiskLabel tone={tone}>{ch.record?.byHand ? 'not checked' : PHASE_LABEL[ch.phase]}</RiskLabel>}
       </div>
       {/* The rollback window, draining: the time left at a glance, amber in the last 30 seconds. */}
       {share !== null && left !== null && (ch.phase === 'awaiting' || ch.phase === 'unknown') && (
@@ -304,11 +313,14 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
             <Check /> Confirm
           </ArmedButton>
           {byHand && (
-            <Tooltip label="You undid it on the device yourself. Netaira sends nothing and records it">
-              <Button variant="ghost" disabled={busy || !armed} onClick={() => void run('by-hand')}>
-                Rolled back by hand
-              </Button>
-            </Tooltip>
+            // A line of its own: the two above it stay where they were.
+            <div className="flex w-full justify-end">
+              <Tooltip label="You undid it on the device yourself. Netaira sends nothing and records it">
+                <Button variant="ghost" disabled={busy || !armed} onClick={() => void run('by-hand')}>
+                  Rolled back by hand
+                </Button>
+              </Tooltip>
+            </div>
           )}
         </div>
       )}

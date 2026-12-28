@@ -47,6 +47,10 @@ const input = (over: Partial<ChangeRecordInput> = {}): ChangeRecordInput => ({
 })
 
 describe('change record Markdown', () => {
+  it('rolled back by hand says so, and that nothing was checked, in the line people paste', () => {
+    expect(changeRecordMarkdown(input({ phase: 'rolled-back', facts: facts({ byHand: true }) }))).toContain('Outcome: Rolled back by hand (not checked by Netaira)')
+    expect(changeRecordMarkdown(input({ phase: 'rolled-back' }))).toContain('Outcome: Rolled back\n')
+  })
   it('names the assistant as the engineer has it: the active persona, Aira by default', () => {
     expect(changeRecordMarkdown(input({ facts: facts({ source: 'agent' }) }))).toContain('    Proposed by: Aira\n')
     expect(changeRecordMarkdown(input({ facts: facts({ source: 'agent' }), assistant: 'Nova' }))).toContain('    Proposed by: Nova\n')

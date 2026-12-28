@@ -139,9 +139,15 @@ test('proposal: a rollback Netaira may not send can be recorded as done by hand'
   await expect(byHand).toHaveCount(0)
   // Read-only came on meanwhile: Netaira sends no rollback. The user does it on the device.
   await page.evaluate(() => (window as unknown as { netaira: { settings: { update: (s: object) => Promise<unknown> } } }).netaira.settings.update({ aiReadOnly: true }))
-  await back.click()
+  const was = (await back.boundingBox())!
+  await back.dblclick()
   await expect(panel.getByTestId('change-message')).toContainText('Read-only mode is on')
-  await expect(byHand).toBeEnabled()
+  // The second click hit nothing: every button waits again, and Roll back did not move sideways.
+  await expect(byHand).toBeVisible()
+  expect((await back.boundingBox())!.x).toBeCloseTo(was.x, 0)
+  await expect(panel).toHaveAttribute('data-phase', 'awaiting')
+  await expect(card).toBeFocused()
+  await expect(byHand).toBeEnabled({ timeout: 5000 })
   await expect(byHand).toBeInViewport({ ratio: 1 })
   // All three stay inside the card.
   const box = (await panel.boundingBox())!
@@ -154,6 +160,7 @@ test('proposal: a rollback Netaira may not send can be recorded as done by hand'
   await page.screenshot({ path: test.info().outputPath('by-hand.png') })
   await byHand.click()
   await expect(panel).toHaveAttribute('data-phase', 'rolled-back')
+  await expect(panel).toContainText('Rolled back by hand')
   await expect(panel.getByTestId('change-message')).toContainText('did not check the device')
   expect((await audit(page)).find((r) => r.decision === 'rolled-back')!.reason).toMatch(/^Rolled back by hand/)
 })

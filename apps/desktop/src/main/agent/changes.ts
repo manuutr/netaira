@@ -129,6 +129,8 @@ interface OpenChange {
   busy: boolean
   /** A rollback did not go through: the user may have done it on the device, and can say so. */
   offerByHand?: boolean
+  /** Why its state is unknown, as last said: a refusal adds to it, never replaces it. */
+  why?: string
   byHand?: boolean
   waiters: ((o: Outcome) => void)[]
   /** What reached the device (the change record). */
@@ -171,9 +173,10 @@ export class Changes {
   }
 
   private update(o: OpenChange, u: Partial<ChangeUpdate> = {}): void {
+    if (u.message && o.phase === 'unknown') o.why = u.message
     const live = this.open.get(o.c.proposalId) === o && (o.phase === 'awaiting' || o.phase === 'unknown')
     const can = canRollBack(o.c)
-    const actions: ChangeAction[] = live ? ['confirm', ...(can ? ['rollback' as const] : []), ...(!can || o.offerByHand ? ['by-hand' as const] : [])] : []
+    const actions: ChangeAction[] = live ? ['confirm', ...(can ? ['rollback' as const] : []), ...((!can || o.offerByHand) && !this.timerRunning(o) ? ['by-hand' as const] : [])] : []
     this.d.emit({
       type: 'change',
       runId: o.c.runId,
@@ -192,6 +195,11 @@ export class Changes {
       ...(!actions.length && FINAL.has(o.phase) ? { record: this.record(o) } : {}),
       ...u
     })
+  }
+
+  /** The device may still roll it back by itself: closing it now would let a newer change be undone with it. */
+  private timerRunning(o: OpenChange): boolean {
+    return !!o.c.net?.spec.timer && !!o.deadline && Date.now() < o.deadline + EXPIRY_GRACE_MS
   }
 
   /** What main knows of a finished change, for the card's change record. */
@@ -214,6 +222,7 @@ export class Changes {
       ...(o.snapshot ? { snapshot: o.snapshot } : {}),
       decidedAt: Date.now(),
       ...(o.decidedBy ? { decidedBy: o.decidedBy } : {}),
+      ...(o.byHand ? { byHand: true } : {}),
       auditIds: [...(c.auditIds ?? [])]
     }
   }
@@ -630,15 +639,18 @@ export class Changes {
       o.busy = false
       o.phase = was
       this.note(c, `(${verb})`, 'refused', reason, approver)
-      if (action === 'rollback' && !o.offerByHand) {
+      if (action === 'rollback') {
         o.offerByHand = true
-        this.update(o, { message: was === 'unknown' ? `${STATE_UNKNOWN}. ${shown}` : shown })
+        const why = o.why
+        this.update(o, { message: was === 'unknown' ? `${why ?? `${STATE_UNKNOWN}.`} ${shown}` : shown })
+        o.why = why
       }
       throw new Error(shown)
     }
     // Nothing is sent, so read-only, Production or a moved tab do not matter: the user's word, recorded as that.
     if (action === 'by-hand') {
       if (canRollBack(c) && !o.offerByHand) refuse('no rollback was tried, so there is nothing to record as done by hand', 'Use Roll back first')
+      if (this.timerRunning(o)) refuse('the device timer is still running, so the change was not closed', `The device still rolls this change back by itself at ${new Date(o.deadline!).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. Close it after that`)
       o.byHand = true
       return this.finish(o, 'rolled-back', `Rolled back by hand, as ${approver} reports. Netaira sent nothing and did not check the device.`, approver)
     }
@@ -839,7 +851,7 @@ export class Changes {
       case 'cancelled':
         return { text: 'Run cancelled. The change is still waiting for the user\'s decision on the card.', isError: true }
       default:
-        return { text: 'The user has not decided yet. The change is live; the card still offers confirm and rollback.' }
+        return { text: 'The user has not decided yet. The change is live; the card still waits for them.' }
     }
   }
 
