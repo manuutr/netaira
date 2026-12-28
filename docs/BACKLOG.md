@@ -285,3 +285,4 @@
   - An unsent question about a packet capture is lost when the chat changes (`CaptureChat.tsx` keeps it in the component).
   - A capture that finishes opening shows its chat again, over a change planned meanwhile. Nothing runs; the device tab in the panel brings the card back.
   - A setup request from Ask Aira can stay until the Workspace chat is next shown; if the model is disconnected before that, the form opens by itself once.
+- **Decisions in a small window (2026-12-28, unreleased).** Fixed: the name to type was hidden behind the buttons of a disruptive card; the count of lines below stayed wrong after a jump (an IntersectionObserver never reports a line that skips the view); long pasted lines ran under their label. Run disruptive now waits for the last line. Left, P3: Page Down in the conversation ignores the card's button bar, so a few lines can pass behind it. Try `scroll-padding-bottom` on the log.

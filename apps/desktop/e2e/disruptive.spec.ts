@@ -144,8 +144,58 @@ test('disruptive: a long change runs only once its last line has been scrolled i
   await page.waitForTimeout(300)
   await expect(card).toHaveAttribute('data-state', 'pending')
   expect(await hop.termText()).not.toMatch(/configure terminal/)
-  await card.locator('[data-line]').last().evaluate((el) => el.scrollIntoView({ block: 'center' }))
-  await expect(card.getByTestId('unseen-lines')).toHaveCount(0)
+  // In small steps: Run turns on only when the bar no longer covers any of the last line.
+  const step = () => card.evaluate(async (c) => {
+    const log = c.closest('[role=log]')!
+    log.scrollTop += 5
+    await new Promise((r) => setTimeout(r, 60))
+    const on = ![...c.querySelectorAll<HTMLButtonElement>('[data-testid=proposal-actions] button')].find((b) => b.textContent!.includes('Run disruptive'))!.disabled
+    return { on, covered: [...c.querySelectorAll('[data-line]')].at(-1)!.getBoundingClientRect().bottom - c.querySelector('[data-testid=proposal-actions]')!.getBoundingClientRect().top }
+  })
+  await card.locator('[data-line]').last().evaluate((el) => { const log = el.closest('[role=log]')!; log.scrollTop += el.getBoundingClientRect().top - log.getBoundingClientRect().bottom })
+  let at = await step()
+  expect(at.on).toBe(false)
+  for (let i = 0; i < 80 && !at.on; i++) at = await step()
+  expect(at.on).toBe(true)
+  expect(at.covered).toBeLessThanOrEqual(1)
+  await expect(run).toBeEnabled()
+  // Read once is enough: back at the top, where the reasons are, it still runs.
+  await card.evaluate((c) => c.scrollIntoView({ block: 'start' }))
+  await expect(card.getByTestId('unseen-lines')).toBeVisible()
   await expect(run).toBeEnabled()
   await card.getByRole('button', { name: 'Reject' }).click()
+})
+
+test('a change with a line unticked: the hint under it never flickers, wherever the view rests', async ({ hop }) => {
+  const { page } = hop
+  const commands = ['interface Gi1/0/2', ...Array.from({ length: 11 }, (_, i) => `description E2E-${i}`)]
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: { commands, rationale: 'label the port', rollback: ['interface Gi1/0/2', 'no description'], verify: [{ command: 'show interfaces status', expect: 'E2E' }] } }] }, { text: 'Done.' })
+  const composer = await connectModel(hop, false)
+  await sizeWindow(hop.app, page, 900, 600)
+  await composer.fill('label the port')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  await expect(card).toHaveAttribute('data-armed', 'true', { timeout: 8000 })
+  await card.getByRole('checkbox').last().click()
+  const flips = await card.evaluate(async (c) => {
+    const log = c.closest('[role=log]')!
+    const last = [...c.querySelectorAll('[data-line]')].at(-1)!
+    const bar = c.querySelector<HTMLElement>('[data-testid=proposal-actions]')!
+    log.scrollTop += last.getBoundingClientRect().bottom - bar.getBoundingClientRect().top - 30
+    let most = 0
+    const heights = new Set<number>()
+    for (let i = 0; i < 30; i++) {
+      log.scrollTop += 2
+      await new Promise((r) => setTimeout(r, 60))
+      let n = 0
+      const o = new MutationObserver(() => n++)
+      o.observe(bar, { subtree: true, childList: true, characterData: true })
+      for (let k = 0; k < 6; k++) { await new Promise((r) => setTimeout(r, 16)); heights.add(bar.offsetHeight) }
+      o.disconnect()
+      most = Math.max(most, n)
+    }
+    return { most, heights: [...heights] }
+  })
+  expect(flips.most).toBeLessThanOrEqual(1)
+  expect(flips.heights).toHaveLength(1)
 })

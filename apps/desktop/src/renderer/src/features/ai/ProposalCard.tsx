@@ -369,8 +369,8 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   const confirmed = !d || sameHost(typed, d.confirm)
   const perLine = !e.exec && e.commands.length > 1
   const picked = ticked.map((t, i) => (t ? i : -1)).filter((i) => i >= 0)
-  // Round 8: lines of the change below the fold. Approve stays armed, but the footer says how many
-  // lines are out of view, so nobody approves half a change without knowing it.
+  // Round 8: lines of the change below the fold. The footer says how many lines are
+  // out of view, so nobody approves half a change without knowing it (a disruptive run waits, below).
   const linesRef = useRef<HTMLDivElement>(null)
   const [unseen, setUnseen] = useState(0)
   useEffect(() => {
@@ -378,16 +378,16 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
     const proposal = list?.closest<HTMLElement>('[data-proposal]')
     // Measured in the conversation's scroller, above the card's sticky footer (Reject / Approve).
     const root = list?.closest<HTMLElement>('[role=log]')
-    if (!list || !proposal || !root) return
+    if (!pending || !list || !proposal || !root) return
     const footer = proposal.querySelector<HTMLElement>('[data-testid="proposal-actions"]')
     // Positions, not an IntersectionObserver: a line jumped from below the view to above it never
     // intersects, so no callback came and the count stayed wrong at the end of the change.
     const count = () => {
-      const edge = root.getBoundingClientRect().bottom - (footer?.offsetHeight ?? 0)
+      const edge = (footer ?? root).getBoundingClientRect()[footer ? 'top' : 'bottom'] + 1
       let n = 0
       for (const el of list.querySelectorAll('[data-line]')) {
         const r = el.getBoundingClientRect()
-        if (r.height && r.top + r.height * 0.6 > edge) n++
+        if (r.height && r.bottom > edge) n++
       }
       setUnseen(n)
     }
@@ -401,8 +401,13 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       ro.disconnect()
     }
   }, [e.commands.length, pending])
-  // The name to type is always in view, so a disruptive run also waits for its last line to be on screen.
-  const unread = !!d && unseen > 0
+  // The name to type is always in view, so a disruptive run also waits until its last line has been on
+  // screen. Once is enough: scrolling back up to the reasons does not take Run away again.
+  const [readToEnd, setReadToEnd] = useState(false)
+  useEffect(() => {
+    if (armed && unseen === 0 && linesRef.current?.offsetParent) setReadToEnd(true)
+  }, [armed, unseen])
+  const unread = !!d && unseen > 0 && !readToEnd
   // A new card takes focus (a disruptive one on its hostname field, below), so keyboard and
   // screen-reader users land on the decision.
   const card = useRef<HTMLDivElement>(null)
@@ -492,6 +497,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       }
       return next
     })
+  const hintRest = `${perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}${d ? '' : 'Runs exactly these lines. '}Logged with your name.`
   const disruptiveLine = (c: string) => !!d?.reasons.some((r) => r.startsWith(`"${c}"`))
   const wrapBefore = e.wrapper?.before ?? (e.exec ? [] : ['configure terminal'])
   const wrapAfter = e.wrapper?.after ?? (e.exec ? [] : ['end'])
@@ -695,15 +701,17 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           {/* With the buttons it unlocks: above them, a small window hid it behind this bar and Run disruptive looked dead. */}
           {d && <TypedHostname className="w-full" hostname={d.confirm} value={typed} onChange={setTyped} onSubmit={() => void answer(true)} verb="approve" autoFocus={fresh} />}
           {/* Round 3: in configuration mode, or (round 7) while the session is down, the reason Approve waits is the hint (it is what to do next). */}
-          <span data-testid="decision-hint" className={cn('w-full text-2xs', (inConfig || offline) && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}>
-            {(inConfig || offline) && !readOnly && approveBlocked ? approveBlocked : <>
-              {pending && unseen > 0 ? (
+          {/* Both hints hold their room unseen (as pseudo text, so it is never read out): one that wrapped where
+              the other did not moved this bar over the last line, and the two took turns without end. */}
+          <span
+            data-testid="decision-hint"
+            data-hint-lines={`${e.commands.length} more lines below. Scroll to read them.`}
+            data-hint-rest={hintRest}
+            className={cn('grid w-full text-2xs *:[grid-area:1/1] before:invisible before:content-[attr(data-hint-lines)] before:[grid-area:1/1] after:invisible after:content-[attr(data-hint-rest)] after:[grid-area:1/1]', (inConfig || offline) && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}
+          >
+            {(inConfig || offline) && !readOnly && approveBlocked ? <span>{approveBlocked}</span> : unseen > 0 ? (
                 <span data-testid="unseen-lines" className="text-warn-ink">{unseen} more line{unseen === 1 ? '' : 's'} below. Scroll to read {unseen === 1 ? 'it' : 'them'}.</span>
-              ) : <>
-                {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
-                {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
-              </>}
-            </>}
+              ) : <span>{hintRest}</span>}
           </span>
           {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
           <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>
