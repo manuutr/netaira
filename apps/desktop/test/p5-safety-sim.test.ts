@@ -346,7 +346,7 @@ describe('H3: a commit that did not report back is never "nothing was changed"',
     // A rollback line that fails leaves it unknown: never "Applied, waiting for your decision".
     env.fault.fn = (c) => (c === 'delete system location' ? Promise.resolve({ status: 'error', output: '', durationMs: 0, bytes: 0, error: 'connection reset' }) : undefined)
     await env.agent.changeAction(id!, 'rollback')
-    expect(lastChange(env, id)).toMatchObject({ phase: 'unknown', message: expect.stringMatching(/^Rollback stopped/), actions: ['confirm', 'rollback'] })
+    expect(lastChange(env, id)).toMatchObject({ phase: 'unknown', message: expect.stringMatching(/^Rollback stopped/), actions: ['confirm', 'rollback', 'by-hand'] })
     // The rollback lines still undo it; the card says what ran, not what the device holds.
     env.fault.fn = undefined
     await env.agent.changeAction(id!, 'rollback')

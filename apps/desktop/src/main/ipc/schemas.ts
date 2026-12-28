@@ -313,7 +313,7 @@ export const PlanRequest = z.strictObject({
 })
 export const Decide = z.strictObject({ proposalId: id, approve: z.boolean(), ack: z.string().max(255).optional(), lines: z.array(z.number().int().min(0).max(49)).max(50).optional() })
 /** Confirm or roll back an applied change (Proposals v2). */
-export const ChangeAction = z.strictObject({ proposalId: id, action: z.enum(['confirm', 'rollback']) })
+export const ChangeAction = z.strictObject({ proposalId: id, action: z.enum(['confirm', 'rollback', 'by-hand']) })
 
 // ------------------------------------------------------------------ vault
 const masterPassword = z.string().min(1).max(1024)

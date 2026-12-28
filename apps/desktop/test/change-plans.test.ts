@@ -120,10 +120,32 @@ describe('a plan runs through the card and the safety net, with no model', () =>
     host = '10.9.9.9'
     await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow(/on another address than when the change was approved/)
     expect(sent.length).toBe(before)
-    expect(lastChange(r.events)).toMatchObject({ phase: 'awaiting' })
+    expect(lastChange(r.events)).toMatchObject({ phase: 'awaiting', actions: ['confirm', 'rollback', 'by-hand'], message: expect.stringMatching(/by hand/) })
     host = '10.0.0.1'
     await r.agent.changeAction(id, 'rollback')
     expect(lastChange(r.events)).toMatchObject({ phase: 'rolled-back' })
+  })
+
+  it('rolled back by hand: offered once a rollback did not go through; sends nothing and is recorded as the user\u2019s word', async () => {
+    const { ctl, sent, session } = control('ios')
+    let host = '10.0.0.1'
+    ctl.get = (id) => (id === 't1' ? ({ tabId: 't1', session: { ...session, host } } as AgentTab) : undefined)
+    const r = setup(ctl, {}, approveOn())
+    r.agent.runPlan('t1', PLAN)
+    await r.done
+    const id = proposalOf(r.events)!.proposalId
+    const before = sent.length
+    // Not a way around Roll back: refused until one was tried.
+    await expect(r.agent.changeAction(id, 'by-hand')).rejects.toThrow(/Use Roll back first/)
+    expect(lastChange(r.events)!.actions).toEqual(['confirm', 'rollback'])
+    host = '10.9.9.9'
+    await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow()
+    await r.agent.changeAction(id, 'by-hand')
+    expect(sent.length).toBe(before)
+    expect(lastChange(r.events)).toMatchObject({ phase: 'rolled-back', actions: [], message: expect.stringMatching(/^Rolled back by hand, as .* reports\. Netaira sent nothing and did not check the device\.$/) })
+    expect(r.audit.list().find((a) => a.decision === 'rolled-back')).toMatchObject({ reason: expect.stringMatching(/by hand/) })
+    // Decided once.
+    await expect(r.agent.changeAction(id, 'confirm')).rejects.toThrow(/no longer waiting/)
   })
 
   it('a line fails part way: the card says so; the run ends without a message written for a model', async () => {

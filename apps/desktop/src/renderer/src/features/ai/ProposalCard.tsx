@@ -2,7 +2,7 @@ import { useArrives } from '../liveness/arrival'
 import { Check, ChevronRight, Clock, Copy, Download, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
-import type { ChangeUpdate } from '@shared/types'
+import type { ChangeAction, ChangeUpdate } from '@shared/types'
 import { Button, cn, DisruptiveReasons, Halo, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
@@ -217,6 +217,12 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
     target?.focus({ preventScroll: true })
     target?.scrollIntoView?.({ block: 'nearest' })
   }, [open, armed, card, phase])
+  // The reason a rollback did not go through pushes the buttons down: the new one must be in sight.
+  const actionsRow = useRef<HTMLDivElement>(null)
+  const byHand = !!ch?.actions?.includes('by-hand')
+  useEffect(() => {
+    if (byHand) actionsRow.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [byHand])
   const now = useNow(!!ch?.deadline && (ch.phase === 'awaiting' || ch.phase === 'unknown'))
   // How long the device's rollback window was when this card first saw it, for the draining bar.
   const [rollbackSpan, setRollbackSpan] = useState<{ deadline: number; ms: number }>()
@@ -227,14 +233,14 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
   if (!ch) return null
   const left = ch.deadline ? Math.max(0, Math.round((ch.deadline - now) / 1000)) : null
   const share = ch.deadline && rollbackSpan ? Math.max(0, Math.min(1, (ch.deadline - now) / rollbackSpan.ms)) : null
-  const run = async (action: 'confirm' | 'rollback') => {
+  const run = async (action: ChangeAction) => {
     // Both actions are armed: a single stray click must not roll back either (Phase 5 review L6).
     if (busy || !armed) return
     setBusy(true)
     try {
       await act(e.id, action)
     } catch (x) {
-      notifyError(action === 'confirm' ? 'Not confirmed' : 'Not rolled back', x)
+      notifyError(action === 'confirm' ? 'Not confirmed' : action === 'rollback' ? 'Not rolled back' : 'Not recorded', x)
     } finally {
       setBusy(false)
     }
@@ -283,18 +289,27 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
         </div>
       )}
       {open && (
-        <div data-testid="change-actions" className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
+        <div ref={actionsRow} data-testid="change-actions" className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
             {ch.judgement || e.authored ? 'You decide; logged with your name.' : 'Waiting for Aira’s judgement. You can decide now.'}
           </span>
           {/* One style per role: Roll back undoes the change (secondary, never red: it restores the saved
               config); Confirm keeps it (primary). A failed verification shows as the red "not verified" label. */}
-          <Button variant="secondary" disabled={busy || !armed} onClick={() => void run('rollback')}>
-            <RotateCcw /> Roll back
-          </Button>
+          {ch.actions?.includes('rollback') && (
+            <Button variant="secondary" disabled={busy || !armed} onClick={() => void run('rollback')}>
+              <RotateCcw /> Roll back
+            </Button>
+          )}
           <ArmedButton armed={armed} ref={confirmBtn} variant="primary" disabled={busy || !armed} onClick={() => void run('confirm')}>
             <Check /> Confirm
           </ArmedButton>
+          {byHand && (
+            <Tooltip label="You undid it on the device yourself. Netaira sends nothing and records it">
+              <Button variant="ghost" disabled={busy || !armed} onClick={() => void run('by-hand')}>
+                Rolled back by hand
+              </Button>
+            </Tooltip>
+          )}
         </div>
       )}
       {!open && <ChangeRecordActions e={e} tabId={tabId} />}

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { activePersona } from '@shared/persona'
-import type { AgentEvent, AgentSuggestion, ChangeNet, ChangePlanRequest, ChangeUpdate, StepStatus } from '@shared/types'
+import type { AgentEvent, AgentSuggestion, ChangeAction, ChangeNet, ChangePlanRequest, ChangeUpdate, StepStatus } from '@shared/types'
 import type { DocumentSource } from '@shared/documents'
 import { useUi } from '../../store'
 import { useTrust } from '../trust/store'
@@ -155,7 +155,7 @@ interface AiState {
    */
   decide: (tabId: string, proposalId: string, approve: boolean, ack?: string, lines?: number[]) => Promise<void>
   /** Confirm or roll back an applied change. */
-  act: (proposalId: string, action: 'confirm' | 'rollback') => Promise<void>
+  act: (proposalId: string, action: ChangeAction) => Promise<void>
   /** Suggest mode: run one suggestion by id (main holds the command). */
   runSuggestion: (tabId: string, entryId: string, suggestionId: string) => Promise<void>
   /** Plan a change: the user's own lines go to main, which checks them and shows the card. Throws main's refusal. */

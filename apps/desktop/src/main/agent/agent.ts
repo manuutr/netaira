@@ -1,7 +1,7 @@
 import { NetworkPrivacy } from '../llm/network-privacy'
 import { frame, untrustedText } from './untrusted'
 import { randomUUID } from 'node:crypto'
-import type { AgentEvent, AgentEventBody, AgentRequest } from '@shared/types'
+import type { AgentEvent, AgentEventBody, AgentRequest, ChangeAction } from '@shared/types'
 import type { AuditLog } from '../db/audit'
 import type { LlmProvider } from '../llm/types'
 import type { SettingsService } from '../settings'
@@ -145,7 +145,7 @@ export class Agent {
   }
 
   /** The user's confirm or rollback of an applied change (the card); the model never calls this. */
-  changeAction(proposalId: string, action: 'confirm' | 'rollback'): Promise<void> {
+  changeAction(proposalId: string, action: ChangeAction): Promise<void> {
     return this.proposals.changes.act(proposalId, action)
   }
 

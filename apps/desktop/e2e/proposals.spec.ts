@@ -117,6 +117,47 @@ test('proposal: verify fails, the user rolls back (configure replace, app-owned)
   expect(rows.find((r) => r.decision === 'rolled-back')).toMatchObject({ source: 'safety-net' })
 })
 
+test('proposal: a rollback Netaira may not send can be recorded as done by hand', async ({ hop }) => {
+  const { page } = hop
+  hop.llm.ollama.script.push(
+    { tools: [{ name: 'propose_config_change', arguments: change('E2E-BYHAND') }] },
+    { tools: [{ name: 'report_verification', arguments: { verified: false, summary: 'Not as expected.' } }] },
+    { text: 'Noted.' }
+  )
+  const composer = await connectModel(hop, 'core-sw1')
+  await composer.fill('label Gi1/0/2')
+  await composer.press('Enter')
+  const card = page.locator('[data-proposal="config"]')
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled({ timeout: 5000 })
+  await approve.click()
+  const panel = card.getByTestId('change-panel')
+  const back = panel.getByRole('button', { name: 'Roll back' })
+  const byHand = panel.getByRole('button', { name: 'Rolled back by hand' })
+  await expect(panel.getByTestId('judgement')).toBeVisible({ timeout: 20_000 })
+  await expect(back).toBeEnabled({ timeout: 5000 })
+  await expect(byHand).toHaveCount(0)
+  // Read-only came on meanwhile: Netaira sends no rollback. The user does it on the device.
+  await page.evaluate(() => (window as unknown as { netaira: { settings: { update: (s: object) => Promise<unknown> } } }).netaira.settings.update({ aiReadOnly: true }))
+  await back.click()
+  await expect(panel.getByTestId('change-message')).toContainText('Read-only mode is on')
+  await expect(byHand).toBeEnabled()
+  await expect(byHand).toBeInViewport({ ratio: 1 })
+  // All three stay inside the card.
+  const box = (await panel.boundingBox())!
+  for (const b of [byHand, back, panel.getByRole('button', { name: 'Confirm' })]) {
+    const r = (await b.boundingBox())!
+    expect(r.x).toBeGreaterThanOrEqual(box.x)
+    expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width + 1)
+  }
+  await page.waitForTimeout(400) // the toast has settled, for the picture
+  await page.screenshot({ path: test.info().outputPath('by-hand.png') })
+  await byHand.click()
+  await expect(panel).toHaveAttribute('data-phase', 'rolled-back')
+  await expect(panel.getByTestId('change-message')).toContainText('did not check the device')
+  expect((await audit(page)).find((r) => r.decision === 'rolled-back')!.reason).toMatch(/^Rolled back by hand/)
+})
+
 test('proposal: the device timer expires before a confirm (EOS commit timer); Netaira reports the device rolled back', async ({ hop }) => {
   const { page } = hop
   hop.llm.ollama.script.push(

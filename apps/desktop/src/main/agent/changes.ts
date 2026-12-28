@@ -5,7 +5,7 @@ import { archiveSucceeds, type NetState, type PlatformId, type SafetyNetSpec } f
 import { randomUUID } from 'node:crypto'
 import { userInfo } from 'node:os'
 import { z } from 'zod'
-import type { AgentEventBody, ChangeNet, ChangePhase, ChangeRecordFacts, ChangeUpdate, StepStatus } from '@shared/types'
+import type { AgentEventBody, ChangeAction, ChangeNet, ChangePhase, ChangeRecordFacts, ChangeUpdate, StepStatus } from '@shared/types'
 import type { ExecResultMsg as ExecResult } from '@shared/host-protocol'
 import { deviceAt } from '@shared/endpoint'
 import { deviceError, hostBound } from '@shared/cli'
@@ -127,6 +127,9 @@ interface OpenChange {
   verify: NonNullable<ChangeUpdate['verify']>
   partial: boolean
   busy: boolean
+  /** A rollback did not go through: the user may have done it on the device, and can say so. */
+  offerByHand?: boolean
+  byHand?: boolean
   waiters: ((o: Outcome) => void)[]
   /** What reached the device (the change record). */
   applied: ChangeRecordFacts['applied']
@@ -169,7 +172,8 @@ export class Changes {
 
   private update(o: OpenChange, u: Partial<ChangeUpdate> = {}): void {
     const live = this.open.get(o.c.proposalId) === o && (o.phase === 'awaiting' || o.phase === 'unknown')
-    const actions: ('confirm' | 'rollback')[] = live ? (canRollBack(o.c) ? ['confirm', 'rollback'] : ['confirm']) : []
+    const can = canRollBack(o.c)
+    const actions: ChangeAction[] = live ? ['confirm', ...(can ? ['rollback' as const] : []), ...(!can || o.offerByHand ? ['by-hand' as const] : [])] : []
     this.d.emit({
       type: 'change',
       runId: o.c.runId,
@@ -612,7 +616,7 @@ export class Changes {
    * (closed, busy, read-only, the device changed, its state unreadable); the change then stays open.
    * Every refusal is audited (L10).
    */
-  async act(proposalId: string, action: 'confirm' | 'rollback'): Promise<void> {
+  async act(proposalId: string, action: ChangeAction): Promise<void> {
     const o = this.open.get(proposalId)
     if (!o || (o.phase !== 'awaiting' && o.phase !== 'unknown')) throw new Error('This change is no longer waiting for a decision')
     if (o.busy) throw new Error('Netaira is still working on this change')
@@ -626,7 +630,17 @@ export class Changes {
       o.busy = false
       o.phase = was
       this.note(c, `(${verb})`, 'refused', reason, approver)
+      if (action === 'rollback' && !o.offerByHand) {
+        o.offerByHand = true
+        this.update(o, { message: was === 'unknown' ? `${STATE_UNKNOWN}. ${shown}` : shown })
+      }
       throw new Error(shown)
+    }
+    // Nothing is sent, so read-only, Production or a moved tab do not matter: the user's word, recorded as that.
+    if (action === 'by-hand') {
+      if (canRollBack(c) && !o.offerByHand) refuse('no rollback was tried, so there is nothing to record as done by hand', 'Use Roll back first')
+      o.byHand = true
+      return this.finish(o, 'rolled-back', `Rolled back by hand, as ${approver} reports. Netaira sent nothing and did not check the device.`, approver)
     }
     if (action === 'rollback' && !canRollBack(c)) refuse('this change has no rollback plan and no device safety net', 'This change has no rollback plan and no device safety net: there is nothing Netaira can roll back with')
     if (this.d.settings.get().aiReadOnly)
@@ -651,10 +665,10 @@ export class Changes {
       refuse(reason, `Not sent: ${reason}`)
     }
     // Its own lines, or an archive, typed on another device with this hostname would change that one. (A
-    // timer net is asked first whether this change is there; a confirm may follow a moved address.)
+    // timer net is asked first whether this change is there, unless its mark is only minutes and a user (IOS-XE); a confirm may follow a moved address.)
     const at = this.d.term.get(c.tab.tabId)
     const elsewhere = action === 'rollback' && !!at && deviceAt(at) !== deviceAt(c.tab)
-    if (elsewhere && !c.net?.spec.timer) refuse('the connection is to another address than when the change was approved, so the rollback was not sent', 'Not sent: this tab is on another address than when the change was approved. Roll it back by hand on the device it was made on')
+    if (elsewhere && (!c.net?.spec.timer || c.net.spec.check?.bind)) refuse('the connection is to another address than when the change was approved, so the rollback was not sent', 'Not sent: this tab is on another address than when the change was approved. Roll it back by hand on the device it was made on')
     if (now.mode !== 'exec' && now.mode !== 'user') refuse(`the session is in ${now.mode} mode, so the ${verb} was not sent`, `The session is in ${now.mode} mode; leave configuration mode first`)
     o.phase = action === 'confirm' ? 'confirming' : 'rolling-back'
     this.update(o)
@@ -744,6 +758,7 @@ export class Changes {
   /** Nothing was sent: the change stays open in `unknown`; the card offers the actions again (they re-check). */
   private stillUnknown(o: OpenChange, approver: string, message: string): never {
     message = `${message} ${LOCK_HINT}`
+    if (o.phase === 'rolling-back') o.offerByHand = true
     o.phase = 'unknown'
     o.busy = false
     this.note(o.c, o.c.commands[0] ?? '(change)', 'unknown', message, approver)
@@ -752,6 +767,7 @@ export class Changes {
   }
 
   private reopen(o: OpenChange, message: string, phase: 'awaiting' | 'unknown'): void {
+    if (o.phase === 'rolling-back') o.offerByHand = true
     o.phase = phase
     o.busy = false
     this.note(o.c, `(${message.slice(0, 60)})`, 'error', message, null)
@@ -814,6 +830,7 @@ export class Changes {
       case 'confirmed':
         return { text: 'The user CONFIRMED the change: it is kept.' }
       case 'rolled-back':
+        if (o.byHand) return { text: 'The user says they rolled the change back by hand on the device. Netaira did not check it: do not say the device is back to its previous configuration until a read shows it.' }
         return { text: 'The user ROLLED BACK the change: the device is back to its previous configuration.' }
       case 'expired':
         return { text: 'Nobody confirmed in time: the device rolled the change back by itself. The change is NOT in effect.' }
