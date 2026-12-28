@@ -289,13 +289,14 @@ test('a capture that fails to open after you moved to another chat still says so
   await page.keyboard.press(MOD + '+I')
   const bad = join(hop.dir, 'broken.pcap')
   writeFileSync(bad, Buffer.from('not a capture'))
-  // The picker answers late: there is time to choose another chat.
+  // The picker answers when told to: after another chat is chosen.
   await app.evaluate(({ dialog }, file) => {
-    dialog.showOpenDialog = (async () => { await new Promise((r) => setTimeout(r, 1500)); return { canceled: false, filePaths: [file] } }) as unknown as typeof dialog.showOpenDialog
+    dialog.showOpenDialog = (async () => { await new Promise<void>((r) => { (globalThis as { __pick?: () => void }).__pick = r }); return { canceled: false, filePaths: [file] } }) as unknown as typeof dialog.showOpenDialog
   }, bad)
   await page.getByRole('button', { name: 'Attach packet capture' }).click()
   await expect(page.getByRole('region', { name: 'Capture conversation' })).toBeVisible()
   await page.getByRole('radiogroup', { name: 'Assistant conversation scope' }).getByRole('radio', { name: 'core-sw1' }).click()
+  await app.evaluate(() => (globalThis as { __pick?: () => void }).__pick!())
   await expect(page.getByText('The capture was not opened').first()).toBeVisible()
   await expect(page.getByRole('region', { name: 'Capture conversation' })).toHaveCount(0)
 })

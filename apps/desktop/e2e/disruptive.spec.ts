@@ -165,6 +165,21 @@ test('disruptive: a long change runs only once its last line has been scrolled i
   expect(await top()).toBe(still)
   await expect(run).toBeDisabled()
 
+  // An answer that grows below the card pushes it off the top: still not read.
+  await card.evaluate((c) => {
+    const log = c.closest<HTMLElement>('[role=log]')!
+    const pad = document.createElement('div')
+    pad.id = 'tmp-below'
+    pad.style.height = '1500px'
+    log.append(pad)
+    log.scrollTop = log.scrollHeight
+  })
+  await page.waitForTimeout(300)
+  await page.evaluate(() => document.getElementById('tmp-below')!.remove())
+  await card.evaluate((c) => c.scrollIntoView({ block: 'start' }))
+  await expect(card.getByTestId('unseen-lines')).toBeVisible()
+  await expect(run).toBeDisabled()
+
   // Page Down leaves no line unread behind the bar.
   await confirm.focus()
   const view = () => card.evaluate((c) => { const log = c.closest('[role=log]')!; return { at: log.scrollTop, room: c.querySelector('[data-testid=proposal-actions]')!.getBoundingClientRect().top - log.getBoundingClientRect().top } })

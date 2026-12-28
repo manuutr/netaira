@@ -394,7 +394,8 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       const last = [...list.querySelectorAll('[data-line]')].at(-1)?.getBoundingClientRect()
       const view = root.getBoundingClientRect()
       // No room above the buttons to show a whole line (a very short panel): past it is all there is.
-      const cramped = edge - view.top < 28
+      // From sizes, never from where the bar is: an answer below pushes the card off the top, unread.
+      const cramped = view.height - (footer?.offsetHeight ?? 0) - 12 < 28
       setEndInView(!last || (last.height > 0 && view.width > 100 && last.bottom <= edge && (cramped || last.bottom > view.top)))
     }
     count()
