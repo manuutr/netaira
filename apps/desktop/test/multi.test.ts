@@ -144,6 +144,22 @@ describe('multi-device runs and send-to-many', () => {
     expect(await send('admin@core-2')).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address or login/) })
   })
 
+  it('a jump host signs in as its credential says: as previewed it runs, as another user nothing is sent', async () => {
+    const send = async (user: string) => {
+      const bastion = session('bastion', 'iosxe', { host: '10.0.0.250', folderId: null, tags: [], credentialId: 'shared' })
+      const w = world([session('ios', 'iosxe', { options: { ssh: { jump: ['bastion'] } } } as Partial<Session>), bastion])
+      const get = w.host.get
+      w.host.get = (id) => { const t = get(id); return t && { ...t, hops: `${user}@10.0.0.250:${bastion.port}` } }
+      const p = await w.multi.preview({ mode: 'send', targets: { sessions: ['ios'] }, command: 'interface Ethernet1\n description x' }, OWNER)
+      const end = w.finished()
+      w.multi.start({ previewId: p.previewId, confirmConfig: true, concurrency: 1 }, OWNER)
+      await end
+      return w.final('ios')
+    }
+    expect((await send('admin@core-1'))?.reason ?? '').not.toMatch(/another address/)
+    expect(await send('root')).toMatchObject({ status: 'refused', reason: expect.stringMatching(/another address or login/) })
+  })
+
   it('a session or its jump host edited after the preview: nothing is sent to the new address', async () => {
     const list = [session('ios', 'iosxe'), session('eos', 'eos', { options: { ssh: { jump: ['bastion'] } } } as Partial<Session>), session('bastion', 'iosxe', { host: '10.0.0.250', folderId: null, tags: [] })]
     const w = world(list)
@@ -152,7 +168,7 @@ describe('multi-device runs and send-to-many', () => {
     list[2] = { ...list[2]!, host: '10.9.9.250' }
     // The connection made now goes through the bastion where it is now.
     const get = w.host.get
-    w.host.get = (id) => { const t = get(id); return t?.session.id === 'eos' ? { ...t, hops: '10.9.9.250:' + list[2]!.port } : t }
+    w.host.get = (id) => { const t = get(id); return t?.session.id === 'eos' ? { ...t, hops: `${list[2]!.username}@10.9.9.250:${list[2]!.port}` } : t }
     const end = w.finished()
     w.multi.start({ previewId: p.previewId, confirmConfig: true, concurrency: 2 }, OWNER)
     await end

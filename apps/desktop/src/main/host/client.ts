@@ -25,9 +25,9 @@ export interface AgentTab {
   moved?: boolean
   /** With `moved`: the address the session has now. Kept from the model like the tab's own. */
   savedHost?: string
-  /** Where its jump hosts were when it connected (deviceAt). */
+  /** Its jump hosts, and who it signed in as on them, when it connected (deviceAt). */
   hops?: string
-  /** The user it signed in as, which its credential may have set (deviceAt). */
+  /** SSH: the user it signed in as, which its credential may have set (deviceAt). */
   login?: string
 }
 export interface ExecOpts {
@@ -82,6 +82,9 @@ interface OpenTab {
   /** Failed or ended, and not trying again: nothing is left to close. */
   down?: boolean
 }
+
+/** Telnet and serial sign in at the device's own prompt: Netaira does not know as whom. */
+const sshLogin = (spec: OpenSpec): string | undefined => (spec.session.protocol === 'ssh' ? spec.auth.username : undefined)
 
 const EDITED = 'The session or its jump host was edited since. Close this tab and open the session again.'
 
@@ -276,7 +279,7 @@ export class SessionHostClient implements TabControl {
         try {
           const spec = await this.spec(tab)
           if (tab.hops !== undefined && tab.hops !== hopsOf(spec.jump ?? [])) return { error: EDITED }
-          tab.login = spec.auth.username
+          tab.login = sshLogin(spec)
           return { auth: spec.auth, jump: (spec.jump ?? []).map((j) => j.auth) }
         } catch (e) {
           return { error: e instanceof Error ? e.message : 'The credential could not be read.' }
@@ -453,7 +456,7 @@ export class SessionHostClient implements TabControl {
     tab.endpoint = endpointOf(spec.session)
     tab.production = isProduction(spec.session)
     tab.hops = hopsOf(spec.jump ?? [])
-    tab.login = spec.auth.username
+    tab.login = sshLogin(spec)
     const result = this.rpc<TabInfo>((id) => ({ t: 'open', id, spec }))
     // A background connection has no screen: the host keeps a bounded tail of its output.
     if (!tab.wc) return result

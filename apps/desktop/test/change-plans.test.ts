@@ -111,14 +111,19 @@ describe('a plan runs through the card and the safety net, with no model', () =>
   it('rollback lines are not typed on another address with the same hostname; back on its own, they are', async () => {
     const { ctl, sent, session } = control('ios')
     let host = '10.0.0.1'
-    ctl.get = (id) => (id === 't1' ? ({ tabId: 't1', session: { ...session, host } } as AgentTab) : undefined)
+    let login = 'svc-net'
+    ctl.get = (id) => (id === 't1' ? ({ tabId: 't1', session: { ...session, host }, login } as AgentTab) : undefined)
     const r = setup(ctl, {}, approveOn())
     r.agent.runPlan('t1', PLAN)
     await r.done
     const id = proposalOf(r.events)!.proposalId
     const before = sent.length
+    // The same address as another user: refused as well, but not said to be another device.
+    login = 'svc-net2'
+    await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow(/signs in as another user.*Check that it is the same device/)
+    login = 'svc-net'
     host = '10.9.9.9'
-    await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow(/on another address or login than when the change was approved/)
+    await expect(r.agent.changeAction(id, 'rollback')).rejects.toThrow(/on another address than when the change was approved/)
     expect(sent.length).toBe(before)
     expect(lastChange(r.events)).toMatchObject({ phase: 'awaiting', actions: ['confirm', 'rollback', 'by-hand'], message: expect.stringMatching(/by hand/) })
     host = '10.0.0.1'

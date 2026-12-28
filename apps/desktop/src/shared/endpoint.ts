@@ -16,8 +16,8 @@ export const deviceAt = (t: { session: Parameters<typeof endpointOf>[0]; hops?: 
   `${endpointOf(t.session)} ${t.hops ?? ''} ${t.login ?? t.session.username ?? ''}`
 /** The user a session signs in as: its credential's, when that names one. */
 export const loginOf = (s: { username: string }, credential: { username: string } | undefined): string => credential?.username || s.username
-/** Where jump hosts are, in order: `deviceAt`'s `hops`. */
-export const hopsOf = (jump: readonly { host: string; port: number }[]): string => jump.map((j) => `${j.host}:${j.port}`).join(' ')
+/** Where jump hosts are and who signs in on them, in order: `deviceAt`'s `hops`. */
+export const hopsOf = (jump: readonly { host: string; port: number; username: string }[]): string => jump.map((j) => `${j.username}@${j.host}:${j.port}`).join(' ')
 
 /**
  * A session as a tab opened at `endpoint` has it: everything as saved now, but the address, user and jump

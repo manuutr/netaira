@@ -132,6 +132,10 @@ describe.skipIf(process.platform === 'win32')('connecting with a 1Password profi
     // What waits for approval is tied to the user it signed in as (deviceAt): the credential's, not the session's.
     expect(c.get('t')).toMatchObject({ session: { username: '' }, login: 'admin' })
     expect(runs()).toBe(1)
+    // Telnet is signed in to at the device's own prompt: a login Netaira does not use is not claimed.
+    tabs.set('tel', { tabId: 'tel', session: session({ protocol: 'telnet' }), cols: 80, rows: 24, wc: null, generation: 0 })
+    await ask({ t: 'ask', id: 9, tabId: 'tel', q: { kind: 'auth' } })
+    expect(c.get('tel')).not.toHaveProperty('login')
     // Edited to another device since it connected: that device's password is not read, nor sent to the old one.
     const { endpointOf } = await import('../src/shared/endpoint')
     const at = endpointOf(session({}) as never)

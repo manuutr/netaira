@@ -139,7 +139,7 @@ export class MultiService {
       const tab = target.tabId ? this.d.host.get(target.tabId) : undefined
       const saved = this.d.repo.getSession(target.sessionId)
       if (tab) devices.set(target.key, deviceAt(tab))
-      else if (saved) devices.set(target.key, deviceAt({ session: saved, hops: this.hops(saved), login: loginOf(saved, saved.credentialId ? this.d.repo.getCredential(saved.credentialId) : undefined) }))
+      else if (saved) devices.set(target.key, deviceAt({ session: saved, hops: this.hops(saved), ...(saved.protocol === 'ssh' ? { login: this.login(saved) } : {}) }))
       if (tab) {
         const p = await this.d.host.prompt(tab)
         hostnames.set(target.key, p.hostname)
@@ -157,8 +157,13 @@ export class MultiService {
     return { previewId, mode: req.mode, rows, counts, needsConfirm: counts.config > 0 }
   }
 
+  /** As the connection made for it will: the credential's user before the session's. */
+  private login(s: Session): string {
+    return loginOf(s, s.credentialId ? this.d.repo.getCredential(s.credentialId) : undefined)
+  }
+
   private hops(s: Session): string {
-    return hopsOf((s.protocol === 'ssh' ? (s.options.ssh?.jump ?? []) : []).flatMap((id) => this.d.repo.getSession(id) ?? []))
+    return hopsOf((s.protocol === 'ssh' ? (s.options.ssh?.jump ?? []) : []).flatMap((id) => this.d.repo.getSession(id) ?? []).map((j) => ({ host: j.host, port: j.port, username: this.login(j) })))
   }
 
   private auditOpts(mode: MultiMode, id: string) {

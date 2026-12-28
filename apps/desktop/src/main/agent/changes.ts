@@ -7,7 +7,7 @@ import { userInfo } from 'node:os'
 import { z } from 'zod'
 import type { AgentEventBody, ChangeAction, ChangeNet, ChangePhase, ChangeRecordFacts, ChangeUpdate, StepStatus } from '@shared/types'
 import type { ExecResultMsg as ExecResult } from '@shared/host-protocol'
-import { deviceAt } from '@shared/endpoint'
+import { deviceAt, endpointOf } from '@shared/endpoint'
 import { deviceError, hostBound } from '@shared/cli'
 import type { AuditLog } from '../db/audit'
 import type { AgentTab as TermTab, TabControl } from '../host/client'
@@ -680,7 +680,14 @@ export class Changes {
     // timer net is asked first whether this change is there, unless its mark is only minutes and a user (IOS-XE); a confirm may follow a moved address.)
     const at = this.d.term.get(c.tab.tabId)
     const elsewhere = action === 'rollback' && !!at && deviceAt(at) !== deviceAt(c.tab)
-    if (elsewhere && (!c.net?.spec.timer || c.net.spec.check?.bind)) refuse('the connection is to another address or login than when the change was approved, so the rollback was not sent', 'Not sent: this tab is on another address or login than when the change was approved. Roll it back by hand on the device it was made on')
+    if (elsewhere && (!c.net?.spec.timer || c.net.spec.check?.bind)) {
+      // A renamed account is usually the same device: the card does not say it is another one.
+      const sameAddress = endpointOf(at!.session) === endpointOf(c.tab.session)
+      refuse(
+        `the connection is ${sameAddress ? 'through another login or jump host' : 'to another address'} than when the change was approved, so the rollback was not sent`,
+        sameAddress ? 'Not sent: this tab signs in as another user, or through another jump host, than when the change was approved. Check that it is the same device, then roll back by hand' : 'Not sent: this tab is on another address than when the change was approved. Roll it back by hand on the device it was made on'
+      )
+    }
     if (now.mode !== 'exec' && now.mode !== 'user') refuse(`the session is in ${now.mode} mode, so the ${verb} was not sent`, `The session is in ${now.mode} mode; leave configuration mode first`)
     o.phase = action === 'confirm' ? 'confirming' : 'rolling-back'
     this.update(o)
