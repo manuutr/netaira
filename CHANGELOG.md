@@ -23,6 +23,8 @@
 - A change you plan now shows in the device's chat even if the Workspace chat was open.
 - In a small window, the box where you type the device's name stays in view with **Run disruptive**, which waits until you scroll to the last line.
 - A change card's count of lines still below is right after a fast scroll; it could stay at the old number.
+- **Page Down** in Aira's chat no longer skips lines behind a change card's buttons.
+- A question about a packet capture is still there after a look at another chat, and a capture that finishes opening no longer covers the chat you moved to.
 - Before a paste, long lines wrap beside their **config** or **disruptive** label instead of running under it.
 
 ## 1.9.11 · 2026-12-27

@@ -178,6 +178,11 @@ test('attach and drop appliance captures into chat without a terminal session', 
   await expect(chat).toContainText('Frame 2 is a DNS error')
   const question = chat.getByLabel('Question about attached capture')
   await question.fill('Which frame supports that?')
+  // A look at another chat keeps the question being written.
+  await page.getByRole('radio', { name: 'Workspace' }).or(page.getByRole('tab', { name: 'Workspace' })).first().click()
+  await expect(chat).toBeHidden()
+  await page.getByRole('radio', { name: 'Capture' }).or(page.getByRole('tab', { name: 'Capture' })).first().click()
+  await expect(question).toHaveValue('Which frame supports that?')
   await question.press('Enter')
   await expect.poll(() => requests.length).toBe(2)
   expect(requests[1]).toContain('Frame 2 is a DNS error')

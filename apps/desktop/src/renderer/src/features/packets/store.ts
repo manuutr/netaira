@@ -11,13 +11,15 @@ interface State {
   error: string
   view: PacketView | null
   chat: boolean
+  /** The question being written: it is still there after a look at another chat. */
+  draft: string
   /** `images`: small data: URL thumbnails of what the question carried. */
   chatTurns: { id: string; question: string; answer: string; images?: string[] }[]
   canFinish?: boolean
   selectedFrame?: number
   answer: string
 }
-export const usePackets = create<State>(() => ({ open: false, acquire: true, busy: false, stage: '', error: '', view: null, answer: '', chat: false, chatTurns: [] }))
+export const usePackets = create<State>(() => ({ open: false, acquire: true, busy: false, stage: '', error: '', view: null, answer: '', chat: false, draft: '', chatTurns: [] }))
 export const showPackets = () => usePackets.setState({ open: true })
 
 export async function packetTask(stage: string, fn: () => Promise<void>) {
@@ -43,15 +45,16 @@ export function attachCapture(file?: File) {
 function loadTrace(read: () => Promise<PacketView | null>, chat: boolean, wasChat = false) {
   return packetTask('Opening capture…', async () => {
     const view = await read()
-    if (view) usePackets.setState({ view, acquire: false, chat, chatTurns: [], selectedFrame: view.rows[0]?.frame, answer: '' })
-    else if (chat) usePackets.setState({ chat: wasChat })
+    // Another chat chosen while the file opened stays: a change may be waiting there. The Capture tab leads back.
+    if (view) usePackets.setState({ view, acquire: false, chat: chat && usePackets.getState().chat, draft: '', chatTurns: [], selectedFrame: view.rows[0]?.frame, answer: '' })
+    else if (chat && !wasChat) usePackets.setState({ chat: false })
   })
 }
 
 export function detachCapture() {
   return packetTask('Removing attachment…', async () => {
     await window.netaira.packets.close()
-    usePackets.setState({ chat: false, view: null, acquire: true, chatTurns: [], answer: '', selectedFrame: undefined })
+    usePackets.setState({ chat: false, view: null, acquire: true, draft: '', chatTurns: [], answer: '', selectedFrame: undefined })
     useDrafts.getState().clear(CAPTURE_DRAFT)
   })
 }

@@ -234,7 +234,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
         <WorkspaceChat />
       ) : (
         <>
-          <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className={cn('flex-1 space-y-2.5 overflow-y-auto py-3', AI_INSET)}>
+          <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className={cn('flex-1 space-y-2.5 overflow-y-auto py-3', deciding && 'scroll-pb-36', AI_INSET)}>
             {entries.length === 0 && (
               <div className="space-y-3 pt-1 animate-fade-in">
                 {onScreen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
