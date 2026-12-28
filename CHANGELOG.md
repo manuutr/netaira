@@ -18,7 +18,7 @@
 - The terminal and highlight previews in **Settings** follow when the system turns light or dark.
 - **Terminal text** keeps its buttons on one row in a small window, and says **Copy output** like the terminal menu.
 - In the **High contrast** theme, warnings and errors have a full-strength border, and the questions in **Updates & privacy** have an outline like every other card.
-- With glass on, the switches in **Overrides** line up with their labels, and the **Provider** menu is as wide as **Model** below it.
+- Where Liquid Glass draws, the switches in **Overrides** line up with their labels, and the **Provider** menu is as wide as **Model** below it.
 
 ## 1.9.11 · 2026-12-27
 
