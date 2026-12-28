@@ -1,23 +1,18 @@
 import { Check } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Settings } from '@shared/types'
 import type { CustomTheme } from '@shared/ux'
 import { cn, Segmented } from '../../design'
-import { getTheme } from '../../design/theme'
 import { allTermThemes, isLightBg, terminalTheme } from '../terminal/theme'
 import { ThemePreview } from './TerminalPreview'
+import { useAppTheme } from './use-app-theme'
 
 const FILTERS = [{ value: 'all', label: 'All' }, { value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }] as const
-
-function subscribeTheme(update: () => void): () => void {
-  window.addEventListener('netaira:theme', update)
-  return () => window.removeEventListener('netaira:theme', update)
-}
 
 export function PaletteBrowser({ form, custom, onSelect }: { form: Settings; custom: readonly CustomTheme[]; onSelect(id: string): void }): React.JSX.Element {
   const [filter, setFilter] = useState<'all' | 'dark' | 'light'>('all')
   const list = useRef<HTMLDivElement>(null)
-  const tone = useSyncExternalStore(subscribeTheme, getTheme)
+  const tone = useAppTheme()
   const themes = allTermThemes(custom)
   const selected = themes.find((t) => t.id === form.termTheme) ?? themes[0]!
   const automatic = terminalTheme('auto')

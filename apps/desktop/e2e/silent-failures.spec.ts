@@ -50,7 +50,7 @@ test('a copy the system refuses is said, from the terminal and the text view', a
   await page.keyboard.press(`${MOD}+Alt+B`)
   const view = page.getByRole('dialog', { name: 'Terminal text: core-sw1' })
   await view.getByTestId('buffer-text').press('Alt+ArrowUp')
-  await view.getByRole('button', { name: 'Copy command output' }).click()
+  await view.getByRole('button', { name: 'Copy output' }).click()
   await expect(view.getByTestId('buffer-status')).toHaveText('Could not copy')
   await page.keyboard.press('Escape')
   await expect(view).toHaveCount(0)

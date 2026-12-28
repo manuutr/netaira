@@ -227,10 +227,7 @@ function Gallery({ searchRef, picking }: { searchRef: React.RefObject<HTMLInputE
   )
 }
 
-/**
- * The category filter: one row that scrolls sideways when it does not fit (a mouse wheel scrolls it
- * too). The edge that hides chips fades out, so the row reads as "more this way".
- */
+/** The category filter. */
 function CategoryChips({ value, onChange }: { value: PersonaCategory | 'all'; onChange: (c: PersonaCategory | 'all') => void }): React.JSX.Element {
   return (
     // Wraps: a row that scrolled hid the last categories, at some widths with nothing to say so.

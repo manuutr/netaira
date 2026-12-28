@@ -13,6 +13,10 @@
 - **Rolled back by hand** closes an applied change you undid on the device yourself. It appears when Netaira could not roll it back, sends nothing, and the record says it was not checked. **Roll back** no longer shows for a change that has nothing to roll back with.
 - **Persona templates** shows all its categories; in a narrow window the last ones were out of sight.
 - **New session** lists serial ports once, below the field, and names the adapter only when it is known.
+- **About** shows the whole system line.
+- **Plan a change** shows its read-only and Production notice in amber, as intended.
+- The terminal and highlight previews in **Settings** follow when the system turns light or dark.
+- **Terminal text** keeps its buttons on one row in a small window, and says **Copy output** like the terminal menu.
 
 ## 1.9.11 · 2026-12-27
 

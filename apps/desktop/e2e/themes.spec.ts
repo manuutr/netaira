@@ -162,3 +162,31 @@ test('terminal palettes: compare twenty presets, navigate by keyboard, applied t
   await search.press('Enter')
   await expect(dlg.getByLabel('Base hex')).toBeVisible()
 })
+
+test('the terminal previews in Settings follow the system when it turns light', async ({ hop }) => {
+  const { page } = hop
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.keyboard.press(`${MOD}+Comma`)
+  const dlg = page.getByRole('dialog', { name: 'Settings' })
+  await dlg.getByRole('radio', { name: 'System', exact: true }).click()
+  await dlg.getByRole('tab', { name: 'Terminal', exact: true }).click()
+  const paints = async () => {
+    const bg = (sel: string) => dlg.locator(sel).first().evaluate((el) => getComputedStyle(el).backgroundColor)
+    return [await bg('[data-term-preview]'), await bg('[data-rule-preview]')]
+  }
+  const dark = await paints()
+  expect(dark[0]).toBe(dark[1])
+  await page.emulateMedia({ colorScheme: 'light' })
+  await expect.poll(async () => (await paints()).every((c) => c !== dark[0])).toBe(true)
+})
+
+test('Terminal text keeps its toolbar on one row in the smallest window', async ({ hop }) => {
+  const { app, page } = hop
+  await hop.connect('core-sw1')
+  await sizeWindow(app, page, 900, 600)
+  await page.keyboard.press(`${MOD}+Shift+Alt+B`)
+  const dlg = page.getByRole('dialog', { name: /^Terminal text/ })
+  const top = (name: string) => dlg.getByRole('button', { name }).evaluate((el) => Math.round(el.getBoundingClientRect().top))
+  await expect(dlg).toBeVisible()
+  expect(await top('Copy output')).toBe(await top('Next match'))
+})

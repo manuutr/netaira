@@ -108,7 +108,7 @@ export function ChangePlanDialog(): React.JSX.Element {
         }}
       >
         {blocked && (
-          <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-fg">
+          <p role="status" className="rounded-md border border-warn/40 bg-warn-soft/40 px-2.5 py-1.5 text-xs text-fg">
             {blocked}
           </p>
         )}
