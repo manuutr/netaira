@@ -372,29 +372,37 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   // Round 8: lines of the change below the fold. Approve stays armed, but the footer says how many
   // lines are out of view, so nobody approves half a change without knowing it.
   const linesRef = useRef<HTMLDivElement>(null)
-  const [below, setBelow] = useState<ReadonlySet<number>>(new Set())
+  const [unseen, setUnseen] = useState(0)
   useEffect(() => {
     const list = linesRef.current
-    if (!list || typeof IntersectionObserver === 'undefined') return
+    const proposal = list?.closest<HTMLElement>('[data-proposal]')
     // Measured in the conversation's scroller, above the card's sticky footer (Reject / Approve).
-    const root = list.closest<HTMLElement>('[role=log]')
-    const footer = list.closest('[data-proposal]')?.querySelector<HTMLElement>('[data-testid="proposal-actions"]')
-    const io = new IntersectionObserver((entries) => {
-      setBelow((prev) => {
-        const next = new Set(prev)
-        for (const x of entries) {
-          const i = Number((x.target as HTMLElement).dataset['line'])
-          const under = !x.isIntersecting && !!x.rootBounds && x.boundingClientRect.top >= x.rootBounds.bottom - 1
-          if (under) next.add(i)
-          else next.delete(i)
-        }
-        return next.size === prev.size && [...next].every((i) => prev.has(i)) ? prev : next
-      })
-    }, { root, rootMargin: `0px 0px -${footer?.offsetHeight ?? 56}px 0px`, threshold: 0.6 })
-    list.querySelectorAll('[data-line]').forEach((el) => io.observe(el))
-    return () => io.disconnect()
-  }, [e.commands.length])
-  const unseen = below.size
+    const root = list?.closest<HTMLElement>('[role=log]')
+    if (!list || !proposal || !root) return
+    const footer = proposal.querySelector<HTMLElement>('[data-testid="proposal-actions"]')
+    // Positions, not an IntersectionObserver: a line jumped from below the view to above it never
+    // intersects, so no callback came and the count stayed wrong at the end of the change.
+    const count = () => {
+      const edge = root.getBoundingClientRect().bottom - (footer?.offsetHeight ?? 0)
+      let n = 0
+      for (const el of list.querySelectorAll('[data-line]')) {
+        const r = el.getBoundingClientRect()
+        if (r.height && r.top + r.height * 0.6 > edge) n++
+      }
+      setUnseen(n)
+    }
+    count()
+    root.addEventListener('scroll', count, { passive: true })
+    // Also when the footer grows with a notice, the panel is resized or the thread above changes.
+    const ro = new ResizeObserver(count)
+    for (const el of [root, ...root.children, proposal, footer]) if (el) ro.observe(el)
+    return () => {
+      root.removeEventListener('scroll', count)
+      ro.disconnect()
+    }
+  }, [e.commands.length, pending])
+  // The name to type is always in view, so a disruptive run also waits for its last line to be on screen.
+  const unread = !!d && unseen > 0
   // A new card takes focus (a disruptive one on its hostname field, below), so keyboard and
   // screen-reader users land on the decision.
   const card = useRef<HTMLDivElement>(null)
@@ -449,11 +457,11 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   })
   const inConfig = !!cfgMode && !e.outside && !offline
   /** Why Approve is disabled (F02), in the order the engineer meets it. */
-  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : offline ? `${sessionName} is disconnected. Reconnect to approve.` : inConfig ? `${sessionName} is in ${cfgMode}; leave configuration mode first (Ctrl+Z).` : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
+  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : offline ? `${sessionName} is disconnected. Reconnect to approve.` : inConfig ? `${sessionName} is in ${cfgMode}; leave configuration mode first (Ctrl+Z).` : !armed ? 'Read the change first' : unread ? 'Scroll to the last line first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
   const answer = async (approve: boolean) => {
     // The arming delay gates the decision itself: Enter in the hostname field lands here too.
     // Read-only gates it here too (Enter in the hostname field); main refuses as well.
-    if (busy || (approve && (readOnly || offline || inConfig || !armed || !confirmed || !picked.length))) return
+    if (busy || (approve && (readOnly || offline || inConfig || !armed || unread || !confirmed || !picked.length))) return
     setBusy(true)
     try {
       await decide(tabId, e.id, approve, approve && d ? typed : undefined, approve && perLine && picked.length < e.commands.length ? picked : undefined)
@@ -703,7 +711,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           </Button>
           {/* F02: a disabled Approve says why (tooltip and aria-describedby). disabledReason is always
               passed, so the wrapper never remounts the button when it arms. */}
-          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || offline || inConfig || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
+          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || offline || inConfig || !confirmed || !armed || unread || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
             <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
           </ArmedButton>
         </div>

@@ -173,7 +173,7 @@ export function ConfirmHost(): React.JSX.Element {
         <div role="list" aria-label="Lines to paste" className="selectable mt-3 max-h-48 overflow-auto rounded-md border border-line bg-term py-1.5 font-mono text-xs leading-5">
           {req.checked.map((l, i) => (
             <div key={i} role="listitem" className="flex items-baseline gap-3 px-2.5">
-              <span className={cn('min-w-0 flex-1 whitespace-pre-wrap pl-4 -indent-4 [overflow-wrap:anywhere]', l.kind === 'comment' ? 'text-fg-subtle' : 'text-fg')}>{l.text || ' '}</span>
+              <span className={cn('min-w-0 flex-1 whitespace-pre-wrap pl-[4ch] -indent-[4ch] [overflow-wrap:anywhere]', l.kind === 'comment' ? 'text-fg-subtle' : 'text-fg')}>{l.text || ' '}</span>
               {(l.kind === 'config' || l.kind === 'disruptive' || l.kind === 'blocked') && (
                 <Tooltip label={l.reason ?? ''} disabled={!l.reason}>
                   {/* One meaning per colour (F11): disruptive and deny-listed are danger, configuration is warn. */}
