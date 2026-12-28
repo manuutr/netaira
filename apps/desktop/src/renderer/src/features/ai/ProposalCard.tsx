@@ -393,7 +393,9 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       setUnseen(n)
       const last = [...list.querySelectorAll('[data-line]')].at(-1)?.getBoundingClientRect()
       const view = root.getBoundingClientRect()
-      setEndInView(!!last && last.height > 0 && view.width > 100 && last.bottom <= edge && last.bottom > view.top)
+      // No room above the buttons to show a whole line (a very short panel): past it is all there is.
+      const cramped = edge - view.top < 28
+      setEndInView(!last || (last.height > 0 && view.width > 100 && last.bottom <= edge && (cramped || last.bottom > view.top)))
     }
     count()
     root.addEventListener('scroll', count, { passive: true })
@@ -412,7 +414,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   useEffect(() => {
     if (armed && endInView) setReadToEnd(true)
   }, [armed, endInView])
-  const unread = !!d && unseen > 0 && !readToEnd
+  const unread = !!d && !readToEnd && !endInView
   // A new card takes focus (a disruptive one on its hostname field, below), so keyboard and
   // screen-reader users land on the decision.
   const card = useRef<HTMLDivElement>(null)
@@ -716,7 +718,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           >
             {(inConfig || offline) && !readOnly && approveBlocked ? <span>{approveBlocked}</span> : unseen > 0 ? (
                 <span data-testid="unseen-lines" className="text-warn-ink">{unseen} more line{unseen === 1 ? '' : 's'} below. Scroll to read {unseen === 1 ? 'it' : 'them'}.</span>
-              ) : <span>{hintRest}</span>}
+              ) : armed && unread ? <span className="text-warn-ink">Scroll up to read the change.</span> : <span>{hintRest}</span>}
           </span>
           {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
           <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>

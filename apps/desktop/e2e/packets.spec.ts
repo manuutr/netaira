@@ -179,9 +179,10 @@ test('attach and drop appliance captures into chat without a terminal session', 
   const question = chat.getByLabel('Question about attached capture')
   await question.fill('Which frame supports that?')
   // A look at another chat keeps the question being written.
-  await page.getByRole('radio', { name: 'Workspace' }).or(page.getByRole('tab', { name: 'Workspace' })).first().click()
+  const scope = page.getByRole('radiogroup', { name: 'Assistant conversation scope' })
+  await scope.getByRole('radio', { name: 'Workspace' }).click()
   await expect(chat).toBeHidden()
-  await page.getByRole('radio', { name: 'Capture' }).or(page.getByRole('tab', { name: 'Capture' })).first().click()
+  await scope.getByRole('radio', { name: 'Capture' }).click()
   await expect(question).toHaveValue('Which frame supports that?')
   await question.press('Enter')
   await expect.poll(() => requests.length).toBe(2)
@@ -280,4 +281,21 @@ test('capture chat: an image dropped on it goes with the capture question, befor
   const content = (sent.at(-1)!.body as { messages: { content: { type: string; text?: string }[] }[] }).messages.at(-1)!.content
   expect(content.map((b) => b.type)).toEqual(['image', 'text'])
   expect(content[1]!.text).toContain('what does this Wireshark window show?')
+})
+
+test('a capture that fails to open after you moved to another chat still says so', async ({ hop }) => {
+  const { page, app } = hop
+  await hop.connect('core-sw1')
+  await page.keyboard.press(MOD + '+I')
+  const bad = join(hop.dir, 'broken.pcap')
+  writeFileSync(bad, Buffer.from('not a capture'))
+  // The picker answers late: there is time to choose another chat.
+  await app.evaluate(({ dialog }, file) => {
+    dialog.showOpenDialog = (async () => { await new Promise((r) => setTimeout(r, 1500)); return { canceled: false, filePaths: [file] } }) as unknown as typeof dialog.showOpenDialog
+  }, bad)
+  await page.getByRole('button', { name: 'Attach packet capture' }).click()
+  await expect(page.getByRole('region', { name: 'Capture conversation' })).toBeVisible()
+  await page.getByRole('radiogroup', { name: 'Assistant conversation scope' }).getByRole('radio', { name: 'core-sw1' }).click()
+  await expect(page.getByText('The capture was not opened').first()).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Capture conversation' })).toHaveCount(0)
 })

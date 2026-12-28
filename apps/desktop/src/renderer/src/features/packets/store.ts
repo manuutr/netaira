@@ -2,6 +2,7 @@ import { CAPTURE_DRAFT, useDrafts } from '../ai/drafts'
 import { create } from 'zustand'
 import type { CaptureSource, PacketView } from '@shared/packets'
 import { errorText } from '../../lib/errors'
+import { toast } from '../../lib/notify'
 
 interface State {
   open: boolean
@@ -39,7 +40,13 @@ export function attachCapture(file?: File) {
   if (usePackets.getState().busy) return
   const wasChat = usePackets.getState().chat
   usePackets.setState({ chat: true })
-  return loadTrace(() => file ? window.netaira.packets.openDropped(file) : window.netaira.packets.open({ kind: 'file' }), true, wasChat)
+  return loadTrace(() => file ? window.netaira.packets.openDropped(file) : window.netaira.packets.open({ kind: 'file' }), true, wasChat).then(() => {
+    // Another chat was chosen meanwhile: the error would stay behind in a chat with no tab.
+    const { chat, error } = usePackets.getState()
+    if (chat || !error) return
+    usePackets.setState({ error: '' })
+    toast.error('The capture was not opened', { description: error })
+  })
 }
 
 function loadTrace(read: () => Promise<PacketView | null>, chat: boolean, wasChat = false) {

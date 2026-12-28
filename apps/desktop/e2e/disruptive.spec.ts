@@ -128,7 +128,7 @@ test('disruptive: read-only mode refuses it without a card', async ({ hop }) => 
 test('disruptive: a long change runs only once its last line has been scrolled into view', async ({ hop }) => {
   const { page } = hop
   const commands = Array.from({ length: 12 }, (_, i) => [`interface Gi1/0/${i + 1}`, 'shutdown']).flat()
-  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: { commands, rationale: 'close the ports', rollback: ['interface Gi1/0/1', 'no shutdown'], verify: [{ command: 'show interfaces status', expect: 'disabled' }] } }] }, { text: 'Done.' })
+  hop.llm.ollama.script.push({ tools: [{ name: 'propose_config_change', arguments: { commands, rationale: 'close the ports', rollback: commands.map((c) => (c === 'shutdown' ? 'no shutdown' : c)), verify: [{ command: 'show interfaces status', expect: 'disabled' }] } }] }, { text: 'Done.' })
   const composer = await connectModel(hop, false)
   await sizeWindow(hop.app, page, 900, 600)
   await composer.fill('close the ports')
@@ -148,9 +148,21 @@ test('disruptive: a long change runs only once its last line has been scrolled i
   await card.evaluate((c) => { const log = c.closest('[role=log]')!; log.scrollTop = log.scrollHeight })
   const past = await card.evaluate((c) => [...c.querySelectorAll('[data-line]')].at(-1)!.getBoundingClientRect().bottom <= c.closest('[role=log]')!.getBoundingClientRect().top)
   expect(past).toBe(true)
-  await page.waitForTimeout(200)
+  await expect(card.getByText('Scroll up to read the change.')).toBeVisible()
+  await expect(run).toBeDisabled()
   await card.evaluate((c) => c.scrollIntoView({ block: 'start' }))
   await expect(card.getByTestId('unseen-lines')).toBeVisible()
+  await expect(run).toBeDisabled()
+
+  // Typing the name and tabbing to the buttons move nothing: only the user scrolls the change.
+  await confirm.fill('')
+  const top = () => card.evaluate((c) => c.closest('[role=log]')!.scrollTop)
+  const still = await top()
+  await confirm.click()
+  await confirm.pressSequentially('core-sw1')
+  await page.keyboard.press('Tab')
+  await page.waitForTimeout(300)
+  expect(await top()).toBe(still)
   await expect(run).toBeDisabled()
 
   // Page Down leaves no line unread behind the bar.
