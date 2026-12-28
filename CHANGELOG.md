@@ -11,6 +11,8 @@
 - What you approve runs only at the address it was shown for. If a session or its jump host was edited meanwhile, a waiting change, snippet, packet capture, multi-device send or typed rollback could reach another device with the same hostname; now it is refused.
 - The same goes for the login: if a shared credential's username was edited and the connection now signs in as someone else, what was waiting for approval is refused. Some access gateways pick the device by username.
 - **Rolled back by hand** closes an applied change you undid on the device yourself. It appears when Netaira could not roll it back, sends nothing, and the record says it was not checked. **Roll back** no longer shows for a change that has nothing to roll back with.
+- **Persona templates** shows all its categories; in a narrow window the last ones were out of sight.
+- **New session** lists serial ports once, below the field, and names the adapter only when it is known.
 
 ## 1.9.11 · 2026-12-27
 

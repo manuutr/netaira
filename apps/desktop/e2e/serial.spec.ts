@@ -80,3 +80,22 @@ test('serial console session: open the port, log in, run a command', async ({ ho
   await palette('Send break')
   await expect.poll(async () => (await reports()).slice(2).map((l) => l.brk)).toEqual([true, false])
 })
+
+test('the session form lists a serial port once, and picks it', async ({ hop }) => {
+  const { app, page } = hop
+  await app.evaluate(({ ipcMain }) => {
+    ipcMain.removeHandler('serial:list')
+    ipcMain.handle('serial:list', () => [
+      { path: 'COM3', label: 'FTDI FT232R (COM3)', isUsb: true },
+      { path: 'COM1', label: 'Serial port (COM1)', isUsb: false }
+    ])
+  })
+  await page.getByRole('button', { name: 'New session' }).first().click()
+  const form = page.getByRole('dialog', { name: 'New session' })
+  await form.getByRole('combobox', { name: 'Protocol' }).click()
+  await page.getByRole('option', { name: /Serial/ }).click()
+  await expect(form.getByRole('button', { name: 'COM1', exact: true })).toBeVisible()
+  await form.getByRole('button', { name: 'COM3 · FTDI FT232R', exact: true }).click()
+  await expect(form.getByRole('textbox', { name: 'Serial port' })).toHaveValue('COM3')
+  await page.screenshot({ path: test.info().outputPath('serial-ports.png') })
+})

@@ -17,7 +17,7 @@ import {
   Waypoints,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   builtinPersona,
   categoryLabel,
@@ -232,36 +232,9 @@ function Gallery({ searchRef, picking }: { searchRef: React.RefObject<HTMLInputE
  * too). The edge that hides chips fades out, so the row reads as "more this way".
  */
 function CategoryChips({ value, onChange }: { value: PersonaCategory | 'all'; onChange: (c: PersonaCategory | 'all') => void }): React.JSX.Element {
-  const row = useRef<HTMLDivElement>(null)
-  const [edge, setEdge] = useState({ start: false, end: false })
-  const measure = () => {
-    const el = row.current
-    if (!el) return
-    const start = el.scrollLeft > 1
-    const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
-    setEdge((e) => (e.start === start && e.end === end ? e : { start, end }))
-  }
-  useLayoutEffect(() => {
-    measure()
-    const ro = new ResizeObserver(measure)
-    if (row.current) ro.observe(row.current)
-    return () => ro.disconnect()
-  }, [])
-  // F32: a 24 px fade on each edge that hides chips (the row's 12 px side padding sits inside it).
-  const mask = `linear-gradient(to right, ${edge.start ? 'transparent, black 24px' : 'black, black'}, ${edge.end ? 'black calc(100% - 24px), transparent' : 'black'})`
   return (
-    <div
-      ref={row}
-      role="group"
-      aria-label="Category"
-      onScroll={measure}
-      onWheel={(e) => {
-        if (row.current && Math.abs(e.deltaY) > Math.abs(e.deltaX)) row.current.scrollLeft += e.deltaY
-      }}
-      style={{ maskImage: mask, WebkitMaskImage: mask }}
-      // 3 px above and below: room for the focus ring, which the scroller would clip.
-      className="-mx-3 -my-[3px] flex gap-1 overflow-x-auto px-3 py-[3px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
+    // Wraps: a row that scrolled hid the last categories, at some widths with nothing to say so.
+    <div role="group" aria-label="Category" className="flex flex-wrap gap-1">
       {(['all', ...PERSONA_CATEGORIES.map((c) => c.id)] as const).map((c) => {
         const Icon = CATEGORY_ICONS[c]
         const on = value === c
@@ -271,10 +244,7 @@ function CategoryChips({ value, onChange }: { value: PersonaCategory | 'all'; on
             type="button"
             aria-pressed={on}
             data-category={c}
-            onClick={(e) => {
-              onChange(c)
-              e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-            }}
+            onClick={() => onChange(c)}
             className={cn(
               'flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-xs transition-colors duration-[var(--dur-fast)] active:scale-[0.97]',
               on ? 'border-accent/40 bg-accent/10 text-fg' : 'border-line text-fg-muted hover:bg-hover hover:text-fg'
