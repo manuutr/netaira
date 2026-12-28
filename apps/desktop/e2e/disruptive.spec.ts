@@ -144,6 +144,15 @@ test('disruptive: a long change runs only once its last line has been scrolled i
   await page.waitForTimeout(300)
   await expect(card).toHaveAttribute('data-state', 'pending')
   expect(await hop.termText()).not.toMatch(/configure terminal/)
+  // The panel closed and opened again goes to the bottom by itself, past the lines: that is not reading them.
+  await card.evaluate((c) => { const log = c.closest('[role=log]')!; log.scrollTop = log.scrollHeight })
+  const past = await card.evaluate((c) => [...c.querySelectorAll('[data-line]')].at(-1)!.getBoundingClientRect().bottom <= c.closest('[role=log]')!.getBoundingClientRect().top)
+  expect(past).toBe(true)
+  await page.waitForTimeout(200)
+  await card.evaluate((c) => c.scrollIntoView({ block: 'start' }))
+  await expect(card.getByTestId('unseen-lines')).toBeVisible()
+  await expect(run).toBeDisabled()
+
   // In small steps: Run turns on only when the bar no longer covers any of the last line.
   const step = () => card.evaluate(async (c) => {
     const log = c.closest('[role=log]')!

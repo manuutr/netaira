@@ -373,6 +373,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   // out of view, so nobody approves half a change without knowing it (a disruptive run waits, below).
   const linesRef = useRef<HTMLDivElement>(null)
   const [unseen, setUnseen] = useState(0)
+  const [endInView, setEndInView] = useState(false)
   useEffect(() => {
     const list = linesRef.current
     const proposal = list?.closest<HTMLElement>('[data-proposal]')
@@ -390,6 +391,9 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         if (r.height && r.bottom > edge) n++
       }
       setUnseen(n)
+      const last = [...list.querySelectorAll('[data-line]')].at(-1)?.getBoundingClientRect()
+      const view = root.getBoundingClientRect()
+      setEndInView(!!last && last.height > 0 && view.width > 100 && last.bottom <= edge && last.bottom > view.top)
     }
     count()
     root.addEventListener('scroll', count, { passive: true })
@@ -403,10 +407,11 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   }, [e.commands.length, pending])
   // The name to type is always in view, so a disruptive run also waits until its last line has been on
   // screen. Once is enough: scrolling back up to the reasons does not take Run away again.
+  // Really on screen: the thread goes to its bottom by itself when the panel opens again, past every line.
   const [readToEnd, setReadToEnd] = useState(false)
   useEffect(() => {
-    if (armed && unseen === 0 && linesRef.current?.offsetParent) setReadToEnd(true)
-  }, [armed, unseen])
+    if (armed && endInView) setReadToEnd(true)
+  }, [armed, endInView])
   const unread = !!d && unseen > 0 && !readToEnd
   // A new card takes focus (a disruptive one on its hostname field, below), so keyboard and
   // screen-reader users land on the decision.
