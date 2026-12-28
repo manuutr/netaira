@@ -586,7 +586,8 @@ function SummonCard({
                     <ShieldAlert aria-hidden className={cn('size-3.5 shrink-0', e.disruptive ? 'text-danger' : 'text-warn')} />
                     <span className="min-w-0 flex-1 truncate text-fg">
                       {e.state === 'pending' ? 'Change proposed' : e.state === 'approved' ? 'Change approved' : e.state === 'rejected' ? 'Change rejected' : 'Change closed'}
-                      {sessionName ? ` on ${sessionName}${place ? ` (${place})` : ''}` : ''} · {e.commands.length} line{e.commands.length === 1 ? '' : 's'}
+                      {` · ${e.commands.length} line${e.commands.length === 1 ? '' : 's'}`}
+                      {sessionName ? ` on ${sessionName}${place && place !== sessionName ? ` (${place})` : ''}` : ''}
                     </span>
                     <Button size="sm" variant={e.state === 'pending' ? 'secondary' : 'ghost'} onClick={() => (openPanel('device'), focusProposal(e.id))}>
                       Review change

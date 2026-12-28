@@ -1,6 +1,6 @@
 import type { Session, SessionInput, Folder, CredentialInfo } from '../src/shared/types'
 import type { Locator } from '@playwright/test'
-import { MOD, expect, test, treeRow } from './fixtures'
+import { MOD, expect, test, treeRow, sizeWindow } from './fixtures'
 
 type W = { netaira: { credentials: { list: () => Promise<CredentialInfo[]> }; sessions: { save: (s: SessionInput) => Promise<Session>; saveFolder: (f: { name: string; parentId: string | null }) => Promise<Folder> } } }
 
@@ -144,9 +144,19 @@ test('two devices with one name: the open tabs, a paste, a snippet and Aira\'s c
   await expect(ask).toBeHidden()
 
   await page.getByRole('button', { name: 'Browse remote files' }).click()
-  await expect(page.locator('[data-files-session]')).toHaveCount(1)
+  const files = page.getByRole('region', { name: 'Files' })
+  await expect(files.locator('[data-place]')).toHaveText('Zurich building 1')
   await page.waitForTimeout(500) // the panel has settled, for the picture
   await page.screenshot({ path: test.info().outputPath('same-names-files.png') })
+  // The smallest window: the names give way, the buttons at the end stay in the panel.
+  await sizeWindow(hop.app, page, 900, 600)
+  await page.waitForTimeout(500)
+  await page.screenshot({ path: test.info().outputPath('same-names-files-small.png') })
+  const panel = (await files.boundingBox())!
+  const close = (await files.getByRole('button', { name: 'Close files' }).boundingBox())!
+  expect(close.x + close.width).toBeLessThanOrEqual(panel.x + panel.width)
+  await files.locator('[data-files-icon]').hover()
+  await expect(page.getByRole('tooltip').first()).toContainText('(Zurich building 1)')
 })
 
 test('a quick connection with the name of a saved device says its address', async ({ hop }) => {
