@@ -17,7 +17,7 @@ export function PaletteBrowser({ form, custom, onSelect }: { form: Settings; cus
   const selected = themes.find((t) => t.id === form.termTheme) ?? themes[0]!
   const automatic = terminalTheme('auto')
   const term = selected.colors ?? automatic
-  const mode = selected.colors ? (isLightBg(term.background) ? 'Light' : 'Dark') : `Follows app · ${tone}`
+  const mode = selected.colors ? (isLightBg(term.background) ? 'Light' : 'Dark') : `Follows app · ${tone === 'contrast' ? 'high contrast' : tone}`
   const visible = themes.filter((t) => filter === 'all' || (t.colors && isLightBg(t.colors.background) === (filter === 'light')))
     .sort((a, b) => Number(!!a.colors) - Number(!!b.colors) || a.label.localeCompare(b.label))
 

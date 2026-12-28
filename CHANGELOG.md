@@ -17,6 +17,7 @@
 - **Plan a change** shows its read-only and Production notice in amber, as intended.
 - The terminal and highlight previews in **Settings** follow when the system turns light or dark.
 - **Terminal text** keeps its buttons on one row in a small window, and says **Copy output** like the terminal menu.
+- In the **High contrast** theme, warnings and errors have a full-strength border, and the questions in **Updates & privacy** have an outline like every other card.
 
 ## 1.9.11 · 2026-12-27
 
