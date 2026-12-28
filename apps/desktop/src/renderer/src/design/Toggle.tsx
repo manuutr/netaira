@@ -56,7 +56,7 @@ function GlassToggle({ checked, onChange, label, hint, disabled, className }: To
   const sw = (
     // The kit's canvas reaches well past the track (room for the lens and its shadow): clipped 10 px
     // out, so a switch at the edge of a scrolling panel never makes it scroll.
-    <span ref={box} data-glass-toggle className={cn('relative inline-flex w-fit shrink-0 self-start overflow-clip [overflow-clip-margin:10px]', className)}>
+    <span ref={box} data-glass-toggle className={cn('relative inline-flex w-fit shrink-0 overflow-clip [overflow-clip-margin:10px]', className)}>
       <GlassSwitch key={epoch} size="sm" label="" checked={checked} onChange={change} disabled={disabled} color={accent} />
     </span>
   )
