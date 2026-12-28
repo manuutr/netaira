@@ -184,7 +184,7 @@ test('Terminal text keeps its toolbar on one row in the smallest window', async 
   const { app, page } = hop
   await hop.connect('core-sw1')
   await sizeWindow(app, page, 900, 600)
-  await page.keyboard.press(`${MOD}+Shift+Alt+B`)
+  await page.keyboard.press(`${MOD}+Alt+B`)
   const dlg = page.getByRole('dialog', { name: /^Terminal text/ })
   const top = (name: string) => dlg.getByRole('button', { name }).evaluate((el) => Math.round(el.getBoundingClientRect().top))
   await expect(dlg).toBeVisible()
