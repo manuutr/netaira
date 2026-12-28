@@ -363,9 +363,10 @@
 .contrast .pane-shade { display: none; }
 /* High contrast: a status notice's border at full strength (class names carry the opacity), and an outline on the kit's accordion like every other card. */
 .contrast :is([class^='border-warn/'], [class*=' border-warn/']) { border-color: var(--c-warn); }
-.contrast :is([class^='border-danger/'], [class*=' border-danger/']) { border-color: var(--c-danger); }
-.contrast :is([class^='border-ok/'], [class*=' border-ok/']) { border-color: var(--c-ok); }
-.contrast [data-glass-accordion-item] { box-shadow: inset 0 0 0 1px var(--c-line); }
+.contrast :is([class^='border-danger/'], [class*=' border-danger/']):not(:disabled), .contrast :is(input, textarea)[aria-invalid=true] { border-color: var(--c-danger); }
+.contrast :is([class^='border-ok/'], [class*=' border-ok/']):not(:disabled) { border-color: var(--c-ok); }
+/* An outline, because the kit clears the item's border and shadow once its glass draws. */
+.contrast [data-glass-accordion-item] { outline: 1px solid var(--c-line); outline-offset: -1px; }
 .contrast :focus-visible { outline: var(--ring-width) solid var(--c-ring); outline-offset: 2px; }
 /* A field with an icon in one box: the frame goes round the box, inside its edge (the palette clips). */
 .contrast :is([class*='focus-within:border'], [data-focus-box]) :is(input, textarea):focus-visible { outline: none; }
