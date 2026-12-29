@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.12 · 2026-12-28
 
 - A change check whose before and after were read at different addresses says so, in the panel, across devices and in the ticket.
 - A tab still on a Production device after its session was edited to another one shows **Production**, and Aira's field says it only reads. It was already read-only, without saying so.
