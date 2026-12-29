@@ -43,3 +43,13 @@ export function waitingForDecision(entries: readonly Entry[]): boolean {
   }
   return false
 }
+
+/** A change or command that still needs you: waiting for approval, being applied, or not yet confirmed or rolled back.
+ *  "State unknown" is open only while it offers an action (shared/types.ts, ChangePhase). */
+export function decisionOpen(e: Entry): boolean {
+  if (e.kind !== 'proposal') return false
+  if (e.state === 'pending') return true
+  if (!e.change) return false
+  if (e.change.phase === 'unknown') return !!e.change.actions?.length
+  return !['confirmed', 'rolled-back', 'expired', 'failed'].includes(e.change.phase)
+}

@@ -238,7 +238,7 @@ export class MultiCheckService {
         }
         return { hostname: p.hostname, results }
       }
-      return await takeSnapshot(session.id, session.platform, read, note, plan.only, plan.counts)
+      return await takeSnapshot(tab.session, read, note, plan.only, plan.counts)
     } finally {
       this.d.host.close(bg)
     }

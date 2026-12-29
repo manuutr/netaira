@@ -1,3 +1,4 @@
+import { createServer, type AddressInfo, type Socket } from 'node:net'
 import { expect, MOD, showSessions, test } from './fixtures'
 
 /**
@@ -59,4 +60,45 @@ test('a session tagged Production: marked in the tree, and Aira only reads there
   const rows = await page.evaluate(() => window.netaira.audit.list(50))
   expect(rows.find((r) => r.command === 'description PROD-TEST')).toMatchObject({ decision: 'refused' })
   expect(await hop.termText()).not.toContain('PROD-TEST')
+})
+
+test('a tab still on the Production device after an edit says so, and Back up config names the new address', async ({ hop }) => {
+  // The new address accepts and never answers, so the backup is still going when it is looked at.
+  const held: Socket[] = []
+  const silent = createServer((s) => void held.push(s.on('error', () => undefined)))
+  await new Promise<void>((r) => silent.listen(0, '127.0.0.1', r))
+  const port = String((silent.address() as AddressInfo).port)
+  const { page } = hop
+  const edit = async (change: (form: import('@playwright/test').Locator) => Promise<void>): Promise<void> => {
+    await showSessions(page)
+    await page.getByRole('treeitem', { name: /core-sw1/ }).first().click({ button: 'right' })
+    await page.getByRole('menu').getByRole('menuitem', { name: 'Edit…', exact: true }).click()
+    const form = page.getByRole('dialog', { name: /Edit core-sw1/ })
+    await change(form)
+    await form.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(form).toBeHidden()
+  }
+  const environment = async (form: import('@playwright/test').Locator, name: RegExp): Promise<void> => {
+    await form.getByRole('combobox', { name: 'Environment' }).click()
+    await page.getByRole('option', { name }).click()
+  }
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+  await page.reload()
+  await edit((form) => environment(form, /Production/))
+  await hop.connect('core-sw1')
+  const badge = page.getByTestId('env-status')
+  await expect(badge).toHaveText('Production')
+
+  // Another device now, without the tag: this tab is still on the Production one.
+  await edit(async (form) => {
+    await environment(form, /None|No environment|Not set/)
+    await form.getByLabel('Port', { exact: true }).fill(port)
+  })
+  await expect(page.locator('[data-edited-since]')).toBeVisible()
+  await expect(badge).toHaveText('Production')
+  await page.getByRole('tab', { name: /core-sw1/ }).first().click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Back up config at the new address' }).click()
+  await expect(page.getByText(new RegExp(`Backing up the running config at .*:${port}`))).toBeVisible()
+  for (const s of held) s.destroy()
+  silent.close()
 })

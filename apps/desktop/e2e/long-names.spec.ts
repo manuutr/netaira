@@ -38,6 +38,12 @@ test('with glass on, an override switch does not touch the value beside it', asy
   await expect(sw).toBeVisible()
   const gap = await row.evaluate((r) => r.children[2]!.getBoundingClientRect().left - r.querySelector('[data-glass-toggle] canvas, [data-glass-toggle] [role=switch]')!.getBoundingClientRect().right)
   expect(gap).toBeGreaterThan(4)
+  // In line with its label, not at the top of the row.
+  const off = await row.evaluate((r) => {
+    const mid = (e: Element) => e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2
+    return Math.abs(mid(r.querySelector('[data-glass-toggle]')!) - mid(r.children[0]!))
+  })
+  expect(off).toBeLessThan(1.5)
 })
 
 test('many tags: two whole rows and a count; the tag in the filter stays in view', async ({ hop }) => {

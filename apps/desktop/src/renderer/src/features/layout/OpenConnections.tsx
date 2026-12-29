@@ -16,7 +16,9 @@ import { openSetPlatform } from '../sessions/PlatformDetect'
 import { openFiles } from '../files/store'
 import { openForwards } from '../forwards/ForwardsDialog'
 import { MODEM_ENTRIES, startModem } from '../files/modem'
-import { backupNow, openBackups } from '../backups/store'
+import { backupTab } from '../backups/actions'
+import { openBackups } from '../backups/store'
+import { editedSince } from '../../lib/endpoint'
 import { useMulti } from '../multi/store'
 import { sessionById, useUi, type Workspace } from '../../store'
 import { airaMarkWins, GLYPH_LABEL, StatusGlyph, UNSAVED_LABEL, UnsavedMark, useWorkspaceSummary } from './StatusGlyph'
@@ -27,6 +29,7 @@ import { elapsed } from '../../lib/time'
 import { useLive } from '../liveness/store'
 import { useChangeWindow } from '../terminal/change-window'
 import { DeviceName } from '../sessions/DeviceName'
+import { placeOfTab, PlaceText, RowName } from '../sessions/Place'
 
 const DRAG_THRESHOLD = 4
 
@@ -56,6 +59,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
   const session = useUi((x) => sessionById(x, focused?.sessionId))
   const quick = useUi((x) => (focused ? x.quick.some((q) => q.id === focused.sessionId) : false))
   const windowSet = useChangeWindow((x) => (focused ? !!x.byTab[focused.tabId] : false))
+  const edited = focused && session ? editedSince(focused, session, []) : null
   const accent = session?.color ? COLOR_CLASS[session.color] : undefined
   const paneCount = panes(ws.root).length
   const unsaved = tabs.some((t) => t.unsaved && t.state === 'connected')
@@ -69,7 +73,8 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
     }
     return undefined
   })
-  const hint = [title, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), unsaved && UNSAVED_LABEL, paneCount > 1 && `${paneCount} panes: ${tabs.map((t) => t.title).join(', ') || 'empty'}`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
+  const place = useUi((x) => (paneCount === 1 ? placeOfTab(x, focused?.tabId) : undefined))
+  const hint = [title, place, focused?.detail ?? focused?.state, aira ? airaActivityText(aira) : glyph && GLYPH_LABEL[glyph], finishedMs !== undefined && 'Finished in ' + elapsed(finishedMs), quick && (session && session.name !== title ? `quick connect to ${session.name}, not saved` : 'quick connect, not saved'), unsaved && UNSAVED_LABEL, paneCount > 1 && `${paneCount} panes: ${tabs.map((t) => t.title).join(', ') || 'empty'}`, ws.zoomedPaneId && 'Pane zoomed', showIndex && digit && `Shortcut ${digit}`].filter(Boolean).join(' · ')
 
   const tab = (
     <div
@@ -131,7 +136,10 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
         {aira ? <AiraMark activity={aira} tooltip={false} /> : glyph && glyph !== 'unread' ? <StatusGlyph glyph={glyph} /> : finishedMs !== undefined ? <FinishDot ms={finishedMs} /> : glyph ? <StatusGlyph glyph={glyph} /> : focused && <StatusDot state={focused.state} />}
       </span>
       {/* The tooltip has the whole name. */}
-      <span aria-hidden className="flex min-w-0 flex-1"><DeviceName name={title} /></span>
+      <span aria-hidden className="@container flex min-w-0 flex-1 items-baseline gap-2">
+        {/* In the narrowest sidebar the name keeps the row; the tooltip has the place. */}
+        {place ? <><RowName name={title} /><PlaceText place={place} className="@max-[7rem]:hidden" /></> : <DeviceName name={title} />}
+      </span>
       <span className="sr-only">{title}</span>
       {/* Running ≠ startup on one of its sessions: a quiet warn ring, named in the row's tooltip. */}
       {unsaved && <UnsavedMark tip={false} />}
@@ -232,7 +240,7 @@ function ConnectionRow({ ws, index, active, dragging, showIndex, onPointerDown }
               <ContextItem label="Send to many devices…" onSelect={() => useMulti.getState().show('send', { tabs: [focused.tabId] })} />
               {!quick && (
                 <>
-                  <ContextItem label="Back up config" onSelect={() => void backupNow([focused.sessionId])} />
+                  <ContextItem label={!edited ? 'Back up config' : edited.moved ? 'Back up config at the new address' : 'Back up config with the edited settings'} onSelect={() => backupTab(focused.tabId)} />
                   <ContextItem label="Config backups…" onSelect={() => openBackups(focused.sessionId)} />
                 </>
               )}

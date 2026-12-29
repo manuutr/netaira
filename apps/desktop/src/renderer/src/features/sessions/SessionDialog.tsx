@@ -12,6 +12,7 @@ import { COLOR_CLASS } from './colors'
 import { notifyError } from '../../lib/connect'
 import { hostParts } from '../../lib/quickconnect'
 import { useUi } from '../../store'
+import { folderOptions } from '../../lib/places'
 import { KIND_LABEL } from '../credentials/CredentialDialog'
 import { ForwardsEditor, forwardsProblem } from '../forwards/ForwardsEditor'
 import { FortiApiSection } from './FortiApiSection'
@@ -56,6 +57,9 @@ function readHost(f: SessionInput, nameTouched: boolean): SessionInput {
   const protocol = p.protocol === 'ssh' && !/^ssh(\s|:\/\/)/i.test(f.host.trim()) ? f.protocol : p.protocol
   return { ...f, protocol, host: p.host, port: p.port ?? (protocol === f.protocol ? f.port : DEFAULT_PORT[protocol]), username: p.username ?? f.username, name: nameTouched ? f.name : p.host }
 }
+
+/** The adapter's name, without the port again; nothing when it is only "Serial port". */
+const adapterOf = (p: SerialPortInfo): string => p.label.replace(/ \([^()]*\)$/, '').replace(/^Serial port$/, '')
 
 export function SessionDialog(): React.JSX.Element {
   /** The session just added: its row takes the focus as the dialog closes, one Enter from connected. */
@@ -202,19 +206,11 @@ export function SessionDialog(): React.JSX.Element {
             <div className="flex gap-1.5">
               <Input
                 autoFocus
-                list="serial-ports"
                 value={form.host}
                 onChange={(e) => setHost(e.target.value)}
-                placeholder={ports === null ? 'Scanning…' : ports.length ? 'Pick a port' : 'No ports found: type a path (COM3, /dev/ttyUSB0)'}
+                placeholder={ports === null ? 'Scanning…' : ports.length ? 'Pick a port below, or type a path' : 'No ports found: type a path (COM3, /dev/ttyUSB0)'}
                 className="font-mono"
               />
-              <datalist id="serial-ports">
-                {ports?.map((p) => (
-                  <option key={p.path} value={p.path}>
-                    {p.label}
-                  </option>
-                ))}
-              </datalist>
               <Button size="icon" aria-label="Rescan serial ports" onClick={scan}>
                 <RefreshCw className="size-3.5" />
               </Button>
@@ -228,7 +224,7 @@ export function SessionDialog(): React.JSX.Element {
                     onClick={() => setHost(p.path)}
                     className={`rounded-md border px-1.5 py-0.5 text-2xs ${form.host === p.path ? 'border-accent text-fg' : 'border-line text-fg-muted hover:text-fg'}`}
                   >
-                    <span className="font-mono">{p.path}</span> · {p.label}
+                    <span className="font-mono">{p.path}</span>{adapterOf(p) && ` · ${adapterOf(p)}`}
                   </button>
                 ))}
               </div>
@@ -276,7 +272,7 @@ export function SessionDialog(): React.JSX.Element {
             onValueChange={(v) => up('folderId', v || null)}
             options={[
               { value: '', label: 'None', icon: <Folder className="size-3.5 text-fg-subtle" /> },
-              ...folders.map((f) => ({ value: f.id, label: f.name, icon: <Folder className="size-3.5 text-fg-subtle" /> }))
+              ...folderOptions(folders).map((f) => ({ value: f.id, label: f.label, icon: <Folder className="size-3.5 text-fg-subtle" /> }))
             ]}
           />
         </Field>

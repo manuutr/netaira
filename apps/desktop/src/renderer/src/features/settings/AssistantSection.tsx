@@ -242,7 +242,7 @@ function ProviderChoice({ value, onValueChange, options, disabled }: { value: Ai
   return (
     <GlassSelect
       label={<span className="sr-only">Provider</span>}
-      className="!gap-0 self-start"
+      className="!w-full !gap-0"
       disabled={disabled}
       value={value}
       onValueChange={(v) => v && onValueChange(v as AiProviderId)}

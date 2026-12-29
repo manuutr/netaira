@@ -3,6 +3,7 @@ import { generateEd25519, makeDevice, startSim, type RunningSim } from '../../..
 import type { AuditRow, CredentialInfo, Folder, Session, SessionInput } from '../src/shared/types'
 import { MOD, expect, test, treeRow } from './fixtures'
 import { axeCheck } from './support/axe'
+import { steadyPort } from './support/steady-port'
 
 type W = {
   netaira: {
@@ -40,8 +41,8 @@ test('check across devices: before on three devices, a shut interface on one, a 
   const device = makeDevice('ios')
   // The same host key when it comes back: a new key would be refused (rightly) as another device.
   const hostKey = generateEd25519().private
-  extra = await startSim({ device, port: 0, hostKey })
-  const port = extra.port
+  const port = await steadyPort()
+  extra = await startSim({ device, port, hostKey })
   await changeWindow(page, { ios: hop.sims.ios.port, eos: hop.sims.eos.port, extra: port })
 
   // From the folder's menu in the tree.

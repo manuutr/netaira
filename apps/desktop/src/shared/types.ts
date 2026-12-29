@@ -229,6 +229,8 @@ export interface TabInfo {
   logPath?: string
   /** Where the tab connects to (shared/endpoint), as main knows it: a session edited since points elsewhere. */
   endpoint?: string
+  /** The device was tagged Production when the tab connected. Counts only once the session was edited to point elsewhere. */
+  production?: boolean
   /** Set on the state change where an established connection ended on its own (desktop notification). */
   dropped?: boolean
 }
@@ -631,6 +633,9 @@ export type ChangePhase =
    */
   | 'unknown'
 
+/** What the user can do with an applied change. `by-hand`: they rolled it back on the device themselves; Netaira only records it. */
+export type ChangeAction = 'confirm' | 'rollback' | 'by-hand'
+
 export interface ChangeUpdate {
   phase: ChangePhase
   /** One line for the card (what happened, what is left on the device). */
@@ -645,7 +650,7 @@ export interface ChangeUpdate {
   /** The lines the apply stopped at (partial). */
   partial?: boolean
   /** The user may still confirm or roll back. */
-  actions?: ('confirm' | 'rollback')[]
+  actions?: ChangeAction[]
   /** Once the change is final (no action left): what main knows for the change record. */
   record?: ChangeRecordFacts
 }
@@ -684,6 +689,8 @@ export interface ChangeRecordFacts {
   /** When the change reached this final state, and who decided (absent: the device or Netaira). */
   decidedAt: number
   decidedBy?: string
+  /** The user says they undid it on the device; Netaira did not check. */
+  byHand?: boolean
   /** The audit rows of this change, in order. */
   auditIds: number[]
 }
@@ -1309,7 +1316,7 @@ export interface NetairaApi {
      */
     decide(proposalId: string, approve: boolean, ack?: string, lines?: number[]): Promise<void>
     /** Confirm or roll back an applied change (the user only; the model never confirms). */
-    change(proposalId: string, action: 'confirm' | 'rollback'): Promise<void>
+    change(proposalId: string, action: ChangeAction): Promise<void>
     reset(tabId: string): Promise<void>
     /** Suggest mode: run a command the model suggested, by its id (main holds the command). */
     runSuggestion(suggestionId: string): Promise<{ runId: string }>

@@ -135,7 +135,7 @@ export function BufferView(): React.JSX.Element {
           aria-label="Find in terminal text"
           placeholder="Find"
           value={query}
-          className="h-7 w-56"
+          className="h-7 min-w-32 max-w-56 flex-1"
           onChange={(e) => {
             setQuery(e.target.value)
             setHit(-1)
@@ -165,7 +165,7 @@ export function BufferView(): React.JSX.Element {
           <Copy /> Copy selection
         </Button>
         <Button size="sm" onClick={copyBlock}>
-          Copy command output
+          Copy output
         </Button>
       </div>
       <textarea

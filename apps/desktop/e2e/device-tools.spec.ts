@@ -15,6 +15,13 @@ test('paste pre-flight: each line marked, a disruptive block keeps Cancel focuse
   await expect(ask.getByRole('button', { name: 'Cancel' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(ask).toBeHidden()
+  // A long line wraps beside its label, never under it.
+  await setClip(page, `interface GigabitEthernet1/0/3\n description ${'uplink to the distribution layer '.repeat(4)}\n`)
+  await page.keyboard.press('Control+Shift+V')
+  const long = page.getByRole('dialog', { name: 'Paste 2 lines into core-sw1?' }).getByRole('listitem').nth(1)
+  const [text, label] = await Promise.all([long.locator('span').first(), long.locator('span').last()].map((x) => x.evaluate((el) => { const q = document.createRange(); q.selectNodeContents(el); const b = q.getBoundingClientRect(); return { left: b.left, right: b.right } })))
+  expect(text!.right).toBeLessThanOrEqual(label!.left)
+  await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
   expect(await hop.termText()).not.toMatch(/configure terminal/)
 })
@@ -94,6 +101,34 @@ test('notes beside the terminal are saved with the session; the change check cop
   await panel.getByRole('button', { name: 'Copy change check for ticket' }).click()
   await expect.poll(() => clip(page)).toContain('# Change check')
   expect(await clip(page)).toContain('interface Gi1/0/3: status connected → disabled')
+})
+
+test('change check across an edit of the address: compared, and said that the two were read at different ones', async ({ hop }) => {
+  const { page } = hop
+  await hop.connect('core-sw1')
+  await page.getByRole('button', { name: 'Show the device panel' }).click()
+  const panel = page.getByRole('region', { name: 'Device' })
+  await panel.getByRole('radio', { name: 'Check' }).click()
+  await panel.getByRole('button', { name: 'Take before snapshot' }).click()
+  await panel.getByRole('button', { name: 'Compare now' }).click()
+  await expect(panel.getByText('No change in the checks since the before snapshot.')).toBeVisible()
+  const note = panel.locator('[data-address-note]')
+  await expect(note).toHaveCount(0)
+  await showSessions(page)
+  await treeRow(page, 'core-sw1').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Edit…', exact: true }).click()
+  const form = page.getByRole('dialog', { name: /Edit core-sw1/ })
+  await form.getByLabel('Host', { exact: true }).fill('localhost')
+  await form.getByRole('button', { name: /^Save/ }).first().click()
+  await expect(form).toHaveCount(0)
+  // The old tab is still where the snapshot was taken: nothing to say.
+  await panel.getByRole('button', { name: 'Compare now' }).click()
+  await expect(panel.getByRole('button', { name: 'Compare now' })).toBeEnabled()
+  await expect(note).toHaveCount(0)
+  await hop.connect('core-sw1')
+  await panel.getByRole('button', { name: 'Compare now' }).click()
+  await expect(note).toHaveText(new RegExp(`^Before was read at 127\\.0\\.0\\.1:${hop.sims.ios.port}, after at localhost:${hop.sims.ios.port}\\.`))
+  await panel.screenshot({ path: test.info().outputPath('note.png') })
 })
 
 test('watch until the output changes: it stops itself at the first read that differs', async ({ hop }) => {

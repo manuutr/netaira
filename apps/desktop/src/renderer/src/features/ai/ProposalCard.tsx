@@ -2,12 +2,12 @@ import { useArrives } from '../liveness/arrival'
 import { Check, ChevronRight, Clock, Copy, Download, Lock, OctagonAlert, RotateCcw, ShieldAlert, X } from 'lucide-react'
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { sameHost } from '@shared/cli'
-import type { ChangeUpdate } from '@shared/types'
+import type { ChangeAction, ChangeUpdate } from '@shared/types'
 import { Button, cn, DisruptiveReasons, Halo, RiskLabel, TypedHostname, Tooltip, CheckMark } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { toast } from '../../lib/notify'
 import { writeClipboard } from '../../lib/clipboard'
-import { changeRecordFileName, changeRecordMarkdown, PHASE_TEXT } from '../../lib/change-record'
+import { changeRecordFileName, changeRecordMarkdown, phaseText } from '../../lib/change-record'
 import { useChangeWindow } from '../terminal/change-window'
 import { personasOf } from './personas'
 import { useAi, type Entry } from './store'
@@ -16,6 +16,7 @@ import { drawIn, expandIn } from './motion'
 import { holdStick } from './useStickToBottom'
 import { reducedMotion } from '../../design/theme'
 import { StanzaDiff } from './StanzaDiff'
+import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { ReadOnlyConfirm, useReadOnlyToggle } from './read-only-toggle'
 
@@ -93,16 +94,19 @@ const ArmedButton = forwardRef<HTMLButtonElement, React.ComponentProps<typeof Bu
   )
 })
 
-/** True once `ms` passed since `on` became true (resets when it turns false). */
-function useArmed(on: boolean, ms = ARM_MS): boolean {
-  const [armed, setArmed] = useState(false)
+/**
+ * True once `ms` passed since `on` became true (resets when it turns false), or since `what` can be
+ * done changed: a second click meant for one button never lands on another that took its place.
+ */
+function useArmed(on: boolean, what = '', ms = ARM_MS): boolean {
+  const [armedFor, setArmedFor] = useState<string | null>(null)
   useEffect(() => {
-    setArmed(false)
+    setArmedFor(null)
     if (!on) return
-    const t = setTimeout(() => setArmed(true), ms)
+    const t = setTimeout(() => setArmedFor(what), ms)
     return () => clearTimeout(t)
-  }, [on, ms])
-  return armed
+  }, [on, what, ms])
+  return on && armedFor === what
 }
 
 function useNow(active: boolean): number {
@@ -197,7 +201,7 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
   const ch = e.change
   const [busy, setBusy] = useState(false)
   const open = !!ch?.actions?.length
-  const armed = useArmed(open)
+  const armed = useArmed(open, ch?.actions?.join())
   const confirmBtn = useRef<HTMLButtonElement>(null)
   const phase = ch?.phase
   // Review P1-2: after Approve the card's buttons are gone and focus fell to the page, so Confirm and
@@ -216,6 +220,18 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
     target?.focus({ preventScroll: true })
     target?.scrollIntoView?.({ block: 'nearest' })
   }, [open, armed, card, phase])
+  // The reason a rollback did not go through pushes the buttons down: the new one must be in sight.
+  const actionsRow = useRef<HTMLDivElement>(null)
+  const byHand = !!ch?.actions?.includes('by-hand')
+  const hadByHand = useRef(byHand)
+  useEffect(() => {
+    if (byHand && !hadByHand.current) {
+      actionsRow.current?.scrollIntoView?.({ block: 'nearest' })
+      // The clicked button is off while it arms again, and focus fell to the page: the card keeps it.
+      if (document.activeElement === document.body) card.current?.focus({ preventScroll: true })
+    }
+    hadByHand.current = byHand
+  }, [byHand, card])
   const now = useNow(!!ch?.deadline && (ch.phase === 'awaiting' || ch.phase === 'unknown'))
   // How long the device's rollback window was when this card first saw it, for the draining bar.
   const [rollbackSpan, setRollbackSpan] = useState<{ deadline: number; ms: number }>()
@@ -226,14 +242,14 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
   if (!ch) return null
   const left = ch.deadline ? Math.max(0, Math.round((ch.deadline - now) / 1000)) : null
   const share = ch.deadline && rollbackSpan ? Math.max(0, Math.min(1, (ch.deadline - now) / rollbackSpan.ms)) : null
-  const run = async (action: 'confirm' | 'rollback') => {
+  const run = async (action: ChangeAction) => {
     // Both actions are armed: a single stray click must not roll back either (Phase 5 review L6).
     if (busy || !armed) return
     setBusy(true)
     try {
       await act(e.id, action)
     } catch (x) {
-      notifyError(action === 'confirm' ? 'Not confirmed' : 'Not rolled back', x)
+      notifyError(action === 'confirm' ? 'Not confirmed' : action === 'rollback' ? 'Not rolled back' : 'Not recorded', x)
     } finally {
       setBusy(false)
     }
@@ -242,7 +258,7 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
   return (
     <div data-testid="change-panel" data-phase={ch.phase} className="mt-2 border-t border-line">
       <div className="flex items-center gap-2 px-3 py-1.5 text-xs">
-        <span className="font-medium text-fg">{PHASE_TEXT[ch.phase]}</span>
+        <span className="font-medium text-fg">{phaseText(ch.phase, ch.record)}</span>
         {ch.partial && <RiskLabel tone="warn">partial</RiskLabel>}
         <span className="flex-1" />
         {left !== null && (ch.phase === 'awaiting' || ch.phase === 'unknown') && (
@@ -252,7 +268,7 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
             </span>
           </Tooltip>
         )}
-        {tone !== 'neutral' && PHASE_LABEL[ch.phase] && <RiskLabel tone={tone}>{PHASE_LABEL[ch.phase]}</RiskLabel>}
+        {tone !== 'neutral' && PHASE_LABEL[ch.phase] && <RiskLabel tone={tone}>{ch.record?.byHand ? 'not checked' : PHASE_LABEL[ch.phase]}</RiskLabel>}
       </div>
       {/* The rollback window, draining: the time left at a glance, amber in the last 30 seconds. */}
       {share !== null && left !== null && (ch.phase === 'awaiting' || ch.phase === 'unknown') && (
@@ -282,18 +298,30 @@ function ChangePanel({ e, card, tabId }: { e: ProposalEntry; card: React.RefObje
         </div>
       )}
       {open && (
-        <div data-testid="change-actions" className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
+        <div ref={actionsRow} data-testid="change-actions" className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-surface px-3 py-2">
           <span data-testid="decision-hint" className="w-full text-2xs text-fg-subtle">
             {ch.judgement || e.authored ? 'You decide; logged with your name.' : 'Waiting for Aira’s judgement. You can decide now.'}
           </span>
           {/* One style per role: Roll back undoes the change (secondary, never red: it restores the saved
               config); Confirm keeps it (primary). A failed verification shows as the red "not verified" label. */}
-          <Button variant="secondary" disabled={busy || !armed} onClick={() => void run('rollback')}>
-            <RotateCcw /> Roll back
-          </Button>
+          {ch.actions?.includes('rollback') && (
+            <Button variant="secondary" disabled={busy || !armed} onClick={() => void run('rollback')}>
+              <RotateCcw /> Roll back
+            </Button>
+          )}
           <ArmedButton armed={armed} ref={confirmBtn} variant="primary" disabled={busy || !armed} onClick={() => void run('confirm')}>
             <Check /> Confirm
           </ArmedButton>
+          {byHand && (
+            // A line of its own: the two above it stay where they were.
+            <div className="flex w-full justify-end">
+              <Tooltip label="You undid it on the device yourself. Netaira sends nothing and records it">
+                <Button variant="ghost" disabled={busy || !armed} onClick={() => void run('by-hand')}>
+                  Rolled back by hand
+                </Button>
+              </Tooltip>
+            </div>
+          )}
         </div>
       )}
       {!open && <ChangeRecordActions e={e} tabId={tabId} />}
@@ -322,6 +350,11 @@ function VerifyRow({ v }: { v: NonNullable<ChangeUpdate['verify']>[number] }): R
 
 export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: ProposalEntry; tabId: string; sessionName: string; platform?: string }): React.JSX.Element {
   const decide = useAi((s) => s.decide)
+  // Two devices can have one name: what is approved says which one it goes to.
+  const place = useUi((s) => {
+    const p = e.outside ? undefined : placeOfTab(s, tabId)
+    return p === sessionName ? undefined : p
+  })
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [ticked, setTicked] = useState<boolean[]>(() => e.commands.map(() => true))
@@ -336,32 +369,53 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   const confirmed = !d || sameHost(typed, d.confirm)
   const perLine = !e.exec && e.commands.length > 1
   const picked = ticked.map((t, i) => (t ? i : -1)).filter((i) => i >= 0)
-  // Round 8: lines of the change below the fold. Approve stays armed, but the footer says how many
-  // lines are out of view, so nobody approves half a change without knowing it.
+  // Round 8: lines of the change below the fold. The footer says how many lines are
+  // out of view, so nobody approves half a change without knowing it (a disruptive run waits, below).
   const linesRef = useRef<HTMLDivElement>(null)
-  const [below, setBelow] = useState<ReadonlySet<number>>(new Set())
+  const [unseen, setUnseen] = useState(0)
+  const [endInView, setEndInView] = useState(false)
   useEffect(() => {
     const list = linesRef.current
-    if (!list || typeof IntersectionObserver === 'undefined') return
+    const proposal = list?.closest<HTMLElement>('[data-proposal]')
     // Measured in the conversation's scroller, above the card's sticky footer (Reject / Approve).
-    const root = list.closest<HTMLElement>('[role=log]')
-    const footer = list.closest('[data-proposal]')?.querySelector<HTMLElement>('[data-testid="proposal-actions"]')
-    const io = new IntersectionObserver((entries) => {
-      setBelow((prev) => {
-        const next = new Set(prev)
-        for (const x of entries) {
-          const i = Number((x.target as HTMLElement).dataset['line'])
-          const under = !x.isIntersecting && !!x.rootBounds && x.boundingClientRect.top >= x.rootBounds.bottom - 1
-          if (under) next.add(i)
-          else next.delete(i)
-        }
-        return next.size === prev.size && [...next].every((i) => prev.has(i)) ? prev : next
-      })
-    }, { root, rootMargin: `0px 0px -${footer?.offsetHeight ?? 56}px 0px`, threshold: 0.6 })
-    list.querySelectorAll('[data-line]').forEach((el) => io.observe(el))
-    return () => io.disconnect()
-  }, [e.commands.length])
-  const unseen = below.size
+    const root = list?.closest<HTMLElement>('[role=log]')
+    if (!pending || !list || !proposal || !root) return
+    const footer = proposal.querySelector<HTMLElement>('[data-testid="proposal-actions"]')
+    // Positions, not an IntersectionObserver: a line jumped from below the view to above it never
+    // intersects, so no callback came and the count stayed wrong at the end of the change.
+    const count = () => {
+      const edge = (footer ?? root).getBoundingClientRect()[footer ? 'top' : 'bottom'] + 1
+      let n = 0
+      for (const el of list.querySelectorAll('[data-line]')) {
+        const r = el.getBoundingClientRect()
+        if (r.height && r.bottom > edge) n++
+      }
+      setUnseen(n)
+      const last = [...list.querySelectorAll('[data-line]')].at(-1)?.getBoundingClientRect()
+      const view = root.getBoundingClientRect()
+      // No room above the buttons to show a whole line (a very short panel): past it is all there is.
+      // From sizes, never from where the bar is: an answer below pushes the card off the top, unread.
+      const cramped = view.height - (footer?.offsetHeight ?? 0) - 12 < 28
+      setEndInView(!last || (last.height > 0 && view.width > 100 && last.bottom <= edge && (cramped || last.bottom > view.top)))
+    }
+    count()
+    root.addEventListener('scroll', count, { passive: true })
+    // Also when the footer grows with a notice, the panel is resized or the thread above changes.
+    const ro = new ResizeObserver(count)
+    for (const el of [root, ...root.children, proposal, footer]) if (el) ro.observe(el)
+    return () => {
+      root.removeEventListener('scroll', count)
+      ro.disconnect()
+    }
+  }, [e.commands.length, pending])
+  // The name to type is always in view, so a disruptive run also waits until its last line has been on
+  // screen. Once is enough: scrolling back up to the reasons does not take Run away again.
+  // Really on screen: the thread goes to its bottom by itself when the panel opens again, past every line.
+  const [readToEnd, setReadToEnd] = useState(false)
+  useEffect(() => {
+    if (armed && endInView) setReadToEnd(true)
+  }, [armed, endInView])
+  const unread = !!d && !readToEnd && !endInView
   // A new card takes focus (a disruptive one on its hostname field, below), so keyboard and
   // screen-reader users land on the decision.
   const card = useRef<HTMLDivElement>(null)
@@ -416,11 +470,11 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   })
   const inConfig = !!cfgMode && !e.outside && !offline
   /** Why Approve is disabled (F02), in the order the engineer meets it. */
-  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : offline ? `${sessionName} is disconnected. Reconnect to approve.` : inConfig ? `${sessionName} is in ${cfgMode}; leave configuration mode first (Ctrl+Z).` : !armed ? 'Read the change first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
+  const approveBlocked = !pending || busy ? null : readOnly ? READ_ONLY_REASON : offline ? `${sessionName} is disconnected. Reconnect to approve.` : inConfig ? `${sessionName} is in ${cfgMode}; leave configuration mode first (Ctrl+Z).` : !armed ? 'Read the change first' : unread ? 'Scroll to the last line first' : !confirmed && d ? `Type ${d.confirm} to run` : !picked.length ? 'Tick at least one line' : null
   const answer = async (approve: boolean) => {
     // The arming delay gates the decision itself: Enter in the hostname field lands here too.
     // Read-only gates it here too (Enter in the hostname field); main refuses as well.
-    if (busy || (approve && (readOnly || offline || inConfig || !armed || !confirmed || !picked.length))) return
+    if (busy || (approve && (readOnly || offline || inConfig || !armed || unread || !confirmed || !picked.length))) return
     setBusy(true)
     try {
       await decide(tabId, e.id, approve, approve && d ? typed : undefined, approve && perLine && picked.length < e.commands.length ? picked : undefined)
@@ -451,6 +505,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       }
       return next
     })
+  const hintRest = `${perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}${d ? '' : 'Runs exactly these lines. '}Logged with your name.`
   const disruptiveLine = (c: string) => !!d?.reasons.some((r) => r.startsWith(`"${c}"`))
   const wrapBefore = e.wrapper?.before ?? (e.exec ? [] : ['configure terminal'])
   const wrapAfter = e.wrapper?.after ?? (e.exec ? [] : ['end'])
@@ -460,7 +515,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
   // G18: a rejected card folds to one line; a click opens it as it was.
   if (e.state === 'rejected' && !unfolded)
     return (
-      <div ref={card} tabIndex={-1} role="group" aria-label={`Rejected ${e.exec ? 'command' : 'change'} on ${sessionName}`} data-proposal={d ? 'disruptive' : 'config'} data-proposal-id={e.id} data-state={e.state} data-folded="" className="outline-none animate-fade-in">
+      <div ref={card} tabIndex={-1} role="group" aria-label={`Rejected ${e.exec ? 'command' : 'change'} on ${sessionName}${place ? `, ${place}` : ''}`} data-proposal={d ? 'disruptive' : 'config'} data-proposal-id={e.id} data-state={e.state} data-folded="" className="outline-none animate-fade-in">
         <button
           type="button"
           data-testid="proposal-folded"
@@ -479,7 +534,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       ref={card}
       tabIndex={-1}
       role="group"
-      aria-label={e.outside ? `Outside tool call to ${e.outside.server}` : `Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}`}
+      aria-label={e.outside ? `Outside tool call to ${e.outside.server}` : `Proposed ${e.exec ? 'command' : 'change'} on ${sessionName}${place ? `, ${place}` : ''}`}
       data-proposal={d ? 'disruptive' : 'config'}
       data-proposal-id={e.id}
       data-state={e.state}
@@ -496,13 +551,13 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
       {/* It arrives with one lap of light around its edge, then holds still. */}
       {arrives && <Halo mode="once" />}
       {/* The header carries the risk tint while a decision or the change is open. */}
-      <div className={cn('@container flex h-8 items-center gap-2 border-b px-3 transition-colors duration-[var(--dur-base)]', !pending && !e.change ? 'border-line' : d ? 'border-danger/20 bg-danger-soft' : 'border-warn/20 bg-warn-soft')}>
+      <div className={cn('@container flex min-h-8 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1 transition-colors duration-[var(--dur-base)]', !pending && !e.change ? 'border-line' : d ? 'border-danger/20 bg-danger-soft' : 'border-warn/20 bg-warn-soft')}>
         {d ? <OctagonAlert className="size-3.5 shrink-0 text-danger" /> : <ShieldAlert className="size-3.5 shrink-0 text-warn" />}
-        {/* Review P1-4: the long label truncated the hostname away at 900 px. */}
-        <span className={cn('flex min-w-0 flex-1 items-baseline gap-1 text-xs font-medium', e.state === 'expired' ? 'text-fg-muted' : 'text-fg')}>
+        {/* The whole host, on as many lines as it takes: it is what you approve on. */}
+        <span className={cn('flex min-w-[7.5rem] flex-1 items-baseline gap-1 text-xs font-medium', e.state === 'expired' ? 'text-fg-muted' : 'text-fg')}>
           {/* In a narrow panel the host wins over the prefix (the card's aria-label still says it). */}
           <span className="hidden shrink-0 @[18rem]:inline">{e.outside ? 'Outside tool' : e.exec ? 'Command' : e.authored ? 'Your plan' : 'Change'} on</span>
-          <span data-testid="proposal-host" className="min-w-0 truncate font-mono" title={e.outside ? e.outside.destination : sessionName}>
+          <span data-testid="proposal-host" className="min-w-0 font-mono [overflow-wrap:anywhere]" title={e.outside ? e.outside.destination : sessionName}>
             {e.outside ? e.outside.server : sessionName}
           </span>
         </span>
@@ -521,6 +576,12 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         )}
         {e.state === 'expired' && <RiskLabel tone="neutral">closed</RiskLabel>}
       </div>
+      {/* On its own line: whole, however narrow the panel is. */}
+      {place && (
+        <div data-testid="proposal-place" className="break-words px-3 pt-2 text-xs text-fg">
+          {place}
+        </div>
+      )}
       {e.state === 'expired' && e.closed && (
         <div data-testid="proposal-closed" role="status" className="flex items-center gap-1.5 border-b border-line px-3 py-1.5 text-xs text-fg-muted">
           <Clock className="size-3.5 shrink-0 text-fg-subtle" /> {e.closed}
@@ -639,25 +700,26 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
         </div>
       )}
 
-      {pending && d && (
-        <TypedHostname className="mx-3 mt-2" hostname={d.confirm} value={typed} onChange={setTyped} onSubmit={() => void answer(true)} verb="approve" autoFocus={fresh} />
-      )}
       {pending ? (
         // Review P1-5: the hint wrapped one word per line beside the buttons; it has its own line.
         // C04: flush at the bottom with the card's own background; the strip under it (the thread's
         // bottom padding) is covered too, so no line of the change shows below the buttons.
         <div data-testid="proposal-actions" className="sticky bottom-0 z-10 mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 border-t border-line bg-raised px-3 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-raised">
           {readOnly && <ReadOnlyNotice />}
+          {/* With the buttons it unlocks: above them, a small window hid it behind this bar and Run disruptive looked dead. */}
+          {d && <TypedHostname className="w-full" hostname={d.confirm} value={typed} onChange={setTyped} onSubmit={() => void answer(true)} verb="approve" autoFocus={fresh} />}
           {/* Round 3: in configuration mode, or (round 7) while the session is down, the reason Approve waits is the hint (it is what to do next). */}
-          <span data-testid="decision-hint" className={cn('w-full text-2xs', (inConfig || offline) && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}>
-            {(inConfig || offline) && !readOnly && approveBlocked ? approveBlocked : <>
-              {pending && unseen > 0 ? (
-                <span data-testid="unseen-lines" className="text-warn-ink">{unseen} more line{unseen === 1 ? '' : 's'} below. Scroll to read them.</span>
-              ) : <>
-                {perLine && picked.length < e.commands.length ? `${picked.length} of ${e.commands.length} lines ticked. ` : ''}
-                {d ? 'Logged with your name.' : 'Runs exactly these lines. Logged with your name.'}
-              </>}
-            </>}
+          {/* Both hints hold their room unseen (as pseudo text, so it is never read out): one that wrapped where
+              the other did not moved this bar over the last line, and the two took turns without end. */}
+          <span
+            data-testid="decision-hint"
+            data-hint-lines={`${e.commands.length} more lines below. Scroll to read them.`}
+            data-hint-rest={hintRest}
+            className={cn('grid w-full text-2xs *:[grid-area:1/1] before:invisible before:content-[attr(data-hint-lines)] before:[grid-area:1/1] after:invisible after:content-[attr(data-hint-rest)] after:[grid-area:1/1]', (inConfig || offline) && !readOnly ? 'text-warn-ink' : 'text-fg-subtle')}
+          >
+            {(inConfig || offline) && !readOnly && approveBlocked ? <span>{approveBlocked}</span> : unseen > 0 ? (
+                <span data-testid="unseen-lines" className="text-warn-ink">{unseen} more line{unseen === 1 ? '' : 's'} below. Scroll to read {unseen === 1 ? 'it' : 'them'}.</span>
+              ) : armed && unread ? <span className="text-warn-ink">Scroll up to read the change.</span> : <span>{hintRest}</span>}
           </span>
           {/* One button per role (VISUAL-DIRECTION.md, "Buttons"): Reject is always secondary (a safe action is never red); approving is primary, and solid red only for a disruptive run. */}
           <Button variant="secondary" disabled={busy} onClick={() => void answer(false)}>
@@ -665,7 +727,7 @@ export function ProposalCard({ e, tabId, sessionName, platform = 'auto' }: { e: 
           </Button>
           {/* F02: a disabled Approve says why (tooltip and aria-describedby). disabledReason is always
               passed, so the wrapper never remounts the button when it arms. */}
-          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || offline || inConfig || !confirmed || !armed || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
+          <ArmedButton armed={armed || readOnly} variant={d ? 'danger-solid' : 'primary'} disabled={busy || readOnly || offline || inConfig || !confirmed || !armed || unread || !picked.length} disabledReason={approveBlocked ?? ''} onClick={() => void answer(true)}>
             <Check /> {d ? 'Run disruptive' : picked.length < e.commands.length ? `Approve ${picked.length} line${picked.length === 1 ? '' : 's'}` : 'Approve'}
           </ArmedButton>
         </div>

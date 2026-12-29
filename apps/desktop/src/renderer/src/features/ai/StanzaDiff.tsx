@@ -32,10 +32,12 @@ export function StanzaDiff({ e, ticked, platform }: { e: ProposalEntry; ticked: 
   if (!diffs.length) return null
   return (
     <div data-testid="stanza-diff" className="px-3 pt-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mb-1 flex items-center gap-1 text-xs font-medium text-fg-muted transition-colors duration-[var(--dur-fast)] hover:text-fg">
-        <ChevronRight aria-hidden className={cn('size-3.5 transition-transform duration-[var(--dur-chevron)]', open && 'rotate-90')} />
-        Before and after
-        <span className="font-normal text-fg-subtle">· running config, after predicted</span>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="mb-1 flex items-start gap-1 text-left text-xs font-medium text-fg-muted transition-colors duration-[var(--dur-fast)] hover:text-fg">
+        <ChevronRight aria-hidden className={cn('mt-px size-3.5 shrink-0 transition-transform duration-[var(--dur-chevron)]', open && 'rotate-90')} />
+        {/* One line of text, so a narrow card wraps it as one. */}
+        <span>
+          Before and after <span className="font-normal text-fg-subtle">· running config, after predicted</span>
+        </span>
       </button>
       {open &&
         diffs.map((d) => {

@@ -12,6 +12,7 @@ import { diffTables } from '../../lib/table'
 import type { BlockController } from './controller'
 import { useBlocks } from './store'
 import { ReadingNote } from './ReadingNote'
+import { selectDeviceChat } from '../ai/workspace-chat'
 
 /** xterm's rendered cell size (private API, with a fallback), as the autocomplete overlay does. */
 export function cell(term: BlockController['term']): { w: number; h: number } | null {
@@ -268,6 +269,7 @@ function Toolbar({
         </button>
       </Tooltip>
       {showLabels && <button type="button" className={toolBtn} onClick={() => {
+        selectDeviceChat()
         useDrafts.getState().edit(ctl.tabId, { attachment: ctl.attachment(block) })
         useUi.getState().set({ aiOpen: true })
       }}>Attach</button>}

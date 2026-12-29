@@ -2,7 +2,7 @@ import { ArrowLeft, Check, CircleSlash, Loader2, RotateCcw, Square, X } from 'lu
 import { useEffect, useState } from 'react'
 import { errorText } from '../../lib/errors'
 import { askConfirm } from '../../lib/confirm'
-import { partitionFindings, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
+import { addressNote, partitionFindings, type CheckId, type MultiCheckDevice, type MultiCheckState } from '@shared/device-reads'
 import { Badge, Button, Checkbox, cn, dataText, Dialog, PlatformChip, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
 import { notifyError } from '../../lib/connect'
@@ -14,9 +14,12 @@ import { fmtTime } from '../../lib/time'
 import { CheckResult, OUTCOME } from '../device/DevicePanel'
 import { toggleCheck, useDevice } from '../device/store'
 import { TargetPicker } from '../multi/MultiDialog'
+import { useUi } from '../../store'
 import { subscribeMultiCheck, useMultiCheck } from './store'
 import { orSay } from '../../lib/report'
 import { DeviceName } from '../sessions/DeviceName'
+import { Place } from '../sessions/Place'
+import { placeOf } from '../../lib/places'
 
 const time = (at: number) => fmtTime(at, true)
 const total = (p: { tabs: string[]; sessions: string[]; folders: string[]; tags: string[] }) => p.tabs.length + p.sessions.length + p.folders.length + p.tags.length
@@ -70,6 +73,7 @@ function Pick(): React.JSX.Element {
             {devices.map((d) => (
               <li key={d.sessionId} data-device={d.name} className="flex h-7 items-center gap-2 px-2.5 text-xs">
                 <DeviceName className={cn('min-w-0 flex-1', d.excluded ? 'text-fg-subtle' : 'text-fg')} name={d.name} />
+                <Place sessionId={d.sessionId} />
                 <PlatformChip>{PLATFORM_SHORT[d.platform as keyof typeof PLATFORM_SHORT] ?? d.platform}</PlatformChip>
                 {d.excluded && <span className="max-w-[60%] truncate text-2xs text-warn-ink" title={sentence(d.excluded)}>Left out: {d.excluded}</span>}
               </li>
@@ -79,6 +83,13 @@ function Pick(): React.JSX.Element {
       </div>
     </div>
   )
+}
+
+/** "sw1 (FRA1 / Access)" in a ticket, when another session is called sw1 too. */
+function withPlace(d: MultiCheckDevice): string {
+  const { sessions, folders } = useUi.getState()
+  const place = placeOf(d.sessionId, sessions, folders)
+  return place ? `${d.name} (${place})` : d.name
 }
 
 function StatusIcon({ d }: { d: MultiCheckDevice }): React.JSX.Element {
@@ -111,6 +122,7 @@ function DeviceRow({ d }: { d: MultiCheckDevice }): React.JSX.Element {
     <li data-device={d.name} data-status={d.status} className="flex min-h-7 items-center gap-2 px-2.5 py-1 text-xs">
       <span className="flex w-3.5 shrink-0 justify-center"><StatusIcon d={d} /></span>
       <DeviceName className="w-40 shrink-0 text-fg" name={d.name} title={d.name} />
+      <Place sessionId={d.sessionId} />
       <PlatformChip>{PLATFORM_SHORT[d.platform as keyof typeof PLATFORM_SHORT] ?? d.platform}</PlatformChip>
       <span className={cn('min-w-0 flex-1 break-words', d.status === 'failed' ? 'text-danger' : d.status === 'done' && d.retry ? 'text-warn-ink' : 'text-fg-muted')}>{statusText(d)}</span>
     </li>
@@ -137,9 +149,11 @@ function DeviceFindings({ d }: { d: MultiCheckDevice }): React.JSX.Element {
     <article aria-label={`Findings on ${d.name}`} data-device={d.name} className="space-y-2 rounded-md border border-line px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
         <DeviceName className="min-w-0 flex-1 text-sm font-medium text-fg" name={d.name} />
+        <Place sessionId={d.sessionId} />
         <span className={cn(dataText, 'text-2xs text-fg-subtle')} title="The hostname the prompt showed">{r.after.device}</span>
         <PlatformChip>{PLATFORM_SHORT[d.platform as keyof typeof PLATFORM_SHORT] ?? d.platform}</PlatformChip>
       </div>
+      {addressNote(r) && <p data-address-note className="break-words text-xs text-warn-ink">{addressNote(r)}</p>}
       <ul aria-label="Findings" className="space-y-0.5">
         {r.headline.map((h, i) => <li key={i} className="break-words text-sm text-fg">{h}</li>)}
       </ul>
@@ -155,11 +169,13 @@ function SameRow({ d }: { d: MultiCheckDevice }): React.JSX.Element {
   return (
     <li data-device={d.name} className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1 text-xs">
       <DeviceName className="w-40 shrink-0 text-fg" name={d.name} title={d.name} />
+      <Place sessionId={d.sessionId} />
       {d.report!.checks.map((c) => (
         <span key={c.id} className="inline-flex items-center gap-1 text-fg-muted">
           {c.label} <Badge tone={OUTCOME[c.outcome].tone}>{OUTCOME[c.outcome].text}</Badge>
         </span>
       ))}
+      {addressNote(d.report!) && <p data-address-note className="w-full break-words text-warn-ink">{addressNote(d.report!)}</p>}
     </li>
   )
 }
@@ -226,6 +242,7 @@ function CheckView(): React.JSX.Element {
               {left.map((d) => (
                 <li key={d.sessionId} data-device={d.name} className="flex min-h-7 items-center gap-2 px-2.5 py-1 text-xs">
                   <DeviceName className="w-40 shrink-0 text-fg-muted" name={d.name} title={d.name} />
+                  <Place sessionId={d.sessionId} />
                   <span className="min-w-0 flex-1 break-words text-fg-subtle">{sentence(d.excluded!)}</span>
                 </li>
               ))}
@@ -275,7 +292,7 @@ export function MultiCheckDialog(): React.JSX.Element {
   }
   const copy = () => {
     if (!state) return
-    void writeClipboard(multiCheckTicket(state, platformLabel)).then(
+    void writeClipboard(multiCheckTicket({ ...state, devices: state.devices.map((d) => ({ ...d, name: withPlace(d) })) }, platformLabel)).then(
       () => toast('Copied for ticket', { description: 'check across devices' }),
       (e: unknown) => notifyError('Could not copy', e)
     )

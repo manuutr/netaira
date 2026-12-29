@@ -69,11 +69,11 @@ export async function acceptRename(sessionId: string, hostname: string): Promise
   }
 }
 
-/** Back up sessions now (from the tree, the palette or the dialog). */
+/** Back up sessions now (from the tree, the palette or the dialog). `at`: where the read goes, said when it is not where the tab is. */
 /** `quiet`: the caller shows the progress and a saved version itself (the Backups dialog's button); what else happened is still a toast. */
-export async function backupNow(sessionIds: string[], { quiet = false }: { quiet?: boolean } = {}): Promise<BackupResult[]> {
+export async function backupNow(sessionIds: string[], { quiet = false, at }: { quiet?: boolean; at?: string } = {}): Promise<BackupResult[]> {
   if (!sessionIds.length) return []
-  const id = quiet ? null : toast.loading(sessionIds.length === 1 ? 'Backing up the running config…' : `Backing up ${sessionIds.length} sessions…`)
+  const id = quiet ? null : toast.loading(sessionIds.length === 1 ? at ? `Backing up the running config at ${at}…` : 'Backing up the running config…' : `Backing up ${sessionIds.length} sessions…`)
   try {
     const r = await window.netaira.backups.take(sessionIds)
     if (id !== null) toast.dismiss(id)

@@ -1,7 +1,7 @@
-import { isProduction } from '@shared/environment'
-import { CircleAlert, Clock, FileUp, SquarePen, Terminal } from 'lucide-react'
+import { CircleAlert, Clock, FileUp, MessageSquare, SquarePen, Terminal } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { reducedMotion } from '../../design/theme'
+import { productionTab } from '../../lib/endpoint'
 import { missingOllamaModel } from '@shared/ollama'
 import { silenceVerb, ThinkingBlock, usePhaseSince, useSilence } from './RunProgress'
 import { AiField, Button, cn, PanelHeader, Segmented, Tooltip } from '../../design'
@@ -10,6 +10,7 @@ import { PlatformNotice } from '../sessions/PlatformNotice'
 import { openSettings } from '../../lib/settings-nav'
 import { AssistantComposer } from './AssistantComposer'
 import { AiSetup } from './AiSetup'
+import { focusModelSetup } from './setup-parts'
 import { ScreenQuestions } from './ScreenQuestions'
 import { StreamingAnswer } from './StreamingAnswer'
 import { CopyAnswer } from './CopyAnswer'
@@ -21,7 +22,8 @@ import { TrustBar } from './TrustBar'
 import { PendingDeviceCheck, WorkspaceChat } from './WorkspaceChat'
 import { resetWorkspaceChat, selectDeviceChat, useWorkspaceChat } from './workspace-chat'
 import { DeviceFindings } from './DeviceFindings'
-import { foldedSteps } from './fold'
+import { decisionOpen, foldedSteps } from './fold'
+import { pageByRoom } from './page-keys'
 import { LiveStatus, RunSummary } from './LiveStatus'
 import { groupSteps, StepTimeline } from './StepTimeline'
 import { isWaitingVerb, liveVerb, runSummary } from './status'
@@ -70,6 +72,13 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
   const entries = thread?.entries ?? []
   const notConfigured = !!settings && !settings.aiConfigured
   const waiting = !!thread?.waiting
+  // With no model, a change you planned yourself still shows here: the setup form steps aside while it
+  // needs a decision (the form left it a strip where Approve showed without the lines), then folds to a button.
+  const deciding = entries.some(decisionOpen)
+  const lastCard = entries.findLast((e) => e.kind === 'proposal')?.id
+  const [setupAfter, setSetupAfter] = useState<string>()
+  const connectButton = useRef<HTMLButtonElement>(null)
+  const setupShown = !deciding && (!lastCard || waiting || setupAfter === lastCard)
   const silence = useSilence(tab?.tabId)
   /** What a drag would do: attach images to a question, or open a packet capture. */
   const [dragging, setDragging] = useState<'capture' | 'images' | null>(null)
@@ -226,7 +235,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
         <WorkspaceChat />
       ) : (
         <>
-          <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={stopOnEsc} className={cn('flex-1 space-y-2.5 overflow-y-auto py-3', AI_INSET)}>
+          <div ref={scroller} role="log" data-vt-thread="" aria-live="polite" aria-label="Assistant conversation" onKeyDown={(e) => { pageByRoom(e); stopOnEsc(e) }} className={cn('flex-1 space-y-2.5 overflow-y-auto py-3', AI_INSET)}>
             {entries.length === 0 && (
               <div className="space-y-3 pt-1 animate-fade-in">
                 {onScreen && <ScreenQuestions key={tab.tabId} tabId={tab.tabId} name={session.name} />}
@@ -273,7 +282,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
                 case 'proposal':
                   return <ProposalCard key={e.id} e={e} tabId={tab.tabId} sessionName={session.name} platform={session.platform} />
                 case 'suggestions':
-                  return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly || isProduction(session)} />
+                  return <SuggestionList key={e.id} e={e} tabId={tab.tabId} busy={running} readOnly={!!settings?.aiReadOnly || productionTab(tab, session)} production={!settings?.aiReadOnly} />
                 case 'error': {
                   const missing = missingOllamaModel(e.text)
                   if (missing) return <MissingModel key={e.id} model={missing} />
@@ -294,7 +303,7 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
             {/* F19: no empty "Thinking…" block in the thread; the status line under it is the one run status. A Thinking block appears with the reasoning itself. */}
             {waiting && (
               <div data-testid="ai-waiting" className="flex items-center gap-2 px-1 text-xs text-fg-muted animate-fade-in">
-                <Clock className="size-3.5 shrink-0 text-fg-subtle" /> Waiting for a model. Connect one below and this question is sent.
+                <Clock className="size-3.5 shrink-0 text-fg-subtle" /> {deciding ? 'Waiting for a model. Decide the change above first.' : 'Waiting for a model. Connect one below and this question is sent.'}
               </div>
             )}
             {/* The timeline's live tail: what she is doing now ("Reading show version on R1", "Writing the
@@ -327,7 +336,14 @@ export function AiPanel({ shown }: { shown?: boolean } = {}): React.JSX.Element 
           {/* The setup scrolls in a short window (or zoomed in), as in the Workspace chat: Connect was below the edge. */}
           <div className={cn('pb-3 pt-1', notConfigured && 'max-h-[68%] shrink-0 overflow-y-auto', AI_INSET)}>
             {notConfigured ? (
-              <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
+              <>
+                {/* Hidden, not removed: a key typed before the change arrived is still there. */}
+                <div className={cn(!setupShown && 'hidden')}>
+                  <AiSetup pendingQuestion={waiting} greeted={entries.length === 0 && onScreen} />
+                  {lastCard && !waiting && <Button size="sm" variant="ghost" className="mt-1.5" onClick={() => { setSetupAfter(undefined); requestAnimationFrame(() => connectButton.current?.focus()) }}>Back to chat</Button>}
+                </div>
+                {!setupShown && !deciding && <Button ref={connectButton} size="sm" variant="ghost" onClick={() => { setSetupAfter(lastCard); focusModelSetup() }}><MessageSquare />Connect a model</Button>}
+              </>
             ) : (
               <div onKeyDown={stopOnEsc}>
                 <AssistantComposer key={tab.tabId} tabId={tab.tabId} sessionName={session.name} running={running} />

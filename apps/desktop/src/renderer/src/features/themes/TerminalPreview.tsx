@@ -3,8 +3,10 @@ import { contrast } from '@shared/theme-file'
 import type { Settings } from '@shared/types'
 import type { TermColors } from '@shared/ux'
 import { terminalTheme, termMinContrast } from '../terminal/theme'
+import { useAppTheme } from './use-app-theme'
 
 export function TermPreview({ s, colors }: { s: Pick<Settings, 'termTheme' | 'termFontFamily' | 'termFontSize' | 'termLineHeight' | 'termCursorStyle'>; colors?: TermColors }): React.JSX.Element {
+  useAppTheme()
   const t = colors ?? terminalTheme(s.termTheme)
   const font = [s.termFontFamily.trim(), '"JetBrains Mono Variable"', 'monospace'].filter(Boolean).join(', ')
   // xterm enforces minimum text contrast. Keep preview text readable and the colour strip literal.

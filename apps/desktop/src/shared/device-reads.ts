@@ -76,6 +76,9 @@ export interface CheckRead {
 export interface SnapshotSummary {
   sessionId: string
   device: string
+  /** Where it was read: the address (a port only when it is not the protocol's own), and the jump hosts' ids. */
+  address?: string
+  jump?: string[]
   platform: string
   at: number
   checks: { id: CheckId; label: string; command: string; status: RunStatus; reason?: string; rows?: number; truncated?: boolean; counts?: boolean }[]
@@ -531,6 +534,18 @@ export function findingWeight(r: ChangeReport | undefined): [number, number, num
     added += c.added.length + (c.lines?.filter((l) => l.op === 'add').length ?? 0)
   }
   return [unreadable, gone, changed, added]
+}
+
+/**
+ * Said beside a comparison whose two reads went to different places: the session was edited in between. Null when they did not.
+ * `named: false` leaves the addresses out, for what goes to an AI provider: a chat masks its own tab's address, not one from before.
+ */
+export function addressNote(r: Pick<ChangeReport, 'before' | 'after'>, named = true): string | null {
+  const { before: b, after: a } = r
+  if (b.address === undefined || a.address === undefined) return null
+  if (b.address !== a.address && !named) return 'Before and after were read at different addresses. Make sure both are the same device.'
+  if (b.address !== a.address) return `Before was read at ${b.address}, after at ${a.address}. Make sure both are the same device.`
+  return (b.jump ?? []).join() === (a.jump ?? []).join() ? null : `Before and after were read ${named ? `at ${a.address} ` : ''}through different jump hosts. Make sure both are the same device.`
 }
 
 /** A compared device has findings when any check changed or could not be compared (never "no change" for what was not read). */

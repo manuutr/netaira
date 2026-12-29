@@ -23,11 +23,14 @@ export function SuggestionList({
   tabId,
   busy,
   readOnly,
+  production,
 }: {
   e: Extract<Entry, { kind: "suggestions" }>;
   tabId: string;
   busy: boolean;
   readOnly: boolean;
+  /** With `readOnly`: it is this device's Production tag, not read-only mode, that refuses. */
+  production?: boolean;
 }): React.JSX.Element {
   const run = useAi((s) => s.runSuggestion);
   const ask = useAi((s) => s.ask);
@@ -89,7 +92,9 @@ export function SuggestionList({
                       blocked
                         ? s.reason
                         : roRefused
-                          ? "Read-only mode is on: this would be refused."
+                          ? production
+                            ? "This device is tagged Production: this would be refused."
+                            : "Read-only mode is on: this would be refused."
                           : s.kind === "read"
                             ? "Run it on the device (checked by the guard, logged with your name)"
                             : "Open an approval card for these lines"

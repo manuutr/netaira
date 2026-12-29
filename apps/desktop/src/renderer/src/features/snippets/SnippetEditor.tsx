@@ -12,6 +12,7 @@ import { PLATFORM_SHORT } from '../../lib/platforms'
 import { useUi } from '../../store'
 import { sessionOfTab, useSnippets } from './store'
 import { orSay } from '../../lib/report'
+import { folderOptions } from '../../lib/places'
 
 const blank = (): SnippetInput => ({ name: '', body: '', mode: 'run', scope: { kind: 'global' }, platforms: [], onBar: true })
 
@@ -52,7 +53,7 @@ export function SnippetEditor(): React.JSX.Element {
     const keep = form.scope.kind !== 'global' ? scopeKey(form.scope) : null
     return [
       { options: [{ value: 'global', label: 'Every session', text: 'Every session' }] },
-      { label: 'Folder (and its subfolders)', options: folders.map((f) => ({ value: `folder:${f.id}`, label: f.name, text: f.name })) },
+      { label: 'Folder (and its subfolders)', options: folderOptions(folders).map((f) => ({ value: `folder:${f.id}`, label: f.label, text: f.label })) },
       {
         label: 'One session',
         options: sessions

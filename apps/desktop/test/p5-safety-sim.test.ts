@@ -235,6 +235,19 @@ describe('H2/L2/L3: a timer net is never reported confirmed unless the device sh
     expect(await show(env, 'junos', 'show configuration system')).not.toMatch(/H2/)
   })
 
+  it('rolled back by hand: not while the device timer runs, it could undo a newer change too; the reason it is unknown stays on the card', async () => {
+    const env = await setup(JUNOS.platform, JUNOS.device, JUNOS.name, [[junosChange('BYHAND')]], { onEvent: approveAll })
+    env.agent.start({ tabId: 'tab-1', prompt: 'go' })
+    await awaitingOf(env)
+    const [id] = proposalIds(env)
+    env.fault.fn = (c, run) => (c === 'show system commit' ? run().then(timeout) : undefined)
+    await env.agent.changeAction(id!, 'rollback').catch(() => {})
+    expect(lastChange(env, id)).toMatchObject({ phase: 'unknown', message: expect.stringContaining(STATE_UNKNOWN), actions: ['confirm', 'rollback'] })
+    const sent = env.sent.length
+    await expect(env.agent.changeAction(id!, 'by-hand')).rejects.toThrow(/still rolls this change back by itself at .*Close it after that/)
+    expect(env.sent.length).toBe(sent)
+    expect(env.agent.tabOf('proposal', id!)).toBe('tab-1')
+  })
   it('L2: the device timer fires between the check and the confirm commit: reported expired, never confirmed', async () => {
     const env = await setup(JUNOS.platform, JUNOS.device, JUNOS.name, [[junosChange('L2')]], { onEvent: approveAll })
     let commitAt = 0
@@ -346,7 +359,7 @@ describe('H3: a commit that did not report back is never "nothing was changed"',
     // A rollback line that fails leaves it unknown: never "Applied, waiting for your decision".
     env.fault.fn = (c) => (c === 'delete system location' ? Promise.resolve({ status: 'error', output: '', durationMs: 0, bytes: 0, error: 'connection reset' }) : undefined)
     await env.agent.changeAction(id!, 'rollback')
-    expect(lastChange(env, id)).toMatchObject({ phase: 'unknown', message: expect.stringMatching(/^Rollback stopped/), actions: ['confirm', 'rollback'] })
+    expect(lastChange(env, id)).toMatchObject({ phase: 'unknown', message: expect.stringMatching(/^Rollback stopped/), actions: ['confirm', 'rollback', 'by-hand'] })
     // The rollback lines still undo it; the card says what ran, not what the device holds.
     env.fault.fn = undefined
     await env.agent.changeAction(id!, 'rollback')

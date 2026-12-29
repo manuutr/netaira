@@ -17,6 +17,7 @@ async function setTheme(page: Page, theme: 'dark' | 'light'): Promise<void> {
   await page.evaluate((t) => {
     localStorage.setItem('hopline.theme', t)
     document.documentElement.classList.toggle('dark', t === 'dark')
+    document.documentElement.dataset.theme = t
     document.documentElement.style.colorScheme = t
     window.dispatchEvent(new CustomEvent('netaira:theme', { detail: t }))
   }, theme)

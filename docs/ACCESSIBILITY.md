@@ -31,7 +31,7 @@ Press **Mod+Alt+B**, or run **Open terminal text (accessible buffer view)** from
 | Alt+Up / Alt+Down | Jump to the previous or next command. The prompt line is selected and the status line says "Command 3 of 7: show version" |
 | Shift+arrows | Select a range |
 | Ctrl+C (⌘C) | Copy the selection |
-| **Copy command output** button | Copy the output of the command at the cursor, without its prompt line |
+| **Copy output** button | Copy the output of the command at the cursor, without its prompt line |
 | Find field, Enter / Shift+Enter | Next or previous match, with "2 of 14" in the status line |
 | Esc | Close. The keyboard goes back to the terminal |
 

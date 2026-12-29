@@ -20,6 +20,7 @@ import { compileRules, highlightLine, sgrRuns } from '../../lib/highlight'
 import { toast } from '../../lib/notify'
 import { Row, Section, Toggle } from '../settings/parts'
 import { terminalTheme } from '../terminal/theme'
+import { useAppTheme } from '../themes/use-app-theme'
 import { useHighlightRules } from './store'
 
 type Up = <K extends keyof Settings>(k: K, v: Settings[K]) => void
@@ -311,6 +312,7 @@ function SlotSelect({ label, value, none, onChange }: { label: string; value: Pa
 /** A line of sample text, highlighted exactly as the terminal would (built-in colors, then these rules). */
 function PreviewRow({ rules, form }: { rules: HighlightRule[]; form: Settings }): React.JSX.Element {
   const [sample, setSample] = useState(SAMPLE)
+  useAppTheme()
   const t = terminalTheme(form.termTheme)
   const runs = useMemo(() => sgrRuns(highlightLine(sample, true, compileRules(withinBudget(rules)))), [sample, rules])
   const font = [form.termFontFamily.trim(), '"JetBrains Mono Variable"', 'monospace'].filter(Boolean).join(', ')

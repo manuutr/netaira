@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { cellRung, ladderSpans, RUNG_TEXT } from '../../lib/status-ladder'
 import { Roll } from '../../design/Roll'
 import { Check, ClipboardCopy, Eye, GitCompareArrows, LocateFixed, Network, NotebookPen, RefreshCw, X } from 'lucide-react'
-import { hostPath, WATCH_IN_TAB, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
+import { addressNote, hostPath, WATCH_IN_TAB, type ChangeReport, type CheckDiff, type FindHostHop, type FindHostView, type NeighborLink, type NeighborView } from '@shared/device-reads'
 import { errorDelta, errorWords, fmtBps, fmtPps, ratesText, shortIfName, sortRates, type RateRow, type RateSort, type RatesView } from '@shared/interface-rates'
 import { Checkbox, Badge, Button, Input, PanelHeader, Segmented, Select, Tooltip, cn, dataText, uiNum } from '../../design'
 import { writeClipboard } from '../../lib/clipboard'
@@ -331,16 +331,18 @@ export const OUTCOME: Record<CheckDiff['outcome'], { text: string; tone: 'ok' | 
 }
 
 function Report({ r, session, tabId }: { r: ChangeReport; session: string; tabId: string }) {
+  const moved = addressNote(r)
   const differs = r.checks.some((c) => c.outcome === 'changed' || c.outcome === 'unreadable')
   return (
     <section aria-label="Change check result" className="space-y-3 border-t border-line pt-3">
       <div className="flex items-center gap-2 text-xs text-fg-subtle">
         <span className="min-w-0 flex-1">After: {time(r.after.at)} · compared with {time(r.before.at)}</span>
         <Tooltip label="Ask Aira to summarize this report (masked; nothing is sent until you click)">
-          <Button size="sm" variant="ghost" onClick={() => askAbout({ tabId, text: askText(changeReportTicket(r, session)), intent: 'summarize', subject: 'change check' })}>Explain report</Button>
+          <Button size="sm" variant="ghost" onClick={() => askAbout({ tabId, text: askText(changeReportTicket(r, session, true)), intent: 'summarize', subject: 'change check' })}>Explain report</Button>
         </Tooltip>
         <CopyTicket what="change check" text={() => changeReportTicket(r, session)} />
       </div>
+      {moved && <p data-address-note className="break-words text-xs text-warn-ink">{moved}</p>}
       {differs ? (
         <ul aria-label="Findings" className="space-y-1">
           {r.headline.map((h, i) => <li key={i} className="break-words text-sm text-fg">{h}</li>)}

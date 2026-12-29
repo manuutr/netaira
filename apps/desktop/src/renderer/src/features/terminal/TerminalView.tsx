@@ -49,6 +49,7 @@ import { contextsIn, freeContext, hiddenWithContext, notHidden } from '../../lib
 import { cancelSave, queueSave, registerFlush, type Save } from '../../lib/save-queue'
 import { SlicedSerializer } from '../../lib/serialize-slices'
 import { sessionById, syncTabState, useUi, type Tab } from '../../store'
+import { placeOfTab } from '../sessions/Place'
 import { sessionSettings, useOverrides } from '../overrides/store'
 import { useThemes } from '../themes/store'
 import { paintRules } from '../highlight/store'
@@ -69,6 +70,7 @@ import { announce } from '../a11y/LiveRegion'
 import { activeMention, suggestMentions, type MentionSuggestion } from '@shared/mentions'
 import { askWithMentions, hasMentions } from '../fleet/mentions'
 import { MentionList, mentionComplete, mentionKey } from '../fleet/MentionList'
+import { selectDeviceChat } from '../ai/workspace-chat'
 
 /** The theme accent as #rrggbb (xterm's search decorations take hex only; an alpha pair is appended). */
 function accentHex(): string {
@@ -814,7 +816,8 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
       ).trim()
       // A single line says whether it runs; several lines are several commands, which the list shows.
       const description = lines.length > 1 ? '' : /[\r\n]$/.test(text) ? 'It is sent as a command.' : 'It is typed at the prompt; nothing runs until you press Enter.'
-      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}?`, description, foreign ? `Paste into ${here} anyway` : 'Paste', {
+      const place = placeOfTab(useUi.getState(), tab.tabId)
+      void askConfirm(`Paste ${lines.length === 1 ? 'a line' : `${lines.length} lines`} into ${tab.title}${place ? ` (${place})` : ''}?`, description, foreign ? `Paste into ${here} anyway` : 'Paste', {
         tone: risky ? 'danger' : 'primary',
         ...(foreign ? { alert: `This looks like config for ${foreign}; you are on ${here}.` } : {}),
         preview,
@@ -1154,6 +1157,7 @@ export function TerminalView({ tab, active, focused = active }: { tab: Tab; acti
           const term = termRef.current
           if (!term?.hasSelection()) return
           const selection = visibleSelection(term)
+          selectDeviceChat()
           useDrafts.getState().edit(tab.tabId, { attachment: { label: 'Selected terminal output', selection } })
           useUi.getState().activate(tab.tabId)
           useUi.getState().set({ aiOpen: true })

@@ -144,7 +144,7 @@ export function EgressDialog(): React.JSX.Element {
         <>
           <span className="mr-auto text-2xs text-fg-subtle" data-testid="egress-count">
             {rows.length} request{rows.length === 1 ? '' : 's'}
-            {stats && ` · ${kb(stats.bytes)} of ${kb(stats.maxBytes)} kept; oldest removed first`}
+            {stats && !emptyLog && ` · ${kb(stats.bytes)} of ${kb(stats.maxBytes)} kept; oldest removed first`}
           </span>
           <Button variant="secondary" disabled={!rows.length || load.state !== 'ready'} onClick={() => void exportRows()}>
             <Download /> Export{searching ? ' matches' : ''}

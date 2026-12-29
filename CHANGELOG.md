@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.9.12 · 2026-12-28
+
+- A change check whose before and after were read at different addresses says so, in the panel, across devices and in the ticket.
+- A tab still on a Production device after its session was edited to another one shows **Production**, and Aira's field says it only reads. It was already read-only, without saying so.
+- **Back up config** on a tab still on its old address says the backup is read at the new one.
+- A suggestion of Aira's that a Production device would refuse gives that as the reason, not read-only mode.
+- Folders with the same name say which one they are wherever you pick one (`FRA1 / Access`, `PAR1 / Access`), and devices with the same name show their folder, or their address, in **Run on many devices**, **Send to many devices**, **Check these devices** and **Investigate across devices**, and in the check's ticket. They looked the same. Lists of folders follow the order of the sidebar.
+- With two devices of the same name, the open tabs, the bar above the terminal, Aira's change card, a packet capture and the questions before a paste or a snippet say which one it is. So do **Plan a change**, **Change window**, **Port forwarding**, **Files** and the question before closing a tab. A quick connection says its address.
+- What you approve runs only at the address it was shown for. If a session or its jump host was edited meanwhile, a waiting change, snippet, packet capture, multi-device send or typed rollback could reach another device with the same hostname; now it is refused.
+- The same goes for the login: if a shared credential's username was edited and the connection now signs in as someone else, what was waiting for approval is refused. Some access gateways pick the device by username.
+- **Rolled back by hand** closes an applied change you undid on the device yourself. It appears when Netaira could not roll it back, sends nothing, and the record says it was not checked. **Roll back** no longer shows for a change that has nothing to roll back with.
+- **Persona templates** shows all its categories; in a narrow window the last ones were out of sight.
+- **New session** lists serial ports once, below the field, and names the adapter only when it is known.
+- **About** shows the whole system line.
+- **Plan a change** shows its read-only and Production notice in amber, as intended.
+- The terminal and highlight previews in **Settings** follow when the system turns light or dark.
+- **Terminal text** keeps its buttons on one row in a small window, and says **Copy output** like the terminal menu.
+- In the **High contrast** theme, warnings and errors have a full-strength border, and the questions in **Updates & privacy** have an outline like every other card.
+- Where Liquid Glass draws, the switches in **Overrides** line up with their labels, and the **Provider** menu is as wide as **Model** below it.
+- With no model connected, Aira's setup form no longer covers a change you planned: in a small window **Approve** showed without the device or the lines. The change card also shows the whole device name.
+- A change you plan now shows in the device's chat even if the Workspace chat was open.
+- In a small window, the box where you type the device's name stays in view with **Run disruptive**, which waits until you scroll to the last line.
+- A change card's count of lines still below is right after a fast scroll; it could stay at the old number.
+- **Page Down** and **Space** in Aira's chat no longer skip lines behind a change card's buttons.
+- A question about a packet capture is still there after a look at another chat, and a capture that finishes opening no longer covers the chat you moved to; if it fails, a message says so.
+- Before a paste, long lines wrap beside their **config** or **disruptive** label instead of running under it.
+
 ## 1.9.11 · 2026-12-27
 
 **After you edit a session's address**

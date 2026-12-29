@@ -1,3 +1,4 @@
+import { folderLabel } from '../../lib/places'
 import { SETTINGS, SETTINGS_SECTIONS } from '@shared/settings-registry'
 import { openSettings } from '../../lib/settings-nav'
 import { scrubTerminalText } from '../../lib/command-evidence'
@@ -8,7 +9,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@shared/types'
 import { Button, cn, CommandFooter, CommandInputRow, CommandSurface, fadeOutCopy, commandGroup, commandInput, commandRow, EmptyState, Kbd } from '../../design'
 import { SessionStatus } from '../layout/StatusGlyph'
-import { focusOrOpen, quickConnect } from '../../lib/connect'
+import { focusOrOpen, folderPath, quickConnect } from '../../lib/connect'
 import { asAddress, parseQuickConnect } from '../../lib/quickconnect'
 import { runNow, allActions, inPalette, keysOf, titleOf, useActionsVersion, useKeymap, CATEGORY_ORDER } from '../../lib/actions'
 import { parsePalette, PLACEHOLDER, PREFIXES, takePaletteStart } from '../../lib/palette-mode'
@@ -87,20 +88,6 @@ export function sessionsInFolder(folderId: string, folders: { id: string; parent
     for (const f of folders) if (f.parentId && ids.has(f.parentId) && !ids.has(f.id)) (ids.add(f.id), (grew = true))
   }
   return sessions.filter((s) => s.folderId && ids.has(s.folderId))
-}
-
-type FolderLike = { id: string; name: string; parentId: string | null }
-
-/** "Core", or "DC1 Frankfurt / Core" when another folder has the same name. */
-export function folderLabel(f: FolderLike, folders: readonly FolderLike[]): string {
-  if (folders.filter((x) => x.name === f.name).length < 2) return f.name
-  const parts = [f.name]
-  const seen = new Set([f.id])
-  for (let p = folders.find((x) => x.id === f.parentId); p && !seen.has(p.id); p = folders.find((x) => x.id === p!.parentId)) {
-    seen.add(p.id)
-    parts.unshift(p.name)
-  }
-  return parts.length > 1 ? parts.join(' / ') : `${f.name} (top level)`
 }
 
 /**
@@ -353,7 +340,7 @@ function Palette(): React.JSX.Element | null {
                       // Two folders with one name ("Core" under two sites) show where they live.
                       const path = folderLabel(f, folders)
                       return (
-                        <Item key={f.id} value={`folder ${path} ${f.id}`} icon={<FolderIcon />} onSelect={() => pick({ kind: 'folder', id: f.id, name: path, sessions: list })}>
+                        <Item key={f.id} value={`folder ${path} ${f.id}`} keywords={[folderPath(folders, f.id)]} icon={<FolderIcon />} onSelect={() => pick({ kind: 'folder', id: f.id, name: path, sessions: list })}>
                           {path} <span className="ml-1 text-xs text-fg-subtle">{list.length}</span>
                         </Item>
                       )

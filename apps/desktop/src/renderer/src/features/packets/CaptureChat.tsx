@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Button, Input } from '../../design'
 import { openSettings } from '../../lib/settings-nav'
 import { useUi } from '../../store'
@@ -14,9 +14,9 @@ import { orSay } from '../../lib/report'
 
 /** The capture conversation is window-scoped and also works without an open terminal. */
 export function CaptureChat() {
-  const { view, busy, stage, error, chatTurns, selectedFrame } = usePackets()
+  const { view, busy, stage, error, chatTurns, selectedFrame, draft } = usePackets()
   const configured = useUi((s) => s.settings?.aiConfigured)
-  const [draft, setDraft] = useState('')
+  const setDraft = (draft: string) => usePackets.setState({ draft })
   const input = useRef<HTMLInputElement>(null)
   const focusInput = () => input.current?.focus()
   // Images pasted, dropped on the panel (AiPanel.tsx) or attached here go with the next question.

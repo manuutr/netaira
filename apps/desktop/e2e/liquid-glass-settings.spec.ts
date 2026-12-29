@@ -91,3 +91,16 @@ test('with glass on, every settings switch sits at the right edge of its row', a
   expect(gaps.map((x) => x.name)).toEqual(expect.arrayContaining(['Restore history', 'Autocomplete']))
   expect(gaps.filter((x) => Math.abs(x.gap) > 2)).toEqual([])
 })
+
+test('with glass on, the provider and model menus have one width', async ({ hop }) => {
+  const { page } = hop
+  await allowSoftwareGlass(page)
+  const dlg = await openSettings(page)
+  await dlg.getByRole('tab', { name: 'Assistant', exact: true }).click()
+  const provider = dlg.locator('[data-setting-key="aiProvider"] button').first()
+  const model = dlg.locator('[data-setting-key="aiModel"] button').first()
+  await expect(provider).toContainText('Anthropic')
+  await expect(model).toContainText('Claude')
+  const [a, b] = await Promise.all([provider, model].map((l) => l.evaluate((e) => e.getBoundingClientRect().width)))
+  expect(Math.abs(a! - b!)).toBeLessThan(2)
+})

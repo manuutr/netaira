@@ -1,5 +1,5 @@
 import type { AuditRow } from '../src/shared/types'
-import { MOD, expect, test } from './fixtures'
+import { MOD, expect, sizeWindow, test } from './fixtures'
 
 /**
  * Plan a change (competitor gap G6), with no model set up: the engineer writes the lines, the
@@ -87,4 +87,56 @@ test('plan a change: a refused plan says why, and its text is still there on reo
   dlg = await open()
   await expect(dlg.getByLabel('Configuration lines')).toHaveValue('interface Gi1/0/2\ndescription E2E-REFUSED')
   await expect(dlg.getByLabel('Checks')).toHaveValue('clear counters')
+})
+
+test('no model, small window: the setup form steps aside for a change, then folds to a button', async ({ hop }) => {
+  const { app, page } = hop
+  await page.evaluate(() => window.netaira.settings.update({ aiReadOnly: false }))
+  await page.reload()
+  await sizeWindow(app, page, 900, 600)
+  await hop.connect('core-sw1')
+  await page.keyboard.press(`${MOD}+I`)
+  const setup = page.getByRole('form', { name: 'Connect a model' })
+  await expect(setup).toBeVisible()
+  await setup.getByLabel('API key', { exact: true }).fill('typed-before')
+  await page.keyboard.press(`${MOD}+K`)
+  await page.keyboard.type('Plan a change')
+  await page.getByRole('option', { name: /Plan a change/ }).first().click()
+  const dlg = page.getByRole('dialog', { name: /Plan a change on core-sw1/ })
+  await dlg.getByLabel('Configuration lines').fill('interface Gi1/0/2\ndescription E2E-ROOM')
+  await dlg.getByLabel('Rollback lines').fill('interface Gi1/0/2\nno description')
+  await dlg.getByRole('button', { name: 'Review and approve' }).click()
+
+  // The device, the lines and Approve are on screen together.
+  const card = page.locator('[data-proposal="config"]')
+  const approve = card.getByRole('button', { name: /^Approve/ })
+  await expect(approve).toBeEnabled({ timeout: 8000 })
+  await expect(setup).toBeHidden()
+  await expect(card.getByTestId('proposal-host')).toBeInViewport({ ratio: 1 })
+  await expect(card.getByText('E2E-ROOM').first()).toBeInViewport({ ratio: 1 })
+  await expect(approve).toBeInViewport({ ratio: 1 })
+  await card.getByRole('button', { name: 'Reject' }).click()
+
+  // Decided: one button, and what was typed is still in the form.
+  const panel = page.getByRole('log', { name: 'Assistant conversation' }).locator('xpath=..')
+  await panel.getByRole('button', { name: 'Connect a model' }).click()
+  await expect(setup.getByLabel('API key', { exact: true })).toHaveValue('typed-before')
+  await page.getByRole('button', { name: 'Back to chat' }).click()
+  await expect(setup).toBeHidden()
+  await expect(panel.getByRole('button', { name: 'Connect a model' })).toBeFocused()
+  // Ask Aira's own Connect a model still leads to an open form, in one click.
+  await page.locator('.xterm-screen').first().click()
+  await page.keyboard.press(`${MOD}+L`)
+  await page.getByText('Connect a model to ask Aira.').locator('xpath=..').getByRole('button', { name: 'Connect a model' }).click()
+  await expect(setup.first()).toBeVisible()
+  await page.getByRole('button', { name: 'Back to chat' }).click()
+  await expect(page.getByLabel('Workspace question')).toBeVisible()
+
+  // Planned from the Workspace chat: the panel shows the card, not the chat that was open.
+  await page.keyboard.press(`${MOD}+K`)
+  await page.keyboard.type('Plan a change')
+  await page.getByRole('option', { name: /Plan a change/ }).first().click()
+  await dlg.getByLabel('Configuration lines').fill('interface Gi1/0/2\ndescription E2E-AGAIN')
+  await dlg.getByRole('button', { name: 'Review and approve' }).click()
+  await expect(page.locator('[data-proposal="config"][data-state="pending"]')).toBeInViewport()
 })

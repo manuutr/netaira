@@ -7,6 +7,7 @@ import { SESSION_COLORS, type SessionColor, type SessionPlatform, type SessionPa
 import { Checkbox, Button, cn, Dialog, Input, Label, Select } from '../../design'
 import { notifyError } from '../../lib/connect'
 import { useUi } from '../../store'
+import { folderOptions } from '../../lib/places'
 import { COLOR_CLASS } from './colors'
 import { TagChip } from './SessionTree'
 
@@ -137,9 +138,9 @@ export function BulkEditDialog(): React.JSX.Element {
           'Folder',
           <Select aria-label="Folder" value={folderId} onChange={(e) => setFolderId(e.target.value)}>
             <option value="">None (top level)</option>
-            {folders.map((f) => (
+            {folderOptions(folders).map((f) => (
               <option key={f.id} value={f.id}>
-                {f.name}
+                {f.label}
               </option>
             ))}
           </Select>,

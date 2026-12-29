@@ -9,6 +9,7 @@ import { notifyError } from '../../lib/connect'
 import { isMac, isShortcut, modalOpen } from '../../lib/keys'
 import { cliModeLabel } from '../../lib/layout'
 import { terminals } from '../../lib/terminals'
+import { placeOfTab } from '../sessions/Place'
 import { sessionById, useUi } from '../../store'
 import { useLive } from '../liveness/store'
 import { useTabPlatform } from '../sessions/PlatformDetect'
@@ -381,7 +382,8 @@ function SummonBar(): React.JSX.Element | null {
               size="sm"
               variant="primary"
               autoFocus
-              onClick={() => openPanel(tab && session ? 'device' : 'workspace', true)}
+              // A device chat with a change in it keeps its setup folded (AiPanel): the Workspace chat opens it.
+              onClick={() => openPanel(tab && session && !thread?.entries.some((e) => e.kind === 'proposal') ? 'device' : 'workspace', true)}
             >
               Connect a model
             </Button>
@@ -513,6 +515,7 @@ function SummonCard({
 }): React.JSX.Element {
   const thread = useAi((s) => (tabId ? s.byTab[tabId] : undefined))
   const running = !!thread?.runId
+  const place = useUi((s) => placeOfTab(s, tabId ?? undefined))
   const scroller = useRef<HTMLDivElement>(null)
   const lastUser = entries.findLast((e) => e.kind === 'user')?.id ?? turns.at(-1)?.id
   useStickToBottom(scroller, lastUser)
@@ -584,7 +587,8 @@ function SummonCard({
                     <ShieldAlert aria-hidden className={cn('size-3.5 shrink-0', e.disruptive ? 'text-danger' : 'text-warn')} />
                     <span className="min-w-0 flex-1 truncate text-fg">
                       {e.state === 'pending' ? 'Change proposed' : e.state === 'approved' ? 'Change approved' : e.state === 'rejected' ? 'Change rejected' : 'Change closed'}
-                      {sessionName ? ` on ${sessionName}` : ''} · {e.commands.length} line{e.commands.length === 1 ? '' : 's'}
+                      {` · ${e.commands.length} line${e.commands.length === 1 ? '' : 's'}`}
+                      {sessionName ? ` on ${sessionName}${place && place !== sessionName ? ` (${place})` : ''}` : ''}
                     </span>
                     <Button size="sm" variant={e.state === 'pending' ? 'secondary' : 'ghost'} onClick={() => (openPanel('device'), focusProposal(e.id))}>
                       Review change

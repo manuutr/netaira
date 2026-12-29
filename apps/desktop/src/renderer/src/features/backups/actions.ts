@@ -1,5 +1,16 @@
 import { useUi } from '../../store'
+import { editedSince } from '../../lib/endpoint'
 import { backupNow, openBackups } from './store'
+
+/** Back up the session of a tab. It is read where the session points now: said when the tab is still on its old address. */
+export function backupTab(tabId: string): void {
+  const s = useUi.getState()
+  const tab = s.tabs.find((t) => t.tabId === tabId)
+  if (!tab) return
+  const session = s.sessions.find((x) => x.id === tab.sessionId)
+  const edited = session && editedSince(tab, session, s.sessions)
+  void backupNow([tab.sessionId], edited ? { at: edited.to } : {})
+}
 
 /** The session of the active tab, if any. */
 const activeSession = (): { sessionId: string; connected: boolean } | null => {
@@ -18,7 +29,7 @@ export const BACKUP_ACTIONS: { id: string; title: string; keywords: string; when
     title: 'Back up config',
     keywords: 'running-config save snapshot now this session',
     when: () => !!activeSession()?.connected,
-    run: () => void backupNow([activeSession()!.sessionId])
+    run: () => backupTab(useUi.getState().activeTabId!)
   },
   {
     id: 'backups.open',

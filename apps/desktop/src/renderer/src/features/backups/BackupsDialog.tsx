@@ -17,6 +17,7 @@ import { backupNow, reportBackups, useBackups } from './store'
 import { GlassActionButton } from '../../components/liquid-glass'
 import { byName } from '../../lib/natural'
 import { errorText } from '../../lib/errors'
+import { folderOptions } from '../../lib/places'
 
 const LIVE = '__live__'
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -528,7 +529,7 @@ function SchedulesView(): React.JSX.Element {
   }, [load, rev])
 
   const targets = [
-    ...folders.map((f) => ({ value: `folder:${f.id}`, label: f.name, text: f.name, hint: 'folder' })),
+    ...folderOptions(folders).map((f) => ({ value: `folder:${f.id}`, label: f.label, text: f.label, hint: 'folder' })),
     ...tags.map((t) => ({ value: `tag:${t}`, label: `#${t}`, text: t, hint: 'tag' }))
   ]
   const save = async (s: Omit<BackupSchedule, 'createdAt' | 'lastRunAt' | 'lastSummary'> | (Omit<BackupSchedule, 'id' | 'createdAt' | 'lastRunAt' | 'lastSummary'> & { id?: string })) => {
@@ -565,7 +566,7 @@ function SchedulesView(): React.JSX.Element {
       if (existing) return
       // Added switched off: an unattended sign-in to every device in the folder needs an explicit "on".
       await save({ ...scheduleFor, cadence: 'daily', weekday: 1, time: '02:00', enabled: false })
-      const name = scheduleFor.kind === 'folder' ? folders.find((f) => f.id === scheduleFor.target)?.name : `#${scheduleFor.target}`
+      const name = scheduleFor.kind === 'folder' ? targets.find((t) => t.value === `folder:${scheduleFor.target}`)?.label : `#${scheduleFor.target}`
       toast.info(`Schedule added for ${name ?? 'the folder'}, switched off`, { description: 'Set the time and cadence, then turn it on.' })
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps

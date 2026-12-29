@@ -64,6 +64,10 @@ test('persona templates: search, detail, use a template, keyboard, from a file, 
   await expect(list.getByRole('option', { selected: true }).getByText(/^(Active|Use|Switch)$/)).toHaveCount(0)
   await shot(page, 'persona-gallery-wide')
 
+  // Every category is in view: none is behind a scroll.
+  const chips = gallery.getByRole('group', { name: 'Category' })
+  expect(await chips.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0)
+  await expect(chips.getByRole('button').last()).toBeInViewport({ ratio: 1 })
   // Category chips narrow the list; All brings everything back.
   await gallery.getByRole('button', { name: 'Security', exact: true }).click()
   await expect(list.getByRole('option')).toHaveCount(1)

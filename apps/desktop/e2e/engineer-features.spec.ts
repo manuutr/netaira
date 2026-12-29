@@ -86,6 +86,8 @@ test('running ≠ startup: unsaved after config, cleared by a confirmed write; c
   await expect(strip.locator('[data-unsaved]')).toBeVisible()
   await page.keyboard.type('end\r', { delay: 15 })
   await expect.poll(hop.termText).toMatch(/core-sw1#\s*$/)
+  // Out of config mode as far as the app knows too, or closing asks about that instead.
+  await expect(strip.locator('[data-strip-mode]')).toHaveCount(0)
   await expect(page.locator('[role=tab] [data-unsaved]').first()).toBeVisible()
   // The same marker, with the same words, in Open connections and the session tree (round 3).
   for (const where of ['[data-open-connections]', '#session-tree']) await expect(page.locator(`${where} [data-unsaved]`).first()).toHaveAttribute('aria-label', 'Unsaved: running config differs from startup')

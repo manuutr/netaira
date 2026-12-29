@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
+import { deviceAt } from '@shared/endpoint'
 import type { DeviceCaptureOptions, DeviceCapturePlan } from '@shared/packets'
 import { analyze, type GuardedRunner } from '../productivity/runner'
 
-export type Prepared = DeviceCapturePlan & { tabId: string; sessionId: string; expires: number }
+export type Prepared = DeviceCapturePlan & { tabId: string; sessionId: string; at: string; expires: number }
 
 export async function prepareDevice(runner: GuardedRunner, { tabId, device, seconds, direction, match }: DeviceCaptureOptions): Promise<Prepared> {
   const tab = runner.term.get(tabId)
@@ -28,7 +29,7 @@ export async function prepareDevice(runner: GuardedRunner, { tabId, device, seco
     const a = analyze('iosxe', [command], { readOnlyMode: runner.readOnlyMode(), policy: runner.policyRules() })
     if (a.kind !== 'disruptive' || a.shape !== 'exec') throw new Error(a.reason)
   }
-  return { id, tabId, sessionId: tab.session.id, hostname, commands, remotePath, seconds, expires: Date.now() + 5 * 60_000 }
+  return { id, tabId, sessionId: tab.session.id, at: deviceAt(tab), hostname, commands, remotePath, seconds, expires: Date.now() + 5 * 60_000 }
 }
 
 export async function collectDevice(runner: GuardedRunner, plan: Prepared, ack: string, signal: AbortSignal, finish: AbortSignal, owns: () => boolean, stage: (s: string, canFinish?: boolean) => void) {
@@ -37,7 +38,7 @@ export async function collectDevice(runner: GuardedRunner, plan: Prepared, ack: 
     const tab = runner.term.get(tabId)
     if (!owns() || tab?.session.id !== plan.sessionId || tab.session.platform !== 'iosxe') throw new Error('The capture session changed.')
     const a = analyze('iosxe', [command])
-    const r = await runner.run(tabId, a, { source: 'capture', approved: true, hostname: plan.hostname, ack, signal: stop, session: tab.session })
+    const r = await runner.run(tabId, a, { source: 'capture', approved: true, hostname: plan.hostname, ack, signal: stop, session: tab.session, at: plan.at })
     // A busy interface can reach the packet limit before the operator clicks Stop.
     if (command === commands.at(-2) && (r.status === 'ok' || r.status === 'error') &&
         /^(?:%\s*)?(?:error:\s*)?capture\b[^\r\n]{0,80}\b(?:not (?:active|running)|already stopped)\b/im.test(r.output)) return

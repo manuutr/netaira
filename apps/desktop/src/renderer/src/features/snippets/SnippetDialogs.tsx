@@ -8,6 +8,8 @@ import { reducedMotion } from '../../design/theme'
 import { terminals } from '../../lib/terminals'
 import { platformLabel } from '../../lib/platforms'
 import { sentence } from '../../lib/sentence'
+import { placeOfTab } from '../sessions/Place'
+import { useUi } from '../../store'
 import { applySnippet, finish, learnedValues, useSnippets } from './store'
 
 /** One variable: a text field with the values the terminal learned (interfaces, VLANs…) as suggestions. */
@@ -141,6 +143,7 @@ export function SnippetConfirmDialog(): React.JSX.Element {
     if (req) setRan(null)
   }, [req])
   const plan = req?.plan
+  const place = useUi((s) => placeOfTab(s, req?.tabId))
   const disruptive = plan?.kind === 'disruptive'
   const confirmed = canConfirm(disruptive ? 'disruptive' : 'config', plan?.confirm, typed)
   const decide = (yes: boolean) => {
@@ -162,7 +165,7 @@ export function SnippetConfirmDialog(): React.JSX.Element {
     <Dialog
       open={!!req}
       onOpenChange={(o) => !o && (ran ? hide() : decide(false))}
-      title={req ? `Run “${req.snippet.name}” on ${plan!.sessionName}?` : ''}
+      title={req ? `Run “${req.snippet.name}” on ${plan!.sessionName}${place && place !== plan!.sessionName ? ` (${place})` : ''}?` : ''}
       description={disruptive ? 'Disruptive: this can take traffic or access down.' : 'A configuration change. It runs exactly these lines.'}
       className="w-[min(560px,92vw)]"
       // The slide's glass draws past its own box: the body does not scroll (and clip it), the lines do.

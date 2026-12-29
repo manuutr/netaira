@@ -53,7 +53,7 @@ const shard = shardOf(process.env['E2E_SHARD'])
 const workers = Number(process.env['E2E_WORKERS']) || (ci ? 3 : Math.min(6, Math.max(1, Math.floor(availableParallelism() / 2))))
 
 export default defineConfig({
-  globalSetup: require.resolve('./e2e/build-fixture'),
+  globalSetup: join(__dirname, 'e2e', 'build-fixture.ts'),
   testDir: './e2e',
   timeout: 60_000,
   expect: { timeout: 10_000 },

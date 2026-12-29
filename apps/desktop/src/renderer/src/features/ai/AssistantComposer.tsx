@@ -1,9 +1,9 @@
-import { isProduction } from '@shared/environment'
 import { ArrowUp, CircleStop, Paperclip, Terminal, X } from 'lucide-react'
 import { memo, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { acceptMention, activeMention, parseMentions, suggestMentions } from '@shared/mentions'
 import { Button, cn, Tooltip, PlatformChip } from '../../design'
+import { productionTab } from '../../lib/endpoint'
 import { attachButton, composerAction, composerField, composerInput, ghostChip } from './look'
 import { PLATFORM_SHORT } from '../../lib/platforms'
 import { outputExcerpt } from '../../lib/command-evidence'
@@ -27,7 +27,10 @@ export const AssistantComposer = memo(function AssistantComposer({ tabId, sessio
   // Aira listens while the composer has focus and text (one boolean, set only when it flips).
   const [focused, setFocused] = useState(false)
   // Global read-only, or this session tagged Production: Aira only reads either way.
-  const production = useUi((s) => isProduction(s.sessions.find((x) => x.id === s.tabs.find((t) => t.tabId === tabId)?.sessionId)))
+  const production = useUi((s) => {
+    const tab = s.tabs.find((t) => t.tabId === tabId)
+    return productionTab(tab, s.sessions.find((x) => x.id === tab?.sessionId))
+  })
   const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true) || production
   // The "@ adds devices" hint only while the field is wide enough to keep the placeholder on one
   // line (second pass): a wrapped placeholder makes an empty composer look two lines tall.

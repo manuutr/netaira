@@ -10,6 +10,7 @@ import { useUi } from '../../store'
 import { useDrafts } from '../ai/drafts'
 import type { BlockController } from '../blocks/controller'
 import { useBlocks } from '../blocks/store'
+import { selectDeviceChat } from '../ai/workspace-chat'
 
 /**
  * Mod+click on an interface (round 3): a small popover at the pointer, not a centred dialog. The
@@ -71,6 +72,7 @@ function HistoryBlock({ ctl, id, close }: { ctl: BlockController; id: number; cl
   const output = open ? ctl.output(b) : ''
   const error = /^\s*%\s*(Invalid|Incomplete|Ambiguous|Error|Unknown)/im.test(output)
   const attach = () => {
+    selectDeviceChat()
     useDrafts.getState().edit(ctl.tabId, { attachment: ctl.attachment(b) })
     useUi.getState().set({ aiOpen: true })
     close()

@@ -23,7 +23,7 @@ When the OS reports a screen reader (NVDA, JAWS, Narrator, VoiceOver, Orca), Net
 | Arrows, Page Up/Down, Ctrl+Home/End | Move through the text; it opens at the latest output |
 | Alt+Up / Alt+Down | Previous or next command ("Command 3 of 7: show version") |
 | Shift+arrows, then Ctrl+C (⌘C) | Select and copy a range |
-| **Copy command output** | Copy the output of the command at the cursor |
+| **Copy output** | Copy the output of the command at the cursor |
 | Find, then Enter / Shift+Enter | Next or previous match |
 | Esc | Close and return to the terminal |
 

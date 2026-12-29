@@ -85,6 +85,10 @@ export function WorkspaceChat() {
   const persona = usePersonas().active
   const [modelSetup, setModelSetup] = useState(false)
   const setup = !configured && (modelSetup || waitingForModel || setupRequest)
+  // Connected: the request is done, so the form does not come back by itself later.
+  useEffect(() => {
+    if (configured) useWorkspaceChat.setState({ setupRequest: false })
+  }, [configured])
   const input = useRef<HTMLTextAreaElement>(null)
   const focusInput = () => input.current?.focus()
   // Images pasted, dropped (AiPanel.tsx) or attached here go with the next question.
@@ -183,6 +187,7 @@ export function WorkspaceChat() {
         <Button size="sm" variant="ghost" onClick={() => {
           if (waitingForModel) void stopWorkspaceQuestion()
           setModelSetup(false)
+          useWorkspaceChat.setState({ setupRequest: false })
         }}>{waitingForModel ? 'Cancel question' : 'Back to chat'}</Button>
       </> : <>
         <ImageChips draftKey={WORKSPACE_DRAFT} focus={focusInput} />

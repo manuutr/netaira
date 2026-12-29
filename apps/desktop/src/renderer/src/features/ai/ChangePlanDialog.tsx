@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { isProduction } from '@shared/environment'
 import { Button, Dialog, Label } from '../../design'
+import { productionTab } from '../../lib/endpoint'
 import { toast } from '../../lib/notify'
+import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { useAi } from './store'
+import { selectDeviceChat } from './workspace-chat'
 import { errorText } from '../../lib/errors'
 
 const AREA = 'w-full resize-y rounded-md border border-line-strong bg-surface px-2.5 py-1.5 font-mono text-xs leading-5 text-fg placeholder:text-fg-subtle focus:border-accent/60 focus:outline-none'
@@ -38,6 +41,7 @@ export function ChangePlanDialog(): React.JSX.Element {
   const tab = useUi((s) => s.tabs.find((t) => t.tabId === tabId))
   const session = useUi((s) => s.sessions.find((x) => x.id === tab?.sessionId))
   const readOnly = useUi((s) => s.settings?.aiReadOnly ?? true)
+  const place = useUi((s) => placeOfTab(s, tabId ?? undefined))
   const [commands, setCommands] = useState('')
   const [rollback, setRollback] = useState('')
   const [verify, setVerify] = useState('')
@@ -63,7 +67,7 @@ export function ChangePlanDialog(): React.JSX.Element {
   }, [tabId, commands, rollback, verify, rationale])
 
   const close = () => useUi.getState().set({ planFor: null })
-  const blocked = readOnly ? 'Read-only mode is on, so Netaira sends no changes.' : isProduction(session) ? 'This session is tagged Production, so Netaira sends only show commands to it.' : null
+  const blocked = readOnly ? 'Read-only mode is on, so Netaira sends no changes.' : isProduction(session) ? 'This session is tagged Production, so Netaira sends only show commands to it.' : productionTab(tab, session) ? 'This tab is still on the device that was tagged Production, so Netaira sends only show commands to it. Open the session again to use it as it is now.' : null
   const ready = !!tab && linesOf(commands).length > 0 && !blocked && !busy
 
   const submit = async () => {
@@ -72,6 +76,8 @@ export function ChangePlanDialog(): React.JSX.Element {
     try {
       drafts.set(tab.tabId, { commands, rollback, verify, rationale, cardsAtSubmit: authoredCards(tab.tabId) })
       await useAi.getState().runPlan({ tabId: tab.tabId, commands: linesOf(commands), rollback: linesOf(rollback), verify: parseVerify(verify), rationale: rationale.trim() })
+      // The card is in the device chat: never leave it waiting behind the Workspace chat.
+      selectDeviceChat()
       useUi.getState().set({ planFor: null, aiOpen: true })
     } catch (e) {
       toast.error('The plan was not sent', { description: errorText(e) })
@@ -84,7 +90,7 @@ export function ChangePlanDialog(): React.JSX.Element {
     <Dialog
       open={!!tabId}
       onOpenChange={(o) => !o && close()}
-      title={`Plan a change${tab ? ` on ${session?.name ?? tab.title}` : ''}`}
+      title={`Plan a change${tab ? ` on ${session?.name ?? tab.title}${place ? ` (${place})` : ''}` : ''}`}
       description="Netaira checks every line, shows it for your approval, arms the device's safety net, runs your checks, then waits for you to confirm or roll back."
       footer={
         <>
@@ -105,7 +111,7 @@ export function ChangePlanDialog(): React.JSX.Element {
         }}
       >
         {blocked && (
-          <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-fg">
+          <p role="status" className="rounded-md border border-warn/40 bg-warn-soft/40 px-2.5 py-1.5 text-xs text-fg">
             {blocked}
           </p>
         )}

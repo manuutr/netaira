@@ -6,7 +6,8 @@ import { StatusDot } from '../../design/Badge'
 import { Button, Kbd, Tooltip, cn, dataText, uiNum } from '../../design'
 import type { Session } from '@shared/types'
 import { notifyError, openSession, reconnectTab } from '../../lib/connect'
-import { editedSince } from '../../lib/endpoint'
+import { editedSince, pointsAt } from '../../lib/endpoint'
+import { placeOfTab, PlaceText } from '../sessions/Place'
 import { requestCloseFocusedPane } from '../../lib/confirm'
 import { terminals } from '../../lib/terminals'
 import { sessionById, useUi, type Tab } from '../../store'
@@ -222,6 +223,8 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
     : <StatusDot state={tab.state} />
   // Cut at its end in a narrow pane, the countdown would lose its seconds first: fewer words there.
   const headline = retry !== null ? <><span className="hidden @max-[420px]/strip:inline">Retry</span><span className="@max-[420px]/strip:hidden">Reconnecting</span> in {retry}s</> : reconnecting ? 'Reconnecting…' : gaveUp ? 'Could not reconnect' : steps.length && !wasConnected(steps) ? 'Could not connect' : 'Disconnected'
+  // An edited session's old address is the chip's to say.
+  const place = useUi((s) => (session && pointsAt(tab, session) ? placeOfTab(s, tab.tabId) : undefined))
   return <>
   <div data-connection-strip role={lost ? 'status' : undefined} aria-atomic={lost ? false : undefined} className="@container/strip absolute inset-x-0 top-0 flex h-7 items-center gap-2 overflow-hidden border-b border-line bg-surface pl-3 pr-1.5 text-2xs text-fg-muted">
     {indicator}
@@ -257,6 +260,7 @@ export function ConnectionStrip({ tab, focused, visible, wide }: { tab: Tab; foc
           <span data-strip-protocol className="shrink-0 text-[10px] font-medium uppercase tracking-[0.06em] text-fg-subtle @max-[420px]/strip:hidden">{session.protocol}</span>
         </span>
       </Tooltip>}
+      <PlaceText place={place} className="max-w-[30%]" />
       {session && <EditedChip tab={tab} session={session} />}
       {cfgMode && <ConfigModeChip mode={cfgMode} />}
       {tab.unsaved && tab.state === 'connected' && <UnsavedChip />}

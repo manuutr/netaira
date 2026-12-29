@@ -28,6 +28,7 @@ import type { FilesInfo, OverwritePolicy, RemoteEntry } from '@shared/files'
 import { remoteBase, remoteJoin, remoteParent } from '@shared/files'
 import { Badge, Button, cn, EmptyState, Input, LoadError, MenuCheck, MenuCheckboxItem, MenuShortcut, MenuText, SelectMenu, Tooltip, menuContent, menuItem, menuLabel, menuSeparator, menuSurface } from '../../design'
 import { askText } from '../../lib/prompt'
+import { placeOfTab, PlaceText } from '../sessions/Place'
 import { sessionById, useUi } from '../../store'
 import { supportsScpDirectory } from '@shared/scp-directory'
 import { ScpDirectory } from './ScpDirectory'
@@ -87,6 +88,7 @@ export function FilesPanel(): React.JSX.Element {
     if (!connected && tabId && entry?.info) useFiles.setState((s) => ({ byTab: { ...s.byTab, [tabId]: { cwd: s.byTab[tabId]?.cwd } } }))
   }, [connected, tabId, entry?.info])
 
+  const place = useUi((s) => placeOfTab(s, tab?.tabId))
   const info = entry?.info
   const browsing = !!(tab && session && ssh && connected && !entry?.error && info?.mode === 'sftp')
 
@@ -101,11 +103,19 @@ export function FilesPanel(): React.JSX.Element {
 
   // The title cluster and the trailing controls. The SFTP browser puts its tools between them in
   // one row; every other state shows them alone. One header row instead of two (round 2, P2).
+  const device = session && (tab ? connectionName(tab.title, session.name, openCount) : session.name)
   const lead = (
-    <div className="flex min-w-0 shrink-0 items-center gap-2">
-      <FolderOpen aria-hidden className="size-3.5 shrink-0 text-fg-subtle" />
+    // Without the browser's tools the names give way, never the buttons at the end.
+    <div className={cn('flex min-w-0 items-center gap-2', browsing && 'shrink-0')}>
+      {/* While browsing a narrow panel has no room for the device: the icon says it. */}
+      <Tooltip label={device ? `Files on ${device}${place ? ` (${place})` : ''}` : 'Files'}>
+        <span data-files-icon className="flex shrink-0">
+          <FolderOpen aria-hidden className="size-3.5 text-fg-subtle" />
+        </span>
+      </Tooltip>
       <span className={cn('text-xs font-medium text-fg-muted', browsing && 'hidden @[620px]/files:inline')}>Files</span>
-      {session && <span data-files-session className={cn('max-w-[12rem] truncate text-xs text-fg-subtle', browsing && 'hidden @[960px]/files:inline')}>{tab ? connectionName(tab.title, session.name, openCount) : session.name}</span>}
+      {session && <span data-files-session className={cn('min-w-0 max-w-[12rem] truncate text-xs text-fg-subtle', browsing && 'hidden @[960px]/files:inline')}>{device}</span>}
+      <PlaceText place={place} className={cn('min-w-0 max-w-[12rem]', browsing && 'hidden max-w-[8rem] @[1100px]/files:inline')} />
       {info && (
         <Tooltip label={info.mode === 'sftp' ? 'Browsing over SFTP on this connection' : (info.reason ?? 'SCP: copy single files')}>
           <Badge tone={info.mode === 'sftp' ? 'accent' : 'neutral'}>{info.mode === 'sftp' ? 'SFTP' : 'SCP'}</Badge>

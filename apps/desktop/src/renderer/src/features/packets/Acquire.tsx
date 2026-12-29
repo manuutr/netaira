@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Cable, FileUp } from 'lucide-react'
 import type { DeviceCapturePlan } from '@shared/packets'
 import { Button, Input, Segmented, SelectMenu } from '../../design'
+import { baseTitle, connectionName } from '../../lib/tab-title'
+import { placeOfTab } from '../sessions/Place'
 import { useUi } from '../../store'
 import { openTrace, packetTask, usePackets } from './store'
 
@@ -21,8 +23,9 @@ function DeviceSource({ tabId, iosxe }: { tabId: string; iosxe: boolean }) {
   const [address, setAddress] = useState('')
   const [plan, setPlan] = useState<DeviceCapturePlan | null>(null)
   const [ack, setAck] = useState('')
+  const place = useUi((s) => placeOfTab(s, tabId))
   if (plan) return <div className="space-y-3">
-    <p className="text-sm text-fg">Review capture on <strong>{plan.hostname}</strong></p>
+    <p className="text-sm text-fg">Review capture on <strong>{plan.hostname}</strong>{place && ` (${place})`}</p>
     <pre className="overflow-auto rounded-md bg-surface p-3 font-mono text-xs">{plan.commands.join('\n')}</pre>
     <p className="text-xs text-fg-muted">The device stops after {plan.seconds} seconds or 1,000 packets. Netaira removes the capture point and downloads {plan.remotePath}. The file stays on the device.</p>
     <div className="flex flex-wrap items-end gap-2"><label className="grid gap-1 text-xs text-fg-muted">Type {plan.hostname} to approve
@@ -60,6 +63,7 @@ export function Acquire() {
   const tabs = useUi((s) => s.tabs)
   const saved = useUi((s) => s.sessions)
   const quick = useUi((s) => s.quick)
+  const folders = useUi((s) => s.folders)
   const active = useUi((s) => s.activeTabId)
   const ssh = tabs.flatMap((tab) => {
     const session = [...saved, ...quick].find((s) => s.id === tab.sessionId)
@@ -75,7 +79,7 @@ export function Acquire() {
       <span className="text-xs text-fg-muted">PCAP or PCAPNG · up to 64 MiB</span></div>}
     {source === 'ssh' && (target ? <div className="space-y-3"><div className="max-w-sm space-y-1">
       <label htmlFor="packet-tab" className="text-xs text-fg-muted">Connected session</label>
-      <SelectMenu id="packet-tab" aria-label="Connected session" value={target.tab.tabId} onValueChange={setChoice} options={ssh.map(({ tab, session }) => ({ value: tab.tabId, label: session.name }))} /></div>
+      <SelectMenu id="packet-tab" aria-label="Connected session" value={target.tab.tabId} onValueChange={setChoice} options={ssh.map(({ tab, session }) => ({ value: tab.tabId, label: [connectionName(tab.title, session.ephemeral ? baseTitle(tab.title) : session.name, tabs.filter((t) => t.sessionId === session.id).length), placeOfTab({ tabs, sessions: saved, quick, folders }, tab.tabId)].filter(Boolean).join(' · ') }))} /></div>
       <DeviceSource key={target.tab.tabId + target.session.platform} tabId={target.tab.tabId} iosxe={target.session.platform === 'iosxe'} /></div> : <p className="text-sm text-fg-muted">Open an SSH session to collect a capture from a device.</p>)}
   </div>
 }

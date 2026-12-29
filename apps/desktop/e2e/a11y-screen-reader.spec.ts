@@ -112,7 +112,7 @@ test('accessible buffer view: plain text, jump by command, find, copy a range an
   await expect.poll(() => clip(page)).toMatch(/show ip interface brief\n.*Interface/)
 
   // The block at the cursor: its output, without the prompt line.
-  await dlg.getByRole('button', { name: 'Copy command output' }).click()
+  await dlg.getByRole('button', { name: 'Copy output' }).click()
   await expect.poll(() => clip(page)).toMatch(/^Interface[\s\S]*GigabitEthernet1\/0\/2/)
   expect(await clip(page)).not.toMatch(/core-sw1#/)
 

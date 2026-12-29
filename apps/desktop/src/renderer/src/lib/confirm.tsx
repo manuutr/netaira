@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { create } from 'zustand'
 import { Button, Dialog, Tooltip, cn } from '../design'
 import { useAi } from '../features/ai/store'
+import { placeOfTab } from '../features/sessions/Place'
 import { activeWorkspace, sessionById, useUi } from '../store'
 import { saveCommandFor } from './engineer-text'
 import { findPane, panes } from './layout'
@@ -172,7 +173,7 @@ export function ConfirmHost(): React.JSX.Element {
         <div role="list" aria-label="Lines to paste" className="selectable mt-3 max-h-48 overflow-auto rounded-md border border-line bg-term py-1.5 font-mono text-xs leading-5">
           {req.checked.map((l, i) => (
             <div key={i} role="listitem" className="flex items-baseline gap-3 px-2.5">
-              <span className={cn('min-w-0 flex-1 whitespace-pre', l.kind === 'comment' ? 'text-fg-subtle' : 'text-fg')}>{l.text || ' '}</span>
+              <span className={cn('min-w-0 flex-1 whitespace-pre-wrap pl-[4ch] -indent-[4ch] [overflow-wrap:anywhere]', l.kind === 'comment' ? 'text-fg-subtle' : 'text-fg')}>{l.text || ' '}</span>
               {(l.kind === 'config' || l.kind === 'disruptive' || l.kind === 'blocked') && (
                 <Tooltip label={l.reason ?? ''} disabled={!l.reason}>
                   {/* One meaning per colour (F11): disruptive and deny-listed are danger, configuration is warn. */}
@@ -207,22 +208,28 @@ export function liveReason(tabIds: string[]): string | undefined {
   // The tab's own flag (the CFG glyph): the block tracker's mode can lag a prompt behind.
   const config = connected.filter((t) => t.configMode)
   if (config.length > 1) return `${config.length} sessions are in configuration mode. Closing drops anything not yet committed.`
-  if (config.length) return `${config[0]!.title} is in configuration mode. Closing drops anything not yet committed.`
+  if (config.length) return `${whichOf([config[0]!.tabId], 'This session')} is in configuration mode. Closing drops anything not yet committed.`
   // A run under two seconds old is usually a command that just returned and whose prompt the
   // tracker has not parsed yet; asking then would be noise, and Reopen covers the rest.
   const now = Date.now()
   const running = connected.filter((t) => { const r = live[t.tabId]?.run; return !!r && now - r.startedAt >= 2000 })
   if (running.length > 1) return `${running.length} sessions are still running a command.`
   const cmd = live[running[0]?.tabId ?? '']?.run?.command.trim() ?? ''
-  if (running.length) return `${running[0]!.title} is still running ${cmd ? `“${cmd.length > 40 ? cmd.slice(0, 39) + '…' : cmd}”` : 'a command'}.`
+  if (running.length) return `${whichOf([running[0]!.tabId], 'This session')} is still running ${cmd ? `“${cmd.length > 40 ? cmd.slice(0, 39) + '…' : cmd}”` : 'a command'}.`
   // Running ≠ startup: the configuration entered here is lost on the device's next reload.
   const unsaved = connected.filter((t) => t.unsaved)
   if (unsaved.length > 1) return `${unsaved.length} sessions have configuration not saved to startup.`
-  if (unsaved.length) return `${unsaved[0]!.title} has configuration not saved to startup. It is lost if the device reloads.`
+  if (unsaved.length) return `${whichOf([unsaved[0]!.tabId], 'This session')} has configuration not saved to startup. It is lost if the device reloads.`
   return undefined
 }
 
 const titleOf = (tabIds: string[], fallback: string) => useUi.getState().tabs.find((t) => t.tabId === tabIds[0])?.title ?? fallback
+
+/** For the question: which one it is, when another device has the name. */
+const whichOf = (tabIds: string[], fallback: string): string => {
+  const place = placeOfTab(useUi.getState(), tabIds[0])
+  return titleOf(tabIds, fallback) + (place ? ` (${place})` : '')
+}
 
 /**
  * Ask before closing live work: Cancel has focus, so Enter never closes by accident. With unsaved
@@ -282,7 +289,7 @@ export async function requestClosePane(paneId: string): Promise<void> {
   const why = liveReason(ids)
   const multi = !!ws && panes(ws.root).length > 1
   const name = titleOf(ids, 'pane')
-  if (why && !(await askClose(`Close ${name}?`, why, ids))) return
+  if (why && !(await askClose(`Close ${whichOf(ids, 'pane')}?`, why, ids))) return
   const before = useUi.getState().closed
   const quick = isQuick(ids)
   if (multi) closePaneAnimated(paneId)
@@ -319,7 +326,8 @@ export async function requestCloseWorkspace(wsId: string): Promise<void> {
   const why = liveReason(ids)
   const focused = findPane(ws.root, ws.focusedPaneId)?.tabId
   const name = titleOf(focused ? [focused] : ids, 'tab')
-  const title = ids.length > 1 ? `Close ${name} and ${ids.length - 1} more pane${ids.length > 2 ? 's' : ''}?` : `Close ${name}?`
+  const which = whichOf(focused ? [focused] : ids, 'tab')
+  const title = ids.length > 1 ? `Close ${which} and ${ids.length - 1} more pane${ids.length > 2 ? 's' : ''}?` : `Close ${which}?`
   if (why && !(await askClose(title, why, ids))) return
   const before = useUi.getState().closed
   const quick = isQuick(ids)

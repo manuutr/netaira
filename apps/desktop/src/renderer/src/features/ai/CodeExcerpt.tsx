@@ -7,6 +7,7 @@ import { askConfirm } from '../../lib/confirm'
 import { citeLabel, citeTab, revealCite, selecting } from '../../lib/cite'
 import { toast } from '../../lib/notify'
 import { terminals } from '../../lib/terminals'
+import { placeOfTab } from '../sessions/Place'
 import { activeTab, useUi } from '../../store'
 
 export function CodeExcerpt({ text, language, tabId, citeIn }: { text: string; language: string; tabId?: string; citeIn?: readonly string[] }) {
@@ -30,7 +31,8 @@ export function CodeExcerpt({ text, language, tabId, citeIn }: { text: string; l
   async function stage() {
     if (readOnly || !tab || !printable || tab.state !== 'connected') return
     const device = terminals.get(tab.tabId)
-    if (!device || !await askConfirm('Insert into ' + tab.title + '?', 'Review the exact line. Press Enter at the device prompt to run it.', 'Insert line', { tone: 'primary', preview: line, defaultCancel: true })) return
+    const place = placeOfTab(useUi.getState(), tab.tabId)
+    if (!device || !await askConfirm(`Insert into ${tab.title}${place ? ` (${place})` : ''}?`, 'Review the exact line. Press Enter at the device prompt to run it.', 'Insert line', { tone: 'primary', preview: line, defaultCancel: true })) return
     const ui = useUi.getState()
     const active = activeTab(ui)
     if (ui.settings?.aiReadOnly !== false || active?.tabId !== tab.tabId || active.state !== 'connected' || terminals.get(tab.tabId) !== device) return
